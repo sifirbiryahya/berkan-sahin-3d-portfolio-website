@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+/*
+ * Stage 0 keeps only the brand values that BRIEF.md fixes (palette, fonts).
+ * The full token set (spacing, radii, shadows, motion, semantic roles) is stage 1.
+ * Note: `primary` (#1E3ABA) has ~2.1:1 contrast on `background`; never use it as text on dark.
+ */
+@theme inline {
+  --color-primary: #1e3aba;
+  --color-secondary: #f59e0b;
+  --color-background: #0b1220;
+  --color-foreground: #e5e7eb;
+  --color-accent: #10b981;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-playfair), ui-serif, Georgia, serif;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    color-scheme: dark;
+  }
+
+  body {
+    font-family: var(--font-sans);
+  }
+}

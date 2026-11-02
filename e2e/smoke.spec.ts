@@ -1,0 +1,69 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+const MAIN_CONTENT_ID = "icerik";
+/** A visually hidden (sr-only) element is 1px wide; a revealed skip link is much wider. */
+const MIN_REVEALED_WIDTH_PX = 20;
+
+const PAGES = [
+  { path: "/", heading: "Berkan Şahin" },
+  { path: "/cv", heading: "CV" },
+] as const;
+
+for (const { path, heading } of PAGES) {
+  test.describe(`page ${path}`, () => {
+    test("loads in Turkish with its heading and no console problems", async ({ page }) => {
+      const problems: string[] = [];
+      page.on("console", (message) => {
+        if (message.type() === "error" || message.type() === "warning") {
+          problems.push(`${message.type()}: ${message.text()}`);
+        }
+      });
+      page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
+
+      await page.goto(path);
+
+      await expect(page.locator("html")).toHaveAttribute("lang", "tr");
+      await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+      expect(problems).toEqual([]);
+    });
+
+    test("has no axe violations", async ({ page }) => {
+      await page.goto(path);
+
+      const results = await new AxeBuilder({ page }).analyze();
+
+      expect(results.violations).toEqual([]);
+    });
+
+    test("sends the security headers", async ({ request }) => {
+      const response = await request.get(path);
+      const headers = response.headers();
+
+      expect(headers["x-content-type-options"]).toBe("nosniff");
+      expect(headers["x-frame-options"]).toBe("DENY");
+      expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+      expect(headers["permissions-policy"]).toContain("camera=()");
+      expect(headers["cross-origin-opener-policy"]).toBe("same-origin");
+      expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+      expect(headers["content-security-policy-report-only"]).toContain("default-src 'self'");
+      expect(headers["strict-transport-security"]).toContain("max-age=");
+      expect(headers["x-powered-by"]).toBeUndefined();
+    });
+
+    test("skip link is first in tab order, becomes visible and moves focus to main", async ({
+      page,
+    }) => {
+      await page.goto(path);
+
+      await page.keyboard.press("Tab");
+      const skipLink = page.getByRole("link", { name: "İçeriğe geç" });
+      await expect(skipLink).toBeFocused();
+      const box = await skipLink.boundingBox();
+      expect(box?.width ?? 0).toBeGreaterThan(MIN_REVEALED_WIDTH_PX);
+
+      await page.keyboard.press("Enter");
+      await expect(page.locator(`#${MAIN_CONTENT_ID}`)).toBeFocused();
+    });
+  });
+}

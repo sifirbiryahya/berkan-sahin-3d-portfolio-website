@@ -1,0 +1,27 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # three.js is 0.x (every minor can break) and these packages must move together.
+      three-stack:
+        patterns:
+          - "three"
+          - "@types/three"
+          - "@react-three/*"
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+        exclude-patterns:
+          - "three"
+          - "@types/three"
+          - "@react-three/*"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

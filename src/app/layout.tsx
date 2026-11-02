@@ -1,0 +1,53 @@
+import type { Metadata, Viewport } from "next";
+import { Inter, Playfair_Display } from "next/font/google";
+import type { ReactNode } from "react";
+
+import "@/styles/globals.css";
+
+import { SkipLink } from "@/components/a11y/SkipLink";
+import { env } from "@/config/env";
+import { SITE } from "@/config/site";
+
+// next/font options must be inline literals (statically analysed by the compiler).
+// "latin-ext" is required for Turkish letters (ş, ğ, İ, ı).
+const inter = Inter({
+  subsets: ["latin", "latin-ext"],
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const playfair = Playfair_Display({
+  subsets: ["latin", "latin-ext"],
+  variable: "--font-playfair",
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  metadataBase: new URL(env.NEXT_PUBLIC_SITE_URL),
+  title: {
+    default: `${SITE.name} — ${SITE.tagline}`,
+    template: `%s | ${SITE.name}`,
+  },
+  description: SITE.description,
+  openGraph: {
+    siteName: SITE.name,
+    locale: SITE.locale,
+    type: "website",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0b1220",
+  colorScheme: "dark",
+};
+
+export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+  return (
+    <html lang={SITE.lang} className={`${inter.variable} ${playfair.variable}`}>
+      <body className="min-h-dvh bg-background text-foreground antialiased">
+        <SkipLink />
+        {children}
+      </body>
+    </html>
+  );
+}

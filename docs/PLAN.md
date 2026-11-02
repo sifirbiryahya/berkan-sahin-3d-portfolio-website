@@ -1,0 +1,206 @@
+# Proje planı (Aşama 0 sonrası tek kaynak)
+
+**Okuma talimatı.** Bir aşamaya başlarken sırayla oku: `CLAUDE.md` → bu dosyada ilgili aşama bölümü → `docs/adr/`. Her aşama yine **plan modunda sunulur ve onay beklenir** (BRIEF: "Her aşamadan önce plan modunda plan sunulur ve onay beklenir"). Plandan sapma olursa bu dosya güncellenir; aşama bitince aşağıdaki "Durum" sütunu güncellenir.
+
+Bu dosya, Aşama 0 sırasında onaylanan planın Aşama 0C ve Aşama 1–11 bölümlerini ve bu bölümlerin atıf yaptığı mimari, varsayım ve risk eklerini içerir. Aşama 0'ın kendi ayrıntısı burada yoktur; kayıt `docs/adr/0001`, `0004`, `0006` ve git geçmişindedir.
+
+## 1. Aşama haritası
+
+| Aşama  | İçerik                                                       | Durum                                                           |
+| ------ | ------------------------------------------------------------ | --------------------------------------------------------------- |
+| **0**  | İskelet, araç zinciri, CLAUDE.md, `docs/PLAN.md`, ilk commit | Tamamlandı                                                      |
+| **0B** | 5 sub-agent, `.claude/settings.json`, `docs/AGENTS.md`       | Kullanıcı ayrı bir prompt ile verecek (bu planın kapsamı değil) |
+| **0C** | R3F ↔ Next 16 teknik spike, ADR'ler, ölçüm raporu            | Bekliyor (kullanıcı söyleyene kadar başlamaz)                   |
+| **1**  | Tasarım sistemi                                              |                                                                 |
+| **2**  | 2D sayfalar                                                  |                                                                 |
+| **3**  | İçerik / iletişim                                            |                                                                 |
+| **4**  | 3D sahne (greybox-first; ızgara+A\* test-first)              |                                                                 |
+| **5**  | Hareket                                                      |                                                                 |
+| **6**  | Etkileşim (durum makinesi test-first)                        |                                                                 |
+| **7**  | Geçişler                                                     |                                                                 |
+| **8**  | Görsel cila (+ iç mekân `.webp` üretimi)                     |                                                                 |
+| **9**  | Mobil / erişilebilirlik                                      |                                                                 |
+| **10** | Performans / SEO                                             |                                                                 |
+| **11** | Test / yayın                                                 |                                                                 |
+
+## 2. Aşama 0 sonrası mevcut durum (sonraki aşamalara girdi)
+
+- **Betikler:** `dev`, `build`, `start`, `lint` (`--max-warnings 0`), `typecheck` (`next typegen && tsc --noEmit`), `test` (Vitest), `test:e2e` (önce `build`, sonra Playwright; port 3100), `format`, `format:check`, `check` (`lint && typecheck && test && build`).
+- **Testler:** Vitest `unit` (`src/**/*.test.ts`, `tests/**/*.test.ts`, ortam node) ve `dom` (`src/**/*.test.tsx`, jsdom). Playwright projeleri `desktop-chrome` ve `mobile-chrome` (Pixel 5), `e2e/smoke.spec.ts`: `/` ve `/cv` için dil, başlık, konsol, axe, güvenlik başlıkları, skip link.
+- **Sınır kuralları:** `eslint/boundaries.mjs`, `regex` kalıplı `no-restricted-imports` + dinamik import için `no-restricted-syntax`; testi `tests/lint/boundaries.test.ts`. `components/scene/SceneLoader.tsx` tek köprü dosyasıdır (henüz yok; 0C'de oluşturulur ve bu yol birebir kullanılmalıdır).
+- **Kurulu olmayanlar (bilinçli, ilk kullanımda eklenecek):** `zustand`, `three`, `@types/three`, `@react-three/fiber`, `@react-three/drei` (0C), `motion` (1–2), `@vitest/coverage-v8` (4).
+- **Bilinen notlar:** `next/font` seçenekleri satır içi literal olmalı (değişkenle verilemez). ESLint 9.39.5 registry'de `deprecated` ve araç zincirinde dev-only `minimatch` bulgusu var (ADR-0001); jsdom 29.1.1'e sabit (Node 24.11.1). `next build` Google Fonts için internet ister.
+
+## 3. Aşama 0C — R3F ↔ Next 16 teknik spike
+
+**Amaç:** "Canvas yalnız `/`'te yüklenir; iç sayfalarda three hiç inmez; kalıcı Canvas gezinmede korunur" kararını **kanıtla**; CSP/prefetch risklerini ölç. Spike kodu Aşama 4'te silinir. 0C sonunda (0B tamamlandıysa) `three-specialist`, `a11y-perf-auditor`, `security-reviewer` ajanlarıyla denetim yapılır.
+
+### 3.1 Ek bağımlılıklar (gerekçeli)
+
+`three@0.187.0` (tam), `@types/three@0.187.0`, `@react-three/fiber@9.8.2`, `@react-three/drei@10.7.9` (spike `Html` ve `PerformanceMonitor` kullanır → peer uyumu erkenden kanıtlanır), `zustand@5.0.16` (sahne durum deposu). `transpilePackages: ['three']` yalnızca gerekirse. Kurulumdan önce sürümler `npm view` ile yeniden doğrulanır; `ERESOLVE` = dur ve raporla.
+
+### 3.2 Spike mimarisi (ADR-0002)
+
+- `src/components/scene/SceneHost.tsx` (client) **kök layout'ta**; `usePathname()` ile yalnız `/` ziyaret edilince `SceneLoader`'ı render eder. `SceneLoader` (`src/components/scene/SceneLoader.tsx`) = `next/dynamic(() => import('@/three/SpikeScene'), { ssr: false })` — **tek köprü dosyası**; `src/components` içinde three'ye bu dışında erişim yok.
+- `src/store/scene.ts`: `status: 'unloaded' | 'loading' | 'ready' | 'failed'`, `hasEnteredSquare`.
+- `SpikeScene`: `<Canvas>`, dönen küp, drei `Html` etiketi, `PerformanceMonitor`; `frameloop`: pathname `/` ise `always`, değilse **`never`**; kapsayıcı iç sayfada gizli (`hidden` + `aria-hidden`); `webglcontextlost/restored` dinleyicileri. Tüm değerler (DPR sınırı, hız, kamera) `src/config/scene.ts`'te (kural 4).
+- Yüklenirken `/` üzerinde basit yükleme durumu; `failed` → 2D yedek (gerçek tasarım Aşama 4/9).
+- **Prefetch güvenliği:** iç sayfalardaki `/` bağlantıları (ör. "Meydana Dön") varsayılan olarak `prefetch={false}`; Next'in prefetch'i three chunk'ını çekiyorsa test yakalar. **Idle prefetch'in nihai kararı Aşama 7'dedir.**
+- **GPU belleği:** Canvas iç sayfalarda gizliyken de WebGL bağlamını tutar. Boşta dispose kararı Aşama 7/9'a ertelenir; ölçüm bu spike'tan gelir.
+
+### 3.3 Chunk izolasyonunu kanıtlama (çapraz platform, Node)
+
+`scripts/find-three-chunks.mjs`: `.next/static/chunks/*.js` içinde three imzası (ör. `WebGLRenderer`) taşıyan dosyaları bulur, listeyi `test-results/three-chunks.json`'a yazar. E2E bu listeyi okur.
+
+### 3.4 Spike E2E testleri (production build'e karşı)
+
+1. **Direkt `/cv` aç:** ağ istekleri ve HTML `<link rel=preload/prefetch>` içinde three-chunk listesinden **hiçbiri yok**; `canvas` yok; WebGL bağlamı yaratılmadı.
+2. **`/cv` açıkken "Meydana Dön" bağlantısı görünür / üzerine gelinir / sayfa kaydırılır:** yine three chunk'ı istenmez (prefetch kanıtı).
+3. **Direkt `/` aç:** three chunk'ı yüklenir, `canvas` var, `getContext('webgl2')` boş değil, kare sayacı artıyor.
+4. **`/cv` → `/` (yumuşak gezinme):** chunk o anda yüklenir, yükleme durumu görünür, hydration uyarısı yok.
+5. **`/` → `/cv` → `/`:** aynı `<canvas>` düğümü ve örnek kimliği korunur, **iç sayfada kare sayacı donar** (`frameloop="never"`), dönüşte devam eder; bağlam kaybı yok.
+6. `webglcontextlost` simülasyonu → geri yükleme.
+7. axe: `/` ve `/cv`; güvenlik başlıkları; aynı smoke `Pixel 5` projesinde.
+8. Elle (rapora yazılır): StrictMode çift mount sızıntısı; dev (Turbopack) ve `next build && next start` ikisi.
+
+### 3.5 Ölçümler (eşik koymadan kayda; bütçeler Aşama 10'da)
+
+`/cv` ve `/` "First Load JS", three chunk'ı (gzip), `/`'te canvas'a kadar süre, build süresi. **`/cv` First Load JS = "iç sayfa tabanı" referansı.**
+
+### 3.6 Çıktılar
+
+`docs/adr/0002` (Canvas yaşam döngüsü), `0003` (3D↔2D durum makinesi; Mimari › Durum makinesi tablosu donar, kod Aşama 6'da), `0005` (CSP/başlık kararı; Report-Only sonuçlarına göre), `docs/spikes/0001-r3f-next.md` (ölçümler + bulgular). CI'a chunk betiği eklenir.
+
+### 3.7 Aşama 0C kabul kriterleri
+
+**C1** Tüm spike E2E'leri yeşil · **C2** Direkt `/cv` ve her iç sayfada three/R3F/drei içeren hiçbir chunk istenmiyor ve HTML'de preload/prefetch edilmiyor (ağ + build-çıktısı testiyle kanıtlı); Canvas yalnızca `/`'te yüklenir; iç sayfalarda `frameloop="never"` · **C3** Kalıcı Canvas: gezinmede düğüm/bağlam yeniden oluşmuyor · **C4** `next start` altında WebGL2 render · **C5** CSP/başlık kararı ADR-0005'te · **C6** ADR-0002/0003/0005 + spike raporu yazılı · **C7** `npm run check` + `test:e2e` temiz, commit atıldı.
+
+### 3.8 Başarısızlık senaryoları
+
+| Senaryo                                  | Yol                                                                                                                                                                   |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Prefetch three chunk'ını çekiyor         | İç sayfalardaki `/` bağlantılarında `prefetch={false}` (varsayılan); gerekirse köprüyü koşullu import ile geciktir                                                    |
+| Kalıcı Canvas gezinmede yeniden oluşuyor | `SceneHost`'u tek client provider + sabit `key`; olmazsa `(square)` grubunda tutup dönüşte yeniden başlatma (durum store'da) — ADR-0002 revize, Aşama 4–7 güncellenir |
+| R3F/three production hatası              | `transpilePackages`, `three` sürüm sabitleme, dynamic import biçimi                                                                                                   |
+| Headless WebGL yok                       | `launchOptions.args` ANGLE/SwiftShader; olmazsa WebGL testleri GPU'lu ortama                                                                                          |
+| TS 6.0.3 / ESLint 9 sorunu               | TS 5.9.3; ESLint 9 sabit                                                                                                                                              |
+
+## 4. Mimari
+
+### 4.1 İlkeler
+
+1. **Rota = gerçek kaynak.** İç sayfalar SSR/statik HTML; three yalnız `/`'te.
+2. **Canvas yaşam döngüsü (ADR-0002):** kök layout'taki `SceneHost`, `/` ilk ziyaret edilince Canvas'ı lazy yükler; sonra kalıcı; iç sayfalarda gizli + `frameloop="never"`. Direkt iç sayfa girişi hiç 3D yüklemez. Meydana dönüşte (`/`) yüklü değilse yükleme durumu gösterilir.
+3. **İç mekân arka planları statik `.webp`** (`public/images/interiors/{about,cv,posts,contact}.webp`), Aşama 8'e kadar CSS gradyan; `<InteriorBackdrop>` tek arayüz. İç sayfalarda 3D yok.
+4. **Saf mantık / render ayrımı:** durum makinesi (`src/store/navigation`), ızgara+A\*, hareket (`src/three/navigation`) saf TS ve Vitest ile test edilir.
+5. **Erişilebilirlik 3D'ye bağımlı değil:** alt çubuk gerçek `<a>`; klavye ile yürüme; ev etiketleri odaklanılabilir (drei `Html`, `src/three` içinde).
+6. **Progressive enhancement:** WebGL2 yok / reduced-motion / `failed` → 2D meydan menüsü.
+7. İçerik Zod şemalı (CV, hakkımda); yazılar repo içi MDX.
+
+### 4.2 Klasör yapısı ve modül sınırları (ADR-0004)
+
+```
+src/
+  app/             # rotalar; kompozisyon katmanı (her şeyi import edebilir)
+    layout.tsx  (square)/  (interior)/{hakkimda,cv,paylasimlar[/slug],iletisim}/  (dev)/styleguide/
+    not-found.tsx error.tsx sitemap.ts robots.ts manifest.ts opengraph-image.tsx proxy.ts
+  components/      # UI (React/DOM). three'yi import EDEMEZ (tek istisna: components/scene/SceneLoader.tsx)
+  three/           # 3D (three/R3F/drei). components'i import EDEMEZ
+    world/ houses/ props/ character/ camera/ input/ navigation/ lighting/ quality/ …
+  config/          # sabitler: site, routes, scene (kamera/hız/süre/DPR), world (ev konumları), quality, env
+  store/           # Zustand + saf durum makineleri (navigation/, scene.ts, settings.ts)
+  content/         # cv.ts, about.ts, posts/*.mdx, schema.ts (Zod)
+  lib/             # saf yardımcılar (React/three'ye bağımlı değil)
+  styles/
+scripts/           # Node (.mjs): find-three-chunks (0C), render-interiors (Aşama 8)
+e2e/  docs/  public/{images/interiors,models,textures}
+```
+
+**ESLint sınırları:** `components → three` yasak (override: yalnız `SceneLoader.tsx` → `@/three/<entry>` dinamik import) · `three → components` yasak · `three`, `three/*`, `@react-three/*` import'u `src/three/**` dışında yasak · `config|store|content|lib → components|three|app` yasak; `three` ve `components` ikisi de `config|store|content|lib` kullanabilir. Lint ilk savunma; **asıl garanti build çıktısı testidir** (0C).
+
+### 4.3 Rotalar
+
+`/`, `/hakkimda`, `/cv`, `/paylasimlar`, `/paylasimlar/[slug]`, `/iletisim` (Türkçe ASCII slug; statik üretim). Form: Server Action; ayrı API route yok.
+
+### 4.4 3D ↔ 2D durum makinesi (ADR-0003 taslağı; Aşama 6'da kodlanır)
+
+```
+                       WEBGL_UNSUPPORTED / REDUCED_MOTION / SCENE_LOAD_FAILED
+              ┌─────────────────────────────────────────────────────────────┐
+              ▼                                                             │
+          fallback2D                                                         │
+ route="/"  ──▶ booting(scene: unloaded→loading) ──SCENE_READY──▶ square.idle ◀─────── ARRIVED_BACK ──┐
+                                      ▲   CLICK_GROUND / KEY_MOVE │   ▲ PATH_CANCELLED             │
+ direkt iç sayfa girişi:              │                           ▼   │                      transition.exit
+ interior(houseId) (scene: unloaded)  │                     square.walking(path,target)            ▲
+        │  NAV_TO_SQUARE ─────────────┘                           │ ARRIVED(houseId)               │ BACK/popstate
+        │                                                         ▼                                │
+        │                                                   square.arriving ──DOOR_OPENED──▶ transition.enter(houseId)
+        └◀───────────────────────── ROUTE_CHANGED(/cv…) ◀──────────────────────────────────────────┘
+```
+
+- Olaylar: `CLICK_GROUND`, `KEY_MOVE`, `NAV_CLICKED(houseId)`, `ARRIVED`, `DOOR_OPENED`, `ROUTE_CHANGED`, `BACK`, `SCENE_READY`, `SCENE_LOAD_FAILED`, `WEBGL_CONTEXT_LOST`, `REDUCED_MOTION_CHANGED`.
+- İç sayfada makine `interior(houseId)`; sahne duraklatılmış (`frameloop="never"`). Geçiş orkestrasyonu makinede (çıkış animasyonu → sonra `router.push`); App Router route-exit animasyonlarına dayanılmaz.
+- Kalıcı veri: son girilen ev (kapıda doğma), kalite katmanı, ayarlar. Karakter konumu 60 Hz değişir → store'da değil, ref'te.
+
+### 4.5 Güvenlik · erişilebilirlik · performans
+
+- **Güvenlik:** Zod doğrulama, honeypot + süre tuzağı + rate limit, e-posta başlık enjeksiyonu önlemi, gizli anahtarlar yalnız sunucu env'inde (Aşama 3'te `server-only`), HSTS/CSP vb. başlıklar, MDX yalnız yerel, `dangerouslySetInnerHTML` yok, `npm audit` CI'da. Nonce'lu CSP dinamik render gerektirir (resmi doküman) → kararı ADR-0005.
+- **Erişilebilirlik (WCAG 2.2 AA):** mavi `#1E3ABA` koyu zeminde ≈2.1:1 → **metin rengi olamaz** (dolgu/kenarlık/odak halkası); amber ≈8.7:1, yeşil ≈7.4:1 ✔; cam panellere scrim; `%` çubukları `<meter>` + metin; `lang="tr"`, CSS `uppercase` yok (İ/ı), fontlar `latin-ext`.
+- **Performans:** iç sayfalar three'siz → hafif; LCP < 2.5 s hedefi; 3D chunk lazy; masaüstü 60 fps, mobil ≥ 30 fps; instancing/geometri birleştirme; harici model yok varsayılan; bütçeler Aşama 10'da 0C ölçümleriyle sabitlenir.
+
+## 5. Aşama 1–11 (her biri öncesinde ayrıntılı plan + onay)
+
+| Aşama                         | İçerik                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Çıkış kriteri                                                                                  |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| **1 Tasarım sistemi**         | `@theme` token'ları (palet, Playfair/Inter), UI primitifleri (Button 3 tip, IconButton, GlassPanel, ParchmentPanel, SectionHeading, Field/Input/Select/Textarea, SkillMeter, …), kontrast denetimi, dev-only styleguide (`(dev)`, prod'da 404); `motion` ilk kullanımda eklenir                                                                                                                                                                                                                        | Primitifler tüm durumlarıyla, axe temiz, kontrast raporu                                       |
+| **2 2D sayfalar**             | `InteriorShell`, yan menü / üst menü / mobil alt sekme, 4 sayfa (yer tutucu içerik), **mobile-first**, `InteriorBackdrop` gradyan placeholder                                                                                                                                                                                                                                                                                                                                                          | 4 sayfa 3 kırılımda doğru, klavye ile gezilebilir, **her iç sayfada three yok (bundle testi)** |
+| **3 İçerik / iletişim**       | Zod'lu içerik, MDX yazılar + detay, CV indirme, form (Server Action, rate limit, honeypot, e-posta, `server-only` env), hata/başarı durumları, KVKK notu                                                                                                                                                                                                                                                                                                                                               | Form e2e, gerçek içerik yerinde                                                                |
+| **4 3D sahne**                | **Greybox-first:** kutu evler/zemin/kapı noktaları (`config/world.ts`), ışık iskeleti, düz-gölgeli palet malzemeleri, fallback2D, spike silinir. **Izgara + A\* (`src/three/navigation`) test-first**, `@vitest/coverage-v8` + eşik ≥ %90 eklenir                                                                                                                                                                                                                                                      | Greybox 60 fps, yol bulma testleri yeşil                                                       |
+| **5 Hareket**                 | Karakter (greybox → prosedürel low-poly + idle/walk), yol izleme (**saf hareket mantığı test-first**), takip kamerası, çarpışma; tüm hız/süre/kamera değerleri `config`                                                                                                                                                                                                                                                                                                                                | Karakter hedefe pürüzsüz varıyor, birim testler yeşil                                          |
+| **6 Etkileşim**               | Sağ tık (birincil) + sol tık + klavye + dokunma, `contextmenu` yalnız canvas'ta, **durum makinesi test-first (`src/store/navigation`)**, HouseLabel (drei `Html`, gerçek `<a>`), alt çubuk → yürü, "Sağ tık" ipucu, Ayarlar (⚙)                                                                                                                                                                                                                                                                        | Greybox'ta tam oynanabilir, makine tüm geçişleri kapsıyor                                      |
+| **7 Geçişler**                | Kapı → kamera → geçiş → `router.push` (makinede), geri dönüş (kapıda doğma), popstate, reduced-motion, yükleme overlay'i. **Karar: idle prefetch, Canvas dispose/bellek**                                                                                                                                                                                                                                                                                                                              | Her yön e2e, geri/ileri tutarlı                                                                |
+| **8 Görsel cila**             | Greybox → sanat (sanat yönü onayı sonrası): HouseKit malzemeleri/prop'lar, su/gökyüzü/dağ/kale/gemi, karakter görünümü, ambient (dalga, bayrak, duman, kuş, fener), post-processing (yüksek katman). **İç mekân `.webp` üretimi:** Node betiği (`scripts/render-interiors.mjs`; yalnız-geliştirme rotasında prosedürel oda → Playwright ekran görüntüsü → webp) → `public/images/interiors/{about,cv,posts,contact}.webp`; placeholder gradyanın yerine geçer. Üçüncü taraf varlık varsa `LICENSES.md` | Konsepte atmosfer yakınlığı (onayınla), bütçe içinde                                           |
+| **9 Mobil / erişilebilirlik** | Gerçek cihaz, ekran okuyucu, klavye ile meydan, reduced-motion, kontrast, düşük güç, context-lost                                                                                                                                                                                                                                                                                                                                                                                                      | WCAG 2.2 AA denetimi, mobilde ≥ 30 fps                                                         |
+| **10 Performans / SEO**       | Bundle bütçeleri, Lighthouse CI, sitemap/robots/OG/JSON-LD, nihai CSP, analitik kararı                                                                                                                                                                                                                                                                                                                                                                                                                 | Hedefler sağlanıyor                                                                            |
+| **11 Test / yayın**           | E2E tamamlama, minimum görsel regresyon, güvenlik gözden geçirme, deploy (Vercel), izleme, geri alma                                                                                                                                                                                                                                                                                                                                                                                                   | Canlı, kontrol listesi tamam                                                                   |
+
+Erişilebilirlik ve performans bütçesi **her aşamanın bitiş kriteridir** (CLAUDE.md madde 5); 9 ve 10 sertleştirme turlarıdır.
+
+## 6. Varsayılan kararlar (kabul edildi)
+
+| Konu                                                                                         | Varsayılan                                                                                                                     |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Navigasyon tutarsızlığı (02'de üst menü, 03–05'te yan menü; meydan çubuğunda "Hakkımda" yok) | Masaüstü sol kenar menü, mobil alt sekme çubuğu; meydan çubuğu = Ana Sayfa + 4 sayfa                                           |
+| Mavi `#1E3ABA` rolü                                                                          | Dolgu / odak halkası / vurgu zemini; metin değil                                                                               |
+| Ayarlar (⚙)                                                                                  | Ses (v1'de ses yok), grafik kalitesi, hareketi azalt, kontrol ipuçları                                                         |
+| Kamera                                                                                       | Sabit açılı takip, sınırlı zoom, döndürme yok                                                                                  |
+| Alt çubuk tıklaması                                                                          | Karakter eve yürür (atlanabilir); reduced-motion'da anında                                                                     |
+| Hosting / analitik                                                                           | Vercel; analitik yok (KVKK)                                                                                                    |
+| Paylaşımlar                                                                                  | `/paylasimlar/[slug]`, repo içi MDX                                                                                            |
+| İçerik                                                                                       | Yer tutucu içerikle ilerlenir; gerçek metin/foto/CV PDF/kapaklar Aşama 3'ten önce gerekir; `%` çubukları korunur ama `<meter>` |
+| İletişim                                                                                     | Resend + honeypot + rate limit; Konu: Genel, İş teklifi, İşbirliği, Diğer                                                      |
+| "Daha Fazla", bayrak metni                                                                   | Bayrak dekor, "Daha Fazla" genişleyen içerik                                                                                   |
+| Marka                                                                                        | Pusula ve imza SVG'yi ben çizerim                                                                                              |
+| Karakter                                                                                     | Prosedürel insansı, harici model yok                                                                                           |
+| Mobil                                                                                        | Dokun-yürü + alt çubuk, joystick yok                                                                                           |
+| Tarayıcı                                                                                     | Son 2 evergreen sürüm, WebGL2; yoksa 2D yedek                                                                                  |
+| Docs dili / `src/lib`                                                                        | Docs Türkçe; `src/lib` saf yardımcılar için                                                                                    |
+
+## 7. Riskler
+
+| Risk                                                           | Etki              | Önlem                                                                               |
+| -------------------------------------------------------------- | ----------------- | ----------------------------------------------------------------------------------- |
+| Next'in `<Link>` prefetch'i three chunk'ını iç sayfada indirir | Yüksek            | `prefetch={false}` varsayılan; 0C'de ağ testiyle kanıt; karar Aşama 7               |
+| Kalıcı Canvas'ın gezinmede yeniden oluşması                    | Yüksek            | 0C spike (en erken test), yedek strateji (0C › Başarısızlık senaryoları)            |
+| Canvas iç sayfada gizliyken GPU belleği tutar                  | Orta              | 0C ölçümü; dispose kararı Aşama 7/9                                                 |
+| R3F 9 + Next 16 + React 19.3 production uyumu                  | Yüksek            | 0C smoke + peer kilidi (`npm ci`, ERESOLVE'da dur)                                  |
+| Prosedürel low-poly ↔ AI konsept görsel farkı                  | Yüksek (beklenti) | Aşama 8 başında sanat yönü onayı; greybox → sanat                                   |
+| Kod üretimli iç mekân `.webp`'lerinin kalitesi / LCP           | Orta              | Aşama 8'de `next/image` + `priority`, boyut/kalite denemeleri, gradyan yedek        |
+| Mobil GPU/bellek (iOS Safari)                                  | Yüksek            | Kalite katmanları, DPR sınırı, context-lost kurtarma                                |
+| 3D erişilebilirliği                                            | Yüksek            | Gerçek `<a>` nav, klavye yürüme, 2D yedek                                           |
+| Kamera/hareket "hissi"                                         | Orta              | Aşama 4–6'da greybox'ta erken oynanabilir prototip, saf TS testler                  |
+| Sağ tık: bağlam menüsü, Mac ctrl-click, trackpad               | Orta              | `contextmenu` yalnız canvas'ta; sol tık da yürütür                                  |
+| CSP ↔ statik üretim                                            | Orta              | ADR-0005 (0C)                                                                       |
+| TS 7 / ESLint 10 ekosistemi                                    | Orta              | TS 6.0.3 (yedek 5.9.3); ESLint 9.39.5 kilitli ama registry'de deprecated (ADR-0001) |
+| Form kötüye kullanımı + KVKK                                   | Orta              | Rate limit, honeypot, veri saklamama, gizlilik notu                                 |

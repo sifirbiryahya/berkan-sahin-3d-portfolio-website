@@ -1,0 +1,180 @@
+import path from "node:path";
+
+import { ESLint } from "eslint";
+import { beforeAll, describe, expect, it } from "vitest";
+
+/**
+ * Verifies the module boundary rules from eslint/boundaries.mjs against the real project config.
+ * Code is linted as text under a virtual file path, so no fixture files are needed.
+ */
+
+const ROOT = process.cwd();
+const SETUP_TIMEOUT_MS = 60_000;
+
+let eslint: ESLint;
+
+beforeAll(() => {
+  eslint = new ESLint({ cwd: ROOT });
+}, SETUP_TIMEOUT_MS);
+
+async function errorRulesFor(filePath: string, code: string): Promise<string[]> {
+  const [result] = await eslint.lintText(code, { filePath: path.join(ROOT, filePath) });
+  if (!result) {
+    throw new Error(`ESLint returned no result for ${filePath}`);
+  }
+  return result.messages
+    .filter((message) => message.severity === 2)
+    .map((message) => message.ruleId ?? `parse-error: ${message.message}`);
+}
+
+const IMPORT_RULE = "no-restricted-imports";
+const SYNTAX_RULE = "no-restricted-syntax";
+
+describe("src/components", () => {
+  const file = "src/components/ui/Example.tsx";
+
+  it("may not import src/three through the alias", async () => {
+    expect(
+      await errorRulesFor(file, `import { Scene } from "@/three/Scene";\nexport { Scene };\n`),
+    ).toEqual([IMPORT_RULE]);
+  });
+
+  it("may not import src/three through a relative path", async () => {
+    expect(
+      await errorRulesFor(file, `import { Scene } from "../../three/Scene";\nexport { Scene };\n`),
+    ).toEqual([IMPORT_RULE]);
+  });
+
+  it("may not import three or react-three packages", async () => {
+    expect(
+      await errorRulesFor(file, `import * as THREE from "three";\nexport { THREE };\n`),
+    ).toEqual([IMPORT_RULE]);
+    expect(
+      await errorRulesFor(
+        file,
+        `import { Canvas } from "@react-three/fiber";\nexport { Canvas };\n`,
+      ),
+    ).toEqual([IMPORT_RULE]);
+  });
+
+  it("may not dynamically import src/three", async () => {
+    expect(
+      await errorRulesFor(file, `export const load = () => import("@/three/Scene");\n`),
+    ).toEqual([SYNTAX_RULE]);
+  });
+
+  it("may import shared layers", async () => {
+    expect(
+      await errorRulesFor(file, `import { SITE } from "@/config/site";\nexport { SITE };\n`),
+    ).toEqual([]);
+  });
+});
+
+describe("components/scene/SceneLoader.tsx (the only bridge)", () => {
+  const file = "src/components/scene/SceneLoader.tsx";
+
+  it("may dynamically import src/three", async () => {
+    expect(
+      await errorRulesFor(file, `export const load = () => import("@/three/SceneEntry");\n`),
+    ).toEqual([]);
+  });
+
+  it("still may not import three packages", async () => {
+    expect(
+      await errorRulesFor(file, `import * as THREE from "three";\nexport { THREE };\n`),
+    ).toEqual([IMPORT_RULE]);
+    expect(await errorRulesFor(file, `export const load = () => import("three");\n`)).toEqual([
+      SYNTAX_RULE,
+    ]);
+  });
+});
+
+describe("src/three", () => {
+  const file = "src/three/world/Example.tsx";
+
+  it("may not import src/components", async () => {
+    expect(
+      await errorRulesFor(
+        file,
+        `import { SkipLink } from "@/components/a11y/SkipLink";\nexport { SkipLink };\n`,
+      ),
+    ).toEqual([IMPORT_RULE]);
+    expect(
+      await errorRulesFor(
+        file,
+        `import { SkipLink } from "../../components/a11y/SkipLink";\nexport { SkipLink };\n`,
+      ),
+    ).toEqual([IMPORT_RULE]);
+  });
+
+  it("may not import src/app", async () => {
+    expect(await errorRulesFor(file, `import page from "@/app/page";\nexport { page };\n`)).toEqual(
+      [IMPORT_RULE],
+    );
+  });
+
+  it("may not dynamically import src/components", async () => {
+    expect(
+      await errorRulesFor(
+        file,
+        `export const load = () => import("@/components/a11y/SkipLink");\n`,
+      ),
+    ).toEqual([SYNTAX_RULE]);
+  });
+
+  it("may import three, react-three packages and shared layers", async () => {
+    const code = [
+      `import * as THREE from "three";`,
+      `import { Canvas } from "@react-three/fiber";`,
+      `import { SITE } from "@/config/site";`,
+      `export { THREE, Canvas, SITE };`,
+      ``,
+    ].join("\n");
+    expect(await errorRulesFor(file, code)).toEqual([]);
+  });
+});
+
+describe("shared layers (config, store, content, lib)", () => {
+  it.each([
+    "src/config/example.ts",
+    "src/store/example.ts",
+    "src/content/example.ts",
+    "src/lib/example.ts",
+  ])("%s may not import components, three, app or three packages", async (file) => {
+    expect(
+      await errorRulesFor(
+        file,
+        `import { SkipLink } from "@/components/a11y/SkipLink";\nexport { SkipLink };\n`,
+      ),
+    ).toEqual([IMPORT_RULE]);
+    expect(
+      await errorRulesFor(file, `import { Scene } from "@/three/Scene";\nexport { Scene };\n`),
+    ).toEqual([IMPORT_RULE]);
+    expect(await errorRulesFor(file, `import page from "@/app/page";\nexport { page };\n`)).toEqual(
+      [IMPORT_RULE],
+    );
+    expect(
+      await errorRulesFor(file, `import * as THREE from "three";\nexport { THREE };\n`),
+    ).toEqual([IMPORT_RULE]);
+  });
+});
+
+describe("src/app", () => {
+  const file = "src/app/example/page.tsx";
+
+  it("may not import three packages directly", async () => {
+    expect(
+      await errorRulesFor(file, `import * as THREE from "three";\nexport { THREE };\n`),
+    ).toEqual([IMPORT_RULE]);
+  });
+
+  it("may compose components and src/three", async () => {
+    const code = [
+      `import { SkipLink } from "@/components/a11y/SkipLink";`,
+      `import { Scene } from "@/three/Scene";`,
+      `export { SkipLink, Scene };`,
+      ``,
+    ].join("\n");
+    expect(await errorRulesFor(file, code)).toEqual([]);
+  });
+});
