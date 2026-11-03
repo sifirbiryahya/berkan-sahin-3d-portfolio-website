@@ -10,6 +10,12 @@ const PAGES = [
   { path: "/cv", heading: "CV" },
 ] as const;
 
+test("developer-only /design-system answers 404 in a production build", async ({ request }) => {
+  const response = await request.get("/design-system");
+
+  expect(response.status()).toBe(404);
+});
+
 for (const { path, heading } of PAGES) {
   test.describe(`page ${path}`, () => {
     test("loads in Turkish with its heading and no console problems", async ({ page }) => {
