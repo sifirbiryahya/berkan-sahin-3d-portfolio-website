@@ -1,0 +1,133 @@
+/**
+ * Generates the gradient placeholder images used until real artwork exists:
+ *
+ *   public/images/interiors/{about,cv,posts,contact}.jpg   1920x1080 interior backgrounds
+ *   public/images/about/portrait.jpg                       800x1000 polaroid photo
+ *
+ * To replace one, copy a real image over the file with the same name (see the README next to
+ * the interiors). Run again with `npm run images:placeholders` to reset them. Plain Node, so it
+ * works on Windows and macOS (CLAUDE.md rule 12). `sharp` is a dev dependency used only here.
+ */
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import sharp from "sharp";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const INTERIOR_DIR = path.join(ROOT, "public", "images", "interiors");
+const ABOUT_DIR = path.join(ROOT, "public", "images", "about");
+
+const INTERIOR_SIZE = { width: 1920, height: 1080 };
+const PORTRAIT_SIZE = { width: 800, height: 1000 };
+const JPEG_OPTIONS = { quality: 80, mozjpeg: true };
+
+/** Palette from docs/BRIEF.md plus warm wood tones for the room feel. */
+const BASE = "#0b1220";
+const WOOD = "#2a1a10";
+
+/**
+ * Each room gets its own light: a warm lamp glow, a cool window glow, and a floor shade.
+ * Positions are percentages of the canvas.
+ */
+const INTERIORS = [
+  {
+    file: "about.jpg",
+    lamp: { x: 18, y: 28, color: "#f59e0b", radius: 38 },
+    window: { x: 72, y: 30, color: "#3b82f6", radius: 30 },
+    floor: "#7c2d12",
+  },
+  {
+    file: "cv.jpg",
+    lamp: { x: 82, y: 40, color: "#f59e0b", radius: 30 },
+    window: { x: 50, y: 22, color: "#60a5fa", radius: 26 },
+    floor: "#78350f",
+  },
+  {
+    file: "posts.jpg",
+    lamp: { x: 30, y: 36, color: "#fbbf24", radius: 34 },
+    window: { x: 80, y: 26, color: "#2563eb", radius: 28 },
+    floor: "#7f1d1d",
+  },
+  {
+    file: "contact.jpg",
+    lamp: { x: 60, y: 24, color: "#f59e0b", radius: 36 },
+    window: { x: 20, y: 34, color: "#38bdf8", radius: 28 },
+    floor: "#92400e",
+  },
+];
+
+const FLOOR_START_PERCENT = 62;
+const LAMP_OPACITY = 0.55;
+const WINDOW_OPACITY = 0.4;
+const FLOOR_OPACITY = 0.7;
+
+/** @param {{x:number,y:number,color:string,radius:number}} light @param {string} id @param {number} opacity */
+function glow(light, id, opacity) {
+  return `<radialGradient id="${id}" cx="${light.x}%" cy="${light.y}%" r="${light.radius}%">
+      <stop offset="0" stop-color="${light.color}" stop-opacity="${opacity}"/>
+      <stop offset="1" stop-color="${light.color}" stop-opacity="0"/>
+    </radialGradient>`;
+}
+
+/** @param {typeof INTERIORS[number]} room */
+function interiorSvg(room) {
+  const { width, height } = INTERIOR_SIZE;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="${BASE}"/>
+      <stop offset="1" stop-color="${WOOD}"/>
+    </linearGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="${room.floor}" stop-opacity="0"/>
+      <stop offset="1" stop-color="${room.floor}" stop-opacity="${FLOOR_OPACITY}"/>
+    </linearGradient>
+    ${glow(room.lamp, "lamp", LAMP_OPACITY)}
+    ${glow(room.window, "window", WINDOW_OPACITY)}
+  </defs>
+  <rect width="100%" height="100%" fill="url(#wall)"/>
+  <rect y="${(height * FLOOR_START_PERCENT) / 100}" width="100%" height="${(height * (100 - FLOOR_START_PERCENT)) / 100}" fill="url(#floor)"/>
+  <rect width="100%" height="100%" fill="url(#window)"/>
+  <rect width="100%" height="100%" fill="url(#lamp)"/>
+</svg>`;
+}
+
+/** A neutral landscape (sky, sea, hill): the real photo replaces it; no person is invented. */
+function portraitSvg() {
+  const { width, height } = PORTRAIT_SIZE;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1e3aba"/>
+      <stop offset="0.55" stop-color="#f59e0b"/>
+      <stop offset="1" stop-color="#7c2d12"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="60%" cy="52%" r="30%">
+      <stop offset="0" stop-color="#fde68a" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#fde68a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="100%" height="100%" fill="url(#sky)"/>
+  <rect width="100%" height="100%" fill="url(#sun)"/>
+  <path d="M0 ${height * 0.7} Q ${width * 0.3} ${height * 0.58} ${width * 0.55} ${height * 0.68} T ${width} ${height * 0.62} V ${height} H0 Z" fill="#0b1220" fill-opacity="0.85"/>
+  <path d="M0 ${height * 0.82} Q ${width * 0.4} ${height * 0.74} ${width} ${height * 0.84} V ${height} H0 Z" fill="#0b1220"/>
+</svg>`;
+}
+
+/** @param {string} svg @param {string} target */
+async function writeJpeg(svg, target) {
+  const buffer = await sharp(Buffer.from(svg)).jpeg(JPEG_OPTIONS).toBuffer();
+  await writeFile(target, buffer);
+  process.stdout
+    .write(`wrote ${path.relative(ROOT, target)} (${Math.round(buffer.length / 1024)} KB)
+`);
+}
+
+await mkdir(INTERIOR_DIR, { recursive: true });
+await mkdir(ABOUT_DIR, { recursive: true });
+
+for (const room of INTERIORS) {
+  await writeJpeg(interiorSvg(room), path.join(INTERIOR_DIR, room.file));
+}
+await writeJpeg(portraitSvg(), path.join(ABOUT_DIR, "portrait.jpg"));
