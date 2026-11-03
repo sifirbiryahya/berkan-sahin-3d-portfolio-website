@@ -10,4 +10,5 @@ export const TOOLTIP_CLOSE_DELAY_MS = 120;
 /** Turkish strings that components add on their own (screen-reader text, markers). */
 export const UI_TEXT = {
   loading: "yükleniyor",
+  placeholderBadge: "Yer tutucu",
 } as const;

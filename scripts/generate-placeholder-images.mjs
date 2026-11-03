@@ -23,8 +23,8 @@ const PORTRAIT_SIZE = { width: 800, height: 1000 };
 const JPEG_OPTIONS = { quality: 80, mozjpeg: true };
 
 /** Palette from docs/BRIEF.md plus warm wood tones for the room feel. */
-const BASE = "#0b1220";
-const WOOD = "#2a1a10";
+const BASE = "#16213a";
+const WOOD = "#4a2c17";
 
 /**
  * Each room gets its own light: a warm lamp glow, a cool window glow, and a floor shade.
@@ -33,34 +33,34 @@ const WOOD = "#2a1a10";
 const INTERIORS = [
   {
     file: "about.jpg",
-    lamp: { x: 18, y: 28, color: "#f59e0b", radius: 38 },
-    window: { x: 72, y: 30, color: "#3b82f6", radius: 30 },
+    lamp: { x: 18, y: 28, color: "#f59e0b", radius: 57 },
+    window: { x: 72, y: 30, color: "#3b82f6", radius: 45 },
     floor: "#7c2d12",
   },
   {
     file: "cv.jpg",
-    lamp: { x: 82, y: 40, color: "#f59e0b", radius: 30 },
-    window: { x: 50, y: 22, color: "#60a5fa", radius: 26 },
+    lamp: { x: 82, y: 40, color: "#f59e0b", radius: 45 },
+    window: { x: 50, y: 22, color: "#60a5fa", radius: 39 },
     floor: "#78350f",
   },
   {
     file: "posts.jpg",
-    lamp: { x: 30, y: 36, color: "#fbbf24", radius: 34 },
-    window: { x: 80, y: 26, color: "#2563eb", radius: 28 },
+    lamp: { x: 30, y: 36, color: "#fbbf24", radius: 51 },
+    window: { x: 80, y: 26, color: "#2563eb", radius: 42 },
     floor: "#7f1d1d",
   },
   {
     file: "contact.jpg",
-    lamp: { x: 60, y: 24, color: "#f59e0b", radius: 36 },
-    window: { x: 20, y: 34, color: "#38bdf8", radius: 28 },
+    lamp: { x: 60, y: 24, color: "#f59e0b", radius: 54 },
+    window: { x: 20, y: 34, color: "#38bdf8", radius: 42 },
     floor: "#92400e",
   },
 ];
 
 const FLOOR_START_PERCENT = 62;
-const LAMP_OPACITY = 0.55;
-const WINDOW_OPACITY = 0.4;
-const FLOOR_OPACITY = 0.7;
+const LAMP_OPACITY = 0.9;
+const WINDOW_OPACITY = 0.75;
+const FLOOR_OPACITY = 0.9;
 
 /** @param {{x:number,y:number,color:string,radius:number}} light @param {string} id @param {number} opacity */
 function glow(light, id, opacity) {
