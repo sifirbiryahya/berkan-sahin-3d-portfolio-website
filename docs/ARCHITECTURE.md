@@ -20,7 +20,7 @@ eslint/boundaries.mjs        modül sınırı kuralları (ADR-0004)
 tests/lint/                  sınır kuralı testi
 e2e/                         Playwright testleri
 public/{models,textures}/LICENSES.md   üçüncü taraf varlık lisansları (şu an boş)
-public/images/interiors/     Aşama 8'de statik .webp iç mekân arka planları
+public/images/interiors/     statik .jpg iç mekân arka planları (Aşama 2: gradyan yer tutucu; Aşama 8: gerçek görseller)
 docs/                        BRIEF.md, PLAN.md, ARCHITECTURE.md, adr/, design/
 ```
 
