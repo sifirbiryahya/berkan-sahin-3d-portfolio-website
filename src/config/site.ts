@@ -8,5 +8,11 @@ export const SITE = {
   locale: "tr_TR",
 } as const;
 
+/** The downloadable CV. Replace the PDF in public/cv/ by copying a file over it. */
+export const CV_DOWNLOAD = {
+  href: "/cv/berkan-sahin-cv.pdf",
+  fileName: "Berkan-Sahin-CV.pdf",
+} as const;
+
 /** Id of the main landmark; the skip link targets it. */
 export const MAIN_CONTENT_ID = "icerik";

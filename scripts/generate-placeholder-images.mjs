@@ -119,9 +119,9 @@ function portraitSvg() {
 async function writeJpeg(svg, target) {
   const buffer = await sharp(Buffer.from(svg)).jpeg(JPEG_OPTIONS).toBuffer();
   await writeFile(target, buffer);
-  process.stdout
-    .write(`wrote ${path.relative(ROOT, target)} (${Math.round(buffer.length / 1024)} KB)
-`);
+  process.stdout.write(
+    `wrote ${path.relative(ROOT, target)} (${Math.round(buffer.length / 1024)} KB)\n`,
+  );
 }
 
 await mkdir(INTERIOR_DIR, { recursive: true });
