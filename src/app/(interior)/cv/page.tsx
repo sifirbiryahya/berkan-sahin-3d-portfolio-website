@@ -1,15 +1,85 @@
-import type { Metadata } from "next";
+import { EducationList } from "@/components/cv/EducationList";
+import { ExperienceTimeline } from "@/components/cv/ExperienceTimeline";
+import { SkillList } from "@/components/cv/SkillList";
+import { InteriorPage } from "@/components/interior/InteriorPage";
+import { buttonStyles } from "@/components/ui/buttonStyles";
+import { GlassPanel } from "@/components/ui/GlassPanel";
+import { Download } from "@/components/ui/icons";
+import { PlaceholderBadge } from "@/components/ui/PlaceholderBadge";
+import { SectionHeading } from "@/components/ui/SectionHeading";
+import { ROUTES } from "@/config/routes";
+import { CV_DOWNLOAD } from "@/config/site";
+import { cv } from "@/content/cv";
+import { createPageMetadata } from "@/lib/metadata";
 
-export const metadata: Metadata = {
-  title: "CV",
-};
+export const metadata = createPageMetadata({
+  title: cv.heading,
+  description:
+    "Berkan Şahin'in özgeçmişi: eğitim, iş deneyimi ve yetenekleri. CV'yi PDF olarak indirebilirsiniz.",
+  path: ROUTES.cv,
+});
 
-/** Placeholder for the CV interior page (stages 2-3). */
 export default function CvPage() {
   return (
-    <>
-      <h1 className="font-serif text-4xl font-semibold">CV</h1>
-      <p className="mt-4">Eğitim, deneyim ve yeteneklerim yakında burada.</p>
-    </>
+    <InteriorPage house="cv">
+      <GlassPanel as="div" padding="lg">
+        <header>
+          <h1 className="font-serif text-4xl font-semibold text-foreground">{cv.heading}</h1>
+          <p className="mt-1 text-foreground">{cv.subtitle}</p>
+        </header>
+
+        <div className="mt-8 grid gap-10 lg:grid-cols-2 lg:gap-12">
+          <div className="space-y-10">
+            <section aria-labelledby="cv-education">
+              <SectionHeading
+                id="cv-education"
+                badge={cv.education.placeholder ? <PlaceholderBadge /> : null}
+              >
+                Eğitim
+              </SectionHeading>
+              <div className="mt-4">
+                <EducationList items={cv.education.items} />
+              </div>
+            </section>
+
+            <section aria-labelledby="cv-experience">
+              <SectionHeading
+                id="cv-experience"
+                badge={cv.experience.placeholder ? <PlaceholderBadge /> : null}
+              >
+                Deneyim
+              </SectionHeading>
+              <div className="mt-4">
+                <ExperienceTimeline items={cv.experience.items} />
+              </div>
+            </section>
+          </div>
+
+          <section aria-labelledby="cv-skills">
+            <SectionHeading
+              id="cv-skills"
+              badge={cv.skills.placeholder ? <PlaceholderBadge /> : null}
+            >
+              Yetenekler
+            </SectionHeading>
+            <div className="mt-4">
+              <SkillList items={cv.skills.items} />
+            </div>
+          </section>
+        </div>
+
+        <div className="mt-10 flex justify-end">
+          {/* A plain anchor: the PDF is a static file, not a route. */}
+          <a
+            href={CV_DOWNLOAD.href}
+            download={CV_DOWNLOAD.fileName}
+            className={buttonStyles({ variant: "secondary" })}
+          >
+            <Download aria-hidden className="size-4" />
+            CV&apos;yi İndir
+          </a>
+        </div>
+      </GlassPanel>
+    </InteriorPage>
   );
 }
