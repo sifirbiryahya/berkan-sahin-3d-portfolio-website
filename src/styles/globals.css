@@ -1,20 +1,5 @@
 @import "tailwindcss";
-
-/*
- * Stage 0 keeps only the brand values that BRIEF.md fixes (palette, fonts).
- * The full token set (spacing, radii, shadows, motion, semantic roles) is stage 1.
- * Note: `primary` (#1E3ABA) has ~2.1:1 contrast on `background`; never use it as text on dark.
- */
-@theme inline {
-  --color-primary: #1e3aba;
-  --color-secondary: #f59e0b;
-  --color-background: #0b1220;
-  --color-foreground: #e5e7eb;
-  --color-accent: #10b981;
-
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-playfair), ui-serif, Georgia, serif;
-}
+@import "./tokens.css";
 
 @layer base {
   html {
@@ -25,5 +10,63 @@
 
   body {
     font-family: var(--font-sans);
+  }
+
+  /* Amber ring on every keyboard-focused element; components may refine it, never remove it. */
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  /* Placeholders must stay readable (AA) and must not look like entered values. */
+  ::placeholder {
+    color: var(--color-foreground-muted);
+    opacity: 0.8;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/*
+ * Dark translucent glass. The scrim opacity comes from tokens.css; the contrast test checks
+ * the worst case (pure white behind the panel). Falls back to a nearly solid fill when
+ * backdrop-filter is missing or the user asked for reduced transparency.
+ */
+@utility glass-surface {
+  background-color: color-mix(
+    in srgb,
+    var(--color-background) calc(var(--glass-opacity-solid) * 100%),
+    transparent
+  );
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-glass);
+
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    background-color: color-mix(
+      in srgb,
+      var(--color-background) calc(var(--glass-opacity) * 100%),
+      transparent
+    );
+    -webkit-backdrop-filter: blur(var(--blur-glass)) saturate(1.2);
+    backdrop-filter: blur(var(--blur-glass)) saturate(1.2);
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: color-mix(
+      in srgb,
+      var(--color-background) calc(var(--glass-opacity-solid) * 100%),
+      transparent
+    );
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
