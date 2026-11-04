@@ -35,3 +35,6 @@ Thumbs.db
 
 # Playwright MCP scratch (screenshots, snapshots, console logs)
 /.playwright-mcp/
+
+# Raw downloaded texture packs (only the processed WebP files in public/textures are committed)
+/raw-textures/
