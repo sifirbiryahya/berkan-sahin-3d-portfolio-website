@@ -5,6 +5,13 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # three r183+ logs "THREE.Clock has been deprecated" and @react-three/fiber 9.8.2 still uses
+      # Clock (docs/adr/0002). Remove this once react-three-fiber moves to THREE.Timer.
+      - dependency-name: "three"
+        versions: [">=0.183.0"]
+      - dependency-name: "@types/three"
+        versions: [">=0.183.0"]
     groups:
       # three.js is 0.x (every minor can break) and these packages must move together.
       three-stack:
