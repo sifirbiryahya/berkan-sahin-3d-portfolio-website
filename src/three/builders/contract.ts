@@ -1,0 +1,34 @@
+import { Object3D } from "three";
+
+import type { Vec3 } from "@/lib/geometry";
+
+/**
+ * The builder contract (what a glTF replacement must also satisfy): a builder is a pure function
+ * `(options, materials) => Group`. The group's origin is the ground centre, +z is the front, y is
+ * up, units are metres and the scale is 1. Meshes carry one material (never an array); houses use
+ * the mesh names below and the anchor names for places other code needs.
+ */
+export const MESH_NAMES = ["walls", "timber", "roof", "stone", "glass", "door"] as const;
+
+export const ANCHORS = {
+  door: "anchor:door",
+  doorFront: "anchor:doorFront",
+  label: "anchor:label",
+  flag: "anchor:flag",
+  chimney: "anchor:chimney",
+} as const;
+
+export const HOUSE_ANCHORS = Object.values(ANCHORS);
+
+/** A named empty object marking a place on a model. */
+export function createAnchor(name: string, position: Vec3): Object3D {
+  const anchor = new Object3D();
+  anchor.name = name;
+  anchor.position.set(position.x, position.y, position.z);
+  return anchor;
+}
+
+/** Name of the group of one house: "house:<id>". */
+export function houseGroupName(id: string): string {
+  return `house:${id}`;
+}
