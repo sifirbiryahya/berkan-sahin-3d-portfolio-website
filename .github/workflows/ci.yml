@@ -28,6 +28,8 @@ jobs:
       - run: npm run format:check
       - run: npm test
       - run: npm run build
+      # Interior pages must never reference the three.js chunk (docs/adr/0002).
+      - run: npm run check:three-chunks
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
 

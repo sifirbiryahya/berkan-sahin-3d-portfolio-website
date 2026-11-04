@@ -35,7 +35,8 @@ for (const { path, heading } of PAGES) {
 
       await expect(page.locator("html")).toHaveAttribute("lang", "tr");
       await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
-      expect(problems).toEqual([]);
+      // "GL Driver Message" lines come from the software GL driver of headless runs, not our code.
+      expect(problems.filter((problem) => !/GL Driver Message/i.test(problem))).toEqual([]);
     });
 
     test("has no axe violations", async ({ page }) => {
