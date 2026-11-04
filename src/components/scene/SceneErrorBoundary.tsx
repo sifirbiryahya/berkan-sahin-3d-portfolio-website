@@ -1,0 +1,37 @@
+"use client";
+
+import { Component, type ReactNode } from "react";
+
+export interface SceneErrorBoundaryProps {
+  children: ReactNode;
+  /** Called once when the scene (chunk download or rendering) throws. */
+  onError: () => void;
+}
+
+interface SceneErrorBoundaryState {
+  failed: boolean;
+}
+
+/**
+ * Catches everything the scene can throw: a failed chunk download, a renderer that cannot start,
+ * an error while drawing. The page then switches to the 2D fallback instead of crashing.
+ */
+export class SceneErrorBoundary extends Component<
+  SceneErrorBoundaryProps,
+  SceneErrorBoundaryState
+> {
+  override state: SceneErrorBoundaryState = { failed: false };
+
+  static getDerivedStateFromError(): SceneErrorBoundaryState {
+    return { failed: true };
+  }
+
+  override componentDidCatch(error: Error): void {
+    console.error(`[scene] The 3D scene failed: ${error.name}`);
+    this.props.onError();
+  }
+
+  override render(): ReactNode {
+    return this.state.failed ? null : this.props.children;
+  }
+}

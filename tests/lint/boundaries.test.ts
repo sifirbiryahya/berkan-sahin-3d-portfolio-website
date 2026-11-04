@@ -70,6 +70,24 @@ describe("src/components", () => {
   });
 });
 
+describe("components/scene/SceneHost.tsx and the other scene components", () => {
+  it.each([
+    "src/components/scene/SceneHost.tsx",
+    "src/components/scene/LoadingOverlay.tsx",
+    "src/components/scene/SceneFallback.tsx",
+  ])("%s may not import src/three (only SceneLoader.tsx may)", async (file) => {
+    expect(
+      await errorRulesFor(
+        file,
+        `import { SceneRoot } from "@/three/SceneRoot";\nexport { SceneRoot };\n`,
+      ),
+    ).toEqual([IMPORT_RULE]);
+    expect(
+      await errorRulesFor(file, `export const load = () => import("@/three/SceneRoot");\n`),
+    ).toEqual([SYNTAX_RULE]);
+  });
+});
+
 describe("components/scene/SceneLoader.tsx (the only bridge)", () => {
   const file = "src/components/scene/SceneLoader.tsx";
 

@@ -1,0 +1,52 @@
+import { create } from "zustand";
+
+import { DEFAULT_QUALITY, type QualityTier } from "@/config/quality";
+
+/**
+ * State shared between the 3D scene (src/three, writes) and the DOM around it (src/components,
+ * reads): loading overlay, fallback and visibility. Only coarse, rarely changing values live here;
+ * per-frame data never does (it stays in refs).
+ *
+ * The store is a module singleton, so it must only be changed from client effects and event
+ * handlers, never while rendering on the server.
+ */
+export type SceneStatus = "unloaded" | "loading" | "ready" | "failed" | "unsupported";
+
+export interface SceneState {
+  status: SceneStatus;
+  /** drei useProgress, whole percent 0..100. */
+  progress: number;
+  /** True once the visitor has been on "/": the scene is then kept mounted (hidden elsewhere). */
+  hasEnteredSquare: boolean;
+  /** WebGL context is currently lost (rendering is paused until it is restored). */
+  contextLost: boolean;
+  quality: QualityTier;
+}
+
+export interface SceneActions {
+  /** First visit to "/": start loading the scene. */
+  enterSquare: () => void;
+  setStatus: (status: SceneStatus) => void;
+  setProgress: (progress: number) => void;
+  setContextLost: (lost: boolean) => void;
+  setQuality: (quality: QualityTier) => void;
+  reset: () => void;
+}
+
+const INITIAL_STATE: SceneState = {
+  status: "unloaded",
+  progress: 0,
+  hasEnteredSquare: false,
+  contextLost: false,
+  quality: DEFAULT_QUALITY,
+};
+
+export const useSceneStore = create<SceneState & SceneActions>()((set) => ({
+  ...INITIAL_STATE,
+  enterSquare: () => set({ hasEnteredSquare: true, status: "loading" }),
+  setStatus: (status) => set({ status }),
+  setProgress: (progress) => set({ progress }),
+  setContextLost: (contextLost) => set({ contextLost }),
+  setQuality: (quality) => set({ quality }),
+  reset: () => set(INITIAL_STATE),
+}));

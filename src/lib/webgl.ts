@@ -1,0 +1,23 @@
+/** Minimal slice of `Document` this module needs (so tests can pass a fake). */
+export interface CanvasFactory {
+  createElement: (tag: "canvas") => HTMLCanvasElement;
+}
+
+/**
+ * Can this browser create a WebGL2 context? Uses a throwaway canvas and releases its context
+ * right away. It needs no three.js, so the scene bundle is only requested when this passes.
+ *
+ * `failIfMajorPerformanceCaveat` is deliberately not set: software rendering (headless CI,
+ * old GPUs) still counts as supported; the PerformanceMonitor lowers quality if it is slow.
+ */
+export function canCreateWebGL2(factory: CanvasFactory = document): boolean {
+  try {
+    const canvas = factory.createElement("canvas");
+    const context = canvas.getContext("webgl2");
+    if (!context) return false;
+    context.getExtension("WEBGL_lose_context")?.loseContext();
+    return true;
+  } catch {
+    return false;
+  }
+}

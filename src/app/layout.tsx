@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import "@/styles/globals.css";
 
 import { SkipLink } from "@/components/a11y/SkipLink";
+import { SceneHost } from "@/components/scene/SceneHost";
 import { env } from "@/config/env";
 import { SITE } from "@/config/site";
 
@@ -46,6 +47,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
     <html lang={SITE.lang} className={`${inter.variable} ${playfair.variable}`}>
       <body className="min-h-dvh bg-background text-foreground antialiased">
         <SkipLink />
+        <SceneHost />
         {children}
       </body>
     </html>
