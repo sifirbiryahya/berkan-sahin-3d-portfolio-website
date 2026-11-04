@@ -1,0 +1,104 @@
+import { MeshBasicMaterial, MeshStandardMaterial, type Material, type Texture } from "three";
+
+import { FLAT_ROUGHNESS, MATERIAL_GAIN } from "@/config/builders";
+import { TEXTURES, type TextureName } from "@/config/materials";
+
+import { SURFACE_TEXTURE, type SurfaceName } from "./surfaces";
+
+export interface TextureMaps {
+  color: Texture;
+  /** Only present when normal maps are on for the quality tier. */
+  normal?: Texture;
+}
+
+export type LoadedTextures = Partial<Record<TextureName, TextureMaps>>;
+
+/**
+ * The shared materials of the scene. Every builder takes this set and never creates a material of
+ * its own, so the whole world uses a handful of material instances. All of them read vertex
+ * colours (tints, jitter, gradients are baked into the geometry).
+ */
+export interface MaterialSet {
+  paving: MeshStandardMaterial;
+  roof: MeshStandardMaterial;
+  rock: MeshStandardMaterial;
+  plaster: MeshStandardMaterial;
+  planks: MeshStandardMaterial;
+  stone: MeshStandardMaterial;
+  timber: MeshStandardMaterial;
+  /** Warm emissive glass: windows and lanterns (unlit, so it needs no light). */
+  glass: MeshBasicMaterial;
+  /** Leaves: faceted shading. */
+  foliage: MeshStandardMaterial;
+  /** Plain vertex colours (sails, water, far land). */
+  flat: MeshStandardMaterial;
+  /** Unlit vertex colours, still fogged (mountains). */
+  backdrop: MeshBasicMaterial;
+}
+
+function surfaceMaterial(
+  name: SurfaceName,
+  textures: LoadedTextures,
+  gain: number,
+): MeshStandardMaterial {
+  const textureName = SURFACE_TEXTURE[name];
+  const maps = textures[textureName];
+  const material = new MeshStandardMaterial({
+    name,
+    vertexColors: true,
+    roughness: TEXTURES[textureName].roughness,
+    metalness: 0,
+    map: maps?.color ?? null,
+    normalMap: maps?.normal ?? null,
+  });
+  material.color.setScalar(gain);
+  return material;
+}
+
+/**
+ * Build the material set. `textures` holds what has been loaded; a surface without a texture (or
+ * without a normal map) is simply untextured, so the same function serves the low tier and
+ * headless tests. Textures are owned by the caller (the resource provider), not by the set.
+ */
+export function createMaterialSet(textures: LoadedTextures = {}): MaterialSet {
+  const surface = (name: SurfaceName) => surfaceMaterial(name, textures, MATERIAL_GAIN[name]);
+
+  return {
+    paving: surface("paving"),
+    roof: surface("roof"),
+    rock: surface("rock"),
+    plaster: surface("plaster"),
+    planks: surface("planks"),
+    stone: surface("stone"),
+    timber: surface("timber"),
+    glass: new MeshBasicMaterial({ name: "glass", vertexColors: true }),
+    foliage: new MeshStandardMaterial({
+      name: "foliage",
+      vertexColors: true,
+      flatShading: true,
+      roughness: FLAT_ROUGHNESS,
+      metalness: 0,
+    }),
+    flat: new MeshStandardMaterial({
+      name: "flat",
+      vertexColors: true,
+      roughness: FLAT_ROUGHNESS,
+      metalness: 0,
+    }),
+    backdrop: new MeshBasicMaterial({ name: "backdrop", vertexColors: true }),
+  };
+}
+
+/** Untextured set for headless tests (there is no `Image` in node) and the lowest quality. */
+export function createFlatMaterialSet(): MaterialSet {
+  return createMaterialSet({});
+}
+
+export function allMaterials(set: MaterialSet): Material[] {
+  return Object.values(set);
+}
+
+/** Dispose the materials (not the textures: the loader that created them owns those). */
+export function disposeMaterialSet(set: MaterialSet): void {
+  for (const material of allMaterials(set)) material.dispose();
+}

@@ -9,6 +9,8 @@ export interface TextureSet {
   /** OpenGL-convention normal map, when the material has one. */
   normal?: string;
   tileSizeM: number;
+  /** Picture width divided by height; 1 (square) when absent. */
+  aspect?: number;
   /** Constant roughness (there is no roughness map). */
   roughness: number;
 }
@@ -19,6 +21,7 @@ export const TEXTURES = {
     color: "/textures/paving-color.webp",
     normal: "/textures/paving-normal.webp",
     tileSizeM: 5,
+    aspect: 2,
     roughness: 0.92,
   },
   /** Terracotta roof tiles. */
