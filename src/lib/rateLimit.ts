@@ -1,0 +1,91 @@
+const MS_PER_SECOND = 1000;
+const MAX_IP_LENGTH = 64;
+const UNKNOWN_CLIENT = "unknown";
+
+export interface RateLimitResult {
+  allowed: boolean;
+  /** When blocked: whole seconds until the next request would be allowed (at least 1). */
+  retryAfterSeconds: number;
+}
+
+export interface RateLimiter {
+  /** Counts one request for `key` and says whether it may proceed. */
+  check(key: string): RateLimitResult;
+}
+
+export interface RateLimiterOptions {
+  /** Requests allowed per window and key. */
+  max: number;
+  windowMs: number;
+  /** Upper bound on tracked keys; the least recently seen keys are dropped beyond it. */
+  maxKeys: number;
+  /** Clock, injectable for tests. */
+  now?: () => number;
+}
+
+/**
+ * Sliding-window limiter held in memory. Simple and dependency-free, but state is per server
+ * instance and lost on restart: on serverless hosting it is a best-effort brake against abuse, not
+ * a hard guarantee. It sits behind the `RateLimiter` interface so a shared store (Upstash,
+ * Vercel's firewall rules) can replace it later without touching the handler.
+ */
+export function createRateLimiter({
+  max,
+  windowMs,
+  maxKeys,
+  now = Date.now,
+}: RateLimiterOptions): RateLimiter {
+  /** Request times per key. Map order is least → most recently seen. */
+  const hits = new Map<string, number[]>();
+
+  function dropExpired(time: number) {
+    for (const [key, times] of hits) {
+      const last = times[times.length - 1];
+      if (last === undefined || last <= time - windowMs) hits.delete(key);
+    }
+  }
+
+  return {
+    check(key) {
+      const time = now();
+      const recent = (hits.get(key) ?? []).filter((at) => at > time - windowMs);
+
+      // Re-insert so the key becomes the most recently seen one.
+      hits.delete(key);
+
+      if (recent.length >= max) {
+        hits.set(key, recent);
+        const oldest = recent[0] ?? time;
+        const retryAfterSeconds = Math.max(
+          1,
+          Math.ceil((oldest + windowMs - time) / MS_PER_SECOND),
+        );
+        return { allowed: false, retryAfterSeconds };
+      }
+
+      recent.push(time);
+      hits.set(key, recent);
+
+      if (hits.size > maxKeys) {
+        dropExpired(time);
+        for (const oldestKey of hits.keys()) {
+          if (hits.size <= maxKeys) break;
+          hits.delete(oldestKey);
+        }
+      }
+
+      return { allowed: true, retryAfterSeconds: 0 };
+    },
+  };
+}
+
+/**
+ * The visitor's address as the hosting proxy reports it. On Vercel `x-forwarded-for` is set by the
+ * platform; behind a proxy that does not overwrite it, a client could spoof it, so treat the limit
+ * as abuse reduction, not authentication. Falls back to one shared bucket.
+ */
+export function getClientIp(headers: Headers): string {
+  const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const candidate = forwarded || headers.get("x-real-ip")?.trim();
+  return candidate && candidate.length <= MAX_IP_LENGTH ? candidate : UNKNOWN_CLIENT;
+}
