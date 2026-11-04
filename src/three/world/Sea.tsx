@@ -1,0 +1,80 @@
+import { useFrame } from "@react-three/fiber";
+import { useMemo, useRef } from "react";
+import { Color, UniformsLib, UniformsUtils, Vector4, type ShaderMaterial } from "three";
+
+import { LIGHTING } from "@/config/lighting";
+import { MAX_FRAME_DT_S } from "@/config/scene";
+import { COAST_X, SEA_LEVEL } from "@/config/world";
+import { degToRad } from "@/lib/geometry";
+
+import { useReducedMotion } from "../core/useReducedMotion";
+import { SEA_FRAGMENT, SEA_VERTEX } from "./seaShader";
+import { sunDirection } from "./sunDirection";
+
+const TWO_PI = Math.PI * 2;
+const QUARTER_TURN = Math.PI / 2;
+
+/**
+ * The sea: one big plane with a small shader. Its clock is our own accumulated time (R3F resets
+ * its clock whenever the frameloop switches, which would make the waves jump) and stands still
+ * under reduced motion.
+ */
+export function Sea() {
+  const material = useRef<ShaderMaterial>(null);
+  const time = useRef(0);
+  const reducedMotion = useReducedMotion();
+
+  const uniforms = useMemo(() => {
+    const { sea, sun } = LIGHTING;
+    return UniformsUtils.merge([
+      UniformsLib.fog,
+      {
+        uTime: { value: 0 },
+        uDeep: { value: new Color(sea.deep) },
+        uShallow: { value: new Color(sea.shallow) },
+        uSky: { value: new Color(sea.reflect) },
+        uSunDirection: { value: sunDirection() },
+        uSunColor: { value: new Color(sun.color) },
+        uWaves: {
+          value: sea.waves.map((wave) => {
+            const heading = degToRad(wave.headingDeg);
+            return new Vector4(
+              Math.cos(heading),
+              Math.sin(heading),
+              TWO_PI / wave.wavelength,
+              wave.slope,
+            );
+          }),
+        },
+        uCoastX: { value: COAST_X },
+        uShallowRange: { value: sea.shallowRange },
+        uFresnelPower: { value: sea.fresnelPower },
+        uFresnelBase: { value: sea.fresnelBase },
+        uGlintPower: { value: sea.glintPower },
+        uGlintStrength: { value: sea.glintStrength },
+        uWaveFade: { value: sea.waveFade },
+      },
+    ]);
+  }, []);
+
+  useFrame((_, delta) => {
+    if (reducedMotion) return;
+    time.current += Math.min(delta, MAX_FRAME_DT_S) * LIGHTING.sea.waveSpeed;
+    const shader = material.current;
+    const uniform = shader?.uniforms.uTime;
+    if (uniform) uniform.value = time.current;
+  });
+
+  return (
+    <mesh position={[0, SEA_LEVEL, 0]} rotation={[-QUARTER_TURN, 0, 0]}>
+      <planeGeometry args={[LIGHTING.sea.extent, LIGHTING.sea.extent]} />
+      <shaderMaterial
+        ref={material}
+        vertexShader={SEA_VERTEX}
+        fragmentShader={SEA_FRAGMENT}
+        uniforms={uniforms}
+        fog
+      />
+    </mesh>
+  );
+}

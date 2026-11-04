@@ -51,6 +51,15 @@ export function damp(current: number, target: number, rate: number, dt: number):
   return current + (target - current) * (1 - Math.exp(-rate * dt));
 }
 
+/**
+ * The camera looks a little east of the target so the harbour shows on the right (docs/design/01).
+ * A portrait screen is narrow, so the shift shrinks with the aspect ratio and the west side (CV
+ * house) is not pushed out of frame.
+ */
+export function lookAtShiftX(aspect: number): number {
+  return CAMERA.lookAtOffset.x * clamp(aspect / CAMERA.referenceAspect, 0, 1);
+}
+
 export interface RigPose {
   position: Vec3;
   lookAt: Vec3;
@@ -63,9 +72,27 @@ export function rigPose(target: Vec3, zoom: number, aspect: number): RigPose {
   return {
     position: { x: target.x + offset.x, y: target.y + offset.y, z: target.z + offset.z },
     lookAt: {
-      x: target.x + CAMERA.lookAtOffset.x,
+      x: target.x + lookAtShiftX(aspect),
       y: target.y + CAMERA.lookAtOffset.y,
       z: target.z + CAMERA.lookAtOffset.z,
     },
   };
+}
+
+/**
+ * Same result as `rigPose`, written into `out` without creating objects: the camera rig calls it
+ * every frame.
+ */
+export function writeRigPose(target: Vec3, zoom: number, aspect: number, out: RigPose): RigPose {
+  const distance = distanceForAspect(zoom, aspect);
+  const elevation = degToRad(elevationForDistance(zoom));
+  const azimuth = degToRad(CAMERA.azimuthDeg);
+  const horizontal = Math.cos(elevation) * distance;
+  out.position.x = target.x + Math.sin(azimuth) * horizontal;
+  out.position.y = target.y + Math.sin(elevation) * distance;
+  out.position.z = target.z + Math.cos(azimuth) * horizontal;
+  out.lookAt.x = target.x + lookAtShiftX(aspect);
+  out.lookAt.y = target.y + CAMERA.lookAtOffset.y;
+  out.lookAt.z = target.z + CAMERA.lookAtOffset.z;
+  return out;
 }

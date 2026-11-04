@@ -20,24 +20,31 @@ export const PERFORMANCE_START_DELAY_MS = 2000;
 /** Frames to render after the content mounted before the scene is announced as ready. */
 export const READY_AFTER_FRAMES = 2;
 
-/** Spike-only values: the rotating cube that proves the architecture (removed with the spike). */
-export const SPIKE = {
-  spinRadPerS: 0.8,
-  cubeSize: 2,
-  cameraDistance: 6,
-  cameraFov: 50,
-  background: "#0b1220",
-  cubeColor: "#f59e0b",
-  ambient: 0.6,
-  sun: 2,
-  sunX: 3,
-  sunY: 5,
-  sunZ: 4,
-  labelY: 1.6,
-} as const;
-
 export const SCENE_TEXT = {
   loading: "Meydan yükleniyor",
   unsupportedTitle: "3D meydan bu tarayıcıda açılamadı",
   unsupportedBody: "Sayfalara aşağıdaki bağlantılardan ulaşabilirsiniz.",
+} as const;
+
+export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+
+/** Gentle motion of the sailboats (own accumulated time; none under reduced motion). */
+export const BOAT_MOTION = {
+  bobAmplitude: 0.08,
+  bobSpeed: 1.1,
+  rollAmplitude: 0.03,
+  rollSpeed: 0.8,
+  /** Each boat starts this far (radians) further into the cycle than the previous one. */
+  phaseStep: 1.7,
+} as const;
+
+/** Development-only tools (stripped from the production build). */
+export const DEV_TOOLS = {
+  /** The renderer counters are written to the overlay every this many frames. */
+  statsEveryFrames: 30,
+  /** The human-scale capsule standing at the spawn point. */
+  humanHeightM: 1.8,
+  humanRadiusM: 0.25,
+  humanColor: "#e63946",
+  humanSegments: { cap: 4, radial: 8 },
 } as const;

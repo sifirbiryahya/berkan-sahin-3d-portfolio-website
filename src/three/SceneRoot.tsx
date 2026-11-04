@@ -3,27 +3,39 @@
 import { PerformanceMonitor } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { Suspense, useEffect, useState } from "react";
+import { ACESFilmicToneMapping, NeutralToneMapping } from "three";
 
+import { CAMERA } from "@/config/camera";
+import { LIGHTING } from "@/config/lighting";
 import { QUALITY, lowerQuality } from "@/config/quality";
 import {
   PERFORMANCE_BOUNDS,
   PERFORMANCE_FLIPFLOPS,
   PERFORMANCE_START_DELAY_MS,
-  SPIKE,
 } from "@/config/scene";
+import { SPAWN_POINT } from "@/config/world";
 import { useSceneStore } from "@/store/scene";
 
+import { Experience } from "./Experience";
+import { rigPose } from "./camera/rigMath";
 import { ContextLossGuard } from "./core/ContextLossGuard";
 import { ProgressBridge } from "./core/ProgressBridge";
 import { ReadySignal } from "./core/ReadySignal";
 import { getProbe } from "./core/probe";
 import { useDocumentVisible } from "./core/useDocumentVisible";
-import { SpikeScene } from "./SpikeScene";
 
 export interface SceneRootProps {
   /** True on "/": the scene renders. On every other route the canvas stays but is paused. */
   active: boolean;
 }
+
+const TONE_MAPPING = {
+  neutral: NeutralToneMapping,
+  aces: ACESFilmicToneMapping,
+} as const;
+
+/** Where the camera starts (the rig takes over on the first frame). */
+const START_POSE = rigPose(SPAWN_POINT, CAMERA.distance.default, CAMERA.referenceAspect);
 
 function frameRateBounds(): [number, number] {
   return [PERFORMANCE_BOUNDS.low, PERFORMANCE_BOUNDS.high];
@@ -76,13 +88,26 @@ export function SceneRoot({ active }: SceneRootProps) {
     <Canvas
       frameloop={running ? "always" : "never"}
       dpr={[1, settings.dprMax]}
-      gl={{ antialias: settings.antialias, powerPreference: "high-performance", alpha: false }}
-      camera={{ position: [0, 0, SPIKE.cameraDistance], fov: SPIKE.cameraFov }}
+      // Static shadows. (shadows={true} would select a map type that three 0.182 has removed.)
+      shadows={settings.shadowMapSize > 0 ? { autoUpdate: false } : false}
+      gl={{
+        antialias: settings.antialias,
+        powerPreference: "high-performance",
+        alpha: false,
+        toneMapping: TONE_MAPPING[LIGHTING.toneMapping],
+        toneMappingExposure: LIGHTING.exposure,
+      }}
+      camera={{
+        position: [START_POSE.position.x, START_POSE.position.y, START_POSE.position.z],
+        fov: CAMERA.fovDeg,
+        near: CAMERA.near,
+        far: CAMERA.far,
+      }}
     >
       <ProgressBridge />
       <ContextLossGuard />
       <Suspense fallback={null}>
-        <SpikeScene />
+        <Experience tier={quality} />
         <ReadySignal />
       </Suspense>
       {running ? <QualityGuard /> : null}

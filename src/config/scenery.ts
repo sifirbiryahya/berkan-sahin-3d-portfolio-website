@@ -12,7 +12,7 @@ export const GROUND = {
     /** Rings of the cobble disc (the centre is a fan). */
     ringCount: 12,
     segments: 56,
-    color: "#d9c6a3",
+    color: "#e8dcc4",
     /** Random brightness change of each vertex colour, +-6 %. */
     jitter: 0.06,
   },
@@ -78,8 +78,8 @@ export interface BoatSpot {
 
 /** One or two sailboats on the harbour water. */
 export const BOATS: readonly BoatSpot[] = [
-  { x: 48, z: 10, yawDeg: 25, scale: 1, seed: 1 },
-  { x: 63, z: -6, yawDeg: -70, scale: 1.3, seed: 2 },
+  { x: 41, z: -3, yawDeg: 25, scale: 1, seed: 1 },
+  { x: 52, z: -26, yawDeg: -70, scale: 1.3, seed: 2 },
 ];
 
 export const BOAT = {
@@ -131,14 +131,14 @@ export const MOUNTAINS = {
   /** Angles where 0 = east (+x), 90 = north (-z), 180 = west. */
   arc: { startDeg: -15, endDeg: 195 },
   /** Segments per ridge: two triangles each (about 100 triangles per ridge). */
-  segments: 50,
+  segments: 28,
   bottom: -10,
   ridges: [
-    { radius: 380, minHeight: 50, maxHeight: 90, color: "#5f6f84" },
-    { radius: 430, minHeight: 70, maxHeight: 120, color: "#7d869a" },
-    { radius: 480, minHeight: 90, maxHeight: 140, color: "#9a9aae" },
+    { radius: 380, minHeight: 30, maxHeight: 60, color: "#2c4a7c" },
+    { radius: 430, minHeight: 40, maxHeight: 80, color: "#3f5e95" },
+    { radius: 480, minHeight: 50, maxHeight: 100, color: "#5a76ab" },
   ],
   /** Fraction of the ridge colour kept at the foot (the rest is the haze colour). */
-  footBlend: 0.55,
-  haze: "#d9a78a",
+  footBlend: 0.8,
+  haze: "#e4b896",
 } as const;

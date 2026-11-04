@@ -9,14 +9,18 @@ import {
   damp,
   distanceForAspect,
   elevationForDistance,
+  lookAtShiftX,
   rigPose,
+  writeRigPose,
   zoomDistance,
 } from "./rigMath";
 
+const START = CAMERA.distance.default;
+
 describe("zoomDistance", () => {
   it("zooms by the configured step per wheel notch", () => {
-    expect(zoomDistance(14, 1)).toBeCloseTo(14 + CAMERA.wheelZoomStep);
-    expect(zoomDistance(14, -2)).toBeCloseTo(14 - 2 * CAMERA.wheelZoomStep);
+    expect(zoomDistance(START, 1)).toBeCloseTo(START + CAMERA.wheelZoomStep);
+    expect(zoomDistance(START, -2)).toBeCloseTo(START - 2 * CAMERA.wheelZoomStep);
   });
 
   it("never leaves the allowed range", () => {
@@ -121,10 +125,32 @@ describe("rigPose", () => {
   });
 });
 
+describe("lookAtShiftX", () => {
+  it("is the full shift on landscape screens and shrinks on portrait screens", () => {
+    expect(lookAtShiftX(16 / 9)).toBeCloseTo(CAMERA.lookAtOffset.x);
+    expect(lookAtShiftX(21 / 9)).toBeCloseTo(CAMERA.lookAtOffset.x);
+    expect(lookAtShiftX(9 / 19)).toBeLessThan(CAMERA.lookAtOffset.x / 3);
+    expect(lookAtShiftX(9 / 19)).toBeGreaterThan(0);
+  });
+});
+
 describe("clamp", () => {
   it("limits a value to a range", () => {
     expect(clamp(5, 0, 3)).toBe(3);
     expect(clamp(-1, 0, 3)).toBe(0);
     expect(clamp(2, 0, 3)).toBe(2);
+  });
+});
+
+describe("writeRigPose", () => {
+  it("gives the same pose as rigPose without allocating a new one", () => {
+    const out = { position: { x: 0, y: 0, z: 0 }, lookAt: { x: 0, y: 0, z: 0 } };
+    for (const aspect of [16 / 9, 9 / 19]) {
+      for (const zoom of [CAMERA.distance.min, CAMERA.distance.default, CAMERA.distance.max]) {
+        const result = writeRigPose(SPAWN_POINT, zoom, aspect, out);
+        expect(result).toBe(out);
+        expect(out).toEqual(rigPose(SPAWN_POINT, zoom, aspect));
+      }
+    }
   });
 });

@@ -80,8 +80,7 @@ export const FENCE_RUNS: readonly FenceRun[] = [
 export const TREES: Record<TreeKind, readonly PropSpot[]> = {
   round: [
     { x: -18, z: 5, scale: 1 },
-    { x: -15, z: 12.5, scale: 1.1, yawDeg: 40 },
-    { x: -9, z: 17.5, scale: 0.95, yawDeg: 80 },
+    { x: -22, z: 9, scale: 1.1, yawDeg: 40 },
     { x: -21, z: -1, scale: 1.15, yawDeg: 120 },
     { x: -22, z: -14, scale: 1.2, yawDeg: 10 },
     { x: -11.5, z: -12.5, scale: 1, yawDeg: 200 },
@@ -100,7 +99,6 @@ export const TREES: Record<TreeKind, readonly PropSpot[]> = {
     { x: 11.5, z: -14, scale: 1 },
     { x: 22, z: -8, scale: 1.1 },
     { x: -24, z: 8, scale: 1.2 },
-    { x: -6, z: 21, scale: 0.9 },
   ],
 };
 

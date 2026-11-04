@@ -11,7 +11,7 @@ import type { HouseId } from "./routes";
  * are dark or grey; the warm sunset needs them lifted, and a plain vertex colour cannot exceed 1).
  */
 export const MATERIAL_GAIN = {
-  paving: 1.5,
+  paving: 2.45,
   roof: 1.15,
   rock: 1.9,
   plaster: 1,

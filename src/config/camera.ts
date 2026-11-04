@@ -11,15 +11,15 @@ export const CAMERA = {
   /** 0 = directly behind the character, looking north (-z). The angle is fixed (no rotation). */
   azimuthDeg: 0,
   /** Orbit distance from the target. The wheel zooms between `min` and `max`. */
-  distance: { default: 14, min: 9, max: 24 },
+  distance: { default: 24, min: 14, max: 40 },
   /** Elevation above the ground: lower when zoomed in, higher when zoomed out. */
-  elevationDeg: { atMinDistance: 26, atMaxDistance: 38 },
+  elevationDeg: { atMinDistance: 15, atMaxDistance: 26 },
   /** The camera looks at the target plus this offset (a little above and ahead of the feet). */
-  lookAtOffset: { x: 0, y: 1.3, z: -3 },
+  lookAtOffset: { x: 7, y: 3, z: -16 },
   /** Exponential smoothing rates (per second): higher = snappier. */
   smoothing: { position: 5, zoom: 8 },
   /** Metres of zoom per mouse-wheel notch. */
-  wheelZoomStep: 1.2,
+  wheelZoomStep: 2,
   /**
    * The vertical field of view is fixed, so a portrait screen sees less width. Below this aspect
    * the distance grows by `referenceAspect / aspect`, at most `portraitScaleMax` times.
