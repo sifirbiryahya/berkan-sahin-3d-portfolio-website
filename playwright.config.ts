@@ -27,5 +27,7 @@ export default defineConfig({
     url: BASE_URL,
     reuseExistingServer: !isCI,
     timeout: 120_000,
+    // The contact API logs messages instead of e-mailing them: no key is needed (or wanted) here.
+    env: { CONTACT_DELIVERY_MODE: "console" },
   },
 });

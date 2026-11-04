@@ -65,7 +65,31 @@ export const cvSchema = z.object({
   skills: section(skillItemSchema),
 });
 
+const fieldTexts = z.object({ label: text, placeholder: text });
+
+/** Everything the visitor reads on /iletisim except validation messages (config/contact.ts). */
+export const contactPageSchema = z.object({
+  heading: text,
+  intro: text,
+  fields: z.object({
+    name: fieldTexts,
+    email: fieldTexts,
+    subject: fieldTexts,
+    message: fieldTexts,
+  }),
+  honeypotLabel: text,
+  submit: text,
+  submitting: text,
+  /** Short privacy note under the form (KVKK): what the data is used for. */
+  privacyNote: text,
+  invalidSummary: text,
+  success: z.object({ title: text, body: text, again: text }),
+  errors: z.object({ generic: text, rateLimited: text }),
+  quote: z.object({ text, author: text }),
+});
+
 export type About = z.infer<typeof aboutSchema>;
+export type ContactPage = z.infer<typeof contactPageSchema>;
 export type AboutFact = About["facts"][number];
 export type Cv = z.infer<typeof cvSchema>;
 export type EducationItem = z.infer<typeof educationItemSchema>;
