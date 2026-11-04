@@ -1,20 +1,44 @@
-import { ComingSoon } from "@/components/interior/ComingSoon";
+import type { CSSProperties } from "react";
+
 import { InteriorPage } from "@/components/interior/InteriorPage";
+import { PostGrid } from "@/components/posts/PostGrid";
+import { GlassPanel } from "@/components/ui/GlassPanel";
+import { POST_GRID_MAX_HEIGHT, POSTS_TEXT } from "@/config/posts";
 import { ROUTES } from "@/config/routes";
+import { getAllPosts } from "@/content/posts";
 import { createPageMetadata } from "@/lib/metadata";
 
 export const metadata = createPageMetadata({
-  title: "Paylaşımlar",
-  description: "Berkan Şahin'in yazıları ve paylaşımları yakında burada.",
+  title: POSTS_TEXT.heading,
+  description: "Berkan Şahin'in yazıları: düşünceler, deneyimler ve günlük hayattan kesitler.",
   path: ROUTES.posts,
-  noindex: true,
 });
 
-/** Placeholder until the posts arrive (stage 3). */
-export default function PostsPage() {
+const scrollAreaStyle = { "--post-grid-max-height": POST_GRID_MAX_HEIGHT } as CSSProperties;
+
+export default async function PostsPage() {
+  const posts = await getAllPosts();
+
   return (
     <InteriorPage house="posts">
-      <ComingSoon title="Paylaşımlar" />
+      <GlassPanel as="section" aria-labelledby="posts-heading" padding="lg">
+        <header>
+          <h1 id="posts-heading" className="font-serif text-4xl font-semibold text-foreground">
+            {POSTS_TEXT.heading}
+          </h1>
+          <p className="mt-1 text-foreground">{POSTS_TEXT.subtitle}</p>
+        </header>
+
+        {/* On wide screens the grid scrolls inside the panel (design 04); the extra padding keeps
+            focus rings and the hover lift of the cards from being clipped. The card links are
+            focusable, so the scroll area is reachable by keyboard. */}
+        <div
+          style={scrollAreaStyle}
+          className="-m-2 mt-4 p-2 lg:max-h-(--post-grid-max-height) lg:overflow-y-auto"
+        >
+          <PostGrid posts={posts} />
+        </div>
+      </GlassPanel>
     </InteriorPage>
   );
 }

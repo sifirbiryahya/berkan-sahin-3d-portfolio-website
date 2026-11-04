@@ -1,3 +1,5 @@
+import type { Route } from "next";
+
 export const ROUTES = {
   square: "/",
   about: "/hakkimda",
@@ -5,6 +7,14 @@ export const ROUTES = {
   posts: "/paylasimlar",
   contact: "/iletisim",
 } as const;
+
+/**
+ * Route of one post page: /paylasimlar/<slug>. Next's typed routes only accept literal slugs, and
+ * slugs come from files at build time, so the cast is the one place that bridges the two.
+ */
+export function postHref(slug: string): Route {
+  return `${ROUTES.posts}/${slug}` as Route;
+}
 
 export type HouseId = "about" | "cv" | "posts" | "contact";
 
