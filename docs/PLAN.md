@@ -10,7 +10,7 @@ Bu dosya, Aşama 0 sırasında onaylanan planın Aşama 0C ve Aşama 1–11 böl
 | ------ | ------------------------------------------------------------ | ------------------------------------------------------------------- |
 | **0**  | İskelet, araç zinciri, CLAUDE.md, `docs/PLAN.md`, ilk commit | Tamamlandı                                                          |
 | **0B** | 5 sub-agent, `.claude/settings.json`, `docs/AGENTS.md`       | Kullanıcı ayrı bir prompt ile verecek (bu planın kapsamı değil)     |
-| **0C** | R3F ↔ Next 16 teknik spike, ADR'ler, ölçüm raporu            | Bekliyor (kullanıcı söyleyene kadar başlamaz)                       |
+| **0C** | R3F ↔ Next 16 teknik spike, ADR'ler, ölçüm raporu            | Tamamlandı (Aşama 4 içinde: ADR-0002/0003/0005, `docs/spikes/0001`) |
 | **1**  | Tasarım sistemi                                              | Tamamlandı                                                          |
 | **2**  | 2D sayfalar                                                  | Tamamlandı (Hakkımda + CV; Paylaşımlar/İletişim "Yakında" iskeleti) |
 | **3**  | İçerik / iletişim                                            | Tamamlandı (MDX yazılar + `/api/contact`; ADR-0007)                 |
@@ -37,13 +37,13 @@ Bu dosya, Aşama 0 sırasında onaylanan planın Aşama 0C ve Aşama 1–11 böl
 
 ### 3.1 Ek bağımlılıklar (gerekçeli)
 
-`three@0.187.0` (tam), `@types/three@0.187.0`, `@react-three/fiber@9.8.2`, `@react-three/drei@10.7.9` (spike `Html` ve `PerformanceMonitor` kullanır → peer uyumu erkenden kanıtlanır), `zustand@5.0.16` (sahne durum deposu). `transpilePackages: ['three']` yalnızca gerekirse. Kurulumdan önce sürümler `npm view` ile yeniden doğrulanır; `ERESOLVE` = dur ve raporla.
+`three@0.182.0` (tam; **0.187.0 değil**: r183+ `THREE.Clock` kullanımdan kaldırma uyarısı yazar ve R3F 9.8.2 hâlâ `Clock` kullanır, bkz. ADR-0002), `@types/three@0.182.0`, `@react-three/fiber@9.8.2`, `@react-three/drei@10.7.9` (spike `Html` ve `PerformanceMonitor` kullanır → peer uyumu erkenden kanıtlanır), `zustand@5.0.16` (sahne durum deposu). `transpilePackages: ['three']` yalnızca gerekirse. Kurulumdan önce sürümler `npm view` ile yeniden doğrulanır; `ERESOLVE` = dur ve raporla.
 
 ### 3.2 Spike mimarisi (ADR-0002)
 
 - `src/components/scene/SceneHost.tsx` (client) **kök layout'ta**; `usePathname()` ile yalnız `/` ziyaret edilince `SceneLoader`'ı render eder. `SceneLoader` (`src/components/scene/SceneLoader.tsx`) = `next/dynamic(() => import('@/three/SpikeScene'), { ssr: false })` — **tek köprü dosyası**; `src/components` içinde three'ye bu dışında erişim yok.
 - `src/store/scene.ts`: `status: 'unloaded' | 'loading' | 'ready' | 'failed'`, `hasEnteredSquare`.
-- `SpikeScene`: `<Canvas>`, dönen küp, drei `Html` etiketi, `PerformanceMonitor`; `frameloop`: pathname `/` ise `always`, değilse **`never`**; kapsayıcı iç sayfada gizli (`hidden` + `aria-hidden`); `webglcontextlost/restored` dinleyicileri. Tüm değerler (DPR sınırı, hız, kamera) `src/config/scene.ts`'te (kural 4).
+- `SpikeScene`: `<Canvas>`, dönen küp, drei `Html` etiketi, `PerformanceMonitor`; `frameloop`: pathname `/` ise `always`, değilse **`never`**; kapsayıcı iç sayfada gizli (**`visibility:hidden` + `inert` + `aria-hidden`; `display:none` değil**, bkz. ADR-0002); `webglcontextlost/restored` dinleyicileri. Tüm değerler (DPR sınırı, hız, kamera) `src/config/scene.ts`'te (kural 4).
 - Yüklenirken `/` üzerinde basit yükleme durumu; `failed` → 2D yedek (gerçek tasarım Aşama 4/9).
 - **Prefetch güvenliği:** iç sayfalardaki `/` bağlantıları (ör. "Meydana Dön") varsayılan olarak `prefetch={false}`; Next'in prefetch'i three chunk'ını çekiyorsa test yakalar. **Idle prefetch'in nihai kararı Aşama 7'dedir.**
 - **GPU belleği:** Canvas iç sayfalarda gizliyken de WebGL bağlamını tutar. Boşta dispose kararı Aşama 7/9'a ertelenir; ölçüm bu spike'tan gelir.
