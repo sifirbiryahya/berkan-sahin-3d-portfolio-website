@@ -37,8 +37,12 @@ export function createRateLimiter({
 }: RateLimiterOptions): RateLimiter {
   /** Request times per key. Map order is least → most recently seen. */
   const hits = new Map<string, number[]>();
+  let lastSweep = now();
 
+  /** Removes keys with no request inside the window; at most once per window (it is O(keys)). */
   function dropExpired(time: number) {
+    if (time - lastSweep < windowMs) return;
+    lastSweep = time;
     for (const [key, times] of hits) {
       const last = times[times.length - 1];
       if (last === undefined || last <= time - windowMs) hits.delete(key);
@@ -80,12 +84,16 @@ export function createRateLimiter({
 }
 
 /**
- * The visitor's address as the hosting proxy reports it. On Vercel `x-forwarded-for` is set by the
- * platform; behind a proxy that does not overwrite it, a client could spoof it, so treat the limit
- * as abuse reduction, not authentication. Falls back to one shared bucket.
+ * The visitor's address as the hosting proxy reports it. On Vercel `x-vercel-forwarded-for` is set
+ * by the platform and cannot be spoofed, so it wins; then `x-real-ip`, then the first
+ * `x-forwarded-for` entry. Behind a proxy that does not overwrite these a client could spoof them,
+ * so treat the per-address limit as abuse reduction, not authentication (the global send limit
+ * covers that case). Falls back to one shared bucket.
  */
 export function getClientIp(headers: Headers): string {
-  const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  const candidate = forwarded || headers.get("x-real-ip")?.trim();
+  const candidate =
+    headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+    headers.get("x-real-ip")?.trim() ||
+    headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   return candidate && candidate.length <= MAX_IP_LENGTH ? candidate : UNKNOWN_CLIENT;
 }

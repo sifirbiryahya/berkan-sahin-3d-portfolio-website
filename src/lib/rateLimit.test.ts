@@ -108,6 +108,19 @@ describe("getClientIp", () => {
     expect(getClientIp(headers)).toBe("203.0.113.7");
   });
 
+  it("prefers the platform-set address over a client-supplied x-forwarded-for", () => {
+    const headers = new Headers({
+      "x-vercel-forwarded-for": "203.0.113.50",
+      "x-forwarded-for": "6.6.6.6, 203.0.113.50",
+      "x-real-ip": "203.0.113.50",
+    });
+
+    expect(getClientIp(headers)).toBe("203.0.113.50");
+    expect(getClientIp(new Headers({ "x-real-ip": "1.1.1.1", "x-forwarded-for": "6.6.6.6" }))).toBe(
+      "1.1.1.1",
+    );
+  });
+
   it("falls back to x-real-ip, then to one shared bucket", () => {
     expect(getClientIp(new Headers({ "x-real-ip": "198.51.100.2" }))).toBe("198.51.100.2");
     expect(getClientIp(new Headers())).toBe("unknown");

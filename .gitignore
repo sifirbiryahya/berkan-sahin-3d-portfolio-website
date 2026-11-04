@@ -32,3 +32,6 @@ Thumbs.db
 
 # local Claude Code state (shared settings are committed in a later stage)
 .claude/settings.local.json
+
+# Playwright MCP scratch (screenshots, snapshots, console logs)
+/.playwright-mcp/

@@ -99,18 +99,28 @@ export function findAdjacentPosts<Item extends { slug: string }>(
 
 // Posts are read while the pages are prerendered at build time. The ignore comments stop Turbopack
 // from tracing the whole project into the server bundle because of these dynamic paths.
-const getAllPostsCached = cache(() =>
-  loadPosts({
+function loadSitePosts(): Promise<Post[]> {
+  return loadPosts({
     postsDir: path.join(/* turbopackIgnore: true */ process.cwd(), POSTS_DIR),
     publicDir: path.join(/* turbopackIgnore: true */ process.cwd(), "public"),
     includeDrafts: process.env.NODE_ENV === "development",
-  }),
-);
-
-/** All visible posts, newest first. Drafts appear in `next dev` only. */
-export function getAllPosts(): Promise<Post[]> {
-  return getAllPostsCached();
+  });
 }
+
+/** One load per process outside development: every prerendered page shares it. */
+let productionPosts: Promise<Post[]> | undefined;
+
+/**
+ * All visible posts, newest first. Drafts appear in `next dev` only. In development the files are
+ * re-read per request so edits show up; otherwise they are read (and compiled) once.
+ */
+export function getAllPosts(): Promise<Post[]> {
+  if (process.env.NODE_ENV === "development") return cachePerRequest();
+  productionPosts ??= loadSitePosts();
+  return productionPosts;
+}
+
+const cachePerRequest = cache(loadSitePosts);
 
 export async function getPostBySlug(slug: string): Promise<Post | null> {
   const posts = await getAllPosts();

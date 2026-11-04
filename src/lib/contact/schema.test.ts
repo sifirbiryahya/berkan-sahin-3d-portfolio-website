@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { CONTACT_ERRORS, CONTACT_LIMITS } from "@/config/contact";
+import {
+  CONTACT_ERRORS,
+  CONTACT_LIMITS,
+  CONTACT_SUBJECT_IDS,
+  CONTACT_SUBJECTS,
+} from "@/config/contact";
 
 import { contactSchema, toFieldErrors, validateField } from "./schema";
 
@@ -119,6 +124,12 @@ describe("contactSchema", () => {
     const messages = Object.values(errorsOf({ ...valid, email: secret }));
 
     expect(messages.join(" ")).not.toContain(secret);
+  });
+});
+
+describe("subjects", () => {
+  it("keeps the select list and the schema's allowed ids in sync", () => {
+    expect(CONTACT_SUBJECTS.map((subject) => subject.id)).toEqual([...CONTACT_SUBJECT_IDS]);
   });
 });
 

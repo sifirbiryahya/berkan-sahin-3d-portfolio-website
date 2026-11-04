@@ -16,8 +16,10 @@ export const metadata = createPageMetadata({
 export default function ContactPage() {
   return (
     <InteriorPage house="contact">
-      <div className="grid items-end gap-8 lg:grid-cols-[1fr_minmax(0,34rem)_1fr]">
-        <ParchmentPanel as="section" aria-labelledby="contact-heading" className="lg:col-start-2">
+      {/* Sheet on the left, quote card at its lower right (docs/design 05). The sheet keeps a
+          minimum height so the quote does not jump when the form turns into the success message. */}
+      <div className="grid items-end justify-center gap-8 lg:grid-cols-[minmax(0,38rem)_18rem]">
+        <ParchmentPanel as="section" aria-labelledby="contact-heading" className="lg:min-h-[38rem]">
           <header className="mb-6">
             <h1 id="contact-heading" className="font-serif text-3xl font-semibold text-ink">
               {contactPage.heading}
@@ -27,9 +29,7 @@ export default function ContactPage() {
           <ContactForm />
         </ParchmentPanel>
 
-        <div className="lg:col-start-3">
-          <QuoteCard />
-        </div>
+        <QuoteCard />
       </div>
     </InteriorPage>
   );

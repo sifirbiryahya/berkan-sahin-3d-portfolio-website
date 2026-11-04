@@ -21,7 +21,7 @@ const CONTROL_TONES: Record<FieldTone, string> = {
     "aria-invalid:border-danger aria-invalid:hover:border-danger",
   // The focus outline colour comes from the [data-surface="parchment"] rule in globals.css.
   parchment:
-    "border-parchment-border bg-parchment-field text-ink placeholder:text-ink-muted " +
+    "border-parchment-border bg-parchment-field text-ink placeholder:text-ink-muted placeholder:opacity-100 " +
     "hover:border-ink focus-visible:border-ink " +
     "aria-invalid:border-ink-danger aria-invalid:hover:border-ink-danger",
 };

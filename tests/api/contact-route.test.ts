@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 /**
  * The real route module, wired to the real limiter and environment parsing. It runs the handler
@@ -25,6 +25,11 @@ function request(body: unknown = valid): Request {
 }
 
 describe("app/api/contact/route", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
   it("exports POST and no other HTTP method (Next answers 405 for the rest)", async () => {
     const route = await loadRoute();
 
@@ -39,15 +44,13 @@ describe("app/api/contact/route", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("RESEND_API_KEY", "");
     vi.stubEnv("CONTACT_DELIVERY_MODE", "");
-    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { POST } = await loadRoute();
 
     const response = await POST(request());
 
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ ok: false, code: "server" });
-    errorLog.mockRestore();
-    vi.unstubAllEnvs();
   });
 
   it("delivers in the explicit DEV mode", async () => {
@@ -60,7 +63,5 @@ describe("app/api/contact/route", () => {
 
     expect(response.status).toBe(200);
     expect(warnLog).toHaveBeenCalledTimes(1);
-    warnLog.mockRestore();
-    vi.unstubAllEnvs();
   });
 });

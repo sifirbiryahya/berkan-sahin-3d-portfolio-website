@@ -1,6 +1,6 @@
 import "server-only";
 
-import { CONTACT_TIMEOUTS, RESEND_API_URL } from "@/config/contact";
+import { CONTACT_LIMITS, CONTACT_TIMEOUTS, RESEND_API_URL } from "@/config/contact";
 
 import type { ContactEmail } from "./email";
 
@@ -47,7 +47,7 @@ export async function sendViaResend(
     try {
       const body: unknown = await response.json();
       if (typeof body === "object" && body !== null && "name" in body) {
-        errorName = String(body.name).slice(0, 80);
+        errorName = String(body.name).slice(0, CONTACT_LIMITS.logValueMax);
       }
     } catch {
       // The body is only used for the log line.

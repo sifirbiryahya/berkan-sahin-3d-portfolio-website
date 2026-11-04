@@ -1,4 +1,4 @@
-import { POSTS_TEXT } from "@/config/posts";
+import { POST_GRID_EAGER_COVERS, POSTS_TEXT } from "@/config/posts";
 
 import { PostCard, type PostCardProps } from "./PostCard";
 
@@ -17,9 +17,9 @@ export function PostGrid({ posts }: PostGridProps) {
       aria-label={POSTS_TEXT.gridLabel}
       className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"
     >
-      {posts.map((post) => (
+      {posts.map((post, index) => (
         <li key={post.slug} className="flex">
-          <PostCard post={post} />
+          <PostCard post={post} priority={index < POST_GRID_EAGER_COVERS} />
         </li>
       ))}
     </ul>

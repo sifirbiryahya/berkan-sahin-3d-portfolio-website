@@ -23,8 +23,14 @@ const HTTP = {
   unavailable: 503,
 } as const;
 
+/** The one key of the limiter that counts every e-mail sent, whoever asked. */
+const GLOBAL_KEY = "all-visitors";
+
 export interface ContactHandlerDeps {
+  /** Per client address. */
   limiter: RateLimiter;
+  /** Counts e-mails actually sent across all clients (see CONTACT_GLOBAL_RATE_LIMIT). */
+  globalLimiter: RateLimiter;
   /** Reads and validates the server environment; may throw if it is misconfigured. */
   getEnv: () => ServerEnv;
   getRuntime: () => RuntimeInfo;
@@ -87,6 +93,7 @@ function isHoneypotFilled(body: unknown): boolean {
  */
 export function createContactHandler({
   limiter,
+  globalLimiter,
   getEnv,
   getRuntime,
   fetchImpl,
@@ -159,7 +166,18 @@ export function createContactHandler({
       // `resolveDeliveryMode` returns "resend" only when both values exist.
       const apiKey = env.RESEND_API_KEY;
       const to = env.CONTACT_TO_EMAIL;
-      if (!apiKey || !to) return failure("server", HTTP.serverError);
+      if (!apiKey || !to) {
+        console.error("[contact] Resend mode without key or recipient (unreachable by design).");
+        return failure("server", HTTP.serverError);
+      }
+
+      const overall = globalLimiter.check(GLOBAL_KEY);
+      if (!overall.allowed) {
+        console.error("[contact] Global send limit reached; message not sent.");
+        return failure("rate_limited", HTTP.tooManyRequests, {
+          "Retry-After": String(overall.retryAfterSeconds),
+        });
+      }
       result = await sendViaResend(email, { apiKey, to, from: env.CONTACT_FROM_EMAIL }, fetchImpl);
     }
 

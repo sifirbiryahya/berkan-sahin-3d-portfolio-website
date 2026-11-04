@@ -16,7 +16,7 @@ const valid = {
   email: "ayse@example.com",
   subject: "is-birligi",
   message: "Merhaba, birlikte çalışmak isterim.",
-  website: "",
+  ref_code: "",
 };
 
 const resendEnv: ServerEnv = parseServerEnv({
@@ -28,6 +28,8 @@ const emptyEnv: ServerEnv = parseServerEnv({});
 interface Setup {
   env?: () => ServerEnv;
   max?: number;
+  /** Sends allowed across all clients. */
+  globalMax?: number;
   vercelEnv?: string | undefined;
   nodeEnv?: string | undefined;
   fetchImpl?: typeof fetch;
@@ -36,6 +38,7 @@ interface Setup {
 function setup({
   env = () => resendEnv,
   max = 5,
+  globalMax = 1000,
   vercelEnv,
   nodeEnv = "production",
   fetchImpl,
@@ -45,6 +48,7 @@ function setup({
   );
   const handler = createContactHandler({
     limiter: createRateLimiter({ max, windowMs: 60_000, maxKeys: 100 }),
+    globalLimiter: createRateLimiter({ max: globalMax, windowMs: 60_000, maxKeys: 1 }),
     getEnv: env,
     getRuntime: () => ({ nodeEnv, vercelEnv }),
     fetchImpl: fetchMock,
@@ -252,7 +256,7 @@ describe("honeypot", () => {
   it("pretends success and sends nothing when the hidden field is filled", async () => {
     const { handler, fetchMock } = setup();
 
-    const response = await handler(post({ ...valid, website: "https://spam.example" }));
+    const response = await handler(post({ ...valid, ref_code: "https://spam.example" }));
 
     expect(response.status).toBe(200);
     expect(await readJson(response)).toEqual({ ok: true });
@@ -264,7 +268,7 @@ describe("honeypot", () => {
     const { handler, fetchMock } = setup();
     const { name, email, subject, message } = valid;
 
-    await handler(post({ ...valid, website: "   " }));
+    await handler(post({ ...valid, ref_code: "   " }));
     await handler(post({ name, email, subject, message }));
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -333,6 +337,30 @@ describe("rate limit", () => {
 
     const otherClient = await handler(post(valid, { "x-forwarded-for": "198.51.100.9" }));
     expect(otherClient.status).toBe(200);
+  });
+
+  it("caps the e-mails sent across all clients, even when each uses a new address", async () => {
+    const { handler, fetchMock } = setup({ globalMax: 2 });
+
+    for (const ip of ["203.0.113.1", "203.0.113.2"]) {
+      expect((await handler(post(valid, { "x-forwarded-for": ip }))).status).toBe(200);
+    }
+    const blocked = await handler(post(valid, { "x-forwarded-for": "203.0.113.3" }));
+
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect(await readJson(blocked)).toEqual({ ok: false, code: "rate_limited" });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not count invalid requests or bot hits against the global send cap", async () => {
+    const { handler, fetchMock } = setup({ globalMax: 1 });
+
+    await handler(post({}));
+    await handler(post({ ...valid, ref_code: "spam" }));
+
+    expect((await handler(post(valid, { "x-forwarded-for": "203.0.113.9" }))).status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("counts invalid requests too, so guessing cannot be free", async () => {

@@ -15,11 +15,20 @@ function MdxLink({ href = "", className, children, ...rest }: ComponentPropsWith
   if (href.startsWith("/") && !href.startsWith("//")) {
     // MDX links are free-form strings, so they cannot satisfy typedRoutes at compile time.
     return (
-      <Link href={href as Route} prefetch={false} className={cx(LINK_STYLES, className)}>
+      <Link
+        {...(rest.title ? { title: rest.title } : {})}
+        {...(rest["aria-label"] ? { "aria-label": rest["aria-label"] } : {})}
+        href={href as Route}
+        prefetch={false}
+        className={cx(LINK_STYLES, className)}
+      >
         {children}
       </Link>
     );
   }
+
+  // Any other scheme (javascript:, data:, ...) is not a link we want: show the text only.
+  if (!/^(https?:\/\/|mailto:|tel:|#)/i.test(href)) return <span>{children}</span>;
 
   const isExternal = /^https?:\/\//i.test(href);
   return (

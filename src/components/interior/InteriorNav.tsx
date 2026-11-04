@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useRef } from "react";
 
 import { ArrowLeft } from "@/components/ui/icons";
 import { HOUSES, ROUTES } from "@/config/routes";
@@ -9,6 +10,7 @@ import { cx } from "@/lib/cx";
 import { isActivePath } from "@/lib/nav";
 
 import { HOUSE_ICONS } from "./navIcons";
+import { useKeepFocusAboveBar } from "./useKeepFocusAboveBar";
 
 const ITEM =
   "flex min-h-14 w-full flex-1 flex-col items-center justify-center gap-1 rounded-lg border px-1 py-2 text-center text-xs " +
@@ -27,9 +29,11 @@ const ICON = "size-5 shrink-0";
  */
 export function InteriorNav() {
   const pathname = usePathname();
+  const navRef = useRef<HTMLElement>(null);
+  useKeepFocusAboveBar(navRef);
 
   return (
-    <nav aria-label="Sayfalar" className="lg:flex lg:flex-1">
+    <nav ref={navRef} aria-label="Sayfalar" className="lg:flex lg:flex-1">
       <ul className="flex gap-1 lg:w-full lg:flex-col lg:gap-2">
         {HOUSES.map((house) => {
           const Icon = HOUSE_ICONS[house.id];

@@ -40,7 +40,8 @@ export function Card({
         "group relative flex flex-col overflow-hidden rounded-xl border border-border bg-surface-raised/80 shadow-raised",
         "transition-[transform,border-color,box-shadow] duration-(--duration-base) ease-out-soft",
         "has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-ring",
-        href && "hover:-translate-y-0.5 hover:border-secondary hover:shadow-glow-secondary",
+        href &&
+          "hover:-translate-y-0.5 hover:border-secondary hover:shadow-glow-secondary motion-reduce:hover:translate-y-0",
         className,
       )}
     >

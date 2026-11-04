@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -70,6 +70,30 @@ describe("ContactForm", () => {
       expect(nameField()).toHaveFocus();
     });
 
+    it("summarises the problems at the top with a link to every invalid field", async () => {
+      const user = userEvent.setup();
+      render(<ContactForm />);
+      await user.type(nameField(), "Ayşe Yılmaz");
+
+      await user.click(submitButton());
+
+      const summary = screen
+        .getAllByRole("alert")
+        .find((element) => element.textContent?.includes(contactPage.invalidSummary));
+      if (!summary) throw new Error("summary not found");
+      const links = within(summary).getAllByRole("link");
+      expect(links.map((link) => link.textContent)).toEqual(["E-posta", "Konu", "Mesajınız"]);
+      expect(links.map((link) => link.getAttribute("href"))).toEqual([
+        "#contact-email",
+        "#contact-subject",
+        "#contact-message",
+      ]);
+      for (const link of links) {
+        const id = link.getAttribute("href")?.slice(1) ?? "";
+        expect(document.getElementById(id)).toBeInTheDocument();
+      }
+    });
+
     it("links each error to its field (aria-invalid + aria-describedby)", async () => {
       const user = userEvent.setup();
       render(<ContactForm />);
@@ -135,7 +159,7 @@ describe("ContactForm", () => {
         email: "ayse@example.com",
         subject: "proje-teklifi",
         message: "Merhaba, bir proje için görüşelim.",
-        website: "",
+        ref_code: "",
       });
 
       const heading = await screen.findByRole("heading", { name: contactPage.success.title });
@@ -154,6 +178,8 @@ describe("ContactForm", () => {
 
       expect(nameField()).toHaveValue("");
       expect(messageField()).toHaveValue("");
+      // The button that was focused is gone: focus must not fall back to the top of the page.
+      expect(nameField()).toHaveFocus();
     });
 
     it("shows a loading state and ignores a second submit while the first is in flight", async () => {
@@ -272,7 +298,7 @@ describe("ContactForm", () => {
     it("is hidden from assistive technology and the tab order", () => {
       render(<ContactForm />);
 
-      const trap = document.querySelector<HTMLInputElement>('input[name="website"]');
+      const trap = document.querySelector<HTMLInputElement>('input[name="ref_code"]');
       expect(trap).not.toBeNull();
       expect(trap).toHaveAttribute("tabindex", "-1");
       expect(trap).toHaveAttribute("autocomplete", "off");
@@ -287,7 +313,7 @@ describe("ContactForm", () => {
       fetchMock.mockImplementation(() => jsonResponse({ ok: true }));
       render(<ContactForm />);
       await fillValidForm(user);
-      const trap = document.querySelector<HTMLInputElement>('input[name="website"]');
+      const trap = document.querySelector<HTMLInputElement>('input[name="ref_code"]');
       if (!trap) throw new Error("trap not found");
       await user.type(trap, "spam");
 
@@ -295,7 +321,7 @@ describe("ContactForm", () => {
 
       await screen.findByRole("heading", { name: contactPage.success.title });
       expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({
-        website: "spam",
+        ref_code: "spam",
       });
     });
   });

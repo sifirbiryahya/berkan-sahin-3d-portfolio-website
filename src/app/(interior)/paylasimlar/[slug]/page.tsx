@@ -11,7 +11,7 @@ import { ButtonLink } from "@/components/ui/ButtonLink";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { ArrowLeft } from "@/components/ui/icons";
 import { PlaceholderBadge } from "@/components/ui/PlaceholderBadge";
-import { POST_COVER, POSTS_TEXT } from "@/config/posts";
+import { POST_COVER, POST_COVER_SIZES, POSTS_TEXT } from "@/config/posts";
 import { postHref, ROUTES } from "@/config/routes";
 import { findAdjacentPosts, getAllPosts, getPostBySlug } from "@/content/posts";
 import { createPageMetadata } from "@/lib/metadata";
@@ -87,9 +87,10 @@ export default async function PostPage({ params }: PostPageProps) {
           alt={post.cover.alt}
           width={POST_COVER.width}
           height={POST_COVER.height}
-          sizes="(min-width: 1024px) 800px, 100vw"
+          sizes={POST_COVER_SIZES.page}
           priority
-          className="mt-6 aspect-video w-full rounded-xl object-cover"
+          fetchPriority="high"
+          className="mt-6 aspect-video w-full max-w-prose rounded-xl object-cover"
         />
 
         <div className="mt-6 max-w-prose">{content}</div>

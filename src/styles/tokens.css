@@ -68,6 +68,9 @@
   --color-danger: #f87171;
   --color-danger-surface: #3a1620;
 
+  /* Height reserved for the fixed bottom tab bar of interior pages (below the `lg` breakpoint). */
+  --interior-bar-height: 5rem;
+
   /* Parchment (contact form): light paper with dark "ink". Text on it never uses the dark-theme
      foreground colours; see the parchment pairs in config/contrast-pairs.ts. */
   --color-parchment: #f3e3bf;

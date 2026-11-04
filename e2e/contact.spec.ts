@@ -70,6 +70,23 @@ test.describe("/iletisim form", () => {
     }
   });
 
+  test("the fixed bottom tab bar never covers a focused control (WCAG 2.4.11)", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 640 });
+    await page.goto("/iletisim");
+    const barTop = (await page.getByRole("navigation", { name: "Sayfalar" }).boundingBox())?.y ?? 0;
+
+    for (const control of [
+      page.getByLabel("Mesajınız"),
+      page.getByRole("button", { name: "Gönder" }),
+    ]) {
+      await control.focus();
+      const box = await control.boundingBox();
+      expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(barTop);
+    }
+  });
+
   test("an empty submit is blocked: errors, focus on the first field and no request", async ({
     page,
   }) => {
@@ -213,7 +230,7 @@ test.describe("POST /api/contact", () => {
   });
 
   test("pretends success to bots that fill the hidden field", async ({ request, baseURL }) => {
-    const response = await post(request, baseURL, { ...valid, website: "https://spam.example" });
+    const response = await post(request, baseURL, { ...valid, ref_code: "https://spam.example" });
 
     expect(response.status()).toBe(200);
     expect(await response.json()).toEqual({ ok: true });

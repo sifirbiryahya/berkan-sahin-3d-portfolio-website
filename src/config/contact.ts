@@ -18,6 +18,9 @@ export type ContactSubjectId = (typeof CONTACT_SUBJECTS)[number]["id"];
 /** Tuple form of the ids for `z.enum`. */
 export const CONTACT_SUBJECT_IDS = ["genel", "is-birligi", "proje-teklifi", "diger"] as const;
 
+/** Visible lines of the message box (it grows with `resize`, the limit is CONTACT_LIMITS). */
+export const CONTACT_MESSAGE_ROWS = 4;
+
 export const CONTACT_LIMITS = {
   nameMin: 2,
   nameMax: 80,
@@ -28,6 +31,8 @@ export const CONTACT_LIMITS = {
   bodyMaxBytes: 8 * 1024,
   /** Longest e-mail subject line built from the subject label and the visitor's name. */
   emailSubjectMax: 150,
+  /** Longest provider error name written to the server log. */
+  logValueMax: 80,
 } as const;
 
 /**
@@ -41,6 +46,17 @@ export const CONTACT_RATE_LIMIT = {
   maxKeys: 5000,
 } as const;
 
+/**
+ * Backstop on e-mails actually sent, counted across all visitors. The per-IP limit above can be
+ * dodged where the proxy does not overwrite x-forwarded-for; this one cannot, so spam can never
+ * burn more than `max` sends per window (and the Resend quota with it).
+ */
+export const CONTACT_GLOBAL_RATE_LIMIT = {
+  max: 60,
+  windowMs: 60 * SECONDS_PER_MINUTE * MS_PER_SECOND,
+  maxKeys: 1,
+} as const;
+
 export const CONTACT_TIMEOUTS = {
   /** The browser gives up on the API after this long. */
   submitMs: 15 * MS_PER_SECOND,
@@ -49,7 +65,7 @@ export const CONTACT_TIMEOUTS = {
 } as const;
 
 /** Name of the hidden bot-trap input. Real visitors never see or fill it. */
-export const HONEYPOT_FIELD = "website";
+export const HONEYPOT_FIELD = "ref_code";
 
 export const RESEND_API_URL = "https://api.resend.com/emails";
 

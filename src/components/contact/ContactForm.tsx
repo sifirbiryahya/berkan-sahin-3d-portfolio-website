@@ -1,14 +1,15 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import { Button } from "@/components/ui/Button";
 import { CircleAlert } from "@/components/ui/icons";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
-import { CONTACT_SUBJECTS } from "@/config/contact";
+import { CONTACT_MESSAGE_ROWS, CONTACT_SUBJECTS } from "@/config/contact";
 import { contactPage } from "@/content/contact";
+import { CONTACT_FIELDS } from "@/lib/contact/schema";
 
 import { ContactSuccess } from "./ContactSuccess";
 import { HoneypotField } from "./HoneypotField";
@@ -16,31 +17,68 @@ import { useContactForm } from "./useContactForm";
 
 const { fields } = contactPage;
 
+/** Stable ids so the error summary can link to each control. */
+const FIELD_IDS = {
+  name: "contact-name",
+  email: "contact-email",
+  subject: "contact-subject",
+  message: "contact-message",
+} as const;
+
 /**
  * The contact form on parchment. Fields are checked live (when left, then on change), a send is
  * one request at a time, and the result is announced: errors per field (aria-describedby +
- * role="alert"), progress and form-level errors in live regions, success by moving focus.
+ * role="alert"), a summary with links at the top, progress in a live region, success by moving
+ * focus to the message and back to the first field after "Yeni mesaj yaz".
  */
 export function ContactForm() {
   const formRef = useRef<HTMLFormElement>(null);
   const form = useContactForm(formRef);
+  const wasSuccess = useRef(false);
+
+  // After "Yeni mesaj yaz" the success panel (and the focused button in it) disappears: put focus
+  // on the first field instead of letting it fall back to the top of the page.
+  useEffect(() => {
+    if (form.status === "success") {
+      wasSuccess.current = true;
+    } else if (form.status === "idle" && wasSuccess.current) {
+      wasSuccess.current = false;
+      formRef.current?.querySelector<HTMLElement>(`#${FIELD_IDS.name}`)?.focus();
+    }
+  }, [form.status]);
 
   if (form.status === "success") {
     return <ContactSuccess onReset={form.reset} />;
   }
 
   const loading = form.status === "loading";
+  const invalidFields = CONTACT_FIELDS.filter((field) => form.errors[field]);
 
   return (
-    <form
-      ref={formRef}
-      noValidate
-      onSubmit={form.submit}
-      aria-label={contactPage.heading}
-      className="relative flex flex-col gap-5"
-    >
+    <form ref={formRef} noValidate onSubmit={form.submit} className="relative flex flex-col gap-4">
+      {form.formError ? (
+        <div role="alert" className="flex items-start gap-2 text-sm font-medium text-ink-danger">
+          <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <div>
+            <p>{form.formError}</p>
+            {invalidFields.length > 0 ? (
+              <ul className="mt-1 list-disc pl-5">
+                {invalidFields.map((field) => (
+                  <li key={field}>
+                    <a href={`#${FIELD_IDS[field]}`} className="underline underline-offset-2">
+                      {fields[field].label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
       <Input
         tone="parchment"
+        id={FIELD_IDS.name}
         name="name"
         label={fields.name.label}
         placeholder={fields.name.placeholder}
@@ -53,6 +91,7 @@ export function ContactForm() {
       />
       <Input
         tone="parchment"
+        id={FIELD_IDS.email}
         name="email"
         type="email"
         inputMode="email"
@@ -67,6 +106,7 @@ export function ContactForm() {
       />
       <Select
         tone="parchment"
+        id={FIELD_IDS.subject}
         name="subject"
         label={fields.subject.label}
         required
@@ -86,7 +126,9 @@ export function ContactForm() {
       </Select>
       <Textarea
         tone="parchment"
+        id={FIELD_IDS.message}
         name="message"
+        rows={CONTACT_MESSAGE_ROWS}
         label={fields.message.label}
         placeholder={fields.message.placeholder}
         required
@@ -102,19 +144,17 @@ export function ContactForm() {
         onChange={form.setHoneypot}
       />
 
-      {form.formError ? (
-        <p role="alert" className="flex items-start gap-2 text-sm font-medium text-ink-danger">
-          <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-          {form.formError}
-        </p>
-      ) : null}
-
       <Button type="submit" variant="ink" size="lg" loading={loading} className="w-full">
         {contactPage.submit}
       </Button>
 
-      {/* Always in the DOM so screen readers pick up the change from empty to "sending". */}
-      <p role="status" aria-live="polite" className="min-h-5 text-center text-sm text-ink-muted">
+      {/* Always in the DOM so screen readers pick up the change from empty to "sending"; it only
+          takes up space while it has something to say. */}
+      <p
+        role="status"
+        aria-live="polite"
+        className={loading ? "text-center text-sm text-ink-muted" : "sr-only"}
+      >
         {loading ? contactPage.submitting : ""}
       </p>
 

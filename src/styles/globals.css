@@ -12,6 +12,20 @@
     font-family: var(--font-sans);
   }
 
+  /*
+   * WCAG 2.4.11 Focus Not Obscured: the fixed tab bar must not cover the focused control, so the
+   * browser scrolls focused elements clear of it. From `lg` the menu is a sidebar instead.
+   */
+  html {
+    scroll-padding-bottom: calc(var(--interior-bar-height) + 1rem);
+  }
+
+  @media (min-width: 64rem) {
+    html {
+      scroll-padding-bottom: 0;
+    }
+  }
+
   /* Amber ring on every keyboard-focused element; components may refine it, never remove it. */
   :focus-visible {
     outline: 2px solid var(--color-ring);

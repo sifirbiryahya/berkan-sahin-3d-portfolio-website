@@ -44,9 +44,15 @@ describe("resolveDeliveryMode", () => {
       "console",
     ],
     [
-      "explicit console, Vercel preview",
+      "explicit console is refused on Vercel preview (public URLs, logs)",
       { ...unconfigured, CONTACT_DELIVERY_MODE: "console" },
       vercelPreview,
+      "unavailable",
+    ],
+    [
+      "explicit console works in `vercel dev`",
+      { ...unconfigured, CONTACT_DELIVERY_MODE: "console" },
+      { nodeEnv: "development", vercelEnv: "development" },
       "console",
     ],
     [

@@ -17,7 +17,7 @@ const post = {
 
 describe("PostCard", () => {
   it("is one link to the post with a Turkish date and the excerpt", () => {
-    render(<PostCard post={post} />);
+    const { container } = render(<PostCard post={post} />);
 
     const link = screen.getByRole("link", { name: "Yeni Bir Başlangıç" });
     expect(link).toHaveAttribute("href", "/paylasimlar/yeni-bir-baslangic");
@@ -25,7 +25,8 @@ describe("PostCard", () => {
     expect(screen.getByText("12 Nisan 2025")).toHaveAttribute("datetime", "2025-04-12");
     expect(screen.getByText(post.excerpt)).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2 })).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Dağlar" })).toBeInTheDocument();
+    // The cover is decorative: the title link already names the post.
+    expect(container.querySelector("img")).toHaveAttribute("alt", "");
   });
 
   it("marks sample posts", () => {
