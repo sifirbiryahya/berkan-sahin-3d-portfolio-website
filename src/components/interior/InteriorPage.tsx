@@ -18,7 +18,7 @@ export function InteriorPage({ house, children, className }: InteriorPageProps) 
       <InteriorBackdrop house={house} />
       <div
         className={cx(
-          "relative z-(--z-raised) mx-auto flex min-h-dvh w-full max-w-6xl flex-col justify-center px-4 py-8 sm:px-8 lg:py-12",
+          "relative z-(--z-raised) mx-auto flex min-h-dvh w-full max-w-5xl flex-col justify-start px-4 py-8 sm:px-8 lg:py-16",
           className,
         )}
       >

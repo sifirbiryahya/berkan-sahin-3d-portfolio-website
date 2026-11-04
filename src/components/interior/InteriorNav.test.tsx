@@ -17,13 +17,10 @@ describe("InteriorNav", () => {
 
     const nav = screen.getByRole("navigation", { name: "Sayfalar" });
     expect(nav).toBeInTheDocument();
-    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
-      "Hakkımda",
-      "CV",
-      "Paylaşımlar",
-      "İletişim",
-      "Meydana Dön",
-    ]);
+    for (const name of ["Hakkımda", "CV", "Paylaşımlar", "İletişim", "Meydana Dön"]) {
+      expect(screen.getByRole("link", { name })).toBeInTheDocument();
+    }
+    expect(screen.getAllByRole("link")).toHaveLength(5);
   });
 
   it("marks only the current page with aria-current", () => {

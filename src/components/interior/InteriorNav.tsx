@@ -51,7 +51,10 @@ export function InteriorNav() {
           {/* prefetch off: the square will pull in the 3D scene bundle (docs/PLAN.md, 0C). */}
           <Link href={ROUTES.square} prefetch={false} className={cx(ITEM, BACK_LINK)}>
             <ArrowLeft aria-hidden className={ICON} />
-            <span>Meydana Dön</span>
+            <span aria-hidden className="lg:hidden">
+              Meydan
+            </span>
+            <span className="sr-only lg:not-sr-only">Meydana Dön</span>
           </Link>
         </li>
       </ul>

@@ -7,7 +7,10 @@ const MIN_REVEALED_WIDTH_PX = 20;
 
 const PAGES = [
   { path: "/", heading: "Berkan Şahin" },
+  { path: "/hakkimda", heading: "Hakkımda" },
   { path: "/cv", heading: "CV" },
+  { path: "/paylasimlar", heading: "Paylaşımlar" },
+  { path: "/iletisim", heading: "İletişim" },
 ] as const;
 
 test("developer-only /design-system answers 404 in a production build", async ({ request }) => {
