@@ -1,0 +1,64 @@
+import { expect, test } from "@playwright/test";
+import sharp from "sharp";
+
+const SCENE_TIMEOUT_MS = 120_000;
+const FRAME_SAMPLE_MS = 600;
+const SAMPLE_SIZE = 64;
+const MIN_DISTINCT_COLOURS = 20;
+const SIZES = [
+  { name: "desktop", width: 1440, height: 900 },
+  { name: "phone", width: 390, height: 844 },
+] as const;
+
+test.describe("the town square scene", () => {
+  test.setTimeout(SCENE_TIMEOUT_MS * 2);
+
+  for (const size of SIZES) {
+    test(`fills the ${size.name} viewport, renders frames and logs nothing`, async ({ page }) => {
+      await page.setViewportSize({ width: size.width, height: size.height });
+      const problems: string[] = [];
+      page.on("console", (message) => {
+        if (message.type() === "error" || message.type() === "warning") {
+          problems.push(`${message.type()}: ${message.text()}`);
+        }
+      });
+      page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
+
+      await page.goto("/");
+      await page.waitForSelector('[data-scene-status="ready"]', {
+        state: "attached",
+        timeout: SCENE_TIMEOUT_MS,
+      });
+
+      const box = await page.locator("canvas").boundingBox();
+      expect(Math.round(box?.width ?? 0)).toBe(size.width);
+      expect(Math.round(box?.height ?? 0)).toBe(size.height);
+
+      const before = await page.evaluate(() => window.__scene?.frames ?? 0);
+      await page.waitForTimeout(FRAME_SAMPLE_MS);
+      expect(await page.evaluate(() => window.__scene?.frames ?? 0)).toBeGreaterThan(before);
+
+      // The canvas actually drew something: a screenshot of it has many different colours.
+      const picture = await page.locator("canvas").screenshot();
+      const { data } = await sharp(picture)
+        .resize(SAMPLE_SIZE, SAMPLE_SIZE, { fit: "fill" })
+        .removeAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      const colours = new Set<string>();
+      for (let i = 0; i < data.length; i += 3) {
+        colours.add(`${(data[i] ?? 0) >> 4}-${(data[i + 1] ?? 0) >> 4}-${(data[i + 2] ?? 0) >> 4}`);
+      }
+      expect(colours.size).toBeGreaterThan(MIN_DISTINCT_COLOURS);
+
+      expect(problems.filter((problem) => !/GL Driver Message/i.test(problem))).toEqual([]);
+    });
+  }
+
+  test("the heading stays readable above the scene", async ({ page }) => {
+    await page.goto("/");
+
+    await expect(page.getByRole("heading", { level: 1, name: "Berkan Şahin" })).toBeVisible();
+    await expect(page.getByText("Kişisel Web Sitesi")).toBeVisible();
+  });
+});

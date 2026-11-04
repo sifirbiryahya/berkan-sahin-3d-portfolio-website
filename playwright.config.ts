@@ -11,6 +11,8 @@ const isCI = Boolean(process.env.CI);
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
+  // The 3D scene renders continuously (software GL on CI and many laptops): more workers starve each other.
+  workers: 2,
   forbidOnly: isCI,
   retries: isCI ? 2 : 0,
   reporter: isCI ? [["list"], ["html", { open: "never" }]] : "list",

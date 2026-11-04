@@ -38,3 +38,6 @@ Thumbs.db
 
 # Raw downloaded texture packs (only the processed WebP files in public/textures are committed)
 /raw-textures/
+
+# Written by `next dev` (agent rules for Next); not part of this project
+/AGENTS.md

@@ -23,7 +23,7 @@ const INTERIOR_PATHS = [
 ] as const;
 
 const READY = '[data-scene-status="ready"]';
-const SCENE_TIMEOUT_MS = 60_000;
+const SCENE_TIMEOUT_MS = 120_000;
 const PREFETCH_WAIT_MS = 5_000;
 const CONTEXT_GIVE_UP_WAIT_MS = 6_000;
 const FRAME_SAMPLE_MS = 600;
@@ -131,6 +131,7 @@ test.describe("the 3D scene stays out of the interior pages", () => {
   let closure: Set<string>;
 
   test.beforeAll(async ({ browser }, testInfo) => {
+    test.setTimeout(SCENE_TIMEOUT_MS * 3);
     closure = await sceneClosure(browser, String(testInfo.project.use.baseURL));
   });
 
