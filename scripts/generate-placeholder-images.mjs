@@ -3,6 +3,7 @@
  *
  *   public/images/interiors/{about,cv,posts,contact}.jpg   1920x1080 interior backgrounds
  *   public/images/about/portrait.jpg                       800x1000 polaroid photo
+ *   public/images/posts/<slug>.jpg                         1200x675 sample post covers
  *
  * To replace one, copy a real image over the file with the same name (see the README next to
  * the interiors). Run again with `npm run images:placeholders` to reset them. Plain Node, so it
@@ -17,6 +18,7 @@ import sharp from "sharp";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const INTERIOR_DIR = path.join(ROOT, "public", "images", "interiors");
 const ABOUT_DIR = path.join(ROOT, "public", "images", "about");
+const POSTS_DIR = path.join(ROOT, "public", "images", "posts");
 
 const INTERIOR_SIZE = { width: 1920, height: 1080 };
 const PORTRAIT_SIZE = { width: 800, height: 1000 };
@@ -124,10 +126,81 @@ async function writeJpeg(svg, target) {
   );
 }
 
+/**
+ * One scenic gradient per sample post (sky, sun, two hill layers). `slug` matches the file name of
+ * src/content/posts/<slug>.mdx; the real cover replaces it by copying over the same file name.
+ */
+const POST_COVERS = [
+  {
+    slug: "yeni-bir-baslangic",
+    sky: ["#1e3aba", "#f59e0b"],
+    sun: { x: 70, y: 55 },
+    hill: "#0b1220",
+  },
+  { slug: "doga-ve-insan", sky: ["#0e7490", "#10b981"], sun: { x: 30, y: 40 }, hill: "#064e3b" },
+  {
+    slug: "teknoloji-ve-gelecek",
+    sky: ["#4c1d95", "#1e3aba"],
+    sun: { x: 60, y: 35 },
+    hill: "#0a1340",
+  },
+  {
+    slug: "daglarin-ardindaki-ufuk",
+    sky: ["#1e3a8a", "#93c5fd"],
+    sun: { x: 25, y: 50 },
+    hill: "#1e293b",
+  },
+  {
+    slug: "kitap-kahve-ve-yavas-aksamlar",
+    sky: ["#78350f", "#fbbf24"],
+    sun: { x: 78, y: 30 },
+    hill: "#3b1d0a",
+  },
+  {
+    slug: "gun-batiminda-dusunceler",
+    sky: ["#7c2d12", "#f59e0b"],
+    sun: { x: 50, y: 62 },
+    hill: "#2a0f08",
+  },
+];
+
+const POST_COVER_SIZE = { width: 1200, height: 675 };
+const SUN_OPACITY = 0.9;
+const SUN_RADIUS_PERCENT = 28;
+const FAR_HILL_LINE = 0.68;
+const NEAR_HILL_LINE = 0.82;
+const FAR_HILL_OPACITY = 0.8;
+
+/** @param {typeof POST_COVERS[number]} cover */
+function postCoverSvg(cover) {
+  const { width, height } = POST_COVER_SIZE;
+  const [top, bottom] = cover.sky;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="${top}"/>
+      <stop offset="1" stop-color="${bottom}"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="${cover.sun.x}%" cy="${cover.sun.y}%" r="${SUN_RADIUS_PERCENT}%">
+      <stop offset="0" stop-color="#fde68a" stop-opacity="${SUN_OPACITY}"/>
+      <stop offset="1" stop-color="#fde68a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="100%" height="100%" fill="url(#sky)"/>
+  <rect width="100%" height="100%" fill="url(#sun)"/>
+  <path d="M0 ${height * FAR_HILL_LINE} Q ${width * 0.3} ${height * (FAR_HILL_LINE - 0.14)} ${width * 0.55} ${height * (FAR_HILL_LINE - 0.02)} T ${width} ${height * (FAR_HILL_LINE - 0.08)} V ${height} H0 Z" fill="${cover.hill}" fill-opacity="${FAR_HILL_OPACITY}"/>
+  <path d="M0 ${height * NEAR_HILL_LINE} Q ${width * 0.4} ${height * (NEAR_HILL_LINE - 0.1)} ${width} ${height * (NEAR_HILL_LINE + 0.02)} V ${height} H0 Z" fill="${cover.hill}"/>
+</svg>`;
+}
+
 await mkdir(INTERIOR_DIR, { recursive: true });
 await mkdir(ABOUT_DIR, { recursive: true });
+await mkdir(POSTS_DIR, { recursive: true });
 
 for (const room of INTERIORS) {
   await writeJpeg(interiorSvg(room), path.join(INTERIOR_DIR, room.file));
 }
 await writeJpeg(portraitSvg(), path.join(ABOUT_DIR, "portrait.jpg"));
+for (const cover of POST_COVERS) {
+  await writeJpeg(postCoverSvg(cover), path.join(POSTS_DIR, `${cover.slug}.jpg`));
+}
