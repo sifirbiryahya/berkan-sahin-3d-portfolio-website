@@ -67,6 +67,15 @@
   /* Danger is not in the brand palette; error states need it. */
   --color-danger: #f87171;
   --color-danger-surface: #3a1620;
+
+  /* Parchment (contact form): light paper with dark "ink". Text on it never uses the dark-theme
+     foreground colours; see the parchment pairs in config/contrast-pairs.ts. */
+  --color-parchment: #f3e3bf;
+  --color-parchment-field: #fbf3dd;
+  --color-parchment-border: #8a6d46;
+  --color-ink: #2a1c0f;
+  --color-ink-muted: #5b4630;
+  --color-ink-danger: #9b1c1c;
 }
 
 /* 2. Semantic roles: reference the palette. `inline` makes utilities use the resolved value. */

@@ -2,7 +2,7 @@ import type { ComponentPropsWithRef } from "react";
 
 import { cx } from "@/lib/cx";
 
-import { CONTROL_STYLES, FieldShell, joinIds, useFieldIds, type FieldProps } from "./Field";
+import { controlStyles, FieldShell, joinIds, useFieldIds, type FieldProps } from "./Field";
 
 export interface TextareaProps
   extends Omit<ComponentPropsWithRef<"textarea">, "id" | "required">, FieldProps {
@@ -16,6 +16,7 @@ export function Textarea({
   error,
   required,
   id,
+  tone,
   className,
   textareaClassName,
   rows = 5,
@@ -30,6 +31,7 @@ export function Textarea({
       hint={hint}
       error={error}
       required={required}
+      tone={tone}
       ids={ids}
       className={className}
     >
@@ -40,7 +42,7 @@ export function Textarea({
         required={required}
         aria-invalid={error ? true : undefined}
         aria-describedby={joinIds(describedByProp, ids.describedBy)}
-        className={cx(CONTROL_STYLES, "min-h-28 resize-y", textareaClassName)}
+        className={cx(controlStyles(tone), "min-h-28 resize-y", textareaClassName)}
       />
     </FieldShell>
   );

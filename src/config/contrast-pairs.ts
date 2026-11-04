@@ -129,6 +129,58 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
     "--color-surface-raised",
   ),
 
+  // Parchment (light paper, dark ink): labels, hints, errors and controls of the contact form.
+  text("ink-parchment", "Parşömen: yazı / kâğıt", "--color-ink", "--color-parchment"),
+  text("ink-field", "Parşömen: yazı / form alanı", "--color-ink", "--color-parchment-field"),
+  text(
+    "ink-muted-parchment",
+    "Parşömen: soluk yazı / kâğıt",
+    "--color-ink-muted",
+    "--color-parchment",
+  ),
+  text(
+    "ink-muted-field",
+    "Parşömen: yer tutucu / form alanı",
+    "--color-ink-muted",
+    "--color-parchment-field",
+  ),
+  text(
+    "ink-danger-parchment",
+    "Parşömen: hata metni / kâğıt",
+    "--color-ink-danger",
+    "--color-parchment",
+  ),
+  text(
+    "ink-danger-field",
+    "Parşömen: hata metni / form alanı",
+    "--color-ink-danger",
+    "--color-parchment-field",
+  ),
+  ui(
+    "parchment-border-paper",
+    "Parşömen: form alanı kenarlığı / kâğıt",
+    "--color-parchment-border",
+    "--color-parchment",
+  ),
+  ui(
+    "parchment-border-field",
+    "Parşömen: form alanı kenarlığı / alan dolgusu",
+    "--color-parchment-border",
+    "--color-parchment-field",
+  ),
+  ui(
+    "ink-ring-parchment",
+    "Parşömen: odak halkası (mürekkep) / kâğıt",
+    "--color-ink",
+    "--color-parchment",
+  ),
+  ui(
+    "ink-ring-field",
+    "Parşömen: odak halkası (mürekkep) / alan",
+    "--color-ink",
+    "--color-parchment-field",
+  ),
+
   // Documented failures: the brand blue on the dark background (BRIEF palette, #1E3ABA).
   text(
     "primary-text-bg",

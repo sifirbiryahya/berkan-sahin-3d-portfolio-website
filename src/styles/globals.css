@@ -37,6 +37,25 @@
 }
 
 /*
+ * Focus ring on parchment: amber (the dark-theme ring) is only ~1.7:1 on cream, so interactive
+ * elements inside a [data-surface="parchment"] container use the dark ink colour instead.
+ * Deliberately outside @layer so it also wins over utility classes such as outline-ring.
+ */
+[data-surface="parchment"] :is(a, button, input, select, textarea, summary):focus-visible {
+  outline-color: var(--color-ink);
+}
+
+/* Aged paper: a flat parchment fill, darker toward the edges, with a soft drop shadow. */
+@utility parchment-surface {
+  background-color: var(--color-parchment);
+  background-image:
+    radial-gradient(ellipse at center, transparent 55%, rgb(138 109 70 / 0.28) 100%),
+    linear-gradient(180deg, rgb(255 255 255 / 0.18), transparent 30%);
+  border: 1px solid var(--color-parchment-border);
+  box-shadow: var(--shadow-glass);
+}
+
+/*
  * Dark translucent glass. The scrim opacity comes from tokens.css; the contrast test checks
  * the worst case (pure white behind the panel). Falls back to a nearly solid fill when
  * backdrop-filter is missing or the user asked for reduced transparency.

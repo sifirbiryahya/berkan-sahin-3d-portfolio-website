@@ -1,6 +1,6 @@
 import { cx } from "@/lib/cx";
 
-export type ButtonVariant = "primary" | "secondary" | "text";
+export type ButtonVariant = "primary" | "secondary" | "text" | "ink";
 export type ButtonSize = "sm" | "md" | "lg";
 
 const BASE =
@@ -18,6 +18,9 @@ const VARIANTS: Record<ButtonVariant, string> = {
     "border border-secondary bg-transparent text-secondary hover:bg-secondary/10 active:bg-secondary/20",
   // Amber text with an arrow ("Metin Buton").
   text: "bg-transparent text-secondary underline-offset-4 hover:text-secondary-300 hover:underline",
+  // Dark navy fill, light text: the "Gönder" button on parchment (docs/design 05). Its focus ring
+  // is the ink outline set by the [data-surface="parchment"] rule in globals.css.
+  ink: "border border-background bg-background text-foreground hover:bg-surface-raised active:bg-surface",
 };
 
 const SIZES: Record<ButtonSize, string> = {
