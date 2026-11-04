@@ -20,7 +20,8 @@ export function LoadingOverlay() {
       <CompassLogo className="size-20 animate-[spin_8s_linear_infinite] motion-reduce:animate-none" />
       <p className="text-sm text-foreground">
         {SCENE_TEXT.loading}
-        {progress > 0 ? ` %${progress}` : "…"}
+        {/* The percentage is visual only: announcing every step would flood a screen reader. */}
+        <span aria-hidden>{progress > 0 ? ` %${progress}` : "…"}</span>
       </p>
     </div>
   );

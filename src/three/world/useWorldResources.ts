@@ -1,7 +1,7 @@
 import { useTexture } from "@react-three/drei";
 import { useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Group, Texture } from "three";
+import type { Group } from "three";
 
 import { QUALITY, type QualityTier } from "@/config/quality";
 import type { TextureName } from "@/config/materials";
@@ -12,7 +12,6 @@ import {
   allMaterials,
   createMaterialSet,
   disposeMaterialSet,
-  type LoadedTextures,
   type MaterialSet,
   type TextureMaps,
 } from "../materials/createMaterialSet";
@@ -40,36 +39,28 @@ export function useWorldResources(tier: QualityTier): WorldResources {
   const gl = useThree((state) => state.gl);
   const [withNormals] = useState(settings.normalMaps);
   const files = useMemo(() => listTextureFiles(withNormals), [withNormals]);
-  const maxAnisotropy = gl.capabilities.getMaxAnisotropy();
-  const anisotropy = Math.min(settings.anisotropy, maxAnisotropy);
-
-  const textures = useTexture(
-    files.map((file) => file.url),
-    (loaded) => {
-      // Before the first upload: colour space, wrapping, filtering.
-      const list: Texture[] = Array.isArray(loaded) ? loaded : [loaded];
-      list.forEach((texture, index) => {
-        const file = files[index];
-        if (file) configureTexture(texture, file.role, anisotropy);
-      });
-    },
+  // Decided once, like the normal maps: a later tier change must not rebuild the world.
+  const [anisotropy] = useState(() =>
+    Math.min(settings.anisotropy, gl.capabilities.getMaxAnisotropy()),
   );
 
+  const textures = useTexture(files.map((file) => file.url));
   const resources = useMemo(() => {
     const loaded: Partial<Record<TextureName, TextureMaps>> = {};
     files.forEach((file, index) => {
       const texture = textures[index];
       if (!texture) return;
+      // Before the first upload: colour space, wrapping, filtering (once, not on every render).
+      configureTexture(texture, file.role, anisotropy);
       const entry = loaded[file.name] ?? { color: texture };
       if (file.role === "color") entry.color = texture;
       else entry.normal = texture;
       loaded[file.name] = entry;
     });
-    const materials = createMaterialSet(loaded as LoadedTextures);
+    const materials = createMaterialSet(loaded);
     return { materials, world: buildWorld(materials), textures: [...textures] };
-    // The textures array is stable for a given url list (drei caches it).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [files]);
+    // `textures` is stable for a given url list (drei caches it).
+  }, [files, textures, anisotropy]);
 
   // A tier without normal maps: drop them from the materials (the textures stay loaded).
   useEffect(() => {

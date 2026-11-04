@@ -1,6 +1,8 @@
 import { act, render, screen } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { SCENE_LOAD_TIMEOUT_MS } from "@/config/scene";
 import { useSceneStore } from "@/store/scene";
 
 import { SceneHost } from "./SceneHost";
@@ -84,11 +86,11 @@ describe("SceneHost", () => {
     expect(
       screen.getByRole("heading", { name: "3D meydan bu tarayıcıda açılamadı" }),
     ).toBeVisible();
-    const links = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
-    expect(links).toEqual(["/hakkimda", "/cv", "/paylasimlar", "/iletisim"]);
+    // The links are the always-present SquareMenu of the page, not part of the fallback.
+    expect(screen.queryAllByRole("link")).toHaveLength(0);
   });
 
-  it("falls back to the 2D menu when the scene fails, and drops the canvas", () => {
+  it("explains the 2D fallback when the scene fails, and drops the canvas", () => {
     const { rerender } = render(<SceneHost />);
     expect(screen.getByTestId("scene-root")).toBeInTheDocument();
 
@@ -96,7 +98,9 @@ describe("SceneHost", () => {
     rerender(<SceneHost />);
 
     expect(screen.queryByTestId("scene-root")).not.toBeInTheDocument();
-    expect(screen.getByRole("navigation", { name: "Sayfalar" })).toBeVisible();
+    expect(
+      screen.getByRole("heading", { name: "3D meydan bu tarayıcıda açılamadı" }),
+    ).toBeVisible();
   });
 
   it("shows the fallback only on '/'", () => {
@@ -105,7 +109,37 @@ describe("SceneHost", () => {
 
     render(<SceneHost />);
 
-    expect(screen.queryByRole("navigation", { name: "Sayfalar" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "3D meydan bu tarayıcıda açılamadı" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("gives up on a scene that never finishes loading and shows the 2D menu", () => {
+    vi.useFakeTimers();
+    try {
+      render(<SceneHost />);
+      expect(screen.getByRole("status")).toBeInTheDocument();
+
+      act(() => vi.advanceTimersByTime(SCENE_LOAD_TIMEOUT_MS));
+
+      expect(useSceneStore.getState().status).toBe("failed");
+      expect(
+        screen.getByRole("heading", { name: "3D meydan bu tarayıcıda açılamadı" }),
+      ).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not start the scene twice when the effect runs twice (StrictMode)", () => {
+    render(
+      <StrictMode>
+        <SceneHost />
+      </StrictMode>,
+    );
+
+    expect(screen.getAllByTestId("scene-root")).toHaveLength(1);
+    expect(useSceneStore.getState().hasEnteredSquare).toBe(true);
   });
 
   it("shows the loading progress", () => {

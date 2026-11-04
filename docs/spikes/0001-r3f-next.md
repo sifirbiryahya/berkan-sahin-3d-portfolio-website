@@ -8,13 +8,13 @@ Betikler: `npm run check:three-chunks` (`scripts/find-three-chunks.mjs`), `node 
 
 | #   | Kriter                                                                                                                      | Sonuç                                                                                                                                          |
 | --- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| C1  | Tüm spike e2e testleri yeşil                                                                                                | ✔ `three-isolation` (Desktop Chrome + Pixel 5) ve smoke: 92 test geçti                                                                         |
+| C1  | Tüm spike e2e testleri yeşil                                                                                                | ✔ `three-isolation` (Desktop Chrome + Pixel 5) ve smoke: spike aşamasında 92 test; Aşama 4 sonunda tüm e2e paketi **174 test** geçti           |
 | C2  | Her iç sayfada sahne chunk'ı istenmiyor, HTML'de preload/prefetch yok; Canvas yalnız `/`'te; iç sayfada `frameloop="never"` | ✔ doğrudan açılış, menü üzerine gelme, kaydırma, 5 sn bekleme: **sıfır** sahne isteği; 14 derlenmiş sayfanın hiçbiri chunk'a referans vermiyor |
 | C3  | Kalıcı Canvas: gezinmede düğüm/bağlam yeniden oluşmuyor                                                                     | ✔ `/cv → / → geri → ileri`: aynı `<canvas>` (etiketle doğrulandı), 8 gidiş-dönüşte canvas 1 → 1, bağlam kaybı 0                                |
 | C4  | `next start` altında WebGL2 render                                                                                          | ✔ `getContext("webgl2")` dolu, `__scene.frames` artıyor                                                                                        |
 | C5  | CSP/başlık kararı                                                                                                           | ✔ ADR-0005 (değişiklik gerekmedi)                                                                                                              |
 | C6  | ADR-0002/0003/0005 + rapor                                                                                                  | ✔                                                                                                                                              |
-| C7  | `check` + `test:e2e` temiz, commit                                                                                          | ✔ (aşama sonunda)                                                                                                                              |
+| C7  | `check` + `test:e2e` temiz, commit                                                                                          | ✔ `npm run check` ve `test:e2e` temiz, commit'ler atıldı                                                                                       |
 
 ## Ek 2: iç sayfa menü bağlantıları three chunk'ını indiriyor mu? — **Hayır**
 
@@ -52,6 +52,14 @@ Yorum: prefetch, komşu iç sayfaların kendi paketlerini (ör. iletişim formu 
 - Tek chunk: **880 KB ham / 235 KB gzip** (three 0.182 + R3F + drei kullanılan kısmı + sahne). Hedeflenen ≈ 250–300 KB gzip aralığının altında. drei'nin `stats-gl` bağımlılığı iç içe three 0.170 getirir ama import edilmediği için pakete girmez (CI tek-chunk kuralı bunu denetler).
 - Aşama 8'de gerçek sahne gelince bu sayı yeniden ölçülür; bütçe Aşama 10'da sabitlenir.
 
+## Güncelleme: gerçek sahne ile (Aşama 4 sonu)
+
+Spike küpü gerçek meydanla (ev, çeşme, liman, deniz, gökyüzü, dokular) değiştirildikten sonra tekrar ölçüldü:
+
+- Sahne chunk'ı hâlâ **tek chunk**: **922 KB ham / 250 KB gzip** (spike: 235 KB gzip). İç sayfalarda sahne chunk'ı isteği **0** (174 e2e testi geçti, `npm run check:three-chunks` temiz).
+- Dokular ≈ 540 KB (WebP), VRAM tahmini ≈ 17 MB. Sahne: **56 draw call, ≈ 17k üçgen** (bütçe 120 / 100k); mobil (low katman) ≈ 37 draw call.
+- fps (production, Chromium, GTX 1650 SUPER, 1920×897, DPR 1): **≈ 144 fps** (ekran yenileme hızı; sınırı bu). Bu bir **ayrık GPU**'dur; "orta seviye dizüstü" (entegre GPU) için temsil niteliği yoktur, ayrıca ölçülmelidir.
+
 ## Diğer ölçümler
 
 | Ölçüm                                                                 | Değer                                                                                |
@@ -68,7 +76,7 @@ Yorum: prefetch, komşu iç sayfaların kendi paketlerini (ör. iletişim formu 
 4. **Yazılım GL gürültüsü:** headless Chromium "GL Driver Message … ReadPixels" uyarıları yazar; e2e bunları yok sayar.
 5. **Playwright `test-results/` her çalıştırmada silinir:** chunk raporu `.next/three-chunks.json`'a yazılır.
 6. **CSP:** sahne yüklenirken konsolda hiçbir CSP iletisi yok; `/iletisim`'deki 7 `unsafe-eval` bilgi iletisi Zod'dan (Aşama 3), sahneden değil (ADR-0005).
-7. **R3F `setFrameloop` saati sıfırlar:** animasyon kendi biriken sayaçla sürülür (`SpikeScene`, `MAX_FRAME_DT_S`).
+7. **R3F `setFrameloop` saati sıfırlar:** animasyon kendi biriken sayaçla sürülür (`Sea`, `Boats`, `CameraRig`; spike'ta `SpikeScene`; `MAX_FRAME_DT_S`).
 
 ## Elle doğrulama
 

@@ -1,13 +1,26 @@
+import { preload } from "react-dom";
+
 import { CompassLogo } from "@/components/brand/CompassLogo";
+import { SquareMenu } from "@/components/scene/SquareMenu";
 import { GlassPanel } from "@/components/ui/GlassPanel";
+import { TEXTURES } from "@/config/materials";
 import { MAIN_CONTENT_ID, SITE } from "@/config/site";
 
 /**
  * The 3D town square lives in the root layout (components/scene/SceneHost); this page holds the
- * accessible content that sits above it: the brand heading (docs/design/01, top left) and a soft
- * vignette. `pointer-events-none` lets clicks reach the canvas.
+ * accessible content that sits above it: the brand heading (docs/design/01, top left), the 2D
+ * menu to the interior pages and a soft vignette. `pointer-events-none` lets clicks reach the
+ * canvas; the menu opts back in.
  */
 export default function SquarePage() {
+  // Start fetching the textures while the 3D chunk downloads. Only this page does it, so interior
+  // pages keep downloading nothing 3D. (Colour maps only: touch devices skip the normal maps.)
+  // `crossOrigin: "anonymous"` matches three's TextureLoader; without it the browser ignores the
+  // preload and downloads every texture twice.
+  for (const texture of Object.values(TEXTURES)) {
+    preload(texture.color, { as: "image", crossOrigin: "anonymous" });
+  }
+
   return (
     <>
       <div
@@ -28,6 +41,7 @@ export default function SquarePage() {
             </div>
           </GlassPanel>
         </header>
+        <SquareMenu />
       </main>
     </>
   );

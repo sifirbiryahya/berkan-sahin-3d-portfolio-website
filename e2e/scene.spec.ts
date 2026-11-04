@@ -55,6 +55,49 @@ test.describe("the town square scene", () => {
     });
   }
 
+  test("the 2D menu reaches every interior page by keyboard while the 3D scene runs", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.waitForSelector('[data-scene-status="ready"]', {
+      state: "attached",
+      timeout: SCENE_TIMEOUT_MS,
+    });
+
+    const menu = page.getByRole("navigation", { name: "Sayfalar" });
+    await expect(menu.getByRole("link")).toHaveCount(4);
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "İçeriğe geç" })).toBeFocused();
+    for (const name of ["Hakkımda", "CV", "Paylaşımlar", "İletişim"]) {
+      await page.keyboard.press("Tab");
+      await expect(menu.getByRole("link", { name, exact: true })).toBeFocused();
+    }
+
+    await menu.getByRole("link", { name: "CV", exact: true }).press("Enter");
+    await expect(page).toHaveURL(/\/cv$/);
+    await expect(page.getByRole("heading", { level: 1, name: "CV" })).toBeVisible();
+  });
+
+  test("each texture is downloaded once (the preload and the loader share one request)", async ({
+    page,
+  }) => {
+    const requested: string[] = [];
+    page.on("request", (request) => {
+      const { pathname } = new URL(request.url());
+      if (pathname.startsWith("/textures/")) requested.push(pathname);
+    });
+
+    await page.goto("/");
+    await page.waitForSelector('[data-scene-status="ready"]', {
+      state: "attached",
+      timeout: SCENE_TIMEOUT_MS,
+    });
+    await page.waitForLoadState("networkidle");
+
+    expect(requested.length).toBeGreaterThan(0);
+    expect(new Set(requested).size).toBe(requested.length);
+  });
+
   test("the heading stays readable above the scene", async ({ page }) => {
     await page.goto("/");
 

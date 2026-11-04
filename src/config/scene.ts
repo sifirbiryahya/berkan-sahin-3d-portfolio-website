@@ -8,6 +8,9 @@ export const SCENE_ROUTE = ROUTES.square;
 /** A frame longer than this is treated as this long, so a resume or hitch cannot make a huge step. */
 export const MAX_FRAME_DT_S = 0.1;
 
+/** Loading the scene (chunk + textures) may take this long before the 2D menu takes over. */
+export const SCENE_LOAD_TIMEOUT_MS = 45_000;
+
 /** After a lost WebGL context: wait this long for a restore before giving up (2D fallback). */
 export const CONTEXT_RESTORE_TIMEOUT_MS = 4000;
 
@@ -23,7 +26,7 @@ export const READY_AFTER_FRAMES = 2;
 export const SCENE_TEXT = {
   loading: "Meydan yükleniyor",
   unsupportedTitle: "3D meydan bu tarayıcıda açılamadı",
-  unsupportedBody: "Sayfalara aşağıdaki bağlantılardan ulaşabilirsiniz.",
+  unsupportedBody: "Sayfalara aşağıdaki menüden ulaşabilirsiniz.",
 } as const;
 
 export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";

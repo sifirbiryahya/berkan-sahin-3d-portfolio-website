@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useThree } from "@react-three/fiber";
+import { useEffect, useMemo } from "react";
 
 import { LIGHTING } from "@/config/lighting";
 import { QUALITY, type QualityTier } from "@/config/quality";
@@ -17,6 +18,12 @@ export interface LightingProps {
 export function Lighting({ tier }: LightingProps) {
   const { sun, hemisphere, shadow } = LIGHTING;
   const mapSize = QUALITY[tier].shadowMapSize;
+  const getState = useThree((state) => state.get);
+  // The shadow is static (autoUpdate is off): a light with a new map size has an empty shadow map
+  // until one update is requested.
+  useEffect(() => {
+    getState().gl.shadowMap.needsUpdate = true;
+  }, [getState, mapSize]);
   const position = useMemo(
     () => sunDirection().multiplyScalar(shadow.lightDistance).toArray(),
     [shadow.lightDistance],

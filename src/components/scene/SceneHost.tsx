@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
 import { DEFAULT_QUALITY, TOUCH_QUALITY } from "@/config/quality";
-import { SCENE_ROUTE } from "@/config/scene";
+import { SCENE_LOAD_TIMEOUT_MS, SCENE_ROUTE } from "@/config/scene";
 import { cx } from "@/lib/cx";
 import { canCreateWebGL2 } from "@/lib/webgl";
 import { useSceneStore } from "@/store/scene";
@@ -35,6 +35,8 @@ export function SceneHost() {
     if (!active || hasEnteredSquare || status === "unsupported") return;
 
     const store = useSceneStore.getState();
+    // StrictMode runs this effect twice with the same closure: ask the store, not the closure.
+    if (store.hasEnteredSquare) return;
     if (!canCreateWebGL2()) {
       store.setStatus("unsupported");
       return;
@@ -44,6 +46,17 @@ export function SceneHost() {
     store.setQuality(coarse ? TOUCH_QUALITY : DEFAULT_QUALITY);
     store.enterSquare();
   }, [active, hasEnteredSquare, status]);
+
+  // A chunk or texture that hangs (no error, no progress) must not trap the visitor behind the
+  // loading overlay: after a while the 2D menu takes over.
+  useEffect(() => {
+    if (status !== "loading") return undefined;
+    const timer = setTimeout(
+      () => useSceneStore.getState().setStatus("failed"),
+      SCENE_LOAD_TIMEOUT_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [status]);
 
   const showScene = hasEnteredSquare && status !== "failed" && status !== "unsupported";
   const showFallback = active && (status === "failed" || status === "unsupported");

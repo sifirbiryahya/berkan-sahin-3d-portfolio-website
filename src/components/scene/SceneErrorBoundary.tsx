@@ -27,7 +27,9 @@ export class SceneErrorBoundary extends Component<
   }
 
   override componentDidCatch(error: Error): void {
-    console.error(`[scene] The 3D scene failed: ${error.name}`);
+    // The scene handles no personal data, so the message is safe to log and tells a failed chunk
+    // download from a shader error or a missing texture.
+    console.error(`[scene] The 3D scene failed: ${error.name}: ${error.message}`);
     this.props.onError();
   }
 
