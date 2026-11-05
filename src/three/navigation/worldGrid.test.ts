@@ -1,0 +1,117 @@
+import { describe, expect, it } from "vitest";
+
+import { NAV, NAV_OBSTACLES, NAV_SOURCE, WALK_AREA, type NavSource } from "@/config/navigation";
+import { PIER } from "@/config/scenery";
+import { FOUNTAIN, SPAWN_POINT, WORLD_HOUSE_LIST, COAST_X } from "@/config/world";
+
+import { cellIndex, isWalkable, rowOf, colOf, cellCol, cellRow, isFree } from "./grid";
+import { planRoute } from "./planner";
+import { distanceToNearest } from "./shapes";
+import { buildWorldGrid, getWorldGrid } from "./worldGrid";
+
+const grid = getWorldGrid();
+
+function reachableCells(start: { x: number; z: number }): number {
+  const seen = new Uint8Array(grid.cols * grid.rows);
+  const stack = [cellIndex(grid, colOf(grid, start.x), rowOf(grid, start.z))];
+  let count = 0;
+  for (let cell = stack.pop(); cell !== undefined; cell = stack.pop()) {
+    if (seen[cell] === 1) continue;
+    seen[cell] = 1;
+    count += 1;
+    const col = cellCol(grid, cell);
+    const row = cellRow(grid, cell);
+    for (const [dCol, dRow] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      if (isFree(grid, col + dCol, row + dRow)) stack.push(cellIndex(grid, col + dCol, row + dRow));
+    }
+  }
+  return count;
+}
+
+describe("the grid of the real world", () => {
+  it("is small enough to search in a blink", () => {
+    expect(grid.cols * grid.rows).toBeLessThan(40_000);
+    expect(grid.cellSize).toBe(NAV.cellSizeM);
+  });
+
+  it("blocks the fountain, every house and the pier, and frees the open plaza", () => {
+    expect(isWalkable(grid, FOUNTAIN.position)).toBe(false);
+    for (const house of WORLD_HOUSE_LIST) expect(isWalkable(grid, house.position)).toBe(false);
+    expect(isWalkable(grid, { x: (PIER.startX + PIER.endX) / 2, z: PIER.z })).toBe(false);
+    expect(isWalkable(grid, SPAWN_POINT)).toBe(true);
+    expect(isWalkable(grid, { x: 10, z: 12 })).toBe(true);
+  });
+
+  it("keeps the character off the quay and out of the water", () => {
+    expect(isWalkable(grid, { x: COAST_X - 0.5, z: -8 })).toBe(false);
+    expect(isWalkable(grid, { x: COAST_X + 5, z: -8 })).toBe(false);
+    expect(isWalkable(grid, { x: WALK_AREA.maxX - NAV.cellSizeM * 2, z: -13 })).toBe(true);
+    expect(isWalkable(grid, { x: 0, z: WALK_AREA.radius + 2 })).toBe(false);
+  });
+
+  it("frees the spawn point and every door approach point, and joins them", () => {
+    for (const house of WORLD_HOUSE_LIST) {
+      expect(isWalkable(grid, house.doorApproachPoint), house.id).toBe(true);
+      const route = planRoute(grid, SPAWN_POINT, house.doorApproachPoint);
+      expect(route?.exact, house.id).toBe(true);
+    }
+  });
+
+  it("has no walled-off pocket: every free cell can be reached from the spawn point", () => {
+    let free = 0;
+    for (const flag of grid.blocked) if (flag === 0) free += 1;
+    expect(reachableCells(SPAWN_POINT)).toBe(free);
+  });
+
+  it("keeps the whole free area at least the body radius from every obstacle", () => {
+    for (let row = 0; row < grid.rows; row += 1) {
+      for (let col = 0; col < grid.cols; col += 1) {
+        if (!isFree(grid, col, row)) continue;
+        const point = {
+          x: grid.minX + (col + 0.5) * grid.cellSize,
+          z: grid.minZ + (row + 0.5) * grid.cellSize,
+        };
+        expect(distanceToNearest(point, NAV_OBSTACLES)).toBeGreaterThanOrEqual(NAV.agent.radiusM);
+      }
+    }
+  });
+});
+
+describe("a changed layout changes the grid by itself", () => {
+  it("opens the old footprint of a moved house and closes the new one", () => {
+    const cv = WORLD_HOUSE_LIST.find((house) => house.id === "cv");
+    if (!cv) throw new Error("no cv house");
+    const oldCentre = cv.position;
+    const target = { x: oldCentre.x + 6, y: 0, z: oldCentre.z + 14 };
+    const moved: NavSource = {
+      ...NAV_SOURCE,
+      base: NAV_SOURCE.base.map((obstacle) =>
+        obstacle.id === "house:cv" ? { ...obstacle, center: target } : obstacle,
+      ),
+    };
+    const after = buildWorldGrid(moved);
+    expect(isWalkable(grid, oldCentre)).toBe(false);
+    expect(isWalkable(after, oldCentre)).toBe(true);
+    expect(isWalkable(grid, target)).toBe(true);
+    expect(isWalkable(after, target)).toBe(false);
+  });
+
+  it("closes the spawn point when the fountain grows", () => {
+    const bigger: NavSource = {
+      ...NAV_SOURCE,
+      base: NAV_SOURCE.base.map((obstacle) =>
+        obstacle.kind === "circle" && obstacle.id === "fountain"
+          ? { ...obstacle, radius: 9 }
+          : obstacle,
+      ),
+    };
+    const after = buildWorldGrid(bigger);
+    expect(isWalkable(grid, SPAWN_POINT)).toBe(true);
+    expect(isWalkable(after, SPAWN_POINT)).toBe(false);
+  });
+});

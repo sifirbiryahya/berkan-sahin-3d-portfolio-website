@@ -25,7 +25,7 @@ export default defineConfig({
         "src/three/camera/rigMath.ts",
         "src/config/navigation.ts",
       ],
-      exclude: ["**/*.test.ts"],
+      exclude: ["**/*.test.ts", "src/three/navigation/gridFixtures.ts"],
       reporter: ["text-summary", "text"],
       thresholds: { lines: 90, statements: 90, functions: 90, branches: 90 },
     },
