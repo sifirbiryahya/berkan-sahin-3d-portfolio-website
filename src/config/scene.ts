@@ -25,7 +25,13 @@ export const PERFORMANCE_START_DELAY_MS = 2000;
  * these stay negative): the character moves first, then its body and the target marker (`body`) animate, then the camera
  * follows the new position.
  */
-export const FRAME_PRIORITY = { character: -3, body: -2, camera: -1 } as const;
+export const FRAME_PRIORITY = {
+  character: -3,
+  body: -2,
+  camera: -1,
+  /** After the camera moved, before the render (any priority above 0 would take over rendering). */
+  labels: -0.5,
+} as const;
 
 /** Frames to render after the content mounted before the scene is announced as ready. */
 export const READY_AFTER_FRAMES = 2;

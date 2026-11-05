@@ -55,7 +55,11 @@ export const HOUSE_PLACEMENTS: Record<HouseId, HousePlacement> = {
   cv: { position: { x: -15, y: 0, z: -7 }, yawDeg: 65, footprint: { width: 8, depth: 6 } },
   about: { position: { x: 0, y: 0, z: -17 }, yawDeg: 0, footprint: { width: 9, depth: 7 } },
   posts: { position: { x: 15, y: 0, z: -7 }, yawDeg: -65, footprint: { width: 7, depth: 6 } },
-  contact: { position: { x: 15, y: 0, z: 9 }, yawDeg: -121, footprint: { width: 6, depth: 5 } },
+  // The one house south of the fountain: facing the fountain exactly (-121 degrees) turned its door
+  // away from the camera, which looks north from the south. It is turned towards the camera side
+  // of the plaza instead (door to the west-south-west), set back and made smaller, so its door is
+  // visible from the start and the house does not crowd the lens.
+  contact: { position: { x: 16, y: 0, z: 7 }, yawDeg: -55, footprint: { width: 5.4, depth: 4.6 } },
 };
 
 export interface WorldHouse extends House, HousePlacement {

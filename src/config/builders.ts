@@ -187,6 +187,11 @@ export const HOUSE = {
     lintelHeight: 0.3,
     lintelOverhang: 0.12,
     step: { height: 0.18, depth: 0.55, extraWidth: 0.4 },
+    /**
+     * The warm light behind the leaf: a glowing quad on the wall, hidden while the door is shut and
+     * revealed as it swings open (the wall has no opening, so this is the room's light).
+     */
+    glow: { brightness: 1, inset: 0.03 },
   },
   chimney: { width: 0.9, capOverhang: 0.1, capHeight: 0.2, aboveRidge: 0.6, embed: 0.3 },
   flag: {

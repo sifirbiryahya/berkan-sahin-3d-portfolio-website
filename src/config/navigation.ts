@@ -1,10 +1,13 @@
-import type { Vec3 } from "@/lib/geometry";
+import { degToRad, type Vec3 } from "@/lib/geometry";
 
+import { HOUSE, HOUSE_VARIANTS } from "./builders";
+import { isHouseId, type HouseId } from "./routes";
 import { ALL_LANTERNS, ALL_PLANTERS, LANTERN, PLANTER, TREE, TREES, type PropSpot } from "./props";
 import { PIER } from "./scenery";
 import {
   COAST_X,
   FOUNTAIN,
+  HOUSE_PLACEMENTS,
   OBSTACLES,
   PLAZA,
   type CircleObstacle,
@@ -33,8 +36,8 @@ export const NAV = {
   walkMarginM: 6,
   /** The character stops this far before the quay edge (the fence and quay lanterns stand there). */
   shoreMarginM: 2,
-  /** A right click on a house means the house, not the lawn behind it: houses are this tall to a ray. */
-  houseClickHeightM: 9,
+  /** A click on a house means the house, not the lawn behind it: its click volume is this much taller than roof and walls (chimney, eaves). */
+  houseClickMarginM: 0.8,
 } as const;
 
 /** The walkable region: a disc around the plaza, cut off by the coast. */
@@ -148,14 +151,35 @@ export const NAV_OBSTACLES: readonly NavObstacle[] = deriveNavObstacles(NAV_SOUR
 
 /** A solid the click ray can hit before the ground: a house box or the fountain's cylinder. */
 export type ClickVolume =
-  | { kind: "box"; rect: RectObstacle; heightM: number }
+  | { kind: "box"; rect: RectObstacle; heightM: number; houseId: HouseId }
   | { kind: "cylinder"; circle: CircleObstacle; heightM: number };
+
+const HOUSE_ID_PREFIX = "house:";
+
+/**
+ * How high a house stands to a click ray: its walls, the roof rise over the ridge span and a little
+ * margin for the chimney and the eaves. The roof pitch and the storey height are the builder's own
+ * (`HOUSE`), so a taller variant raises its click volume with it.
+ */
+export function houseClickHeightM(id: HouseId): number {
+  const variant = HOUSE_VARIANTS[id];
+  const { width, depth } = HOUSE_PLACEMENTS[id].footprint;
+  const wallTop = variant.floors * HOUSE.storeyHeight;
+  // The ridge runs along z (the span is the width) or along x (the span is the depth); a hip roof
+  // always spans its short side.
+  const span =
+    variant.roof === "hip" ? Math.min(width, depth) : variant.roofAxis === "z" ? width : depth;
+  const rise = (span / 2) * Math.tan(degToRad(HOUSE.roof.pitchDeg));
+  return wallTop + HOUSE.roof.lift + rise + NAV.houseClickMarginM;
+}
 
 /** The houses and the fountain of the obstacle list as volumes (same placements, no new numbers). */
 export function deriveClickVolumes(source: NavSource): ClickVolume[] {
   return source.base.flatMap((obstacle): ClickVolume[] => {
-    if (obstacle.kind === "rect" && obstacle.id.startsWith("house:")) {
-      return [{ kind: "box", rect: obstacle, heightM: NAV.houseClickHeightM }];
+    if (obstacle.kind === "rect" && obstacle.id.startsWith(HOUSE_ID_PREFIX)) {
+      const houseId = obstacle.id.slice(HOUSE_ID_PREFIX.length);
+      if (!isHouseId(houseId)) return [];
+      return [{ kind: "box", rect: obstacle, heightM: houseClickHeightM(houseId), houseId }];
     }
     if (obstacle.kind === "circle" && obstacle.id === "fountain") {
       const circle: CircleObstacle = { ...obstacle, radius: FOUNTAIN.basinRadius };

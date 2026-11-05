@@ -19,6 +19,8 @@ import {
 
 const IDS: HouseId[] = ["about", "cv", "posts", "contact"];
 const MIN_HOUSE_GAP_M = 5;
+/** A door may turn this far away from the fountain to show itself to the camera. */
+const MAX_DOOR_TURN_DEG = 60;
 const PERIMETER_SAMPLES = 200;
 
 /** Distance from a ground point to an oriented rectangle (0 inside). */
@@ -76,9 +78,10 @@ describe("WORLD_HOUSES", () => {
     expect(WORLD_HOUSES.cv.route).toBe(ROUTES.cv);
   });
 
-  it("turns every house to face the fountain", () => {
+  it("turns every door towards the plaza: at most 60 degrees off the fountain", () => {
     for (const house of WORLD_HOUSE_LIST) {
-      expect(yawFacing(house.position, FOUNTAIN.position)).toBeCloseTo(house.yawDeg, 0);
+      const off = Math.abs(yawFacing(house.position, FOUNTAIN.position) - house.yawDeg);
+      expect(Math.min(off, 360 - off), house.id).toBeLessThanOrEqual(MAX_DOOR_TURN_DEG);
     }
   });
 

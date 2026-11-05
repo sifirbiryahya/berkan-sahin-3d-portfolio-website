@@ -32,3 +32,16 @@ export const HOUSES: readonly House[] = [
   { id: "posts", label: "Paylaşımlar", href: ROUTES.posts },
   { id: "contact", label: "İletişim", href: ROUTES.contact },
 ];
+
+/** Is this string the id of a house? (A guard instead of a cast, for ids read out of strings.) */
+export function isHouseId(value: string): value is HouseId {
+  return HOUSES.some((house) => house.id === value);
+}
+
+/**
+ * One value per house, built from the house id. The object literal is checked by the compiler: a
+ * fifth house added to `HouseId` makes this fail to compile until it is listed here too.
+ */
+export function mapHouses<T>(make: (id: HouseId) => T): Record<HouseId, T> {
+  return { about: make("about"), cv: make("cv"), posts: make("posts"), contact: make("contact") };
+}

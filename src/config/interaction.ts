@@ -1,0 +1,73 @@
+/**
+ * Houses, doors, labels and the control hint (stage 6). Pure data: `src/three` and the DOM layer in
+ * `src/components/scene` both read it (CLAUDE.md rule 4: no magic numbers).
+ */
+
+export const INTERACTION = {
+  /** A touch or pen contact is a tap (a walk command) when it is short and hardly moves. */
+  tap: { maxDurationMs: 400, maxMovePx: 12 },
+  /** The doors: how far they swing and how the opening is eased. */
+  door: {
+    openAngleDeg: 100,
+    /** Exponential easing towards the target opening, per second. */
+    easeRate: 5,
+    /** The door starts to open when the character is this near its door point, in metres. */
+    openDistanceM: 5,
+    /** From this opening on a door counts as open (the entering phase may begin). */
+    openedAt: 0.96,
+    /** Below this opening a door counts as shut and stops being animated. */
+    closedBelow: 0.01,
+  },
+  /** The warm light that falls out of an open door onto the ground in front of it. */
+  doorLight: {
+    color: "#ffb347",
+    width: 2.6,
+    length: 3.6,
+    /** How far in front of the door the pool of light starts. */
+    startOffset: 0.35,
+    /** Height above the ground: just clear of the cobbles. */
+    lift: 0.04,
+    maxOpacity: 0.55,
+  },
+  /** The outline drawn around the house under the pointer or the focused label. */
+  outline: {
+    color: "#ffd27a",
+    opacity: 1,
+    /** How far the outline hull is pushed out along every vertex normal, in metres. */
+    widthM: 0.07,
+  },
+  labels: {
+    /** Labels stay this far inside the viewport edge, so they stay on screen and in reach. */
+    edgeMarginPx: 12,
+  },
+  hint: {
+    /** The control hint is shown for this long after the scene is ready, in milliseconds. */
+    visibleMs: 10_000,
+    /** Media query for devices whose main pointer is a finger. */
+    coarsePointerQuery: "(pointer: coarse)",
+  },
+} as const;
+
+/** Turkish strings of the 3D interaction layer (UI text is Turkish, code is English). */
+export const INTERACTION_TEXT = {
+  hintMouse: "Sağ tık → Hedef seç",
+  hintTouch: "Dokun → Hedef seç",
+  homeLabel: "Ana Sayfa",
+  navLabel: "Sayfalar",
+  labelsRegion: "Meydandaki evler",
+  enteringTitle: "Eve giriliyor",
+  enteringRoute: "Hedef rota",
+  enteringGo: "Sayfaya git",
+  enteringCancel: "Vazgeç",
+  statusWalking: "Karakter yürüyor. İptal etmek için Esc tuşuna basın.",
+  statusWalkingTo: "yürünüyor",
+  statusAtDoor: "Kapı açılıyor.",
+} as const;
+
+/** Accessible name of a link that walks the character to a house and in. */
+export function houseLinkLabel(label: string): string {
+  return `${label} sayfası: karakteri evine yürüt ve gir`;
+}
+
+/** Accessible name of the "Ana Sayfa" link. */
+export const HOME_LINK_LABEL = "Ana Sayfa: karakteri meydanın ortasına yürüt";
