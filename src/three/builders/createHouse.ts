@@ -12,7 +12,7 @@ import type { MaterialSet } from "@/three/materials/createMaterialSet";
 import { ANCHORS, createAnchor, houseGroupName } from "./contract";
 import { addHangingLantern } from "./createLantern";
 import { addChimney } from "./parts/chimney";
-import { addDoorFrame, createDoorLeaf, frontWallMatrix } from "./parts/door";
+import { addDoorFrame, addDoorGlow, createDoorLeaf, frontWallMatrix } from "./parts/door";
 import { addFlag } from "./parts/flag";
 import { addRoof, gableRise, type RoofInfo } from "./parts/roof";
 import { block, styled } from "./parts/style";
@@ -25,7 +25,7 @@ export interface HouseOptions extends HouseVariant {
   footprint: { width: number; depth: number };
 }
 
-const { storeyHeight: STOREY, plinth: PLINTH, jetty: JETTY } = HOUSE;
+const { storeyHeight: STOREY, plinth: PLINTH, jetty: JETTY, flag: FLAG } = HOUSE;
 const QUARTER_TURN = Math.PI / 2;
 const QUARTER = 1 / 2 / 2;
 
@@ -206,6 +206,7 @@ export function createHouse(options: HouseOptions, mats: MaterialSet): Group {
   );
 
   addDoorFrame(batches.stone, frontWallMatrix(depth), palette);
+  addDoorGlow(batches.glass, frontWallMatrix(depth));
 
   const group = new Group();
   group.name = houseGroupName(options.id);
@@ -247,7 +248,8 @@ export function createHouse(options: HouseOptions, mats: MaterialSet): Group {
     createAnchor(ANCHORS.doorFront, { x: 0, y: 0, z: depth / 2 + DOOR_FRONT_DISTANCE }),
     createAnchor(ANCHORS.label, {
       x: 0,
-      y: roof.ridgeY + HOUSE.labelClearance,
+      // Above the flag pole too, so the plaque never hangs over the flag.
+      y: roof.ridgeY + (options.flag ? FLAG.poleHeight : 0) + HOUSE.labelClearance,
       z: depth / 2,
     }),
     createAnchor(ANCHORS.flag, flagCentre),

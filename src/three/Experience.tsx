@@ -1,14 +1,18 @@
 import { lazy, Suspense, useState, type ComponentType } from "react";
 
-import { CHARACTER } from "@/config/character";
 import type { QualityTier } from "@/config/quality";
-import { SPAWN_POINT } from "@/config/world";
+import { useNavigationStore } from "@/store/navigation";
 
 import { CameraRig } from "./camera/CameraRig";
 import { Character } from "./character/Character";
 import { TargetMarker } from "./character/TargetMarker";
-import { createPlayerSim } from "./character/playerSim";
-import { GroundClickInput } from "./input/GroundClickInput";
+import { DoorController, createDoorOpenings } from "./doors/DoorController";
+import { DoorLight } from "./doors/DoorLight";
+import { PointerInput } from "./input/PointerInput";
+import { HouseHighlight } from "./interaction/HouseHighlight";
+import { NavigationBridge } from "./interaction/NavigationBridge";
+import { createInitialPlayerSim } from "./interaction/spawn";
+import { LabelProjector } from "./labels/LabelProjector";
 import { Atmosphere } from "./world/Atmosphere";
 import { Boats } from "./world/Boats";
 import { Lighting } from "./world/Lighting";
@@ -27,19 +31,26 @@ export interface ExperienceProps {
 /** The town square: atmosphere, lights, sky, sea, the built world, the player and the camera. */
 export function Experience({ tier }: ExperienceProps) {
   const { world } = useWorldResources(tier);
-  // The player lives as long as this component: one plain object, stepped by the frame loop.
-  const [sim] = useState(() => createPlayerSim(SPAWN_POINT, CHARACTER.spawnYawDeg));
+  // The player lives as long as this component: one plain object, stepped by the frame loop. It
+  // starts in the middle of the plaza, or at the door of the house the visitor came back from.
+  const [sim] = useState(() => createInitialPlayerSim(useNavigationStore.getState().lastHouseId));
+  const [openings] = useState(createDoorOpenings);
 
   return (
     <>
       <CameraRig sim={sim} />
-      <GroundClickInput sim={sim} />
+      <PointerInput sim={sim} />
+      <NavigationBridge sim={sim} />
       <Atmosphere />
       <Lighting tier={tier} />
       <Sky />
       <Sea />
       {/* The shared geometry and materials belong to useWorldResources, not to this element. */}
       <primitive object={world} dispose={null} />
+      <HouseHighlight world={world} />
+      <DoorController world={world} sim={sim} openings={openings} />
+      <DoorLight openings={openings} />
+      <LabelProjector world={world} />
       <Boats world={world} />
       <Character sim={sim} />
       <TargetMarker sim={sim} />

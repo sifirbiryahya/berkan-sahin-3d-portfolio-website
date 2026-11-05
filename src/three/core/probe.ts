@@ -1,3 +1,6 @@
+import type { HouseId } from "@/config/routes";
+import type { NavigationPhase } from "@/store/navigation";
+
 /**
  * Read-only counters the page exposes as `window.__scene`, so end-to-end tests can prove that the
  * canvas keeps its identity across navigation, that frames stop on interior pages and that a lost
@@ -22,6 +25,13 @@ export interface SceneProbe {
   };
   /** Camera orbit distance after smoothing (the wheel zooms between the configured limits). */
   zoom: number;
+  /** The navigation phase and the house the pointer or focus lights up (stage 6). */
+  phase: NavigationPhase;
+  highlighted: HouseId | null;
+  /** How far each door is open, 0..1. */
+  doorOpen: Record<HouseId, number>;
+  /** Screen position (CSS pixels, canvas-relative) of each house's body: a click target for tests. */
+  houseScreen: Record<HouseId, { x: number; y: number; visible: boolean }>;
 }
 
 declare global {
@@ -37,6 +47,15 @@ export function getProbe(): SceneProbe {
     contextLosses: 0,
     player: { x: 0, z: 0, speed: 0, moving: false, targetX: 0, targetZ: 0, moves: 0 },
     zoom: 0,
+    phase: "idle",
+    highlighted: null,
+    doorOpen: { about: 0, cv: 0, posts: 0, contact: 0 },
+    houseScreen: {
+      about: { x: 0, y: 0, visible: false },
+      cv: { x: 0, y: 0, visible: false },
+      posts: { x: 0, y: 0, visible: false },
+      contact: { x: 0, y: 0, visible: false },
+    },
   };
   return window.__scene;
 }

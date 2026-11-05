@@ -1,9 +1,10 @@
-import { Group, type Matrix4 } from "three";
+import { Color, Group, type Matrix4 } from "three";
 
-import { HOUSE, type HousePalette } from "@/config/builders";
+import { BUILDER_COLORS, HOUSE, type HousePalette } from "@/config/builders";
 
+import { paint } from "@/three/geometry/attributes";
 import { MeshBatch } from "@/three/geometry/batch";
-import { placementMatrix } from "@/three/geometry/shapes";
+import { place, placementMatrix, quadGeometry } from "@/three/geometry/shapes";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
 
 import { block } from "./style";
@@ -57,9 +58,24 @@ export function addDoorFrame(stone: MeshBatch, frontWall: Matrix4, palette: Hous
   );
 }
 
+const glowColor = new Color();
+
 /**
- * The door: a leaf of planks (its own mesh, "door") on a hinge pivot at the left edge, so a later
- * stage can swing it open by turning the pivot about y. The group is placed in the house frame.
+ * The light of the room behind the door: a glowing quad on the wall, in the door's size. The closed
+ * leaf stands in front of it; swinging open reveals it. It joins the shared glass batch (the same
+ * unlit warm material as the windows), so it costs neither a mesh nor a material.
+ */
+export function addDoorGlow(glass: MeshBatch, frontWall: Matrix4): void {
+  glowColor.set(BUILDER_COLORS.glow).multiplyScalar(DOOR.glow.brightness);
+  const pane = place(quadGeometry(DOOR.width, DOOR.height), {
+    position: { x: 0, y: DOOR.height / 2, z: DOOR.glow.inset },
+  });
+  glass.add(paint(pane, glowColor), frontWall);
+}
+
+/**
+ * The door: a leaf of planks (its own mesh, "door") on a hinge pivot at the left edge, so it can
+ * be swung open by turning the pivot about y (a negative angle swings it out into the plaza). The group is placed in the house frame.
  */
 export function createDoorLeaf(depth: number, palette: HousePalette, mats: MaterialSet): Group {
   const batch = new MeshBatch().add(

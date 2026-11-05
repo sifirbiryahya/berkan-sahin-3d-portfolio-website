@@ -45,6 +45,7 @@ export function CameraRig({ sim }: { sim: PlayerSim }) {
   const followZ = useRef(sim.follower.z);
   const wheelCarry = useRef(0);
   const placed = useRef(false);
+  const placeVersion = useRef(sim.placeVersion);
   const probe = useRef<SceneProbe | null>(null);
 
   useEffect(() => {
@@ -69,13 +70,16 @@ export function CameraRig({ sim }: { sim: PlayerSim }) {
 
   useFrame(({ camera, size }, delta) => {
     const dt = Math.min(delta, MAX_FRAME_DT_S);
+    // The character jumped (back at a door, or a skipped walk): the camera goes with it at once.
+    const jumped = placeVersion.current !== sim.placeVersion;
+    placeVersion.current = sim.placeVersion;
     const snap = reducedMotion || !placed.current;
     zoom.current = snap
       ? zoomGoal.current
       : damp(zoom.current, zoomGoal.current, CAMERA.smoothing.zoom, dt);
 
     clampFollowTarget(sim.follower, WALK_BOUNDS, CAMERA.followBoundsInsetM, clamped);
-    if (snap) {
+    if (snap || jumped) {
       followX.current = clamped.x;
       followZ.current = clamped.z;
       placed.current = true;

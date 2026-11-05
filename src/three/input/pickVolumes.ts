@@ -1,4 +1,5 @@
 import type { ClickVolume } from "@/config/navigation";
+import type { HouseId } from "@/config/routes";
 import { degToRad, type Vec3 } from "@/lib/geometry";
 
 import type { GroundPoint } from "../navigation/shapes";
@@ -87,28 +88,63 @@ export function enterVolume(origin: Vec3, direction: Vec3, volume: ClickVolume):
     : enterCylinder(origin, direction, volume);
 }
 
+/** What a click or a hover means: a house (its door is the goal) or a point on the ground. */
+export type PickResult =
+  { kind: "house"; houseId: HouseId } | { kind: "ground"; point: GroundPoint };
+
 /**
- * The ground point a click means. If the ray meets a house or the fountain before the ground, the
- * click was on that object, so the point where it enters (dropped to the ground) is returned: it
- * lies on the building's footprint, and snapping then moves it to the nearest walkable place, in
- * front of the wall that was clicked. Otherwise the point where the ray meets the ground. Null when
- * the ray hits neither (it looks above the horizon or too far away).
+ * Where a ray that entered a cylinder from above (or through its side) lands on the side that
+ * faces the camera: the entry point is walked back along the ray's ground track until it leaves
+ * the footprint. A click on the top of the fountain then snaps to its near side, not to whichever
+ * side happens to be closest to the point under the top.
  */
-export function pickGroundTarget(
+function towardCamera(
+  entry: GroundPoint,
+  direction: Vec3,
+  volume: ClickVolume & { kind: "cylinder" },
+) {
+  const length = Math.hypot(direction.x, direction.z);
+  if (length < PARALLEL) return entry;
+  const { circle } = volume;
+  const ox = entry.x - circle.center.x;
+  const oz = entry.z - circle.center.z;
+  const ux = direction.x / length;
+  const uz = direction.z / length;
+  const along = ox * ux + oz * uz;
+  const discriminant = along * along - (ox * ox + oz * oz - circle.radius * circle.radius);
+  if (discriminant < 0) return entry;
+  const back = Math.max(0, along + Math.sqrt(discriminant));
+  return { x: entry.x - ux * back, z: entry.z - uz * back };
+}
+
+/**
+ * What a click means. If the ray meets a house or the fountain before the ground, the click was on
+ * that object: a house answers with its id (the walk goes to its door, wherever on the building
+ * the click was, the roof included), the fountain with the point on its camera-facing side, which
+ * snapping then moves to the nearest walkable place. Otherwise the point where the ray meets the
+ * ground. Null when the ray hits nothing (it looks above the horizon or too far away).
+ */
+export function pickTarget(
   origin: Vec3,
   direction: Vec3,
   planeY: number,
   maxDistance: number,
   volumes: readonly ClickVolume[],
-): GroundPoint | null {
+): PickResult | null {
   const ground = intersectGroundPlane(origin, direction, planeY, maxDistance);
   // A volume only counts if the ray enters it before the ground (and within reach).
   const limit = ground === null ? maxDistance : (planeY - origin.y) / direction.y;
   let nearest = Infinity;
+  let hit: ClickVolume | null = null;
   for (const volume of volumes) {
     const distance = enterVolume(origin, direction, volume);
-    if (distance !== null && distance < nearest && distance <= limit) nearest = distance;
+    if (distance !== null && distance < nearest && distance <= limit) {
+      nearest = distance;
+      hit = volume;
+    }
   }
-  if (nearest === Infinity) return ground;
-  return { x: origin.x + direction.x * nearest, z: origin.z + direction.z * nearest };
+  if (hit === null) return ground === null ? null : { kind: "ground", point: ground };
+  if (hit.kind === "box") return { kind: "house", houseId: hit.houseId };
+  const entry = { x: origin.x + direction.x * nearest, z: origin.z + direction.z * nearest };
+  return { kind: "ground", point: towardCamera(entry, direction, hit) };
 }

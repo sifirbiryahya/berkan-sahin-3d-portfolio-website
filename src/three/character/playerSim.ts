@@ -16,6 +16,8 @@ export interface PlayerSim {
   target: GroundPoint;
   /** Counts accepted clicks; the target marker restarts when this changes. */
   moveVersion: number;
+  /** Counts jumps (`placePlayer`); the camera snaps to the character instead of gliding. */
+  placeVersion: number;
 }
 
 export function createPlayerSim(spawn: Vec3, spawnYawDeg: number): PlayerSim {
@@ -23,7 +25,27 @@ export function createPlayerSim(spawn: Vec3, spawnYawDeg: number): PlayerSim {
     follower: createFollower(spawn.x, spawn.z, degToRad(spawnYawDeg)),
     target: { x: spawn.x, z: spawn.z },
     moveVersion: 0,
+    placeVersion: 0,
   };
+}
+
+/**
+ * Puts the character somewhere without walking there (back at a house's door after an interior
+ * page, or at once under reduced motion). Any walk in progress is dropped; the target marker is not
+ * restarted (`moveVersion` stays), the camera is told to snap.
+ */
+export function placePlayer(sim: PlayerSim, point: GroundPoint, yawDeg: number): void {
+  const { follower } = sim;
+  follower.x = point.x;
+  follower.z = point.z;
+  follower.yaw = degToRad(yawDeg);
+  follower.speed = 0;
+  follower.moving = false;
+  follower.waypoints = [];
+  follower.next = 0;
+  sim.target.x = point.x;
+  sim.target.z = point.z;
+  sim.placeVersion += 1;
 }
 
 /**
@@ -40,4 +62,11 @@ export function requestMove(sim: PlayerSim, grid: NavGrid, click: GroundPoint): 
   sim.target.z = route.target.z;
   sim.moveVersion += 1;
   return true;
+}
+
+/** Stops the walk where the character stands (Escape on the keyboard). */
+export function stopPlayer(sim: PlayerSim): void {
+  startPath(sim.follower, []);
+  sim.target.x = sim.follower.x;
+  sim.target.z = sim.follower.z;
 }

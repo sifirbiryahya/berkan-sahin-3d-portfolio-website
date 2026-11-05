@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { gridFromMap } from "../navigation/gridFixtures";
 import { stepFollower } from "../movement/follower";
-import { createPlayerSim, requestMove } from "./playerSim";
+import { createPlayerSim, placePlayer, requestMove, stopPlayer } from "./playerSim";
 
 const grid = gridFromMap([
   "............",
@@ -20,6 +20,46 @@ describe("createPlayerSim", () => {
     expect(sim.follower.yaw).toBeCloseTo(Math.PI);
     expect(sim.target).toEqual({ x: 1.5, z: 4.5 });
     expect(sim.moveVersion).toBe(0);
+  });
+});
+
+describe("placePlayer", () => {
+  it("jumps to the point facing the given way, stopped, and tells the camera to snap", () => {
+    const sim = createPlayerSim({ x: 0.5, y: 0, z: 0.5 }, 0);
+    requestMove(sim, grid, { x: 11.5, z: 0.5 });
+    for (let i = 0; i < 20; i += 1) stepFollower(sim.follower, 1 / 60);
+    expect(sim.follower.moving).toBe(true);
+
+    placePlayer(sim, { x: 8.5, z: 5.5 }, 90);
+
+    expect(sim.follower).toMatchObject({ x: 8.5, z: 5.5, speed: 0, moving: false });
+    expect(sim.follower.yaw).toBeCloseTo(Math.PI / 2);
+    expect(sim.target).toEqual({ x: 8.5, z: 5.5 });
+    expect(sim.placeVersion).toBe(1);
+    // The walk that was running is gone: stepping does not move the character.
+    stepFollower(sim.follower, 1 / 60);
+    expect(sim.follower).toMatchObject({ x: 8.5, z: 5.5 });
+  });
+
+  it("does not restart the target marker", () => {
+    const sim = createPlayerSim({ x: 0.5, y: 0, z: 0.5 }, 0);
+    placePlayer(sim, { x: 3.5, z: 3.5 }, 0);
+    expect(sim.moveVersion).toBe(0);
+  });
+});
+
+describe("stopPlayer", () => {
+  it("stops a walk in progress on the spot and makes that the target", () => {
+    const sim = createPlayerSim({ x: 0.5, y: 0, z: 0.5 }, 0);
+    requestMove(sim, grid, { x: 11.5, z: 0.5 });
+    for (let i = 0; i < 20; i += 1) stepFollower(sim.follower, 1 / 60);
+    const here = { x: sim.follower.x, z: sim.follower.z };
+
+    stopPlayer(sim);
+    stepFollower(sim.follower, 1 / 60);
+
+    expect(sim.follower).toMatchObject({ ...here, moving: false, speed: 0 });
+    expect(sim.target).toEqual(here);
   });
 });
 

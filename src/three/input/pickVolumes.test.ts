@@ -1,17 +1,20 @@
 import { describe, expect, it } from "vitest";
 
+import { HOUSE } from "@/config/builders";
 import {
   CLICK_VOLUMES,
   deriveClickVolumes,
+  houseClickHeightM,
   NAV_SOURCE,
   type ClickVolume,
 } from "@/config/navigation";
 import { FOUNTAIN, WORLD_HOUSE_LIST } from "@/config/world";
 
-import { enterVolume, pickGroundTarget } from "./pickVolumes";
+import { enterVolume, pickTarget, type PickResult } from "./pickVolumes";
 
 const box: ClickVolume = {
   kind: "box",
+  houseId: "cv",
   heightM: 6,
   rect: {
     kind: "rect",
@@ -76,38 +79,68 @@ describe("enterVolume: cylinders", () => {
   });
 });
 
-describe("pickGroundTarget", () => {
+describe("pickTarget", () => {
   const origin = { x: 0, y: 8, z: 30 };
+  const ground = (result: PickResult | null) =>
+    result?.kind === "ground" ? result.point : undefined;
 
   it("is the ground point when nothing stands in the way", () => {
-    const point = pickGroundTarget(origin, { x: 0, y: -1, z: -1 }, 0, 300, [box, cylinder]);
+    const point = ground(pickTarget(origin, { x: 0, y: -1, z: -1 }, 0, 300, [box, cylinder]));
     expect(point?.x).toBeCloseTo(0);
     expect(point?.z).toBeCloseTo(22);
   });
 
-  it("is the point on the building's wall when the ray hits the house first", () => {
-    // Along this ray the ground meets z = -2... behind the house; the house front is z = +2.
+  it("names the house when the ray hits it before the ground (wall)", () => {
     const direction = { x: 0, y: -0.2, z: -1 };
-    const point = pickGroundTarget(origin, direction, 0, 300, [box]);
-    const ground = pickGroundTarget(origin, direction, 0, 300, []);
-    expect(ground?.z).toBeCloseTo(-10);
-    expect(point?.z).toBeCloseTo(2);
+    expect(pickTarget(origin, direction, 0, 300, [box])).toEqual({ kind: "house", houseId: "cv" });
+    // Without the house the same ray meets the ground behind it.
+    expect(ground(pickTarget(origin, direction, 0, 300, []))?.z).toBeCloseTo(-10);
   });
 
-  it("returns the volume hit even when the ray never reaches the ground within range", () => {
-    const point = pickGroundTarget({ x: 0, y: 4, z: 20 }, { x: 0, y: 0, z: -1 }, 0, 300, [box]);
-    expect(point?.z).toBeCloseTo(2);
+  it("names the house when the click is on the roof (a steep ray over the top)", () => {
+    // Enters the top face (y = 6) well inside the footprint.
+    const result = pickTarget({ x: 0, y: 30, z: 2.5 }, { x: 0, y: -1, z: -0.05 }, 0, 300, [box]);
+    expect(result).toEqual({ kind: "house", houseId: "cv" });
+  });
+
+  it("names the house even when the ray never reaches the ground within range", () => {
+    const result = pickTarget({ x: 0, y: 4, z: 20 }, { x: 0, y: 0, z: -1 }, 0, 300, [box]);
+    expect(result).toEqual({ kind: "house", houseId: "cv" });
   });
 
   it("is null when there is neither ground nor volume", () => {
-    expect(pickGroundTarget(origin, { x: 0, y: 0.2, z: -1 }, 0, 300, [box])).toBeNull();
+    expect(pickTarget(origin, { x: 0, y: 0.2, z: -1 }, 0, 300, [box])).toBeNull();
   });
 
   it("ignores volumes behind the ground hit", () => {
-    const point = pickGroundTarget(origin, { x: 0, y: -1, z: -1 }, 0, 300, [
-      { ...box, rect: { ...box.rect, center: { x: 0, y: 0, z: 10 } } },
-    ]);
+    const behind: ClickVolume = { ...box, rect: { ...box.rect, center: { x: 0, y: 0, z: 10 } } };
+    const point = ground(pickTarget(origin, { x: 0, y: -1, z: -1 }, 0, 300, [behind]));
     expect(point?.z).toBeCloseTo(22);
+  });
+
+  it("puts a click on the fountain's top on the side that faces the camera", () => {
+    // From the south (+z) straight over the top: the entry is on the top disc, 1 m behind the
+    // centre line; the camera-facing side of the basin is the south edge, z = 2.
+    const result = pickTarget({ x: 10, y: 12, z: 6 }, { x: 0, y: -1, z: -0.5 }, 0, 300, [cylinder]);
+    const point = ground(result);
+    expect(point?.x).toBeCloseTo(10);
+    expect(point?.z).toBeCloseTo(2);
+  });
+
+  it("leaves a click on the fountain's side where it is", () => {
+    const result = pickTarget({ x: 10, y: 1.5, z: 20 }, { x: 0, y: 0, z: -1 }, 0, 300, [cylinder]);
+    const point = ground(result);
+    expect(point?.x).toBeCloseTo(10);
+    expect(point?.z).toBeCloseTo(2);
+  });
+
+  it("keeps the entry point for a ray that runs straight down (no ground track)", () => {
+    const result = pickTarget({ x: 10.5, y: 12, z: 0.5 }, { x: 0, y: -1, z: 0 }, 0, 300, [
+      cylinder,
+    ]);
+    const point = ground(result);
+    expect(point?.x).toBeCloseTo(10.5);
+    expect(point?.z).toBeCloseTo(0.5);
   });
 });
 
@@ -121,6 +154,18 @@ describe("the real click volumes", () => {
     const fountain = CLICK_VOLUMES.find((volume) => volume.kind === "cylinder");
     expect(fountain?.circle.center).toEqual(FOUNTAIN.position);
     expect(fountain?.circle.radius).toBe(FOUNTAIN.basinRadius);
+  });
+
+  it("carry the house id and are as tall as the house's walls plus its roof", () => {
+    for (const volume of CLICK_VOLUMES) {
+      if (volume.kind !== "box") continue;
+      expect(volume.rect.id).toBe(`house:${volume.houseId}`);
+      expect(volume.heightM).toBe(houseClickHeightM(volume.houseId));
+      // At least the walls of one storey plus a roof; the old fixed 9 m was far above most houses.
+      expect(volume.heightM).toBeGreaterThan(HOUSE.storeyHeight);
+    }
+    // A one-storey house is lower than a two-storey one.
+    expect(houseClickHeightM("contact")).toBeLessThan(houseClickHeightM("cv"));
   });
 
   it("ignores everything that is not a house or the fountain", () => {
