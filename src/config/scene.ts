@@ -20,6 +20,13 @@ export const PERFORMANCE_FLIPFLOPS = 3;
 /** Wait this long after the scene is ready before the monitor starts measuring (shader compile). */
 export const PERFORMANCE_START_DELAY_MS = 2000;
 
+/**
+ * useFrame priorities (R3F runs lower numbers first; only positive ones take over rendering, so
+ * these stay negative): the character moves first, then its body and the target marker animate, then the camera
+ * follows the new position.
+ */
+export const FRAME_PRIORITY = { character: -3, body: -2, camera: -1 } as const;
+
 /** Frames to render after the content mounted before the scene is announced as ready. */
 export const READY_AFTER_FRAMES = 2;
 
@@ -45,9 +52,4 @@ export const BOAT_MOTION = {
 export const DEV_TOOLS = {
   /** The renderer counters are written to the overlay every this many frames. */
   statsEveryFrames: 30,
-  /** The human-scale capsule standing at the spawn point. */
-  humanHeightM: 1.8,
-  humanRadiusM: 0.25,
-  humanColor: "#e63946",
-  humanSegments: { cap: 4, radial: 8 },
 } as const;

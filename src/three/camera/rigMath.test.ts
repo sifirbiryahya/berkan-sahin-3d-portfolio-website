@@ -6,6 +6,7 @@ import { SPAWN_POINT } from "@/config/world";
 import {
   cameraOffset,
   clamp,
+  clampFollowTarget,
   damp,
   distanceForAspect,
   elevationForDistance,
@@ -152,5 +153,29 @@ describe("writeRigPose", () => {
         expect(out).toEqual(rigPose(SPAWN_POINT, zoom, aspect));
       }
     }
+  });
+});
+
+describe("clampFollowTarget", () => {
+  const bounds = { minX: -20, maxX: 22, minZ: -26, maxZ: 26 };
+
+  it("leaves a point inside the inset bounds alone", () => {
+    const out = { x: 0, z: 0 };
+    expect(clampFollowTarget({ x: 3, z: -4 }, bounds, 2, out)).toBe(out);
+    expect(out).toEqual({ x: 3, z: -4 });
+  });
+
+  it("pulls a point back to the inset edge on each axis independently", () => {
+    const out = { x: 0, z: 0 };
+    clampFollowTarget({ x: 99, z: -99 }, bounds, 2, out);
+    expect(out).toEqual({ x: 20, z: -24 });
+    clampFollowTarget({ x: -99, z: 99 }, bounds, 2, out);
+    expect(out).toEqual({ x: -18, z: 24 });
+  });
+
+  it("collapses to the centre when the inset leaves no room", () => {
+    const out = { x: 0, z: 0 };
+    clampFollowTarget({ x: 5, z: 5 }, { minX: 0, maxX: 4, minZ: 0, maxZ: 4 }, 3, out);
+    expect(out).toEqual({ x: 2, z: 2 });
   });
 });

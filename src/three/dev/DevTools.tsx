@@ -4,7 +4,6 @@ import Stats from "three/addons/libs/stats.module.js";
 
 import { BUDGET } from "@/config/budget";
 import { DEV_TOOLS } from "@/config/scene";
-import { SPAWN_POINT } from "@/config/world";
 
 /** What the overlay last measured; tests may read it (development builds only). */
 export interface SceneRenderInfo {
@@ -61,29 +60,10 @@ function DevStats() {
   return null;
 }
 
-/** A capsule as tall as a person at the spawn point: a scale reference for the buildings. */
-function HumanScale() {
-  const { humanHeightM, humanRadiusM, humanColor, humanSegments } = DEV_TOOLS;
-  return (
-    <mesh position={[SPAWN_POINT.x, humanHeightM / 2, SPAWN_POINT.z]}>
-      <capsuleGeometry
-        args={[
-          humanRadiusM,
-          humanHeightM - humanRadiusM * 2,
-          humanSegments.cap,
-          humanSegments.radial,
-        ]}
-      />
-      <meshStandardMaterial color={humanColor} />
-    </mesh>
-  );
-}
-
 export default function DevTools() {
   return (
     <>
       <DevStats />
-      <HumanScale />
     </>
   );
 }

@@ -1,4 +1,5 @@
 import { CAMERA } from "@/config/camera";
+import type { WalkBounds } from "@/config/navigation";
 import { degToRad, type Vec3 } from "@/lib/geometry";
 
 /**
@@ -58,6 +59,26 @@ export function damp(current: number, target: number, rate: number, dt: number):
  */
 export function lookAtShiftX(aspect: number): number {
   return CAMERA.lookAtOffset.x * clamp(aspect / CAMERA.referenceAspect, 0, 1);
+}
+
+/**
+ * Keeps the point the camera follows inside the walkable bounds, pulled in by `inset` on every
+ * side, so the view never swings out over the sea or the far lawn. Bounds smaller than twice the
+ * inset collapse to their centre. Writes into `out` (no allocation) and returns it.
+ */
+export function clampFollowTarget(
+  target: { x: number; z: number },
+  bounds: WalkBounds,
+  inset: number,
+  out: { x: number; z: number },
+): { x: number; z: number } {
+  out.x = clampAxis(target.x, bounds.minX + inset, bounds.maxX - inset);
+  out.z = clampAxis(target.z, bounds.minZ + inset, bounds.maxZ - inset);
+  return out;
+}
+
+function clampAxis(value: number, min: number, max: number): number {
+  return min > max ? (min + max) / 2 : clamp(value, min, max);
 }
 
 export interface RigPose {

@@ -17,7 +17,9 @@ export const CAMERA = {
   /** The camera looks at the target plus this offset (a little above and ahead of the feet). */
   lookAtOffset: { x: 7, y: 3, z: -16 },
   /** Exponential smoothing rates (per second): higher = snappier. */
-  smoothing: { position: 5, zoom: 8 },
+  smoothing: { follow: 6, zoom: 8 },
+  /** The followed point stays this far inside the walkable area's outline (nothing but lawn shows). */
+  followBoundsInsetM: 2,
   /** Metres of zoom per mouse-wheel notch. */
   wheelZoomStep: 2,
   /**
