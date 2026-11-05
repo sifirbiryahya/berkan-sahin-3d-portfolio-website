@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import "@/styles/globals.css";
 
 import { SkipLink } from "@/components/a11y/SkipLink";
+import { NavigationSync } from "@/components/scene/NavigationSync";
 import { SceneHost } from "@/components/scene/SceneHost";
 import { env } from "@/config/env";
 import { SITE } from "@/config/site";
@@ -48,6 +49,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
       <body className="min-h-dvh bg-background text-foreground antialiased">
         <SkipLink />
         <SceneHost />
+        <NavigationSync />
         {children}
       </body>
     </html>
