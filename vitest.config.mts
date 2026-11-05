@@ -19,9 +19,10 @@ export default defineConfig({
       include: [
         "src/three/navigation/**/*.ts",
         "src/three/movement/**/*.ts",
-        "src/three/input/groundPick.ts",
+        "src/three/input/*.ts",
         "src/three/character/animationState.ts",
         "src/three/character/crossfade.ts",
+        "src/three/character/playerSim.ts",
         "src/three/camera/rigMath.ts",
         "src/config/navigation.ts",
       ],

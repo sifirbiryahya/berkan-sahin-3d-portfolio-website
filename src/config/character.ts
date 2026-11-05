@@ -4,6 +4,14 @@
  * Speeds and turn rates are starting values, tuned by walking the square.
  */
 export const CHARACTER = {
+  /** Which way the character faces at the start: 180 = north, away from the camera. */
+  spawnYawDeg: 180,
+
+  input: {
+    /** A right click whose ray meets the ground farther than this is ignored (near the horizon). */
+    maxPickDistanceM: 300,
+  },
+
   /** Placeholder body (a capsule as tall as a person). Replaced by a GLTF in stage 8. */
   body: {
     heightM: 1.8,
@@ -53,7 +61,7 @@ export const CHARACTER = {
   },
 
   /** The static shadow map does not follow a moving object, so the character gets a blob. */
-  shadow: { radiusM: 0.5, opacity: 0.3, y: 0.02, segments: 24 },
+  shadow: { radiusM: 0.55, opacity: 0.35, y: 0.02, segments: 24 },
 
   /** The ring that appears where the visitor clicked (the snapped target). */
   marker: {

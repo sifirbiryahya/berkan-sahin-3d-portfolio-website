@@ -2,7 +2,14 @@ import type { Vec3 } from "@/lib/geometry";
 
 import { ALL_LANTERNS, ALL_PLANTERS, LANTERN, PLANTER, TREE, TREES, type PropSpot } from "./props";
 import { PIER } from "./scenery";
-import { COAST_X, OBSTACLES, PLAZA, type CircleObstacle, type RectObstacle } from "./world";
+import {
+  COAST_X,
+  FOUNTAIN,
+  OBSTACLES,
+  PLAZA,
+  type CircleObstacle,
+  type RectObstacle,
+} from "./world";
 
 /**
  * Where the character may walk, derived from the layout in `world.ts`, `scenery.ts` and `props.ts`.
@@ -26,6 +33,8 @@ export const NAV = {
   walkMarginM: 6,
   /** The character stops this far before the quay edge (the fence and quay lanterns stand there). */
   shoreMarginM: 2,
+  /** A right click on a house means the house, not the lawn behind it: houses are this tall to a ray. */
+  houseClickHeightM: 9,
 } as const;
 
 /** The walkable region: a disc around the plaza, cut off by the coast. */
@@ -130,3 +139,24 @@ export function deriveNavObstacles(source: NavSource): NavObstacle[] {
 }
 
 export const NAV_OBSTACLES: readonly NavObstacle[] = deriveNavObstacles(NAV_SOURCE);
+
+/** A solid the click ray can hit before the ground: a house box or the fountain's cylinder. */
+export type ClickVolume =
+  | { kind: "box"; rect: RectObstacle; heightM: number }
+  | { kind: "cylinder"; circle: CircleObstacle; heightM: number };
+
+/** The houses and the fountain of the obstacle list as volumes (same placements, no new numbers). */
+export function deriveClickVolumes(source: NavSource): ClickVolume[] {
+  return source.base.flatMap((obstacle): ClickVolume[] => {
+    if (obstacle.kind === "rect" && obstacle.id.startsWith("house:")) {
+      return [{ kind: "box", rect: obstacle, heightM: NAV.houseClickHeightM }];
+    }
+    if (obstacle.kind === "circle" && obstacle.id === "fountain") {
+      const circle: CircleObstacle = { ...obstacle, radius: FOUNTAIN.basinRadius };
+      return [{ kind: "cylinder", circle, heightM: FOUNTAIN.pillarHeight }];
+    }
+    return [];
+  });
+}
+
+export const CLICK_VOLUMES: readonly ClickVolume[] = deriveClickVolumes(NAV_SOURCE);
