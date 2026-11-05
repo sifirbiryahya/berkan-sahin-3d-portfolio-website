@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import sharp from "sharp";
 
 const SCENE_TIMEOUT_MS = 120_000;
+const WALK_TIMEOUT_MS = 90_000;
 const FRAME_SAMPLE_MS = 600;
 const SAMPLE_SIZE = 64;
 const MIN_DISTINCT_COLOURS = 20;
@@ -55,9 +56,10 @@ test.describe("the town square scene", () => {
     });
   }
 
-  test("the 2D menu reaches every interior page by keyboard while the 3D scene runs", async ({
+  test("the menu and the plaques reach every interior page by keyboard while the 3D scene runs", async ({
     page,
   }) => {
+    test.setTimeout(SCENE_TIMEOUT_MS + WALK_TIMEOUT_MS);
     await page.goto("/");
     await page.waitForSelector('[data-scene-status="ready"]', {
       state: "attached",
@@ -65,15 +67,24 @@ test.describe("the town square scene", () => {
     });
 
     const menu = page.getByRole("navigation", { name: "Sayfalar" });
-    await expect(menu.getByRole("link")).toHaveCount(4);
+    await expect(menu.getByRole("link")).toHaveCount(5);
     await page.keyboard.press("Tab");
     await expect(page.getByRole("link", { name: "İçeriğe geç" })).toBeFocused();
+    // The plaques above the houses come first in the page, then the bar.
     for (const name of ["Hakkımda", "CV", "Paylaşımlar", "İletişim"]) {
       await page.keyboard.press("Tab");
-      await expect(menu.getByRole("link", { name, exact: true })).toBeFocused();
+      await expect(page.locator(`a[data-house-label][aria-label^="${name}"]`)).toBeFocused();
+    }
+    for (const name of ["Ana Sayfa", "Hakkımda", "CV", "Paylaşımlar", "İletişim"]) {
+      await page.keyboard.press("Tab");
+      await expect(menu.getByRole("link", { name: new RegExp(`^${name}`) })).toBeFocused();
     }
 
-    await menu.getByRole("link", { name: "CV", exact: true }).press("Enter");
+    // Enter on the bar walks the character to the door; the overlay then offers the page.
+    await menu.getByRole("link", { name: /^CV/ }).press("Enter");
+    const enter = page.getByRole("link", { name: "Sayfaya git" });
+    await expect(enter).toBeFocused({ timeout: WALK_TIMEOUT_MS });
+    await enter.press("Enter");
     await expect(page).toHaveURL(/\/cv$/);
     await expect(page.getByRole("heading", { level: 1, name: "CV" })).toBeVisible();
   });

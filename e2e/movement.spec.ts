@@ -51,7 +51,7 @@ async function waitUntilStopped(page: Page): Promise<void> {
 
 test.describe("walking with the right mouse button", () => {
   test.setTimeout(SCENE_TIMEOUT_MS + WALK_TIMEOUT_MS * 2);
-  // Right-click walking is a mouse feature; touch and keyboard walking arrive in stage 6.
+  // Right-click walking is a mouse feature; touch and keyboard paths are in e2e/interaction.spec.ts.
   test.skip(({ isMobile }) => isMobile, "mouse only");
 
   test("a right click walks the character to the clicked place and stops there", async ({
@@ -106,7 +106,7 @@ test.describe("walking with the right mouse button", () => {
     expect((await player(page))?.moves).toBe(0);
   });
 
-  test("a click on a house walks to the nearest walkable place, never into the house", async ({
+  test("a click on a house walks to the front of its door, never into the house", async ({
     page,
   }) => {
     await openSquare(page);
@@ -118,6 +118,8 @@ test.describe("walking with the right mouse button", () => {
     // In front of the house that was clicked (the wall faces the camera), not behind it.
     const { position, footprint } = WORLD_HOUSES.about;
     expect(target.z).toBeGreaterThan(position.z + footprint.depth / 2);
+    expect(target.x).toBeCloseTo(WORLD_HOUSES.about.doorApproachPoint.x, 0);
+    expect(target.z).toBeCloseTo(WORLD_HOUSES.about.doorApproachPoint.z, 0);
     await waitUntilStopped(page);
   });
 

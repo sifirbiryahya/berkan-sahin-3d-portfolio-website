@@ -354,7 +354,7 @@ test.describe("the persistent canvas on '/'", () => {
     ).toBeVisible();
     await expect(page.locator("canvas")).toHaveCount(0);
     await expect(page.getByRole("navigation", { name: "Sayfalar" }).getByRole("link")).toHaveCount(
-      4,
+      5,
     );
   });
 
