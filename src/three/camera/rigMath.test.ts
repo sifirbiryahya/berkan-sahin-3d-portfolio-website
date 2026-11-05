@@ -11,6 +11,7 @@ import {
   distanceForAspect,
   elevationForDistance,
   lookAtShiftX,
+  wheelPixels,
   rigPose,
   writeRigPose,
   zoomDistance,
@@ -177,5 +178,14 @@ describe("clampFollowTarget", () => {
     const out = { x: 0, z: 0 };
     clampFollowTarget({ x: 5, z: 5 }, { minX: 0, maxX: 4, minZ: 0, maxZ: 4 }, 3, out);
     expect(out).toEqual({ x: 2, z: 2 });
+  });
+});
+
+describe("wheelPixels", () => {
+  it("passes pixel deltas through and scales lines and pages to pixels", () => {
+    expect(wheelPixels(100, 0)).toBe(100);
+    expect(wheelPixels(3, 1)).toBe(3 * CAMERA.wheelLinePixels);
+    expect(wheelPixels(1, 2)).toBe(CAMERA.wheelPagePixels);
+    expect(wheelPixels(-120, 0)).toBe(-120);
   });
 });

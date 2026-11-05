@@ -3,6 +3,9 @@
  * (metres, seconds, degrees); `src/three/movement` and `src/three/character` read it.
  * Speeds and turn rates are starting values, tuned by walking the square.
  */
+/** The top walking speed; the walk clip plays at timeScale 1 at this speed. */
+const MAX_SPEED_MPS = 4.5;
+
 export const CHARACTER = {
   /** Which way the character faces at the start: 180 = north, away from the camera. */
   spawnYawDeg: 180,
@@ -10,6 +13,8 @@ export const CHARACTER = {
   input: {
     /** A right click whose ray meets the ground farther than this is ignored (near the horizon). */
     maxPickDistanceM: 300,
+    /** Where `requestIdleCallback` is missing (Safari), the grid is built after this delay. */
+    idleFallbackMs: 500,
   },
 
   /** Placeholder body (a capsule as tall as a person). Replaced by a GLTF in stage 8. */
@@ -23,7 +28,7 @@ export const CHARACTER = {
   },
 
   motion: {
-    maxSpeedMps: 4.5,
+    maxSpeedMps: MAX_SPEED_MPS,
     accelerationMps2: 14,
     decelerationMps2: 12,
     /** Closer than this to the end of the path counts as arrived. */
@@ -49,7 +54,7 @@ export const CHARACTER = {
     walkEnterMps: 0.35,
     walkExitMps: 0.15,
     /** The walk clip plays at timeScale 1 at this ground speed. */
-    referenceWalkSpeedMps: 4.5,
+    referenceWalkSpeedMps: MAX_SPEED_MPS,
   },
 
   /** What the capsule does so a walk is readable (a real model ignores this). */
@@ -61,7 +66,10 @@ export const CHARACTER = {
   },
 
   /** The static shadow map does not follow a moving object, so the character gets a blob. */
-  shadow: { radiusM: 0.55, opacity: 0.35, y: 0.02, segments: 24 },
+  shadow: { radiusM: 0.55, opacity: 0.35, y: 0.02, segments: 24, color: "#000000" },
+
+  /** Flat discs on the ground (shadow, marker) are pulled towards the camera by this offset. */
+  decal: { polygonOffset: -1 },
 
   /** The ring that appears where the visitor clicked (the snapped target). */
   marker: {

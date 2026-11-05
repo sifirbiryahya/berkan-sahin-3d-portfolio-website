@@ -34,7 +34,7 @@ function reachableCells(start: { x: number; z: number }): number {
 }
 
 describe("the grid of the real world", () => {
-  it("is small enough to search in a blink", () => {
+  it("has a bounded cell count (a search stays cheap)", () => {
     expect(grid.cols * grid.rows).toBeLessThan(40_000);
     expect(grid.cellSize).toBe(NAV.cellSizeM);
   });

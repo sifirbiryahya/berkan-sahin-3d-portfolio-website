@@ -15,7 +15,7 @@ import type { PlayerSim } from "./playerSim";
  * motion the ring does not grow, it only fades.
  */
 export function TargetMarker({ sim }: { sim: PlayerSim }) {
-  const { marker } = CHARACTER;
+  const { marker, decal } = CHARACTER;
   const reducedMotion = useReducedMotion();
   const mesh = useRef<Mesh>(null);
   const material = useRef<MeshBasicMaterial>(null);
@@ -57,8 +57,8 @@ export function TargetMarker({ sim }: { sim: PlayerSim }) {
         depthWrite={false}
         toneMapped={false}
         polygonOffset
-        polygonOffsetFactor={-1}
-        polygonOffsetUnits={-1}
+        polygonOffsetFactor={decal.polygonOffset}
+        polygonOffsetUnits={decal.polygonOffset}
       />
     </mesh>
   );

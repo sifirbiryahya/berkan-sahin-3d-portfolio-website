@@ -37,12 +37,9 @@ export function planRoute(grid: NavGrid, from: GroundPoint, to: GroundPoint): Ro
   const fromIsFree = isFree(grid, colOf(grid, from.x), rowOf(grid, from.z));
   // The exact start replaces the start cell's centre, unless the start itself was blocked.
   const inner = path.cells.slice(fromIsFree ? 1 : 0, -1).map((cell) => cellCenter(grid, cell));
-  const lastCell = path.cells[path.cells.length - 1];
-  const end = path.reachedGoal
-    ? goal.point
-    : lastCell === undefined
-      ? goal.point
-      : cellCenter(grid, lastCell);
+  // A route always has at least its start cell; a goal that cannot be reached ends where it got.
+  const lastCell = path.cells[path.cells.length - 1] ?? origin.cell;
+  const end = path.reachedGoal ? goal.point : cellCenter(grid, lastCell);
 
   const raw: GroundPoint[] = [from, ...inner, end];
   const waypoints = smoothPath(grid, raw).filter(

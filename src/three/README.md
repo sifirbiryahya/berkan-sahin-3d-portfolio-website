@@ -9,3 +9,6 @@
 - `core/` yaşam döngüsü yardımcıları (ilerleme, hazır sinyali, bağlam kaybı, `window.__scene` sayaçları). Kare başına veri store'a yazılmaz.
 - R3F `setFrameloop` saati sıfırlar: animasyonlar kendi biriken zamanını kullanır (`MAX_FRAME_DT_S` ile kırpılı).
 - drei `Html` kullanma: dev'de StrictMode hatası verir ve `next/link` bağlamı yoktur (ADR-0002).
+- `navigation/` (ızgara, A*, yumuşatma, snap, planner), `movement/` (yol izleyici), `input/` (ışın→zemin/bina hedefi) **saf TypeScript**'tir (three/React yok), Vitest ile test-first; kapsama eşiği ≥ %90 (`npm run test:coverage`). Karar: ADR-0008.
+- Kare başına durum (`character/playerSim.ts`) tek düz nesnedir; `useFrame` içinde yerinde değiştirilir, store'a/React state'ine yazılmaz. `useFrame` öncelikleri `config/scene.ts` `FRAME_PRIORITY` (negatif: render'ı devralmaz; karakter → gövde/işaret → kamera).
+- Engeller, yürüme alanı ve tıklama hacimleri `config/navigation.ts`'te `world.ts`/`scenery.ts`/`props.ts` yerleşiminden türetilir; elle koordinat yazılmaz.

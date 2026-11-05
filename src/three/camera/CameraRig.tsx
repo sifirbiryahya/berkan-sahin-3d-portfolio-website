@@ -9,7 +9,14 @@ import type { Vec3 } from "@/lib/geometry";
 import { getProbe, publishZoom, type SceneProbe } from "../core/probe";
 import type { PlayerSim } from "../character/playerSim";
 import { useReducedMotion } from "../core/useReducedMotion";
-import { clampFollowTarget, damp, writeRigPose, zoomDistance, type RigPose } from "./rigMath";
+import {
+  clampFollowTarget,
+  damp,
+  wheelPixels,
+  writeRigPose,
+  zoomDistance,
+  type RigPose,
+} from "./rigMath";
 
 // Module-level temporaries: nothing is allocated per frame.
 const pose: RigPose = {
@@ -36,6 +43,7 @@ export function CameraRig({ sim }: { sim: PlayerSim }) {
   const zoom = useRef<number>(CAMERA.distance.default);
   const followX = useRef(sim.follower.x);
   const followZ = useRef(sim.follower.z);
+  const wheelCarry = useRef(0);
   const placed = useRef(false);
   const probe = useRef<SceneProbe | null>(null);
 
@@ -43,8 +51,14 @@ export function CameraRig({ sim }: { sim: PlayerSim }) {
     probe.current = getProbe();
     const canvas = gl.domElement;
     const onWheel = (event: WheelEvent) => {
+      // Ctrl + wheel (and a trackpad pinch) is the browser's page zoom: leave it alone.
+      if (event.ctrlKey) return;
       event.preventDefault();
-      zoomGoal.current = zoomDistance(zoomGoal.current, Math.sign(event.deltaY));
+      // A trackpad sends many small deltas: add them up and zoom one step per notch's worth.
+      wheelCarry.current += wheelPixels(event.deltaY, event.deltaMode);
+      const notches = Math.trunc(wheelCarry.current / CAMERA.wheelPixelsPerNotch);
+      wheelCarry.current -= notches * CAMERA.wheelPixelsPerNotch;
+      if (notches !== 0) zoomGoal.current = zoomDistance(zoomGoal.current, notches);
     };
     canvas.addEventListener("wheel", onWheel, { passive: false });
     return () => {

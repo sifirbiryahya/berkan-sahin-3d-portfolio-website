@@ -7,6 +7,9 @@ export interface Vec3 {
 
 const DEGREES_TO_RADIANS = Math.PI / 180;
 
+/** One full turn in radians. */
+export const FULL_TURN = Math.PI * 2;
+
 export function degToRad(degrees: number): number {
   return degrees * DEGREES_TO_RADIANS;
 }

@@ -22,6 +22,11 @@ export const CAMERA = {
   followBoundsInsetM: 2,
   /** Metres of zoom per mouse-wheel notch. */
   wheelZoomStep: 2,
+  /** Wheel movement that counts as one notch: a mouse notch is 100 px; a trackpad sends many small ones. */
+  wheelPixelsPerNotch: 100,
+  /** `WheelEvent.deltaMode` LINE and PAGE events are scaled to pixels by these. */
+  wheelLinePixels: 16,
+  wheelPagePixels: 800,
   /**
    * The vertical field of view is fixed, so a portrait screen sees less width. Below this aspect
    * the distance grows by `referenceAspect / aspect`, at most `portraitScaleMax` times.

@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import type { Group } from "three";
 
 import { FRAME_PRIORITY, MAX_FRAME_DT_S } from "@/config/scene";
-import { SPAWN_POINT } from "@/config/world";
+import { GROUND_Y } from "@/config/world";
 
 import { getProbe, publishPlayer, type SceneProbe } from "../core/probe";
 import { stepFollower } from "../movement/follower";
@@ -33,7 +33,7 @@ export function Character({ sim }: { sim: PlayerSim }) {
 
     const node = group.current;
     if (node) {
-      node.position.set(follower.x, SPAWN_POINT.y, follower.z);
+      node.position.set(follower.x, GROUND_Y, follower.z);
       node.rotation.y = follower.yaw;
     }
     if (probe.current) publishPlayer(probe.current, sim);
@@ -42,7 +42,7 @@ export function Character({ sim }: { sim: PlayerSim }) {
   return (
     <group
       ref={group}
-      position={[sim.follower.x, SPAWN_POINT.y, sim.follower.z]}
+      position={[sim.follower.x, GROUND_Y, sim.follower.z]}
       rotation={[0, sim.follower.yaw, 0]}
     >
       <CharacterBody sim={sim} />

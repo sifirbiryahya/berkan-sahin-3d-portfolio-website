@@ -1,11 +1,11 @@
 import { useAnimations } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { Float32BufferAttribute, type AnimationClip, type CircleGeometry, type Group } from "three";
 
 import { CHARACTER } from "@/config/character";
 import { FRAME_PRIORITY, MAX_FRAME_DT_S } from "@/config/scene";
-import { degToRad } from "@/lib/geometry";
+import { FULL_TURN, degToRad } from "@/lib/geometry";
 
 import { useReducedMotion } from "../core/useReducedMotion";
 import { nextAnimation, walkTimeScale, type CharacterAnimation } from "./animationState";
@@ -15,7 +15,6 @@ import type { PlayerSim } from "./playerSim";
 /** The placeholder has no clips; a model brings its own (stage 8). One shared empty list. */
 const NO_CLIPS: AnimationClip[] = [];
 
-const FULL_TURN = Math.PI * 2;
 const COMPONENTS_RGBA = 4;
 const OPAQUE = 1;
 
@@ -45,7 +44,7 @@ export interface CharacterBodyProps {
  * `animations` are passed as `clips`; nothing else here changes.
  */
 export function CharacterBody({ sim, clips = NO_CLIPS }: CharacterBodyProps) {
-  const { body, animation, placeholder, shadow } = CHARACTER;
+  const { body, animation, placeholder, shadow, decal } = CHARACTER;
   const reducedMotion = useReducedMotion();
   const root = useRef<Group>(null);
   const placeholderRef = useRef<Group>(null);
@@ -58,6 +57,10 @@ export function CharacterBody({ sim, clips = NO_CLIPS }: CharacterBodyProps) {
   const fade = useRef(createCrossfadeState());
   const state = useRef<CharacterAnimation>("idle");
   const bobPhase = useRef(0);
+  // A new clip set (a model arrived) starts from scratch: the first frame plays the right clip.
+  useEffect(() => {
+    fade.current = createCrossfadeState();
+  }, [actions]);
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, MAX_FRAME_DT_S);
@@ -112,15 +115,15 @@ export function CharacterBody({ sim, clips = NO_CLIPS }: CharacterBodyProps) {
       <mesh position={[0, shadow.y, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
         <circleGeometry ref={applyBlobAlpha} args={[shadow.radiusM, shadow.segments]} />
         <meshBasicMaterial
-          color="#000000"
+          color={shadow.color}
           vertexColors
           transparent
           opacity={shadow.opacity}
           depthWrite={false}
           toneMapped={false}
           polygonOffset
-          polygonOffsetFactor={-1}
-          polygonOffsetUnits={-1}
+          polygonOffsetFactor={decal.polygonOffset}
+          polygonOffsetUnits={decal.polygonOffset}
         />
       </mesh>
     </group>

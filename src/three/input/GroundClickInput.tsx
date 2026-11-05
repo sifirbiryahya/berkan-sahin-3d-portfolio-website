@@ -4,13 +4,23 @@ import { Raycaster, Vector2 } from "three";
 
 import { CHARACTER } from "@/config/character";
 import { CLICK_VOLUMES } from "@/config/navigation";
-import { SPAWN_POINT } from "@/config/world";
+import { GROUND_Y } from "@/config/world";
 
 import type { PlayerSim } from "../character/playerSim";
 import { requestMove } from "../character/playerSim";
 import { getWorldGrid } from "../navigation/worldGrid";
 import { pointerToNdc } from "./groundPick";
 import { pickGroundTarget } from "./pickVolumes";
+
+/** Runs `task` when the browser is idle (soon after, where `requestIdleCallback` is missing). */
+function whenIdle(task: () => void): () => void {
+  if (typeof window.requestIdleCallback === "function") {
+    const handle = window.requestIdleCallback(task);
+    return () => window.cancelIdleCallback(handle);
+  }
+  const timer = setTimeout(task, CHARACTER.input.idleFallbackMs);
+  return () => clearTimeout(timer);
+}
 
 // Reused by every click: nothing is created per event.
 const raycaster = new Raycaster();
@@ -29,6 +39,12 @@ const pointer = new Vector2();
 export function GroundClickInput({ sim }: { sim: PlayerSim }) {
   const gl = useThree((state) => state.gl);
   const getState = useThree((state) => state.get);
+
+  // Build the navigation grid while the browser is idle, so the first click does not pay for it.
+  useEffect(() => {
+    const cancel = whenIdle(() => void getWorldGrid());
+    return cancel;
+  }, []);
 
   useEffect(() => {
     const canvas = gl.domElement;
@@ -49,7 +65,7 @@ export function GroundClickInput({ sim }: { sim: PlayerSim }) {
         const hit = pickGroundTarget(
           raycaster.ray.origin,
           raycaster.ray.direction,
-          SPAWN_POINT.y,
+          GROUND_Y,
           CHARACTER.input.maxPickDistanceM,
           CLICK_VOLUMES,
         );

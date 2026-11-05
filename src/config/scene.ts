@@ -22,7 +22,7 @@ export const PERFORMANCE_START_DELAY_MS = 2000;
 
 /**
  * useFrame priorities (R3F runs lower numbers first; only positive ones take over rendering, so
- * these stay negative): the character moves first, then its body and the target marker animate, then the camera
+ * these stay negative): the character moves first, then its body and the target marker (`body`) animate, then the camera
  * follows the new position.
  */
 export const FRAME_PRIORITY = { character: -3, body: -2, camera: -1 } as const;

@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { CAMERA } from "@/config/camera";
 import { NAV, NAV_OBSTACLES } from "@/config/navigation";
-import { SPAWN_POINT } from "@/config/world";
+import { SPAWN_POINT, WORLD_HOUSES } from "@/config/world";
 import { distanceToNearest } from "@/three/navigation/shapes";
 
 const SCENE_TIMEOUT_MS = 120_000;
@@ -34,6 +34,13 @@ async function openSquare(page: Page): Promise<void> {
     .toBeGreaterThan(1);
 }
 
+type Player = NonNullable<Window["__scene"]>["player"];
+
+function distanceToTarget(state: Player | undefined): number {
+  if (!state) throw new Error("the scene probe is missing");
+  return Math.hypot(state.x - state.targetX, state.z - state.targetZ);
+}
+
 const player = (page: Page) => page.evaluate(() => structuredClone(window.__scene?.player));
 
 async function waitUntilStopped(page: Page): Promise<void> {
@@ -61,9 +68,7 @@ test.describe("walking with the right mouse button", () => {
     const end = await player(page);
     expect(end?.moves).toBe(1);
     expect(end?.speed).toBe(0);
-    expect(
-      Math.hypot((end?.x ?? 0) - (end?.targetX ?? 1e9), (end?.z ?? 0) - (end?.targetZ ?? 1e9)),
-    ).toBeLessThan(ARRIVED_TOLERANCE_M);
+    expect(distanceToTarget(end)).toBeLessThan(ARRIVED_TOLERANCE_M);
     expect(
       Math.hypot((end?.x ?? 0) - SPAWN_POINT.x, (end?.z ?? 0) - SPAWN_POINT.z),
     ).toBeGreaterThan(1);
@@ -111,7 +116,8 @@ test.describe("walking with the right mouse button", () => {
     const target = { x: moved?.targetX ?? 0, z: moved?.targetZ ?? 0 };
     expect(distanceToNearest(target, NAV_OBSTACLES)).toBeGreaterThanOrEqual(NAV.agent.radiusM);
     // In front of the house that was clicked (the wall faces the camera), not behind it.
-    expect(target.z).toBeGreaterThan(-14);
+    const { position, footprint } = WORLD_HOUSES.about;
+    expect(target.z).toBeGreaterThan(position.z + footprint.depth / 2);
     await waitUntilStopped(page);
   });
 
@@ -128,9 +134,7 @@ test.describe("walking with the right mouse button", () => {
 
     await waitUntilStopped(page);
     const end = await player(page);
-    expect(
-      Math.hypot((end?.x ?? 0) - (end?.targetX ?? 1e9), (end?.z ?? 0) - (end?.targetZ ?? 1e9)),
-    ).toBeLessThan(ARRIVED_TOLERANCE_M);
+    expect(distanceToTarget(end)).toBeLessThan(ARRIVED_TOLERANCE_M);
     expect(end?.targetX).toBeCloseTo(second?.targetX ?? 0, 3);
   });
 

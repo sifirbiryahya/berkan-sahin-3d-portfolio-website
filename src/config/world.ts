@@ -18,6 +18,9 @@ export const PLAZA = { center: { x: 0, y: 0, z: 0 }, radius: 20 } as const satis
   radius: number;
 };
 
+/** Height of the walkable ground (the cobbles); characters stand and clicks land here. */
+export const GROUND_Y = PLAZA.center.y;
+
 /** Sea surface height (the plaza is at y = 0, the quay face about 0.9 m above the water). */
 export const SEA_LEVEL = -0.7;
 

@@ -11,6 +11,17 @@ export function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
 
+/** `WheelEvent.deltaMode` values. */
+const DOM_DELTA_LINE = 1;
+const DOM_DELTA_PAGE = 2;
+
+/** A wheel delta in pixels, whatever unit the browser reports it in (pixels, lines or pages). */
+export function wheelPixels(delta: number, deltaMode: number): number {
+  if (deltaMode === DOM_DELTA_LINE) return delta * CAMERA.wheelLinePixels;
+  if (deltaMode === DOM_DELTA_PAGE) return delta * CAMERA.wheelPagePixels;
+  return delta;
+}
+
 /** Zoom in/out: the new distance after a wheel movement, kept inside the allowed range. */
 export function zoomDistance(current: number, wheelNotches: number): number {
   const { min, max } = CAMERA.distance;

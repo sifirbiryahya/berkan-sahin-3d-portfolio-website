@@ -9,7 +9,11 @@ export interface CellPath {
 }
 
 const DIAGONAL_COST = Math.SQRT2;
-/** Prefer, among equal f, the node nearer the goal: straighter paths and far fewer expansions. */
+/**
+ * Prefer, among equal f, the node nearer the goal: straighter paths and far fewer expansions. It
+ * scales the estimate by (1 + this), so a path can be longer than the optimum by at most that
+ * fraction (0.1 %), far below one cell.
+ */
 const TIE_BREAK = 1e-3;
 const NO_PARENT = -1;
 
@@ -25,7 +29,7 @@ const MOVES: readonly (readonly [number, number, number])[] = [
   [-1, -1, DIAGONAL_COST],
 ];
 
-/** Octile distance: the exact cost on an empty 8-connected grid (an admissible, consistent estimate). */
+/** Octile distance: the exact cost on an empty 8-connected grid (admissible and consistent before the tie-break). */
 export function octileDistance(dCol: number, dRow: number): number {
   const a = Math.abs(dCol);
   const b = Math.abs(dRow);

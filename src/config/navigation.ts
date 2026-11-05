@@ -109,7 +109,13 @@ export const NAV_SOURCE: NavSource = {
     { kind: "tree-round", spots: TREES.round, radiusM: TREE.trunk.radiusBottom, scaled: true },
     { kind: "tree-cypress", spots: TREES.cypress, radiusM: TREE.trunk.radiusBottom, scaled: true },
     { kind: "planter", spots: ALL_PLANTERS, radiusM: PLANTER.bush.radius, scaled: false },
-    { kind: "lantern", spots: ALL_LANTERNS, radiusM: LANTERN.base.size, scaled: false },
+    // The base is a square: its half diagonal reaches every corner.
+    {
+      kind: "lantern",
+      spots: ALL_LANTERNS,
+      radiusM: (LANTERN.base.size / 2) * Math.SQRT2,
+      scaled: false,
+    },
   ],
 };
 

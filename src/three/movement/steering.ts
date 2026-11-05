@@ -1,4 +1,4 @@
-import { degToRad } from "@/lib/geometry";
+import { FULL_TURN, degToRad } from "@/lib/geometry";
 
 /** How the character turns (see `CHARACTER.motion.turn` in config/character.ts). */
 export interface TurnConfig {
@@ -16,8 +16,6 @@ export interface MotionConfig {
   minApproachSpeedMps: number;
   turn: TurnConfig;
 }
-
-const FULL_TURN = Math.PI * 2;
 
 /** An angle in radians brought into (-PI, PI]. */
 export function wrapAngle(angle: number): number {
