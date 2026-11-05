@@ -31,11 +31,11 @@ Karakter, sağ tıkla seçilen noktaya yürür; evlerin, çeşmenin, iskelenin, 
 ## Sonuçlar
 
 - Evleri, çeşmeyi, iskeleyi, ağaçları ya da kıyı çizgisini `config/`'te değiştirmek ızgarayı ve tıklama hacimlerini otomatik değiştirir (`config/navigation.ts`: `deriveNavObstacles`, `deriveClickVolumes`).
-- Izgara (15,6 bin hücre) bir kez kurulur: Node'da ölçülen süre ≈ 26–40 ms; bir rota ≈ 0,3–5 ms. İlk tıklamada takılma olmasın diye `GroundClickInput` ızgarayı tarayıcı boştayken (`requestIdleCallback`, yoksa 500 ms sonra) önceden kurar; tıklama anında hazır değilse tembel kurulum yedek olarak çalışır. Yavaş telefonlarda süre ölçülmedi (Aşama 9/10'da gerçek cihazla).
+- Izgara (15,6 bin hücre) bir kez kurulur: Node'da ölçülen süre ≈ 26–40 ms; bir rota ≈ 0,3–5 ms. İlk tıklamada takılma olmasın diye `PointerInput` ızgarayı tarayıcı boştayken (`requestIdleCallback`, yoksa 500 ms sonra) önceden kurar; tıklama anında hazır değilse tembel kurulum yedek olarak çalışır. Yavaş telefonlarda süre ölçülmedi (Aşama 9/10'da gerçek cihazla).
 - Köşelerde yol çokgendir; görsel yumuşaklığı yön yumuşatması verir. Yumuşak köşe yayları (Chaikin) eklenmedi: engele girme riski getirir, ihtiyaç doğarsa ayrı karar.
 - Yürünebilir alan diskinin dışı ve iskele engeldir (iskeleye yürümek istenirse `deriveNavObstacles` içindeki iskele satırı kalkar).
-- **Bilinen boşluk (Aşama 6'da kapanır):** yalnız sağ tık vardır. Klavye ve ekran okuyucu için yürüme yoktur (içeriğe tek yol 2D meydan menüsüdür; WCAG 2.1.1 bu yolla karşılanır). Dokunmada Android'in uzun basışı `contextmenu` tetikler (yürür), iOS Safari tetiklemez. Aşama 6 çıkış kapıları: 3D'den eve girişin klavye, dokunma ve ekran okuyucu yolu olması; "Sağ tık" ipucunun gerçek DOM metni (dokunma varyantıyla) olması; uzun basış davranışının kararı.
-- Çatıya tıklamada giriş noktası bina alanının içine düşer; en yakın serbest hücre kameraya bakan yüz olmayabilir. Aşama 6'da kamera tarafına yaslanır.
+- **Bilinen boşluk (Aşama 6'da kapandı, bkz. ADR-0009):** yalnız sağ tık vardır. Klavye ve ekran okuyucu için yürüme yoktur (içeriğe tek yol 2D meydan menüsüdür; WCAG 2.1.1 bu yolla karşılanır). Dokunmada Android'in uzun basışı `contextmenu` tetikler (yürür), iOS Safari tetiklemez. Aşama 6 çıkış kapıları (karşılandı): 3D'den eve girişin klavye, dokunma ve ekran okuyucu yolu olması; "Sağ tık" ipucunun gerçek DOM metni (dokunma varyantıyla) olması; uzun basış davranışının kararı.
+- Çatıya tıklamada giriş noktası bina alanının içine düşer; en yakın serbest hücre kameraya bakan yüz olmayabilir. **Aşama 6'da kapandı:** ev tıklaması kapı önüne yönlenir, çeşme gibi hacimlerde giriş noktası kameraya bakan yüze çekilir (ADR-0009).
 
 ## Bağımlılıklar (CLAUDE.md #8)
 

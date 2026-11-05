@@ -1,6 +1,6 @@
 # ADR-0003: 3D ↔ 2D gezinme durum makinesi
 
-- **Durum:** Kabul edildi (Aşama 4, 2026-11-05). Kod: iskelet `src/store/navigation.ts`; geçişler ve olaylar Aşama 6'da **test-first**.
+- **Durum:** Kabul edildi (Aşama 4, 2026-11-05). Kod: `src/store/navigation.ts` (Aşama 6'da test-first uygulandı; olaylar, geçişler ve ek kararlar: ADR-0009).
 
 ## Bağlam
 
