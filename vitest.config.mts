@@ -13,6 +13,22 @@ export default defineConfig({
     },
   },
   test: {
+    coverage: {
+      provider: "v8",
+      // Test-first pure logic only (ADR-0006, ADR-0008): grid, A*, movement, picking, camera maths.
+      include: [
+        "src/three/navigation/**/*.ts",
+        "src/three/movement/**/*.ts",
+        "src/three/input/groundPick.ts",
+        "src/three/character/animationState.ts",
+        "src/three/character/crossfade.ts",
+        "src/three/camera/rigMath.ts",
+        "src/config/navigation.ts",
+      ],
+      exclude: ["**/*.test.ts"],
+      reporter: ["text-summary", "text"],
+      thresholds: { lines: 90, statements: 90, functions: 90, branches: 90 },
+    },
     projects: [
       {
         extends: true,
