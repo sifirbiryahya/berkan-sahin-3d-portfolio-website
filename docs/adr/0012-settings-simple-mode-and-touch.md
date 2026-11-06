@@ -2,7 +2,51 @@
 
 - **Durum:** Kabul edildi (Aşama 9)
 
-> Bu belge Aşama 9'un birkaç paketinin kararlarını toplar. Ayar kalıcılığı, kalite kilidi, basit mod ölçütleri ve çıkış kuyruğu bölümlerini ilgili paketlerin sahipleri tamamlar. Aşağıdaki "Kadraj ve dokunma" bölümü P2 (kadraj) ve P3 (dokunma) paketlerine aittir.
+> Aşama 9 kararları: ayar kalıcılığı, hareket tercihi, kalite kilidi, basit mod, panel ve yerleşim, kadraj ve dokunma. Çıkış kuyruğu ADR-0010/0003'te.
+
+## Bağlam
+
+Aşama 9, meydanı telefonda, tablette ve klavyeyle kullanılabilir kılar, ziyaretçiye kontrol verir (Ayarlar, basit mod) ve Aşama 8'den devreden iki işi kapatır: çıkış kuyruğunda düşen yürüme tıklamaları ve dar ekran kadrajı. Kararlar dört başlıkta toplanır; kadraj ve dokunma ayrıntıları aşağıdaki kendi bölümündedir.
+
+## Ayar kalıcılığı
+
+- Ayarlar `localStorage` anahtarı `berkan-portfolio:settings` altında tek bir JSON'dur; anahtar ve yükte **sürüm** vardır (`config/settings.ts` `SETTINGS_STORAGE`). Okuma **Zod ile alan alan** doğrulanır (`lib/settingsStorage.ts`): geçersiz ya da eski bir alan yalnız kendi varsayılanına düşer, diğerleri korunur. Okuma ve yazma `try/catch` içindedir (gizli mod, kapalı depolama, `window.localStorage`'ın kendisinin hata atması); depolama yoksa ayarlar oturum boyunca bellekte yaşar.
+- Alanlar: `quality` (`auto|low|medium|high`), `motion` (`system|reduce`), `mode` (`auto|simple|3d`), `hints`. Ses seçeneği yoktur: sitede ses yok. Kişisel veri saklanmaz; panel bunu söyler.
+- **Hydration:** ilk render her zaman varsayılanlarla yapılır; `SettingsProvider` ayarları bir efektte yükler (`store/settings.ts` `hydrate()`, tek seferlik). Sonuç: kaydedilmiş "hareketi azalt" ilk karede bir an gecikebilir. Satır içi betik bunu giderirdi ama bekleyen CSP işiyle (Aşama 10) çakışır; bilinçli olarak yapılmadı. Olay işleyicileri ve efektler hydrate öncesi gerçek değeri `currentSettings()` ile okur.
+
+## Hareketi azalt: tek kaynak
+
+`lib/motionPreference.ts` (`resolveReducedMotion({os, setting})`) işletim sistemi tercihi ile ayarı birleştirir; `useMotionPreference()` bunu React'e verir. Tüketiciler: `PageFade`, `LoadingOverlay`, `MotionConfig` (`SettingsProvider`), `lib/reducedMotion.ts` (`prefersReducedMotion()` imzası aynı, ayarı da hesaba katar) ve 3D tarafı (`three/core/useReducedMotion.ts` artık yalnız bu hook'un yeniden dışa aktarımıdır; `src/three` içinde medya sorgusunu doğrudan okuyan yer kalmadığını bir test denetler). CSS için `<html data-motion="reduce">` işaretlenir ve `globals.css`'teki `prefers-reduced-motion` bloğu bu öznitelik için yansıtılır (bir test iki bloğun aynı kaldığını denetler).
+
+## Kalite: elle seçim ve kilit
+
+Saf `qualityPlan({setting, override, touch})` (`config/quality.ts`) başlangıç katmanını ve kuralları verir. Öncelik: **`?quality=` URL parametresi > elle ayar > cihaz varsayılanı** (dokunmatik: düşük, diğerleri: orta).
+
+- `auto`: Aşama 8'deki davranış (PerformanceMonitor adım yukarı/aşağı, `onFallback`). URL parametresi yalnız adım yukarıyı kapatır.
+- Elle katman (`low|medium|high`): sahne **kilitlenir**; `QualityGuard` hiç bağlanmaz (adım yukarı, aşağı ve geri dönüş yok). Elle seçim `canReachHighTier` denetimini atlar (ziyaretçinin kendi kararı, URL parametresi gibi).
+- Sahne çalışırken değişiklik canlı uygulanır ve oturum için `?quality=`'ın yerini alır (aksi halde panel işe yaramıyormuş gibi görünürdü). `auto`'ya dönmek mevcut katmanı korur ve kontrolü kare hızına geri verir.
+- **Kuruluma bağlı parçalar** (yaprak payı, normal map dosyaları, bulut sayısı, anisotropy): kilitli katman değişince dünya, **yeni katmanın anahtarıyla arka planda aşamalı kurulur** (`useResourceTier`, `useDeferredValue`); React eski dünyayı yeni hazır olana dek gösterir ve tek karede değiştirir. Yükleme ekranı çıkmaz ve `status` "ready" kalır (yeniden "loading"e dönmek `ReadySignal`'i, etiketleri, `WalkStatus`'u ve post-FX ömrünü bozardı). Dokular referans sayımlıdır: eski kurulum serbest kalırken yeni kurulumun kullandığı doku silinmez. `auto` ve URL parametresi hiç yeniden kurulum yapmaz, bu yüzden kare hızı dalgalanması dünyayı yerinden oynatmaz.
+- **Kenar yumuşatma** (antialias) mevcut bağlamda değişemez: yalnız bağlam oluşurken seçilir. Düşük katmanda açılıp sonra "Orta" seçilirse MSAA bir sonraki yüklemeye kalır; `high` katman kendi composer çoklu örneklemesini kullanır. Panel bunu `QUALITY_NEXT_LOAD_NOTE` ile söyler.
+- **Deniz:** `low` katman daha ucuz bir fragment kullanır (`SEA_VARIANT_BY_TIER`: gürültülü köpük döngüleri yerine tek düz kıyı bandı; palet, Fresnel, güneş parıltısı ve ufuk koyulaşması aynı). Bu varyant canlı katmanı izler; otomatik adım aşağıda da devreye girer (bir ek program derlemesi). Bu GPU'da fark ölçü gürültüsü içinde kaldı; kazanç zayıf GPU'lar için beklenir.
+
+## Basit mod
+
+- Saf `shouldStartSimple`/`simpleModeReason` (`lib/simpleMode.ts`), karar sırası: `mode = "simple"` her zaman basit; `mode = "3d"` buluşsal kuralları ezer ama **WebGL2 yoksa** sahne çalışamayacağı için yine "unsupported"; `auto`: WebGL2 yok → "unsupported", `navigator.deviceMemory ≤ 2` ya da `navigator.connection.saveData` → "device".
+- Basit mod `SceneStatus "unsupported"` yolunu **yeniden kullanır** (`store/scene.ts` `simpleReason: "unsupported" | "setting" | "device" | null`, `setSimple`, `leaveSimple`): tuval hiç bağlanmaz ve three chunk'ı hiç istenmez (`e2e/settings.spec.ts` doğrular). "Meydana Dön" basit modda düz bağlantıdır ve three'yi önceden yüklemez (`currentSceneLife`, `preloadScene`). Karar `components/scene/simpleDecision.ts` içindedir.
+- Metin: `unsupported` "3D meydan açılamadı" (gerçek başarısızlık), `setting` ve `device` nötr bir basit mod metni gösterir. `SimpleMenu` beş düz `<Link>` kartıdır (dört ev + Ana Sayfa) ve görünür bir "3D'yi aç" düğmesi içerir; düğme `mode: "3d"` yazar ve sahneyi yükler. Ayarlar'daki "Basit mod" anahtarı cihazın otomatik seçtiği durumu da açık gösterir; kapatmak `auto` yazar (auto yine basit seçecekse `3d`).
+
+## Ayarlar paneli ve yerleşim
+
+- ⚙ düğmesi `aria-pressed` ve `aria-haspopup="dialog"` taşır. Meydanda sağ üstte sabit 44 px dairedir (`top-4 right-4`, `sm`'den itibaren `top-6 right-6`, safe-area payıyla); iç sayfa kabuğunda da sağ üsttedir. Başlık paneli dar ekranda ⚙'nin altına girmez; "Vazgeç" düğmesi her genişlikte ⚙'nin altındadır.
+- Panel `role="dialog"` `aria-modal`, taşınmış (portal), odak tuzaklı (`lib/focusTrap.ts`), Esc/Kapat/arka plan ile kapanır, kapanınca odak ⚙'ye döner; açıkken arka sayfa `inert`'tir. Esc `stopPropagation` yapar: açık panel bir yürüyüşü iptal etmez.
+- **Yükleme ekranı ilk boyama:** `SceneHost` `/` için yükleme ekranını sunucuda çizer (durum "unloaded"); sayfa içeriği JavaScript `inert` koyana dek yalnız CSS ile gizlenir (`body:has([data-loading-overlay][data-shown="true"]) [data-page-content]`); JavaScript kapalıysa `<noscript><style>` ikisini de kapatır. Bedel: basit mod ya da WebGL'siz ziyaretçi yükleme ekranını kısa süre görür ve o solarak kapanır.
+- **Skip link'ler:** `/` üzerinde ikinci durak "3D meydanı atla → menüye geç" (`SQUARE_MENU_ID = "meydan-menusu"`, hem `SquareMenu` hem `SimpleMenu` `<nav>`'ında); etiketli "Meydan" bölgesi (`SQUARE_REGION_ID`) `sr-only` metin karşılığı taşır, tuval `aria-hidden` kalır.
+- **Yerleşim:** `--breakpoint-md: 48rem` (tablet); mobil alt tab bar ve tek kolon, `md`–`lg` iki kolonlu paneller (`/cv`) ve alt bar, `lg` ve üstü kenar çubuğu. `viewport-fit: cover` (kullanıcı yakınlaştırması kilitlenmez), `env(safe-area-inset-*)`, içerik `min-h-svh`, sabit katmanlar `dvh`. İç sayfa arka planı dikey ekranda her odanın ışıklı penceresine ortalanır (`INTERIOR_BACKDROP_FOCUS_PERCENT`), `sizes="(orientation: portrait) 178vh, 100vw"`.
+- Bilinen davranış: uygulama içi (client) gezinmeden sonra tarayıcı eski sayfadaki yerini korur; bir sonraki Tab içerikte devam eder, atla bağlantısı bir Shift+Tab uzaklıktadır. Kapı geçişi ve basit modun "3D'yi aç" yolu ise odağı açıkça `<main>`'e taşır.
+
+## Çıkış kuyruğu
+
+Durum makinesi değişikliği ADR-0010 "Ek (Aşama 9): çıkış kuyruğu" ve ADR-0003'te kayıtlıdır (`queued` alanı, `QUEUE_REQUEST`, `SEQUENCE_DONE`'da devir; faz ve kapı koreografisi değişmez).
 
 ## Kadraj ve dokunma
 

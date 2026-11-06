@@ -1,3 +1,4 @@
+import { QUALITY_NEXT_LOAD_NOTE } from "./quality";
 import type { HouseId } from "./routes";
 
 /**
@@ -68,7 +69,7 @@ export const SETTINGS_TEXT = {
   close: "Kapat",
   quality: {
     legend: "Kalite",
-    help: "Düşük kalite daha az güç harcar. Otomatik, cihazınızın hızına göre kendini ayarlar.",
+    help: `Düşük kalite daha az güç harcar. Otomatik, cihazınızın hızına göre kendini ayarlar. ${QUALITY_NEXT_LOAD_NOTE}`,
     choices: [
       { value: "auto", label: "Otomatik" },
       { value: "low", label: "Düşük" },
