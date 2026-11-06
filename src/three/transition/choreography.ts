@@ -7,6 +7,10 @@ import { doneDueMs, isDue } from "@/store/sequence";
  * What the character does during the door transition, as pure decisions (docs/adr/0010). The
  * bridge asks every frame; each answer is acted on once and recorded in the flags, so the same
  * sequence never repeats a step. Time is the wall clock; the walking itself is the follower's.
+ *
+ * Exit, in order: emerge from the doorway and walk out; turn to the open door; push it shut (the
+ * door swings shut during the gesture, see `doorMotion`); done. Under reduced motion none of that
+ * is played: the character is placed in front of the door and the door shuts when the exit ends.
  */
 
 /** Steps already taken in the current sequence. */
@@ -17,12 +21,18 @@ export interface CharacterFlags {
   hidden: boolean;
   /** Exit: the character has come out of the doorway. */
   emerged: boolean;
+  /** Exit: when it began to turn to the open door (null before). */
+  turnedAtMs: number | null;
+  /** Exit: when it began to push the door shut (null before). */
+  closedAtMs: number | null;
 }
 
 export const FRESH_FLAGS: Readonly<CharacterFlags> = Object.freeze({
   walkedIn: false,
   hidden: false,
   emerged: false,
+  turnedAtMs: null,
+  closedAtMs: null,
 });
 
 export type CharacterAction =
@@ -34,7 +44,11 @@ export type CharacterAction =
   | "emerge"
   /** Exit under reduced motion: appear in front of the door at once. */
   | "placeOut"
-  /** Exit: the character is out and the time is up: the sequence may end. */
+  /** Exit: it has walked out and stopped: turn to face the open door. */
+  | "turnToDoor"
+  /** Exit: it faces the door: push it shut (the gesture; the door swings shut during it). */
+  | "closeDoor"
+  /** Exit: the door is shut and the time is up: the sequence may end (the character turns back). */
   | "done"
   | null;
 
@@ -61,7 +75,13 @@ export function characterAction(
   if (!flags.emerged) {
     return isDue(revealAt, TRANSITION.exit.doorGateMs, nowMs) ? "emerge" : null;
   }
-  return !walking && isDue(revealAt, doneDueMs(sequence), nowMs) ? "done" : null;
+  if (walking) return null;
+  if (flags.turnedAtMs === null) return "turnToDoor";
+  if (flags.closedAtMs === null) {
+    return isDue(flags.turnedAtMs, TRANSITION.exit.turnToDoorMs, nowMs) ? "closeDoor" : null;
+  }
+  const closed = isDue(flags.closedAtMs, TRANSITION.exit.closeDoorMs, nowMs);
+  return closed && isDue(revealAt, doneDueMs(sequence), nowMs) ? "done" : null;
 }
 
 /**

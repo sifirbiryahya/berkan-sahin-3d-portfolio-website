@@ -1,9 +1,10 @@
 /**
  * The player character: body, movement feel, animation and the target marker. Plain data
- * (metres, seconds, degrees); `src/three/movement` and `src/three/character` read it.
+ * (metres, seconds, degrees); `src/three/movement` and `src/three/character` read it. The shape of
+ * the body itself is in `adventurer.ts`.
  * Speeds and turn rates are starting values, tuned by walking the square.
  */
-/** The top walking speed; the walk clip plays at timeScale 1 at this speed. */
+/** The top walking speed: the stride and the swing of the limbs are largest at this speed. */
 const MAX_SPEED_MPS = 4.5;
 
 export const CHARACTER = {
@@ -17,14 +18,13 @@ export const CHARACTER = {
     idleFallbackMs: 500,
   },
 
-  /** Placeholder body (a capsule as tall as a person). Replaced by a GLTF in stage 8. */
+  /**
+   * The size of the body: the adventurer is this tall (hat included) and about this wide. The
+   * navigation agent (`NAV.agent`) and the pick volumes have their own numbers.
+   */
   body: {
     heightM: 1.8,
     radiusM: 0.25,
-    color: "#e63946",
-    segments: { cap: 4, radial: 8 },
-    /** A small ball on the front so the facing direction is visible. */
-    nose: { radiusM: 0.1, forwardM: 0.26, heightM: 1.45, color: "#f4ede0" },
   },
 
   motion: {
@@ -47,22 +47,85 @@ export const CHARACTER = {
   },
 
   animation: {
-    /** Clip names a GLTF is expected to carry. */
-    clips: { idle: "Idle", walk: "Walk" },
+    /** The idle and walk poses are mixed over this long (0 under reduced motion). */
     crossfadeS: 0.25,
     /** Walking starts above `enter` and stops below `exit` (hysteresis: no flicker). */
     walkEnterMps: 0.35,
     walkExitMps: 0.15,
-    /** The walk clip plays at timeScale 1 at this ground speed. */
-    referenceWalkSpeedMps: MAX_SPEED_MPS,
+    /** Turning on the spot (towards a door) is finished when the heading is this close. */
+    turnDoneDeg: 1,
   },
 
-  /** What the capsule does so a walk is readable (a real model ignores this). */
-  placeholder: {
-    bobAmplitudeM: 0.05,
-    /** Distance covered per bob cycle. */
-    bobStrideM: 1.1,
-    leanDeg: 6,
+  /**
+   * The pose of the joints (`src/three/character/pose.ts`), angles in degrees. The walk cycle
+   * advances with the distance walked, so the planted foot stays put on the ground: the swing of the
+   * thigh follows from the stride, which grows with the speed from `strideMinM` to `strideMaxM`.
+   */
+  pose: {
+    idle: {
+      breathPeriodS: 3.4,
+      breathTorsoDeg: 0.8,
+      breathArmDeg: 1.2,
+      /** The arms hang a little away from the body, the elbows slightly bent. */
+      armOutDeg: 5,
+      elbowDeg: 8,
+      /** Weight shift from one foot to the other: the hips slide and roll. */
+      shiftPeriodS: 7,
+      shiftM: 0.012,
+      shiftRollDeg: 1,
+      headPeriodS: 9,
+      headYawDeg: 4,
+      headPitchDeg: 1.5,
+      headRollDeg: 1,
+      tailDeg: 1.5,
+    },
+    walk: {
+      /** Distance covered per full cycle (two steps), at the slowest walk and at the top speed. */
+      strideMinM: 1,
+      strideMaxM: 1.7,
+      /** Below 1 the swing is a little smaller than the exact no-slide angle: less hip bob. */
+      amplitudeScale: 0.9,
+      kneeBendDeg: 48,
+      /** The ankle turns the sole back towards the ground by this share of the leg's angle. */
+      ankleLevel: 0.85,
+      armSwingDeg: 26,
+      elbowBaseDeg: 14,
+      elbowPaceDeg: 28,
+      hipYawDeg: 4,
+      torsoYawDeg: 6,
+      /** The head cancels this share of the shoulders' twist. */
+      headCounter: 0.6,
+      leanBaseDeg: 3,
+      leanPaceDeg: 6,
+      tailTrailDeg: 14,
+      tailFlapDeg: 7,
+      swordSwingDeg: 6,
+      satchelSwingDeg: 5,
+    },
+    /**
+     * `prefers-reduced-motion`: no idle sway, no hip twist or lean, and the limbs swing only this
+     * much (nothing walks under reduced motion in practice: routes are placed, not walked).
+     */
+    reduced: { limbScale: 0.3 },
+    gestures: {
+      /** Pushing a door shut with the right hand, as fractions of the gesture's length. */
+      closeDoor: {
+        raiseUntil: 0.3,
+        /** The hand is about at its farthest here; the door starts to swing shut from this moment. */
+        pushAt: 0.45,
+        releaseFrom: 0.7,
+        armReachDeg: 80,
+        armPushDeg: 14,
+        elbowDeg: 12,
+        offArmDeg: 22,
+        leanDeg: 12,
+        pushLeanDeg: 8,
+        nodDeg: 5,
+        lungeFrontDeg: 14,
+        lungeBackDeg: 8,
+        lungeKneeDeg: 12,
+      },
+    },
   },
 
   /** The static shadow map does not follow a moving object, so the character gets a blob. */

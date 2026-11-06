@@ -77,3 +77,14 @@ Okuma: boşta önceden getirme çalışıyor (chunk 2/2 önbellekten geliyor) am
 - Yeni bağımlılık yok.
 - Sınırlama: `ROUTE_CHANGED("/")` ile tarih atlaması aynı yola düşerse (`/` → `/`) rota değişmez, olay gelmez; watchdog bunu 9 sn sonra kurtarır.
 - Perde `z-(--z-overlay)`'dedir; `LoadingOverlay` onun üstündedir (`z-modal`), böylece doğrudan açılmış sayfadan dönüşte "örtü → yükleme ekranı (solarak kapanır) → açılış" sırası görülür.
+
+## Ek (Aşama 8): kapıyı karakter kapatır
+
+Durum makinesi (`phase`, olaylar, geçişler) değişmedi; yalnız 3D tarafının koreografisi uzadı. Kapı artık saatle değil karakterle kapanır:
+
+- **Çıkış:** karakter eşikten çıkıp `doorExitPose`'ta durunca (`walking === false`) `turnToDoor` (açık kanadın serbest ucuna doğru yerinde dönüş, `spawn.ts` `doorCloseYawDeg`), `turnToDoorMs` (500 ms, duvar saati) sonra `closeDoor` (itme jesti, `closeDoorMs` = 700 ms) ve jest bitince `done`. `SEQUENCE_DONE` hâlâ `doneMs` (en erken bitiş) ve jestin bitişinden **sonrakinin** geç olanıdır; sıra: yürüyüş ≈ 1,05 sn, dönüş +0,5, jest +0,7: ≈ 2,3 sn (eskiden 1,5). Kapı, jestin `pushAt` (0,45) kesrinden itibaren `closeEaseRate` (7/sn) ile kapanır ve jest bitene dek ≈ kapanmıştır; jest sonrası da `pushedShut` kalıcıdır (kapı sekans bitmeden yeniden açılmaz). `done` anında karakter plazaya döner (sekans bitmiş olsa da `stepTurn` sürer; yürüme başlarsa dönüş bırakılır).
+- **Giriş:** karakter kapı düzlemini geçtiği (ya da reduced-motion'da gizlendiği) anda `wantsDoorOpen(…, passedDoor)` yanlış olur ve kapı arkasından kapanır; perde, dolly ve `commit` zamanlaması aynıdır (kapanma onlarla örtüşür). Sayfa gelip tuval durduğunda kapı kapanmanın bir noktasında donmuş olabilir; çıkışta `exitDoorSnap` zaten tüm kapıları doğru duruma getirir. e2e `expectEntered` bu yüzden "kapı açık kaldı" denetimini bırakır.
+- **reduced-motion:** itme jesti oynanmaz (`placeOut` → `done` aynı kalır); kapı sekans bitince (ya da giriş gizlenince) `easeOpening`'in anlık yerleşimiyle kapanır.
+- **İptal / geri / yenileme / çift tık:** kapı kapanmasının tek kaynağı `wantsDoorOpen`'dır ve `idle`/`inside`'da her zaman yanlıştır; `CANCEL`, `BACK`, `ROUTE_CHANGED`, yenileme (taze makine) ve ikinci tıklama için testler (`doorMotion.test.ts`, `choreography.test.ts`) kapının takılı kalmadığını doğrular. `placePlayer` (çıkışta `waiting`'e girerken) süren jest ve dönüşü sıfırlar.
+
+Değişmezler: `commitMs ≥ veilStartMs + veilMs`, `dollyMs ≤ commitMs`, "kapıdan çıkış + yürüyüş ≤ doneMs" aynen geçerli. Değişen tek test niyeti: `choreography.test.ts` "is done only when it has stopped walking…" artık kapının kapatıldığını da (jest bayrakları) ister.

@@ -1,19 +1,19 @@
-import { useAnimations } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useCallback, useEffect, useRef } from "react";
-import { Float32BufferAttribute, type AnimationClip, type CircleGeometry, type Group } from "three";
+import { useEffect, useMemo, useRef } from "react";
+import { Float32BufferAttribute, type CircleGeometry } from "three";
 
 import { CHARACTER } from "@/config/character";
 import { FRAME_PRIORITY, MAX_FRAME_DT_S } from "@/config/scene";
-import { FULL_TURN, degToRad } from "@/lib/geometry";
 
+import { createAdventurer, disposeAdventurer } from "../builders/createAdventurer";
 import { useReducedMotion } from "../core/useReducedMotion";
-import { nextAnimation, walkTimeScale, type CharacterAnimation } from "./animationState";
-import { createCrossfadeState, crossfadeTo } from "./crossfade";
+import type { MaterialSet } from "../materials/createMaterialSet";
+import { nextAnimation, type CharacterAnimation } from "./animationState";
+import { createCrossfadeState, stepCrossfade } from "./crossfade";
+import { gestureProgress } from "./gesture";
 import type { PlayerSim } from "./playerSim";
-
-/** The placeholder has no clips; a model brings its own (stage 8). One shared empty list. */
-const NO_CLIPS: AnimationClip[] = [];
+import { advanceWalkPhase, createPose, createPoseParams, poseAt } from "./pose";
+import { applyPose, findRig } from "./rig";
 
 const COMPONENTS_RGBA = 4;
 const OPAQUE = 1;
@@ -33,85 +33,59 @@ function applyBlobAlpha(geometry: CircleGeometry | null): void {
 
 export interface CharacterBodyProps {
   sim: PlayerSim;
-  /** Animation clips of the character model (empty for the capsule). */
-  clips?: AnimationClip[];
+  /** The shared material set: the adventurer uses its `flat` material (not disposed here). */
+  materials: MaterialSet;
 }
 
 /**
- * What the character looks like: a capsule with a nose, a soft ground shadow and, when a model
- * supplies clips named in `CHARACTER.animation.clips`, an idle/walk crossfade driven by the ground
- * speed. In stage 8 the capsule is replaced by the GLTF scene (as `root`'s child) and its
- * `animations` are passed as `clips`; nothing else here changes.
+ * What the character looks like: the procedural adventurer (one skinned mesh) with a soft ground
+ * shadow. Each frame the pose (`pose.ts`: idle or walk mixed by the ground speed, plus a gesture)
+ * is written to the bones; nothing is allocated and no React state changes. The walk cycle
+ * advances with the distance walked, so the feet do not slide. The component owns the adventurer's
+ * geometry and skeleton (freed on unmount); the material belongs to the shared set.
  */
-export function CharacterBody({ sim, clips = NO_CLIPS }: CharacterBodyProps) {
-  const { body, animation, placeholder, shadow, decal } = CHARACTER;
+export function CharacterBody({ sim, materials }: CharacterBodyProps) {
+  const { animation, shadow, decal } = CHARACTER;
   const reducedMotion = useReducedMotion();
-  const root = useRef<Group>(null);
-  const placeholderRef = useRef<Group>(null);
-  const { actions } = useAnimations(clips, root);
-  // Created once per clip set, not per frame.
-  const lookup = useCallback(
-    (name: CharacterAnimation) => actions[animation.clips[name]],
-    [actions, animation.clips],
-  );
+  const adventurer = useMemo(() => createAdventurer(materials), [materials]);
+  const rig = useMemo(() => findRig(adventurer), [adventurer]);
+  // Freed when the scene goes away (a StrictMode remount re-uploads what it needs: dispose is safe).
+  useEffect(() => () => disposeAdventurer(adventurer, materials), [adventurer, materials]);
+
   const fade = useRef(createCrossfadeState());
   const state = useRef<CharacterAnimation>("idle");
-  const bobPhase = useRef(0);
-  // A new clip set (a model arrived) starts from scratch: the first frame plays the right clip.
-  useEffect(() => {
-    fade.current = createCrossfadeState();
-  }, [actions]);
+  const params = useRef(createPoseParams());
+  const pose = useRef(createPose());
+  const time = useRef(0);
 
   useFrame((_, delta) => {
+    // Out of sight (inside a house during the door transition): nothing to pose.
+    if (sim.hidden) return;
     const dt = Math.min(delta, MAX_FRAME_DT_S);
     const { speed } = sim.follower;
+    const input = params.current;
 
-    const next = nextAnimation(state.current, speed, animation);
-    if (next !== state.current || fade.current.current === null) {
-      state.current = next;
-      crossfadeTo(fade.current, lookup, next, reducedMotion ? 0 : animation.crossfadeS);
-    }
-    const walk = lookup("walk");
-    if (walk) walk.timeScale = walkTimeScale(speed, animation.referenceWalkSpeedMps);
+    state.current = nextAnimation(state.current, speed, animation);
+    time.current += dt;
+    input.walkBlend = stepCrossfade(
+      fade.current,
+      state.current,
+      dt,
+      reducedMotion ? 0 : animation.crossfadeS,
+    );
+    input.walkPhase = advanceWalkPhase(input.walkPhase, speed * dt, speed);
+    input.speedMps = speed;
+    input.timeS = time.current;
+    input.gesture = sim.gesture.kind;
+    input.gestureProgress = gestureProgress(sim.gesture, performance.now());
+    input.reducedMotion = reducedMotion;
 
-    // The capsule has no legs: bob and lean a little so a walk reads (not under reduced motion).
-    const model = placeholderRef.current;
-    if (!model) return;
-    if (reducedMotion) {
-      model.position.y = 0;
-      model.rotation.x = 0;
-      return;
-    }
-    const pace = Math.min(speed / CHARACTER.motion.maxSpeedMps, 1);
-    bobPhase.current =
-      (bobPhase.current + (speed * dt * FULL_TURN) / placeholder.bobStrideM) % FULL_TURN;
-    model.position.y = Math.abs(Math.sin(bobPhase.current)) * placeholder.bobAmplitudeM * pace;
-    model.rotation.x = degToRad(placeholder.leanDeg) * pace;
+    applyPose(rig, poseAt(input, pose.current));
   }, FRAME_PRIORITY.body);
 
   return (
     <group>
-      <group ref={root}>
-        <group ref={placeholderRef}>
-          <mesh position={[0, body.heightM / 2, 0]} receiveShadow>
-            <capsuleGeometry
-              args={[
-                body.radiusM,
-                body.heightM - body.radiusM * 2,
-                body.segments.cap,
-                body.segments.radial,
-              ]}
-            />
-            <meshStandardMaterial color={body.color} />
-          </mesh>
-          <mesh position={[0, body.nose.heightM, body.nose.forwardM]}>
-            <sphereGeometry
-              args={[body.nose.radiusM, body.segments.radial, body.segments.radial]}
-            />
-            <meshStandardMaterial color={body.nose.color} />
-          </mesh>
-        </group>
-      </group>
+      <primitive object={adventurer} dispose={null} />
       <mesh position={[0, shadow.y, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
         <circleGeometry ref={applyBlobAlpha} args={[shadow.radiusM, shadow.segments]} />
         <meshBasicMaterial

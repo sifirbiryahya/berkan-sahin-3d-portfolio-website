@@ -11,6 +11,13 @@ export const INTERACTION = {
     openAngleDeg: 100,
     /** Exponential easing towards the target opening, per second. */
     easeRate: 5,
+    /** Shutting is brisker than opening: a door pushed shut, not eased. Per second. */
+    closeEaseRate: 7,
+    /**
+     * On the way in the door starts to shut once the character is this far in front of the door
+     * plane or beyond it (the leaf then sweeps the doorway behind the character, never through it).
+     */
+    closeAtPlaneM: 0,
     /** The door starts to open when the character is this near its door point, in metres. */
     openDistanceM: 5,
     /** From this opening on a door counts as open (the entering phase may begin). */

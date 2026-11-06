@@ -2,15 +2,18 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 
 import { FRAME_PRIORITY } from "@/config/scene";
+import { TRANSITION } from "@/config/transition";
 import { highlightedHouse, useInteractionStore } from "@/store/interaction";
 import { useNavigationStore, type NavigationEvent } from "@/store/navigation";
 import { sceneLife, useSceneStore } from "@/store/scene";
 
+import { startGesture } from "../character/gesture";
 import {
   placePlayer,
   requestMove,
   setPlayerHidden,
   stopPlayer,
+  turnPlayerTo,
   walkStraight,
   type PlayerSim,
 } from "../character/playerSim";
@@ -23,7 +26,7 @@ import {
   sceneReadyForReveal,
   type CharacterFlags,
 } from "../transition/choreography";
-import { doorExitPose, doorwayPose } from "./spawn";
+import { doorCloseYawDeg, doorExitPose, doorwayPose } from "./spawn";
 import { hasNewRequest, mustReturnToDoor, planWalk, type WalkPlan } from "./walkPlan";
 
 /** The one-shot steps already taken in the sequence that is running, and the frames waited. */
@@ -40,7 +43,7 @@ interface Choreography {
  *   when the machine files a new request;
  * - the moment the character stops walking while the machine says "moving" is the arrival;
  * - the door transition: through the door at the start of the entry, into the doorway, out of it at
- *   the end of the exit, and the signal that the square is rendering again once enough frames
+ *   the end of the exit, the turn to the open door and the push that shuts it, and the signal that the square is rendering again once enough frames
  *   have really been drawn;
  * - under reduced motion nothing is walked: the character is placed at the goal at once.
  *
@@ -149,7 +152,15 @@ export function NavigationBridge({ sim }: { sim: PlayerSim }) {
       placePlayer(sim, pose.point, pose.yawDeg);
       setPlayerHidden(sim, false);
       state.flags.emerged = true;
+    } else if (action === "turnToDoor") {
+      turnPlayerTo(sim, doorCloseYawDeg(targetHouseId));
+      state.flags.turnedAtMs = now;
+    } else if (action === "closeDoor") {
+      startGesture(sim.gesture, "closeDoor", now, TRANSITION.exit.closeDoorMs);
+      state.flags.closedAtMs = now;
     } else if (action === "done") {
+      // The door is shut: the character turns back to the plaza as the exit ends (and idles).
+      if (!sequence.reduced) turnPlayerTo(sim, doorExitPose(targetHouseId).yawDeg);
       dispatch({ type: "SEQUENCE_DONE", seqId: sequence.seqId, atMs: now });
     }
 

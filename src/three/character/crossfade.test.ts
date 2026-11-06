@@ -1,87 +1,52 @@
-import { AnimationClip, AnimationMixer, NumberKeyframeTrack, Object3D } from "three";
 import { describe, expect, it } from "vitest";
 
-import { createCrossfadeState, crossfadeTo, type ActionLookup } from "./crossfade";
+import { createCrossfadeState, stepCrossfade } from "./crossfade";
 
-/** A real mixer with two real clips, so the fades are three.js's own, not a stand-in. */
-function setup() {
-  const root = new Object3D();
-  const mixer = new AnimationMixer(root);
-  const clip = (name: string) =>
-    new AnimationClip(name, 1, [new NumberKeyframeTrack(".position[x]", [0, 1], [0, 1])]);
-  const actions = {
-    idle: mixer.clipAction(clip("Idle")),
-    walk: mixer.clipAction(clip("Walk")),
-  };
-  const lookup: ActionLookup = (animation) => actions[animation];
-  return { mixer, actions, lookup };
-}
+const FRAME_S = 1 / 60;
 
-describe("crossfadeTo", () => {
-  it("plays the first animation, fading it in", () => {
-    const { mixer, actions, lookup } = setup();
-    const state = createCrossfadeState();
-    expect(crossfadeTo(state, lookup, "idle", 0.5)).toBe(true);
-    expect(state.current).toBe("idle");
-    mixer.update(0.25);
-    expect(actions.idle.isRunning()).toBe(true);
-    expect(actions.idle.getEffectiveWeight()).toBeCloseTo(0.5);
-    mixer.update(0.5);
-    expect(actions.idle.getEffectiveWeight()).toBeCloseTo(1);
+describe("stepCrossfade", () => {
+  it("starts on idle", () => {
+    expect(createCrossfadeState().walkWeight).toBe(0);
   });
 
-  it("fades the old clip out while the new one fades in, then settles", () => {
-    const { mixer, actions, lookup } = setup();
+  it("moves linearly towards walk and takes the whole duration, no more", () => {
     const state = createCrossfadeState();
-    crossfadeTo(state, lookup, "idle", 0.1);
-    mixer.update(0.2);
-    expect(crossfadeTo(state, lookup, "walk", 0.4)).toBe(true);
-    mixer.update(0.2);
-    const walking = actions.walk.getEffectiveWeight();
-    const idling = actions.idle.getEffectiveWeight();
-    expect(walking).toBeGreaterThan(0.3);
-    expect(walking).toBeLessThan(0.7);
-    expect(idling).toBeGreaterThan(0.3);
-    expect(idling).toBeLessThan(0.7);
-    mixer.update(0.5);
-    expect(actions.walk.getEffectiveWeight()).toBeCloseTo(1);
-    expect(actions.idle.getEffectiveWeight()).toBeCloseTo(0);
+    expect(stepCrossfade(state, "walk", 0.1, 0.4)).toBeCloseTo(0.25);
+    expect(stepCrossfade(state, "walk", 0.1, 0.4)).toBeCloseTo(0.5);
+    stepCrossfade(state, "walk", 0.1, 0.4);
+    expect(stepCrossfade(state, "walk", 0.1, 0.4)).toBe(1);
+    expect(stepCrossfade(state, "walk", 0.1, 0.4)).toBe(1);
   });
 
-  it("does nothing when the animation already plays", () => {
-    const { lookup } = setup();
+  it("fades back to idle at the same rate and never goes below 0", () => {
     const state = createCrossfadeState();
-    crossfadeTo(state, lookup, "walk", 0.2);
-    expect(crossfadeTo(state, lookup, "walk", 0.2)).toBe(false);
+    stepCrossfade(state, "walk", 1, 0.4);
+    expect(stepCrossfade(state, "idle", 0.2, 0.4)).toBeCloseTo(0.5);
+    expect(stepCrossfade(state, "idle", 5, 0.4)).toBe(0);
   });
 
-  it("changes only the state when the model has no such clip (the capsule placeholder)", () => {
+  it("can turn round half way: it reverses from where it is", () => {
     const state = createCrossfadeState();
-    expect(crossfadeTo(state, () => undefined, "walk", 0.2)).toBe(false);
-    expect(state.current).toBe("walk");
-    expect(crossfadeTo(state, () => null, "idle", 0.2)).toBe(false);
-    expect(state.current).toBe("idle");
+    stepCrossfade(state, "walk", 0.2, 0.4);
+    expect(stepCrossfade(state, "idle", 0.1, 0.4)).toBeCloseTo(0.25);
   });
 
-  it("still fades the old clip out when the new one is missing", () => {
-    const { mixer, actions } = setup();
-    const state = createCrossfadeState();
-    const onlyIdle: ActionLookup = (a) => (a === "idle" ? actions.idle : undefined);
-    crossfadeTo(state, onlyIdle, "idle", 0.1);
-    mixer.update(0.2);
-    crossfadeTo(state, onlyIdle, "walk", 0.2);
-    mixer.update(0.3);
-    expect(actions.idle.getEffectiveWeight()).toBeCloseTo(0);
+  it("is frame-rate independent", () => {
+    const slow = createCrossfadeState();
+    for (let i = 0; i < 6; i += 1) stepCrossfade(slow, "walk", 1 / 30, 0.4);
+    const fast = createCrossfadeState();
+    for (let i = 0; i < 24; i += 1) stepCrossfade(fast, "walk", 1 / 120, 0.4);
+    expect(slow.walkWeight).toBeCloseTo(fast.walkWeight, 6);
   });
 
-  it("switches instantly with a zero duration (reduced motion)", () => {
-    const { mixer, actions, lookup } = setup();
+  it("jumps with a zero duration (reduced motion)", () => {
     const state = createCrossfadeState();
-    crossfadeTo(state, lookup, "idle", 0);
-    mixer.update(0.016);
-    crossfadeTo(state, lookup, "walk", 0);
-    mixer.update(0.016);
-    expect(actions.walk.getEffectiveWeight()).toBeCloseTo(1);
-    expect(actions.idle.getEffectiveWeight()).toBeCloseTo(0);
+    expect(stepCrossfade(state, "walk", FRAME_S, 0)).toBe(1);
+    expect(stepCrossfade(state, "idle", FRAME_S, 0)).toBe(0);
+  });
+
+  it("ignores a negative time step", () => {
+    const state = createCrossfadeState();
+    expect(stepCrossfade(state, "walk", -1, 0.4)).toBe(0);
   });
 });

@@ -9,7 +9,16 @@ import { isWalkable } from "../navigation/grid";
 import { getWorldGrid } from "../navigation/worldGrid";
 import { TRANSITION } from "@/config/transition";
 
-import { createInitialPlayerSim, doorEntryPose, doorExitPose, doorwayPose } from "./spawn";
+import { HOUSE } from "@/config/builders";
+
+import {
+  createInitialPlayerSim,
+  doorCloseYawDeg,
+  doorEntryPose,
+  doorExitPose,
+  doorwayPose,
+  openDoorTip,
+} from "./spawn";
 
 describe("door poses", () => {
   it.each(HOUSES.map((house) => house.id))(
@@ -74,4 +83,50 @@ describe("doorwayPose", () => {
     expect(sim.follower).toMatchObject({ x: point.x, z: point.z });
     expect(createInitialPlayerSim("posts", false).hidden).toBe(false);
   });
+});
+
+describe("the open door leaf", () => {
+  const ARM_REACH_M = 1.6;
+
+  it.each(HOUSES.map((house) => house.id))(
+    "%s: its free edge is a leaf's width from the hinge and out in front of the door",
+    (id) => {
+      const house = WORLD_HOUSES[id];
+      const tip = openDoorTip(id);
+      // The hinge is at the left jamb of the door; the leaf is exactly one door width long.
+      const yaw = degToRad(house.yawDeg);
+      const hinge = {
+        x: house.doorPoint.x - (HOUSE.door.width / 2) * Math.cos(yaw),
+        z: house.doorPoint.z + (HOUSE.door.width / 2) * Math.sin(yaw),
+      };
+      // (The leaf sits a few centimetres in front of the wall: the hinge is that far out too.)
+      const outset = HOUSE.plinth.overhang + HOUSE.door.thickness / 2;
+      const hingeOut = {
+        x: hinge.x + outset * Math.sin(yaw),
+        z: hinge.z + outset * Math.cos(yaw),
+      };
+      expect(Math.hypot(tip.x - hingeOut.x, tip.z - hingeOut.z)).toBeCloseTo(HOUSE.door.width, 6);
+      // On the plaza side of the door plane.
+      const inFront =
+        (tip.x - house.doorPoint.x) * Math.sin(yaw) + (tip.z - house.doorPoint.z) * Math.cos(yaw);
+      expect(inFront).toBeGreaterThan(0);
+    },
+  );
+
+  it.each(HOUSES.map((house) => house.id))(
+    "%s: from the door-front point the leaf's edge is within reach and the character faces it",
+    (id) => {
+      const from = doorExitPose(id).point;
+      const tip = openDoorTip(id);
+      expect(Math.hypot(tip.x - from.x, tip.z - from.z)).toBeLessThan(ARM_REACH_M);
+      const yaw = degToRad(doorCloseYawDeg(id));
+      expect(Math.cos(yaw - Math.atan2(tip.x - from.x, tip.z - from.z))).toBeCloseTo(1);
+      // It faces the door, not the plaza: one step ahead is nearer to the house.
+      const ahead = pointAhead({ x: from.x, y: 0, z: from.z }, doorCloseYawDeg(id), 1);
+      const house = WORLD_HOUSES[id];
+      expect(Math.hypot(ahead.x - house.position.x, ahead.z - house.position.z)).toBeLessThan(
+        Math.hypot(from.x - house.position.x, from.z - house.position.z),
+      );
+    },
+  );
 });

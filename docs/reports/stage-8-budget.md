@@ -87,3 +87,21 @@ Renderer: ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 SUPER (0x00002187) Direct3D11 v
 | triangles                       | 71356                        |
 | geometries / textures           | 80 / 11                      |
 | world build / shader compile    | 162 ms / 260 ms              |
+
+## 3D budget: after step 8-9 (character, door closing) (median of 5 cold loads)
+
+Renderer: ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 SUPER (0x00002187) Direct3D11 vs_5_0 ps_5_0, D3D11)
+
+| metric                          | value                        |
+| ------------------------------- | ---------------------------- |
+| scene chunk (transferred)       | 282 KB                       |
+| textures (transferred)          | 548 KB                       |
+| initial 3D payload              | 829 KB (target <= 10 MB: ok) |
+| time to scene ready             | 1501 ms                      |
+| total blocking time until ready | 59 ms                        |
+| longest long task               | 84 ms                        |
+| fps (5 s, rAF)                  | 144.2                        |
+| draw calls                      | 77                           |
+| triangles                       | 71760                        |
+| geometries / textures           | 79 / 12                      |
+| world build / shader compile    | 162 ms / 257 ms              |

@@ -75,11 +75,47 @@ describe("characterAction: the exit", () => {
     expect(characterAction(reveal(), T0 + exit.doorGateMs, FRESH_FLAGS, false)).toBe("emerge");
   });
 
-  it("is done only when it has stopped walking and the time is up", () => {
+  // The door has been pushed shut (the gesture ran its full length) well before `doneMs`.
+  const shut = {
+    ...FRESH_FLAGS,
+    emerged: true,
+    turnedAtMs: T0 + 300,
+    closedAtMs: T0 + 300 + exit.turnToDoorMs,
+  };
+
+  it("is done only when it has stopped walking, the door is shut and the time is up", () => {
+    expect(characterAction(reveal(), T0 + exit.doneMs, shut, true)).toBeNull();
+    expect(characterAction(reveal(), T0 + exit.doneMs - 300, shut, false)).toBeNull();
+    expect(characterAction(reveal(), T0 + exit.doneMs, shut, false)).toBe("done");
+  });
+
+  it("is not done while the door is still being pushed, however late it is", () => {
+    const pushing = { ...shut, closedAtMs: T0 + exit.doneMs + 5000 };
+    const closeEnds = pushing.closedAtMs + exit.closeDoorMs;
+    expect(characterAction(reveal(), closeEnds - 50, pushing, false)).toBeNull();
+    expect(characterAction(reveal(), closeEnds, pushing, false)).toBe("done");
+  });
+
+  it("when it has stopped it turns to the door; after the turn it pushes; each once", () => {
     const out = { ...FRESH_FLAGS, emerged: true };
-    expect(characterAction(reveal(), T0 + exit.doneMs, out, true)).toBeNull();
-    expect(characterAction(reveal(), T0 + exit.doneMs - 300, out, false)).toBeNull();
-    expect(characterAction(reveal(), T0 + exit.doneMs, out, false)).toBe("done");
+    expect(characterAction(reveal(), T0 + 900, out, true)).toBeNull();
+    expect(characterAction(reveal(), T0 + 900, out, false)).toBe("turnToDoor");
+
+    const turning = { ...out, turnedAtMs: T0 + 900 };
+    expect(
+      characterAction(reveal(), T0 + 900 + exit.turnToDoorMs - 100, turning, false),
+    ).toBeNull();
+    expect(characterAction(reveal(), T0 + 900 + exit.turnToDoorMs, turning, false)).toBe(
+      "closeDoor",
+    );
+
+    const pushing = { ...turning, closedAtMs: T0 + 900 + exit.turnToDoorMs };
+    expect(characterAction(reveal(), pushing.closedAtMs + 10, pushing, false)).toBeNull();
+  });
+
+  it("never turns or pushes before it has come out of the doorway", () => {
+    expect(characterAction(reveal(), T0 + exit.doorGateMs, FRESH_FLAGS, false)).toBe("emerge");
+    expect(characterAction(reveal(), T0 + exit.doneMs, FRESH_FLAGS, false)).toBe("emerge");
   });
 
   it("under reduced motion it stands in front of the door at once and ends when the crossfade ends", () => {
@@ -141,4 +177,76 @@ describe("the walk through the door fits the configured times", () => {
       expect(exit.doorGateMs + walkOutMs(id)).toBeLessThanOrEqual(exit.doneMs);
     },
   );
+});
+
+describe("the whole exit, frame by frame", () => {
+  const WALK_OUT_MS = 900;
+  const LIMIT_MS = 20_000;
+
+  /** Plays the bridge: asks every frame, acts once, and records what happened when. */
+  function play(frameMs: number, overrides: Partial<Sequence> = {}, startFlags = FRESH_FLAGS) {
+    const exitSequence = sequence({
+      kind: "exit",
+      stage: "reveal",
+      revealAtMs: T0,
+      ...overrides,
+    });
+    const flags = { ...startFlags };
+    const log: { action: string; atMs: number }[] = [];
+    let walkingUntil = -1;
+    for (let now = T0; now < T0 + LIMIT_MS; now += frameMs) {
+      const action = characterAction(exitSequence, now, flags, now < walkingUntil);
+      if (action === null) continue;
+      log.push({ action, atMs: now });
+      if (action === "emerge") {
+        flags.emerged = true;
+        walkingUntil = now + WALK_OUT_MS;
+      } else if (action === "placeOut") flags.emerged = true;
+      else if (action === "turnToDoor") flags.turnedAtMs = now;
+      else if (action === "closeDoor") flags.closedAtMs = now;
+      else if (action === "done") break;
+    }
+    return log;
+  }
+
+  const names = (log: { action: string }[]) => log.map((entry) => entry.action);
+
+  it.each([4, 16, 33, 100, 250])(
+    "at %i ms per frame: out, turn, push, done, in this order and once each",
+    (frameMs) => {
+      const log = play(frameMs);
+      expect(names(log)).toEqual(["emerge", "turnToDoor", "closeDoor", "done"]);
+    },
+  );
+
+  it("is done only after the push has had its full length, and not before doneMs", () => {
+    const log = play(16);
+    const at = (name: string) => log.find((entry) => entry.action === name)?.atMs ?? Number.NaN;
+    expect(at("turnToDoor")).toBeGreaterThanOrEqual(at("emerge") + WALK_OUT_MS);
+    expect(at("closeDoor")).toBeGreaterThanOrEqual(at("turnToDoor") + exit.turnToDoorMs - 4);
+    expect(at("done")).toBeGreaterThanOrEqual(at("closeDoor") + exit.closeDoorMs - 4);
+    expect(at("done")).toBeGreaterThanOrEqual(T0 + exit.doneMs - 4);
+  });
+
+  it("the extra close step is short: the whole exit is over a few seconds after the reveal", () => {
+    const MAX_EXIT_MS = 3000;
+    const done = play(16).at(-1)?.atMs ?? Number.POSITIVE_INFINITY;
+    expect(done - T0).toBeLessThanOrEqual(MAX_EXIT_MS);
+  });
+
+  it("does the same from a scene that was loaded in the middle of an exit (a refresh): nothing is skipped", () => {
+    // The sequence started long ago on the wall clock, the flags are fresh: it still plays every step.
+    const log = play(16, { revealAtMs: T0 - 10_000 });
+    expect(names(log)).toEqual(["emerge", "turnToDoor", "closeDoor", "done"]);
+  });
+
+  it("under reduced motion there is no turn and no push: placed in front of the door, then done", () => {
+    const log = play(16, { reduced: true });
+    expect(names(log)).toEqual(["placeOut", "done"]);
+    expect(log.at(-1)?.atMs).toBeLessThanOrEqual(T0 + TRANSITION.reduced.veilMs + 16);
+  });
+
+  it("a sequence that has ended (back or forward pressed mid-exit) asks for nothing", () => {
+    expect(characterAction(null, T0 + 1000, { ...FRESH_FLAGS, emerged: true }, false)).toBeNull();
+  });
 });

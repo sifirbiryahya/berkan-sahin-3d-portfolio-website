@@ -1,13 +1,20 @@
 import { describe, expect, it } from "vitest";
 
+import { CHARACTER } from "@/config/character";
+import { degToRad } from "@/lib/geometry";
+
 import { gridFromMap } from "../navigation/gridFixtures";
 import { stepFollower } from "../movement/follower";
+import { angleDifference } from "../movement/steering";
+import { startGesture } from "./gesture";
 import {
   createPlayerSim,
   moveOrPlace,
   placePlayer,
   requestMove,
+  stepTurn,
   stopPlayer,
+  turnPlayerTo,
   walkStraight,
 } from "./playerSim";
 
@@ -161,5 +168,74 @@ describe("moveOrPlace", () => {
     const sim = createPlayerSim({ x: 0.5, y: 0, z: 0.5 }, 0);
     expect(moveOrPlace(sim, gridFromMap(["##"]), { x: 1, z: 0.5 }, true)).toBe(false);
     expect(sim.placeVersion).toBe(0);
+  });
+});
+
+describe("turning on the spot", () => {
+  const FRAME_S = 1 / 60;
+
+  it("starts with no turn and no gesture", () => {
+    const sim = createPlayerSim({ x: 0.5, y: 0, z: 0.5 }, 0);
+    expect(sim.turnTo).toBeNull();
+    expect(sim.gesture.kind).toBeNull();
+  });
+
+  it("eases the facing to the heading by the shortest way and then clears the turn", () => {
+    const sim = createPlayerSim({ x: 0.5, y: 0, z: 0.5 }, 170);
+    const target = degToRad(-170);
+    turnPlayerTo(sim, -170);
+    let frames = 0;
+    while (sim.turnTo !== null && frames < 600) {
+      const before = Math.abs(angleDifference(sim.follower.yaw, target));
+      stepTurn(sim, FRAME_S);
+      // It never turns the long way round and never overshoots.
+      expect(Math.abs(angleDifference(sim.follower.yaw, target))).toBeLessThanOrEqual(before);
+      frames += 1;
+    }
+    expect(sim.turnTo).toBeNull();
+    expect(sim.follower.yaw).toBeCloseTo(target);
+    // 20 degrees at the walking turn settings: well under a second.
+    expect(frames).toBeLessThan(60);
+  });
+
+  it("turns half way round in about half a second, never faster than the maximum turn rate", () => {
+    const sim = createPlayerSim({ x: 0.5, y: 0, z: 0.5 }, 0);
+    turnPlayerTo(sim, 180);
+    stepTurn(sim, FRAME_S);
+    const limit = degToRad(CHARACTER.motion.turn.maxRateDegPerS) * FRAME_S;
+    expect(Math.abs(sim.follower.yaw)).toBeLessThanOrEqual(limit + 1e-9);
+    let frames = 1;
+    while (sim.turnTo !== null && frames < 600) {
+      stepTurn(sim, FRAME_S);
+      frames += 1;
+    }
+    expect(sim.turnTo).toBeNull();
+    expect((frames * FRAME_S) / 2).toBeLessThan(0.5);
+  });
+
+  it("does nothing without a pending turn", () => {
+    const sim = createPlayerSim({ x: 0.5, y: 0, z: 0.5 }, 33);
+    const yaw = sim.follower.yaw;
+    stepTurn(sim, FRAME_S);
+    expect(sim.follower.yaw).toBe(yaw);
+  });
+
+  it("drops the turn when the character starts to walk (the walk owns the facing)", () => {
+    const sim = createPlayerSim({ x: 0.5, y: 0, z: 0.5 }, 0);
+    turnPlayerTo(sim, 90);
+    requestMove(sim, grid, { x: 10.5, z: 0.5 });
+    const yaw = sim.follower.yaw;
+    stepTurn(sim, FRAME_S);
+    expect(sim.turnTo).toBeNull();
+    expect(sim.follower.yaw).toBe(yaw);
+  });
+
+  it("is dropped, together with a gesture, when the character is placed somewhere new", () => {
+    const sim = createPlayerSim({ x: 0.5, y: 0, z: 0.5 }, 0);
+    turnPlayerTo(sim, 90);
+    startGesture(sim.gesture, "closeDoor", 1000, 700);
+    placePlayer(sim, { x: 3.5, z: 3.5 }, 0);
+    expect(sim.turnTo).toBeNull();
+    expect(sim.gesture.kind).toBeNull();
   });
 });

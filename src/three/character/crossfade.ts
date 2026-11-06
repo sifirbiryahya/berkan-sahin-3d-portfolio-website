@@ -1,40 +1,37 @@
-import type { AnimationAction } from "three";
-
 import type { CharacterAnimation } from "./animationState";
 
-/** Finds the playing clip for an animation; null or undefined when the model has no such clip. */
-export type ActionLookup = (animation: CharacterAnimation) => AnimationAction | null | undefined;
-
+/**
+ * The mix between the idle and the walk pose as one number: 0 = idle, 1 = walk. It moves linearly
+ * towards the state that is wanted, so the speed of the change does not depend on the frame rate.
+ */
 export interface CrossfadeState {
-  /** The animation that is playing now (null before the first one). */
-  current: CharacterAnimation | null;
+  walkWeight: number;
 }
 
 export function createCrossfadeState(): CrossfadeState {
-  return { current: null };
+  return { walkWeight: 0 };
 }
 
 /**
- * Switches to `target`, fading the clip that plays out and the new one in over `durationS` (the
- * pattern drei documents for `useAnimations`). Does nothing when `target` already plays. With no
- * clip for it (the capsule placeholder has none) only the state changes, so nothing is retried.
- * Returns true when a fade was started.
+ * One step of the crossfade towards `target`: the weight moves by `deltaS / durationS` (a whole
+ * change takes `durationS`); with a zero duration (reduced motion) it jumps. Returns the new walk
+ * weight, 0..1.
  */
-export function crossfadeTo(
+export function stepCrossfade(
   state: CrossfadeState,
-  lookup: ActionLookup,
   target: CharacterAnimation,
+  deltaS: number,
   durationS: number,
-): boolean {
-  if (state.current === target) return false;
-  const previous = state.current === null ? null : lookup(state.current);
-  const next = lookup(target);
-  state.current = target;
-  if (!next) {
-    previous?.fadeOut(durationS);
-    return false;
+): number {
+  const goal = target === "walk" ? 1 : 0;
+  if (durationS <= 0) {
+    state.walkWeight = goal;
+    return goal;
   }
-  next.reset().fadeIn(durationS).play();
-  previous?.fadeOut(durationS);
-  return true;
+  const step = Math.max(deltaS, 0) / durationS;
+  state.walkWeight =
+    goal > state.walkWeight
+      ? Math.min(goal, state.walkWeight + step)
+      : Math.max(goal, state.walkWeight - step);
+  return state.walkWeight;
 }

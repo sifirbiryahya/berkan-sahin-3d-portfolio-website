@@ -1,6 +1,5 @@
 import { expect, type Page } from "@playwright/test";
 
-import { INTERACTION } from "@/config/interaction";
 import { HOUSES, type HouseId } from "@/config/routes";
 import { WORLD_HOUSES } from "@/config/world";
 
@@ -86,9 +85,9 @@ export async function expectEntered(page: Page, id: HouseId): Promise<void> {
 
   // (Where the character stopped is not checked: its walk follows the frame rate, the light
   // follows the clock, and a software renderer is slow. The page changed under the light.)
-  expect(await scene(page, (probe) => probe.doorOpen[id])).toBeGreaterThanOrEqual(
-    INTERACTION.door.openedAt,
-  );
+  // The door is no longer asserted to stay open: it swings shut behind the character as it walks
+  // in (docs/adr/0010), and the canvas stops wherever that motion has got to when the page arrives.
+  // Whether it opened at all is what `expectDoorOpened` and the interaction spec check.
   for (const other of HOUSES) {
     if (other.id === id) continue;
     expect(await scene(page, (probe) => probe.doorOpen[other.id])).toBe(0);

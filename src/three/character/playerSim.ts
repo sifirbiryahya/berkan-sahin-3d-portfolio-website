@@ -1,9 +1,12 @@
+import { CHARACTER } from "@/config/character";
 import { degToRad, type Vec3 } from "@/lib/geometry";
 
 import { createFollower, startPath, type FollowerState } from "../movement/follower";
+import { angleDifference, turnToward } from "../movement/steering";
 import type { NavGrid } from "../navigation/grid";
 import { planRoute } from "../navigation/planner";
 import type { GroundPoint } from "../navigation/shapes";
+import { createGestureState, resetGesture, type GestureState } from "./gesture";
 
 /**
  * Everything about the player that changes every frame, in one plain mutable object. The frame loop
@@ -20,6 +23,13 @@ export interface PlayerSim {
   placeVersion: number;
   /** The character is out of sight: inside a house, during the door transition. */
   hidden: boolean;
+  /**
+   * A heading (radians) the character turns to on the spot while it stands (towards a door, back to
+   * the plaza), or null. Walking cancels it; `stepTurn` carries it out.
+   */
+  turnTo: number | null;
+  /** The gesture being played or last played (reaching for a door); read by the body and the door. */
+  gesture: GestureState;
 }
 
 export function createPlayerSim(spawn: Vec3, spawnYawDeg: number): PlayerSim {
@@ -29,13 +39,43 @@ export function createPlayerSim(spawn: Vec3, spawnYawDeg: number): PlayerSim {
     moveVersion: 0,
     placeVersion: 0,
     hidden: false,
+    turnTo: null,
+    gesture: createGestureState(),
   };
+}
+
+const TURN_DONE_RAD = degToRad(CHARACTER.animation.turnDoneDeg);
+
+/** Starts turning on the spot to a heading in degrees (same convention as `placePlayer`). */
+export function turnPlayerTo(sim: PlayerSim, yawDeg: number): void {
+  sim.turnTo = degToRad(yawDeg);
+}
+
+/**
+ * One frame of turning on the spot: the facing eases to `turnTo` with the walking turn settings,
+ * and the turn is over (and `turnTo` cleared) once it is within `turnDoneDeg`. A walking character
+ * is not turned here: the walk's own steering owns the facing, and any pending turn is dropped.
+ */
+export function stepTurn(sim: PlayerSim, dtS: number): void {
+  const target = sim.turnTo;
+  if (target === null) return;
+  const { follower } = sim;
+  if (follower.moving) {
+    sim.turnTo = null;
+    return;
+  }
+  follower.yaw = turnToward(follower.yaw, target, CHARACTER.motion.turn, dtS);
+  if (Math.abs(angleDifference(follower.yaw, target)) <= TURN_DONE_RAD) {
+    follower.yaw = target;
+    sim.turnTo = null;
+  }
 }
 
 /**
  * Puts the character somewhere without walking there (back at a house's door after an interior
  * page, or at once under reduced motion). Any walk in progress is dropped; the target marker is not
- * restarted (`moveVersion` stays), the camera is told to snap.
+ * restarted (`moveVersion` stays), the camera is told to snap. A turn on the spot and a gesture
+ * that were under way are dropped too (the character is somewhere new).
  */
 export function placePlayer(sim: PlayerSim, point: GroundPoint, yawDeg: number): void {
   const { follower } = sim;
@@ -48,6 +88,8 @@ export function placePlayer(sim: PlayerSim, point: GroundPoint, yawDeg: number):
   follower.next = 0;
   sim.target.x = point.x;
   sim.target.z = point.z;
+  sim.turnTo = null;
+  resetGesture(sim.gesture);
   sim.placeVersion += 1;
 }
 

@@ -1,8 +1,10 @@
+import { HOUSE } from "@/config/builders";
 import { CHARACTER } from "@/config/character";
+import { INTERACTION } from "@/config/interaction";
 import type { HouseId } from "@/config/routes";
 import { TRANSITION } from "@/config/transition";
 import { SPAWN_POINT, WORLD_HOUSES } from "@/config/world";
-import { pointAhead } from "@/lib/geometry";
+import { degToRad, pointAhead, yawFacing } from "@/lib/geometry";
 
 import { createPlayerSim, type PlayerSim } from "../character/playerSim";
 import type { GroundPoint } from "../navigation/shapes";
@@ -32,6 +34,35 @@ export function doorwayPose(houseId: HouseId): { point: GroundPoint; yawDeg: num
   const house = WORLD_HOUSES[houseId];
   const inside = pointAhead(house.doorPoint, house.yawDeg, -TRANSITION.doorway.insetM);
   return { point: { x: inside.x, z: inside.z }, yawDeg: house.yawDeg };
+}
+
+/**
+ * Where the free edge of the open door leaf is on the ground: the leaf hangs on its hinge at the
+ * left jamb (the leaf's own frame has +x to the house's left) and swings out by `openAngleDeg`.
+ */
+export function openDoorTip(houseId: HouseId): { x: number; z: number } {
+  const house = WORLD_HOUSES[houseId];
+  const { width, thickness } = HOUSE.door;
+  const angle = degToRad(INTERACTION.door.openAngleDeg);
+  // In the house's frame (+z out of the door, +x to its left): the hinge, then the swung leaf.
+  const outset = HOUSE.plinth.overhang + thickness / 2;
+  const localX = -width / 2 + width * Math.cos(angle);
+  const localZ = outset + width * Math.sin(angle);
+  const yaw = degToRad(house.yawDeg);
+  return {
+    x: house.doorPoint.x + localZ * Math.sin(yaw) + localX * Math.cos(yaw),
+    z: house.doorPoint.z + localZ * Math.cos(yaw) - localX * Math.sin(yaw),
+  };
+}
+
+/**
+ * The heading (degrees) of a character that stands in front of the door and faces the free edge of
+ * the open leaf, to push it shut.
+ */
+export function doorCloseYawDeg(houseId: HouseId): number {
+  const from = doorExitPose(houseId).point;
+  const tip = openDoorTip(houseId);
+  return yawFacing({ x: from.x, y: 0, z: from.z }, { x: tip.x, y: 0, z: tip.z });
 }
 
 /**

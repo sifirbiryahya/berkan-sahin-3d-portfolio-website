@@ -8,10 +8,18 @@ import { WORLD_HOUSES } from "@/config/world";
 import { useNavigationStore } from "@/store/navigation";
 
 import { houseGroupName } from "../builders/contract";
+import { doorPushedShut } from "../character/gesture";
 import type { PlayerSim } from "../character/playerSim";
 import { getProbe } from "../core/probe";
 import { useReducedMotion } from "../core/useReducedMotion";
-import { doorAngleRad, easeOpening, exitDoorSnap, isDoorOpen, wantsDoorOpen } from "./doorMotion";
+import {
+  doorAngleRad,
+  easeOpening,
+  exitDoorSnap,
+  hasPassedDoor,
+  isDoorOpen,
+  wantsDoorOpen,
+} from "./doorMotion";
 
 /** How far each door is open (0 = shut, 1 = wide open); shared with `DoorLight`. */
 export type DoorOpenings = Record<HouseId, number>;
@@ -30,7 +38,8 @@ function writeOpening(openings: DoorOpenings, id: HouseId, value: number): void 
 /**
  * Swings each door open as the character walks up to the house it chose, and shut again when it
  * goes elsewhere. When the door of the target house is open the machine moves on to "entering".
- * Only the pivot of a door that is actually moving is touched; a settled door costs one comparison.
+ * The door shuts behind the character as it walks in, and on the way out when the character's hand
+ * pushes it (the close-door gesture). Only the pivot of a door that is actually moving is touched; a settled door costs one comparison.
  */
 export function DoorController({
   world,
@@ -64,10 +73,17 @@ export function DoorController({
     const dt = Math.min(delta, MAX_FRAME_DT_S);
     const navigation = useNavigationStore.getState();
     const probe = getProbe();
+    const now = performance.now();
     for (const house of HOUSES) {
-      const { doorPoint } = WORLD_HOUSES[house.id];
+      const { doorPoint, yawDeg } = WORLD_HOUSES[house.id];
       const distance = Math.hypot(sim.follower.x - doorPoint.x, sim.follower.z - doorPoint.z);
-      const target = wantsDoorOpen(navigation, house.id, distance) ? 1 : 0;
+      const ours = navigation.targetHouseId === house.id;
+      const passed =
+        ours &&
+        navigation.phase === "entering" &&
+        hasPassedDoor(sim.follower.x, sim.follower.z, doorPoint, yawDeg, sim.hidden);
+      const pushed = ours && navigation.phase === "exiting" && doorPushedShut(sim.gesture, now);
+      const target = wantsDoorOpen(navigation, house.id, distance, passed, pushed) ? 1 : 0;
       const before = openings[house.id];
       // Under the light, waiting for the scene: no easing, the doors are as the reveal needs them.
       const snap = exitDoorSnap(navigation, house.id);

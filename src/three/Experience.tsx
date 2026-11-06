@@ -63,7 +63,7 @@ export function Experience({ tier }: ExperienceProps) {
       <LabelProjector world={world} />
       <Boats world={world} />
       <WorldMotion world={world} />
-      <Character sim={sim} />
+      <Character sim={sim} materials={materials} />
       <TargetMarker sim={sim} />
       {DevTools ? (
         <Suspense fallback={null}>

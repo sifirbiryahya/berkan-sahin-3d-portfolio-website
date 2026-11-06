@@ -37,6 +37,11 @@ export const TRANSITION = {
    * pulls back (`pullBackMs`). `doneMs` is the earliest end of the sequence (the character must
    * also have stopped walking: its walk takes as long as the follower needs for 2.5 m, about 0.9 s,
    * so `doorGateMs` plus the walk fits in `doneMs`). The door is already open when the veil lifts.
+   *
+   * Closing the door: once the character stopped in front of the house it turns to the open leaf
+   * (`turnToDoorMs`, wall clock), pushes it shut (`closeDoorMs`: the gesture, the door swings shut
+   * from its `pushAt` fraction on) and only then is the exit done; it turns back to the plaza after.
+   * `doneMs` stays the earliest end: the sequence ends at the later of the two.
    */
   exit: {
     coverMs: 450,
@@ -47,6 +52,8 @@ export const TRANSITION = {
     pullBackMs: 1000,
     pullBackEase: "easeInOutSine",
     doneMs: 1500,
+    turnToDoorMs: 500,
+    closeDoorMs: 700,
   },
 
   /** `prefers-reduced-motion`: no dolly, no walking, only a short crossfade through the light. */

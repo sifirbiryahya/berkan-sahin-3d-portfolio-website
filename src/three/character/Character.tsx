@@ -6,17 +6,19 @@ import { FRAME_PRIORITY, MAX_FRAME_DT_S } from "@/config/scene";
 import { GROUND_Y } from "@/config/world";
 
 import { getProbe, publishPlayer, type SceneProbe } from "../core/probe";
+import type { MaterialSet } from "../materials/createMaterialSet";
 import { stepFollower } from "../movement/follower";
 import { CharacterBody } from "./CharacterBody";
-import type { PlayerSim } from "./playerSim";
+import { stepTurn, type PlayerSim } from "./playerSim";
 
 /**
  * The player's character. Its frame callback runs before everything else that reads the position
- * (lower priority number first): it advances the walk in place, then moves the group. Nothing is
+ * (lower priority number first): it advances the walk in place (or the turn on the spot, towards a
+ * door), then moves the group. Nothing is
  * allocated per frame and no React state changes; the probe (read by end-to-end tests) is updated
  * by writing numbers into an existing object.
  */
-export function Character({ sim }: { sim: PlayerSim }) {
+export function Character({ sim, materials }: { sim: PlayerSim; materials: MaterialSet }) {
   const group = useRef<Group>(null);
   const probe = useRef<SceneProbe | null>(null);
 
@@ -29,7 +31,9 @@ export function Character({ sim }: { sim: PlayerSim }) {
 
   useFrame((_, delta) => {
     const follower = sim.follower;
-    stepFollower(follower, Math.min(delta, MAX_FRAME_DT_S));
+    const dt = Math.min(delta, MAX_FRAME_DT_S);
+    stepFollower(follower, dt);
+    stepTurn(sim, dt);
 
     const node = group.current;
     if (node) {
@@ -47,7 +51,7 @@ export function Character({ sim }: { sim: PlayerSim }) {
       position={[sim.follower.x, GROUND_Y, sim.follower.z]}
       rotation={[0, sim.follower.yaw, 0]}
     >
-      <CharacterBody sim={sim} />
+      <CharacterBody sim={sim} materials={materials} />
     </group>
   );
 }
