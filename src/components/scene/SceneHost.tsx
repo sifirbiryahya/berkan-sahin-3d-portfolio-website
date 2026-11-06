@@ -3,12 +3,12 @@
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
-import { DEFAULT_QUALITY, TOUCH_QUALITY } from "@/config/quality";
+import { qualityPlan } from "@/config/quality";
 import { SCENE_LOAD_TIMEOUT_MS, SCENE_ROUTE } from "@/config/scene";
 import { cx } from "@/lib/cx";
 import { parseFxOff, parseQualityOverride } from "@/lib/sceneParams";
 import { useSceneStore } from "@/store/scene";
-import { useSettingsStore } from "@/store/settings";
+import { currentSettings, useSettingsStore } from "@/store/settings";
 
 import { LoadingOverlay } from "./LoadingOverlay";
 import { SceneErrorBoundary } from "./SceneErrorBoundary";
@@ -65,7 +65,11 @@ export function SceneHost() {
     // The URL overrides are read once, here (docs/adr/0011).
     const qualityOverride = parseQualityOverride(window.location.search);
     store.setOverrides({ quality: qualityOverride, fxOff: parseFxOff(window.location.search) });
-    store.setQuality(qualityOverride ?? (coarse ? TOUCH_QUALITY : DEFAULT_QUALITY));
+    // URL override > the "Kalite" setting > the device default (docs/adr/0011, docs/adr/0012).
+    store.setQuality(
+      qualityPlan({ setting: currentSettings().quality, override: qualityOverride, touch: coarse })
+        .start,
+    );
     store.enterSquare();
   }, [active, hasEnteredSquare, status, mode, settingsHydrated]);
 
@@ -99,7 +103,12 @@ export function SceneHost() {
           // Decorative: the pages and the 2D menu carry all the content.
           aria-hidden="true"
           inert={!active}
-          className={cx("fixed inset-0 z-(--z-base)", !active && "pointer-events-none invisible")}
+          className={cx(
+            // The canvas area only: no page scroll, pull-to-refresh, double-tap zoom, text selection,
+            // tap flash or touch callout on a finger (the pinch is the camera zoom, docs/adr/0012).
+            "fixed inset-0 z-(--z-base) touch-none overscroll-none select-none [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none]",
+            !active && "pointer-events-none invisible",
+          )}
         >
           <SceneErrorBoundary onError={() => useSceneStore.getState().setStatus("failed")}>
             <SceneLoader active={active} />

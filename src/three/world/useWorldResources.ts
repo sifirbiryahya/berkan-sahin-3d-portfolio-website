@@ -1,7 +1,7 @@
 import { useTexture } from "@react-three/drei";
 import { useThree } from "@react-three/fiber";
-import { use, useEffect, useMemo, useState } from "react";
-import type { Group } from "three";
+import { use, useEffect, useMemo, useRef } from "react";
+import type { Group, Material, MeshStandardMaterial, Texture } from "three";
 
 import { QUALITY, type QualityTier } from "@/config/quality";
 import type { TextureName } from "@/config/materials";
@@ -35,6 +35,11 @@ const BUILD_HOOKS: WorldBuildHooks = {
   },
 };
 
+/** A material that can carry a normal map (the stone, roof and rock materials). */
+function hasNormalMap(material: Material): material is MeshStandardMaterial {
+  return "normalMap" in material;
+}
+
 /**
  * The single owner of the scene's GPU resources: textures, the shared material set and the built
  * world (all its geometries). It suspends while the textures load (drei's `useTexture`) and while
@@ -45,20 +50,20 @@ const BUILD_HOOKS: WorldBuildHooks = {
  * React's StrictMode runs effect cleanups and re-runs the effects of the same instance on mount,
  * and the cached resources must survive that.
  *
- * Normal maps are loaded when the tier that is active at first mount uses them; a later drop to a
- * tier without them just removes the maps from the materials. The share of optional vegetation
- * (`foliageScale`) is decided the same way, once, at the first mount.
+ * Two tiers, on purpose (docs/adr/0011, addendum):
+ * - `buildTier` decides what is built into the world: which texture files (normal maps), their
+ *   anisotropy and the share of the optional vegetation. A different `buildTier` is a different
+ *   cache key, hence a new build; the caller passes it through `useResourceTier`, which makes React
+ *   keep showing the previous world until the new one is ready.
+ * - `liveTier` is the tier in force right now. Normal maps follow it without a rebuild: a tier
+ *   without them takes the maps off the materials, a tier with them puts them back.
  */
-export function useWorldResources(tier: QualityTier): WorldResources {
-  const settings = QUALITY[tier];
+export function useWorldResources(buildTier: QualityTier, liveTier: QualityTier): WorldResources {
+  const settings = QUALITY[buildTier];
   const gl = useThree((state) => state.gl);
-  const [withNormals] = useState(settings.normalMaps);
-  const files = useMemo(() => listTextureFiles(withNormals), [withNormals]);
-  // Decided once, like the normal maps: a later tier change must not rebuild the world.
-  const [foliageScale] = useState(settings.foliageScale);
-  const [anisotropy] = useState(() =>
-    Math.min(settings.anisotropy, gl.capabilities.getMaxAnisotropy()),
-  );
+  const files = useMemo(() => listTextureFiles(settings.normalMaps), [settings.normalMaps]);
+  const anisotropy = Math.min(settings.anisotropy, gl.capabilities.getMaxAnisotropy());
+  const { foliageScale } = settings;
 
   const textures = useTexture(files.map((file) => file.url));
   const build = acquireWorldBuild(
@@ -89,16 +94,25 @@ export function useWorldResources(tier: QualityTier): WorldResources {
   // has its status set, so this returns at once.
   const resources = use(build.promise);
 
-  // A tier without normal maps: drop them from the materials (the textures stay loaded).
+  // Normal maps follow the tier in force: taken off for a tier without them, put back after.
+  const takenOff = useRef(new WeakMap<object, Texture>());
+  const wantsNormalMaps = QUALITY[liveTier].normalMaps;
   useEffect(() => {
-    if (settings.normalMaps) return;
     for (const material of allMaterials(resources.materials)) {
-      if ("normalMap" in material && material.normalMap) {
+      if (!hasNormalMap(material)) continue;
+      if (!wantsNormalMaps && material.normalMap) {
+        takenOff.current.set(material, material.normalMap);
         material.normalMap = null;
+        material.needsUpdate = true;
+      } else if (wantsNormalMaps && !material.normalMap) {
+        const saved = takenOff.current.get(material);
+        if (!saved) continue;
+        takenOff.current.delete(material);
+        material.normalMap = saved;
         material.needsUpdate = true;
       }
     }
-  }, [settings.normalMaps, resources]);
+  }, [wantsNormalMaps, resources]);
 
   // Frees the build one tick after the last release (cancelled when it is retained again).
   useEffect(() => build.retain(), [build]);

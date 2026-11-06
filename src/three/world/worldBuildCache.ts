@@ -54,6 +54,30 @@ type TrackedPromise<T> = Promise<T> & { status?: "fulfilled"; value?: T };
 
 const cache = new Map<string, WorldBuild>();
 
+/**
+ * How many builds hold each texture. The loader (drei's useTexture) caches textures by URL, so a
+ * rebuild for another quality tier (docs/adr/0011) shares the colour maps with the build it replaces:
+ * the first one to be freed must not delete a texture the other still draws with.
+ */
+const textureHolders = new Map<Texture, number>();
+
+function holdTextures(textures: readonly Texture[]): void {
+  for (const texture of textures)
+    textureHolders.set(texture, (textureHolders.get(texture) ?? 0) + 1);
+}
+
+function releaseTextures(textures: readonly Texture[]): void {
+  for (const texture of textures) {
+    const holders = (textureHolders.get(texture) ?? 1) - 1;
+    if (holders > 0) {
+      textureHolders.set(texture, holders);
+    } else {
+      textureHolders.delete(texture);
+      texture.dispose();
+    }
+  }
+}
+
 /** Cache key: the texture files and the anisotropy decide the materials, the foliage share the trees. */
 export function worldBuildKey(
   urls: readonly string[],
@@ -72,7 +96,7 @@ function freeBuilt(built: BuiltWorld): void {
   const keep = new Set<Disposable>(allMaterials(built.materials));
   disposeObject3D(built.world, keep);
   disposeMaterialSet(built.materials);
-  for (const texture of built.textures) texture.dispose();
+  releaseTextures(built.textures);
 }
 
 /**
@@ -93,6 +117,7 @@ export function acquireWorldBuild(
   if (existing) return existing;
 
   const { materials, textures } = create();
+  holdTextures(textures);
   // The materials and textures exist now and nothing owns them yet: if setting up the build throws
   // (before it is cached and can be freed), they would leak on the GPU. Free them and rethrow.
   let world: Group | null = null;
@@ -103,7 +128,7 @@ export function acquireWorldBuild(
     if (world) freeBuilt({ world, materials, textures });
     else {
       disposeMaterialSet(materials);
-      for (const texture of textures) texture.dispose();
+      releaseTextures(textures);
     }
     throw error;
   }

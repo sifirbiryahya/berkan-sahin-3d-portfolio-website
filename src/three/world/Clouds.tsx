@@ -1,5 +1,5 @@
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { Group, Mesh } from "three";
 
 import { QUALITY, type QualityTier } from "@/config/quality";
@@ -12,6 +12,7 @@ import { cloudDriftAngle } from "./cloudDrift";
 import { skySunArcAngleDeg } from "./sunDirection";
 
 export interface CloudsProps {
+  /** The tier the world was built for, not the live one. */
   tier: QualityTier;
   /** The shared material set: the clouds use its fogged, unlit `cloud` material. */
   materials: MaterialSet;
@@ -19,13 +20,14 @@ export interface CloudsProps {
 
 /**
  * The sky's clouds: one merged mesh (one draw call) that swings slowly back and forth around the
- * plaza. The count comes from the quality tier that is active when the scene mounts (like the
- * anisotropy: a later tier change must not make the sky pop). The mesh owns its geometry; the
+ * plaza. The count comes from the tier the world was built for (`useResourceTier`): it does not
+ * follow the frame rate (a sky that pops on every automatic tier change would be worse than a few
+ * clouds more), only a tier the visitor locked. The mesh owns its geometry; the
  * material belongs to the shared set. The swing runs on its own accumulated clock (clamped by
  * `MAX_FRAME_DT_S`) and stands still under reduced motion.
  */
 export function Clouds({ tier, materials }: CloudsProps) {
-  const [count] = useState(() => QUALITY[tier].cloudCount);
+  const count = QUALITY[tier].cloudCount;
   const clouds = useMemo<Mesh>(
     () => createClouds(count, materials, skySunArcAngleDeg()),
     [count, materials],

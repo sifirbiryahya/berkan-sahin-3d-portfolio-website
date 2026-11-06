@@ -1,9 +1,15 @@
+import type { SeaVariant } from "@/config/lighting";
 import { FOAM_SPOTS } from "@/config/scenery";
 
 /**
- * Cheap sea: wave normals from a few sine waves, Fresnel sky reflection, sun glint, surf foam along
- * the quay and around the rocks, foam on the wave crests, fog. The foam is made from a little value
- * noise (a handful of ALU operations, no texture, no loops over more than the four waves).
+ * The sea: wave normals from a few sine waves, Fresnel sky reflection, sun glint, horizon
+ * darkening, surf foam along the quay and around the rocks, foam on the wave crests, fog. The foam
+ * is made from a little value noise (a handful of ALU operations, no texture).
+ *
+ * Two fragment shaders share every line of the water itself (waves, palette, Fresnel, glint,
+ * horizon) and differ only in the foam: "full" is the one above, "cheap" (the low tier) keeps one
+ * plain surf band along the quay and drops the noise, the rock loop and the crest foam
+ * (`config/lighting.ts` `SEA_VARIANT_BY_TIER`, docs/adr/0011 addendum).
  */
 export const SEA_VERTEX = /* glsl */ `
   #include <common>
@@ -18,7 +24,8 @@ export const SEA_VERTEX = /* glsl */ `
   }
 `;
 
-export const SEA_FRAGMENT = /* glsl */ `
+/** Uniforms and varyings of the water itself: both variants. */
+const WATER_DECLARATIONS = /* glsl */ `
   #include <common>
   #include <fog_pars_fragment>
   uniform float uTime;
@@ -40,16 +47,20 @@ export const SEA_FRAGMENT = /* glsl */ `
   uniform vec3 uFoamColor;
   uniform vec4 uShore;   // width (m), share of the band that stays solid, wash speed, noise scale
   uniform vec2 uShoreMix; // breakup, strength
+  uniform vec4 uShoreWash;  // spatial phase per metre, least reach, lace tear, distance where no quay
+  uniform vec3 uFoamFade; // camera distances where the crest foam starts to fade and is gone; surf: gone at far * z
+  varying vec3 vWorld;
+`;
+
+/** What only the full foam needs: the noise, the crest foam and the rocks in the sea. */
+const FULL_DECLARATIONS = /* glsl */ `
   uniform vec4 uCrest;   // threshold, soft edge, noise scale, breakup
   uniform float uCrestStrength;
   uniform float uHeightScale; // 1 / the sum of the wave amplitudes
-  uniform vec3 uFoamFade; // camera distances where the crest foam starts to fade and is gone; surf: gone at far * z
   uniform vec4 uShoreNoise; // breakup drift (x), lace drift (z), lace scale, wash phase gain of the breakup
-  uniform vec4 uShoreWash;  // spatial phase per metre, least reach, lace tear, distance where no quay
   uniform vec4 uCrestNoise; // patch drift x and z, grain scale, grain drift
   uniform float uCrestGrainFloor; // share of the foam the grain never removes
   uniform vec4 uSpots[${FOAM_SPOTS.length}]; // rocks in the sea: x, z, radius at the water line, surf reach (x quay)
-  varying vec3 vWorld;
 
   float hash21(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -79,8 +90,10 @@ export const SEA_FRAGMENT = /* glsl */ `
     }
     return nearest;
   }
+`;
 
-  void main() {
+/** The water: waves, palette, Fresnel reflection, horizon darkening and the sun's glint. Leaves \`color\`, \`height\` and \`distanceToCamera\`. */
+const WATER_BODY = /* glsl */ `
     vec2 slope = vec2(0.0);
     float height = 0.0;
     for (int i = 0; i < 4; i++) {
@@ -89,7 +102,6 @@ export const SEA_FRAGMENT = /* glsl */ `
       slope += wave.xy * (wave.w * wave.z * cos(phase));
       height += wave.w * sin(phase);
     }
-    height *= uHeightScale; // -1 .. 1
     vec3 toCamera = cameraPosition - vWorld;
     float distanceToCamera = length(toCamera);
     // Waves flatten with distance (they would only alias into moire).
@@ -106,6 +118,11 @@ export const SEA_FRAGMENT = /* glsl */ `
 
     vec3 mirrored = reflect(-uSunDirection, normal);
     color += uSunColor * (pow(max(dot(mirrored, view), 0.0), uGlintPower) * uGlintStrength);
+`;
+
+/** Full foam: surf along every shore torn up by noise, and foam on the wave crests. */
+const FULL_FOAM = /* glsl */ `
+    height *= uHeightScale; // -1 .. 1
 
     // Surf: a band along every shore that washes in and out, torn up by noise (each stretch of
     // shore has its own phase), solid at the rock and lacy at its front.
@@ -129,6 +146,35 @@ export const SEA_FRAGMENT = /* glsl */ `
     float crestFade = 1.0 - smoothstep(uFoamFade.x, uFoamFade.y, distanceToCamera);
 
     float foam = max(surf * surfFade * uShoreMix.y, crest * crestFade * uCrestStrength);
+`;
+
+/**
+ * Cheap foam: the same wash as the full surf, along the quay only and without noise: no value
+ * noise, no loop over the rocks, no crest foam.
+ */
+const CHEAP_FOAM = /* glsl */ `
+    float wash = 0.5 + 0.5 * sin(uTime * uShore.z + (vWorld.x + vWorld.z) * uShoreWash.x);
+    float reach = uShore.x * mix(uShoreWash.y, 1.0, wash);
+    float quayDistance = vWorld.x >= uCoastX ? vWorld.x - uCoastX : uShoreWash.w;
+    float surf = 1.0 - smoothstep(uShore.y, 1.0, quayDistance / max(reach, 0.001));
+    float surfFade = 1.0 - smoothstep(uFoamFade.y, uFoamFade.y * uFoamFade.z, distanceToCamera);
+    float foam = surf * surfFade * uShoreMix.y;
+`;
+
+const FOAM: Record<SeaVariant, { declarations: string; body: string }> = {
+  full: { declarations: FULL_DECLARATIONS, body: FULL_FOAM },
+  cheap: { declarations: "", body: CHEAP_FOAM },
+};
+
+/** The fragment shader of a sea variant (the vertex shader is the same for both). */
+export function seaFragment(variant: SeaVariant): string {
+  const { declarations, body } = FOAM[variant];
+  return /* glsl */ `
+  ${WATER_DECLARATIONS}
+  ${declarations}
+  void main() {
+    ${WATER_BODY}
+    ${body}
     color = mix(color, uFoamColor, clamp(foam, 0.0, 1.0));
 
     gl_FragColor = vec4(color, 1.0);
@@ -137,3 +183,4 @@ export const SEA_FRAGMENT = /* glsl */ `
     #include <fog_fragment>
   }
 `;
+}

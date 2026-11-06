@@ -10,25 +10,35 @@ import {
   type ShaderMaterial,
 } from "three";
 
-import { LIGHTING } from "@/config/lighting";
+import { LIGHTING, SEA_VARIANT_BY_TIER } from "@/config/lighting";
+import type { QualityTier } from "@/config/quality";
 import { MAX_FRAME_DT_S } from "@/config/scene";
 import { FOAM_SPOTS } from "@/config/scenery";
 import { COAST_X, SEA_LEVEL } from "@/config/world";
 import { degToRad } from "@/lib/geometry";
 
 import { useReducedMotion } from "../core/useReducedMotion";
-import { SEA_FRAGMENT, SEA_VERTEX } from "./seaShader";
+import { SEA_VERTEX, seaFragment } from "./seaShader";
 import { skySunDirection } from "./sunDirection";
 
 const TWO_PI = Math.PI * 2;
 const QUARTER_TURN = Math.PI / 2;
 
+export interface SeaProps {
+  /** The tier in force: the low tier draws the cheaper shader (`SEA_VARIANT_BY_TIER`). */
+  tier: QualityTier;
+}
+
 /**
  * The sea: one big plane with a small shader. Its clock is our own accumulated time (R3F resets
  * its clock whenever the frameloop switches, which would make the waves jump) and stands still
- * under reduced motion.
+ * under reduced motion. Each shader variant has its own material (the `key`: R3F creates the new
+ * one and disposes the old one), and the uniforms are shared, so the waves do not jump when the
+ * variant changes.
  */
-export function Sea() {
+export function Sea({ tier }: SeaProps) {
+  const variant = SEA_VARIANT_BY_TIER[tier];
+  const fragmentShader = useMemo(() => seaFragment(variant), [variant]);
   const material = useRef<ShaderMaterial>(null);
   const time = useRef(0);
   const reducedMotion = useReducedMotion();
@@ -132,9 +142,10 @@ export function Sea() {
     <mesh position={[0, SEA_LEVEL, 0]} rotation={[-QUARTER_TURN, 0, 0]}>
       <planeGeometry args={[LIGHTING.sea.extent, LIGHTING.sea.extent]} />
       <shaderMaterial
+        key={variant}
         ref={material}
         vertexShader={SEA_VERTEX}
-        fragmentShader={SEA_FRAGMENT}
+        fragmentShader={fragmentShader}
         uniforms={uniforms}
         fog
       />

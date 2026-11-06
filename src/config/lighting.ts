@@ -1,3 +1,5 @@
+import type { QualityTier } from "./quality";
+
 /**
  * Light, sky, fog and colour of the warm sunset atmosphere (docs/design/01). Plain data; the
  * starting values are tuned against screenshots. Angles in degrees, colours as hex strings.
@@ -139,3 +141,17 @@ export const LIGHTING = {
   /** Warm glow of windows and lanterns (they are emissive, not lights). */
   glow: { color: "#ffb347" },
 } as const;
+
+/**
+ * Which sea shader a quality tier draws (docs/adr/0011, addendum). "full": surf along the quay and
+ * around the rocks and foam on the wave crests, all torn up by value noise. "cheap": the same water
+ * (waves, palette, Fresnel reflection, sun glint, horizon darkening) with one plain surf band along
+ * the quay, no noise, no rock loop, no crest foam.
+ */
+export type SeaVariant = "full" | "cheap";
+
+export const SEA_VARIANT_BY_TIER: Record<QualityTier, SeaVariant> = {
+  low: "cheap",
+  medium: "full",
+  high: "full",
+};

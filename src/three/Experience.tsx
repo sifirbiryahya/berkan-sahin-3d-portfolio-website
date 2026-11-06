@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState, type ComponentType } from "react";
+import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
+import { useThree } from "@react-three/fiber";
 
 import type { QualityTier } from "@/config/quality";
 import { useNavigationStore } from "@/store/navigation";
@@ -13,6 +14,7 @@ import { PointerInput } from "./input/PointerInput";
 import { HouseHighlight } from "./interaction/HouseHighlight";
 import { NavigationBridge } from "./interaction/NavigationBridge";
 import { createInitialPlayerSim } from "./interaction/spawn";
+import { useQualityPlan } from "./core/useQualityPlan";
 import { LabelProjector } from "./labels/LabelProjector";
 import { TransitionDriver } from "./transition/TransitionDriver";
 import { createTransitionState } from "./transition/state";
@@ -23,6 +25,7 @@ import { Lighting } from "./world/Lighting";
 import { Sea } from "./world/Sea";
 import { Sky } from "./world/Sky";
 import { usePostProcessingEnabled } from "./world/usePostProcessingEnabled";
+import { useResourceTier } from "./world/useResourceTier";
 import { useWorldResources } from "./world/useWorldResources";
 import { WorldMotion } from "./world/WorldMotion";
 
@@ -44,7 +47,16 @@ export interface ExperienceProps {
 
 /** The town square: atmosphere, lights, sky, sea, the built world, the player and the camera. */
 export function Experience({ tier, active }: ExperienceProps) {
-  const { world, materials } = useWorldResources(tier);
+  // The world is built for `buildTier`: the first tier, or the visitor's locked tier once they chose one
+  // (then a change rebuilds it in the background and swaps it in; docs/adr/0011, addendum).
+  const { locked } = useQualityPlan();
+  const buildTier = useResourceTier(tier, locked);
+  const { world, materials } = useWorldResources(buildTier, tier);
+  const getState = useThree((state) => state.get);
+  // The shadow map is drawn once: a new world (other foliage) needs a new one.
+  useEffect(() => {
+    getState().gl.shadowMap.needsUpdate = true;
+  }, [world, getState]);
   // The player lives as long as this component: one plain object, stepped by the frame loop. It
   // starts in the middle of the plaza, or at the door of the house the visitor came back from.
   const [sim] = useState(() => {
@@ -64,8 +76,8 @@ export function Experience({ tier, active }: ExperienceProps) {
       <Atmosphere />
       <Lighting tier={tier} />
       <Sky />
-      <Sea />
-      <Clouds tier={tier} materials={materials} />
+      <Sea tier={tier} />
+      <Clouds tier={buildTier} materials={materials} />
       {/* The shared geometry and materials belong to useWorldResources, not to this element. */}
       <primitive object={world} dispose={null} />
       <HouseHighlight world={world} />

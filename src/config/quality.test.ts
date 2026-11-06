@@ -13,10 +13,17 @@ import {
   QUALITY_TIERS,
   TOUCH_QUALITY,
   HIGH_TIER_REQUIREMENTS,
+  automaticTier,
   canReachHighTier,
   lowerQuality,
+  qualityPlan,
   raiseQuality,
+  settingChange,
+  type AutomaticStep,
+  type QualityPlan,
+  type QualityTier,
 } from "./quality";
+import { QUALITY_SETTING_VALUES, type QualitySetting } from "./settings";
 
 describe("quality tiers", () => {
   it("get richer from low to high", () => {
@@ -81,6 +88,147 @@ describe("quality tiers", () => {
       expect(raiseQuality("high", false, weak)).toBe("high");
       expect(raiseQuality("medium", true, capable)).toBe("medium");
     });
+  });
+});
+
+describe("qualityPlan (the setting, the URL override and the device)", () => {
+  const AUTO_DESKTOP: QualityPlan = {
+    start: "medium",
+    locked: false,
+    allowStepUp: true,
+    allowStepDown: true,
+  };
+  const AUTO_TOUCH: QualityPlan = {
+    start: "low",
+    locked: false,
+    allowStepUp: false,
+    allowStepDown: true,
+  };
+  const manual = (start: QualityTier): QualityPlan => ({
+    start,
+    locked: true,
+    allowStepUp: false,
+    allowStepDown: false,
+  });
+  const fromUrl = (start: QualityTier): QualityPlan => ({
+    start,
+    locked: false,
+    allowStepUp: false,
+    allowStepDown: true,
+  });
+
+  const table: [string, QualitySetting, QualityTier | null, boolean, QualityPlan][] = [
+    ["auto, desktop", "auto", null, false, AUTO_DESKTOP],
+    ["auto, touch", "auto", null, true, AUTO_TOUCH],
+    ["low, desktop", "low", null, false, manual("low")],
+    ["medium, touch", "medium", null, true, manual("medium")],
+    ["high, desktop", "high", null, false, manual("high")],
+    ["high, touch (the visitor's own choice)", "high", null, true, manual("high")],
+    ["auto + ?quality=high", "auto", "high", false, fromUrl("high")],
+    ["auto + ?quality=low, touch", "auto", "low", true, fromUrl("low")],
+    ["low + ?quality=high: the URL wins", "low", "high", false, fromUrl("high")],
+    ["high + ?quality=low: the URL wins", "high", "low", false, fromUrl("low")],
+  ];
+
+  it.each(table)("%s", (_name, setting, override, touch, expected) => {
+    expect(qualityPlan({ setting, override, touch })).toEqual(expected);
+  });
+
+  it("covers every value of the setting", () => {
+    const covered = new Set(table.map((row) => row[1]));
+    for (const value of QUALITY_SETTING_VALUES) expect(covered.has(value)).toBe(true);
+  });
+
+  it("only a manual tier is locked, and a locked tier allows no automatic step", () => {
+    for (const setting of QUALITY_SETTING_VALUES) {
+      for (const override of [null, ...QUALITY_TIERS]) {
+        for (const touch of [false, true]) {
+          const plan = qualityPlan({ setting, override, touch });
+          expect(plan.locked).toBe(setting !== "auto" && override === null);
+          if (plan.locked) {
+            expect(plan.allowStepUp || plan.allowStepDown).toBe(false);
+          }
+        }
+      }
+    }
+  });
+});
+
+describe("automaticTier (what the performance monitor may do)", () => {
+  const free = qualityPlan({ setting: "auto", override: null, touch: false });
+  const locked = qualityPlan({ setting: "medium", override: null, touch: false });
+  const url = qualityPlan({ setting: "auto", override: "medium", touch: false });
+  const steps: AutomaticStep[] = ["decline", "incline", "fallback"];
+
+  it("steps like it always did when nothing is locked", () => {
+    expect(automaticTier("decline", "high", free, false, null)).toBe("medium");
+    expect(automaticTier("decline", "low", free, false, null)).toBe("low");
+    expect(automaticTier("incline", "low", free, false, null)).toBe("medium");
+    expect(automaticTier("incline", "medium", free, false, null)).toBe("high");
+    expect(automaticTier("fallback", "high", free, false, null)).toBe("medium");
+    expect(automaticTier("fallback", "medium", free, false, null)).toBe("medium");
+  });
+
+  it("never moves a locked tier, whatever the monitor says", () => {
+    for (const step of steps) {
+      for (const tier of QUALITY_TIERS) {
+        expect(automaticTier(step, tier, locked, false, null)).toBe(tier);
+      }
+    }
+  });
+
+  it("with a URL override only the step down is left", () => {
+    expect(automaticTier("incline", "medium", url, false, null)).toBe("medium");
+    expect(automaticTier("decline", "medium", url, false, null)).toBe("low");
+    expect(automaticTier("fallback", "high", url, false, null)).toBe("medium");
+  });
+
+  it("keeps the device rules of the step up", () => {
+    const weak = { deviceMemoryGb: 1, maxTextureSize: 2048 };
+    expect(automaticTier("incline", "medium", free, false, weak)).toBe("medium");
+    const touch = qualityPlan({ setting: "auto", override: null, touch: true });
+    expect(automaticTier("incline", "low", touch, true, null)).toBe("low");
+  });
+});
+
+describe("settingChange (the setting changes while the scene runs)", () => {
+  const base = { override: null, touch: false, current: "medium" } as const;
+
+  it("applies a manual tier at once", () => {
+    expect(settingChange({ ...base, previous: "auto", setting: "low" })).toEqual({
+      quality: "low",
+      dropOverride: false,
+    });
+    expect(settingChange({ ...base, previous: "low", setting: "high" }).quality).toBe("high");
+  });
+
+  it("leaves the tier alone when it already matches, and for Otomatik", () => {
+    expect(settingChange({ ...base, previous: "high", setting: "medium" }).quality).toBeNull();
+    expect(settingChange({ ...base, previous: "low", setting: "auto", current: "low" })).toEqual({
+      quality: null,
+      dropOverride: false,
+    });
+  });
+
+  it("a change replaces the URL override for the session", () => {
+    expect(settingChange({ ...base, override: "high", previous: "auto", setting: "low" })).toEqual({
+      quality: "low",
+      dropOverride: true,
+    });
+    // ...even back to Otomatik: the URL no longer holds the tier.
+    expect(settingChange({ ...base, override: "high", previous: "low", setting: "auto" })).toEqual({
+      quality: null,
+      dropOverride: true,
+    });
+  });
+
+  it("the first look keeps the URL override, and catches up with a saved manual tier", () => {
+    expect(settingChange({ ...base, override: "high", previous: null, setting: "low" })).toEqual({
+      quality: null,
+      dropOverride: false,
+    });
+    expect(settingChange({ ...base, previous: null, setting: "low" }).quality).toBe("low");
+    expect(settingChange({ ...base, previous: null, setting: "auto" }).quality).toBeNull();
   });
 });
 

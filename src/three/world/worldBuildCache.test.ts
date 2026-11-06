@@ -95,6 +95,29 @@ describe("acquireWorldBuild", () => {
     expect(build.result).toBeNull();
   });
 
+  it("keeps a texture that another build (a rebuild for another tier) still holds", async () => {
+    const shared = new Texture();
+    const spy = vi.spyOn(shared, "dispose");
+    const first = acquireWorldBuild(
+      "first",
+      () => ({ materials: createFlatMaterialSet(), textures: [shared] }),
+      instant,
+    );
+    const second = acquireWorldBuild(
+      "second",
+      () => ({ materials: createFlatMaterialSet(), textures: [shared] }),
+      instant,
+    );
+    await Promise.all([first.promise, second.promise]);
+
+    first.retain()();
+    vi.advanceTimersByTime(0);
+    expect(spy).not.toHaveBeenCalled();
+    second.retain()();
+    vi.advanceTimersByTime(0);
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
   it("survives a StrictMode release followed by a retain in the same tick", async () => {
     const build = acquireWorldBuild("k", create, instant);
     await build.promise;

@@ -5,7 +5,7 @@ import { CLOUDS } from "@/config/sky";
 import { degToRad } from "@/lib/geometry";
 
 import { cloudDriftAngle } from "./cloudDrift";
-import { SEA_FRAGMENT } from "./seaShader";
+import { seaFragment } from "./seaShader";
 import { skySunArcAngleDeg, skySunDirection, sunDirection } from "./sunDirection";
 
 describe("cloudDriftAngle", () => {
@@ -50,7 +50,7 @@ describe("sun directions", () => {
 
 describe("sea shader", () => {
   it("declares one foam spot uniform per rock in the sea", () => {
-    expect(SEA_FRAGMENT).toContain(`uniform vec4 uSpots[${FOAM_SPOTS.length}]`);
+    expect(seaFragment("full")).toContain(`uniform vec4 uSpots[${FOAM_SPOTS.length}]`);
     expect(FOAM_SPOTS.length).toBeGreaterThan(0);
     for (const spot of FOAM_SPOTS) expect(spot.radius).toBeGreaterThan(0);
   });
