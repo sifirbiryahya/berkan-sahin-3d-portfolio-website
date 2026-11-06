@@ -27,6 +27,7 @@ beforeEach(() => {
 
 afterEach(() => {
   useSceneStore.getState().reset();
+  window.history.replaceState(null, "", "/");
 });
 
 describe("SceneHost", () => {
@@ -140,6 +141,30 @@ describe("SceneHost", () => {
 
     expect(screen.getAllByTestId("scene-root")).toHaveLength(1);
     expect(useSceneStore.getState().hasEnteredSquare).toBe(true);
+  });
+
+  it("starts on the tier the URL asks for and remembers the override", () => {
+    window.history.replaceState(null, "", "/?quality=high&fx=off");
+
+    render(<SceneHost />);
+
+    expect(useSceneStore.getState()).toMatchObject({
+      quality: "high",
+      qualityOverride: "high",
+      fxOff: true,
+    });
+  });
+
+  it("ignores an invalid override and uses the device default", () => {
+    window.history.replaceState(null, "", "/?quality=ultra&fx=maybe");
+
+    render(<SceneHost />);
+
+    expect(useSceneStore.getState()).toMatchObject({
+      quality: "medium",
+      qualityOverride: null,
+      fxOff: false,
+    });
   });
 
   it("shows the loading progress", () => {

@@ -38,6 +38,16 @@ describe("scene store", () => {
     });
   });
 
+  it("remembers what the URL asked for and starts with no override", () => {
+    expect(useSceneStore.getState()).toMatchObject({ qualityOverride: null, fxOff: false });
+
+    useSceneStore.getState().setOverrides({ quality: "high", fxOff: true });
+    expect(useSceneStore.getState()).toMatchObject({ qualityOverride: "high", fxOff: true });
+
+    useSceneStore.getState().reset();
+    expect(useSceneStore.getState()).toMatchObject({ qualityOverride: null, fxOff: false });
+  });
+
   it("reset returns to the initial state", () => {
     const store = useSceneStore.getState();
     store.enterSquare();

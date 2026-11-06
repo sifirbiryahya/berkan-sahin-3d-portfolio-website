@@ -2,10 +2,18 @@
  * Graphics quality tiers. Plain data (no three types): `src/three` turns it into renderer and
  * material settings. The tier is chosen once from the device, steps down at runtime when the frame
  * rate drops and steps up again (never on a touch device) when it stays high (PerformanceMonitor).
- * There is no settings panel yet: `high` is reached only by that automatic step up.
+ * There is no settings panel: `high` is reached by that automatic step up, or on purpose with the
+ * URL override `?quality=low|medium|high` (docs/adr/0011). An override is the visitor's choice, so the
+ * automatic step up is off while it is set; the step down stays.
  */
 export const QUALITY_TIERS = ["low", "medium", "high"] as const;
 export type QualityTier = (typeof QUALITY_TIERS)[number];
+
+/** Name of the URL override: `/?quality=high`. */
+export const QUALITY_QUERY_PARAM = "quality";
+
+/** URL switch that turns the post-processing off whatever the tier: `/?fx=off`. Other values are ignored. */
+export const FX_QUERY = { param: "fx", off: "off" } as const;
 
 export interface QualitySettings {
   /** Upper bound of the device pixel ratio. */

@@ -55,6 +55,12 @@ describe("src/components", () => {
         `import { Canvas } from "@react-three/fiber";\nexport { Canvas };\n`,
       ),
     ).toEqual([IMPORT_RULE]);
+    expect(
+      await errorRulesFor(
+        file,
+        `import { BloomEffect } from "postprocessing";\nexport { BloomEffect };\n`,
+      ),
+    ).toEqual([IMPORT_RULE]);
   });
 
   it("may not dynamically import src/three", async () => {
@@ -144,8 +150,9 @@ describe("src/three", () => {
     const code = [
       `import * as THREE from "three";`,
       `import { Canvas } from "@react-three/fiber";`,
+      `import { BloomEffect } from "postprocessing";`,
       `import { SITE } from "@/config/site";`,
-      `export { THREE, Canvas, SITE };`,
+      `export { THREE, Canvas, BloomEffect, SITE };`,
       ``,
     ].join("\n");
     expect(await errorRulesFor(file, code)).toEqual([]);

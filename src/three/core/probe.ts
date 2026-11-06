@@ -1,3 +1,4 @@
+import { DEFAULT_QUALITY, type QualityTier } from "@/config/quality";
 import type { HouseId } from "@/config/routes";
 import type { NavigationPhase } from "@/store/navigation";
 
@@ -40,6 +41,9 @@ export interface SceneProbe {
   render: { calls: number; triangles: number; geometries: number; textures: number };
   /** Milliseconds the scene setup took, per step; 0 until the step has finished. */
   timing: { buildMs: number; compileMs: number };
+  /** The quality tier in force and whether the post-processing composer is rendering (stage 8). */
+  quality: QualityTier;
+  postfx: boolean;
 }
 
 declare global {
@@ -68,6 +72,8 @@ export function getProbe(): SceneProbe {
     },
     render: { calls: 0, triangles: 0, geometries: 0, textures: 0 },
     timing: { buildMs: 0, compileMs: 0 },
+    quality: DEFAULT_QUALITY,
+    postfx: false,
   };
   return window.__scene;
 }

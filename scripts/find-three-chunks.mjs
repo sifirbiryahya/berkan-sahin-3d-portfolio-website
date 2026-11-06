@@ -16,8 +16,19 @@ const CHUNKS_DIR = path.join(ROOT, ".next", "static", "chunks");
 const APP_DIR = path.join(ROOT, ".next", "server", "app");
 const OUTPUT = path.join(ROOT, ".next", "three-chunks.json");
 
-/** Strings that only the three.js renderer code contains. One hit is enough to flag a chunk. */
-const SIGNATURES = ["WebGLRenderer", "WebGLProgram"];
+/**
+ * Strings that only the three.js renderer code contains: its warning and error messages. One hit is
+ * enough to flag a chunk. The bare class names do not work: when the bundler splits three off into
+ * a shared chunk (the lazy post-processing chunk shares it), a chunk that only re-exports three's
+ * names (R3F does `import * as THREE`) lists "WebGLRenderer" without containing the renderer.
+ */
+const SIGNATURES = ["WebGLRenderer:", "WebGLProgram:"];
+/**
+ * The lazily loaded post-processing code (high tier): not part of the three.js checks, only listed
+ * in the report so the budget script and the quality e2e spec can tell it apart. Every effect of the
+ * postprocessing library passes its own class name to its base constructor.
+ */
+const POSTFX_SIGNATURES = ["ToneMappingEffect"];
 const KB = 1024;
 
 /** @param {string} dir @returns {Promise<string[]>} */
@@ -38,8 +49,17 @@ if (chunkFiles.length === 0) {
 }
 
 const threeChunks = [];
+const postfxChunks = [];
 for (const file of chunkFiles) {
   const source = await readFile(file, "utf8");
+  if (POSTFX_SIGNATURES.some((signature) => source.includes(signature))) {
+    postfxChunks.push({
+      file: path.basename(file),
+      path: `/_next/static/chunks/${path.basename(file)}`,
+      bytes: (await stat(file)).size,
+      gzipBytes: gzipSync(source).length,
+    });
+  }
   if (!SIGNATURES.some((signature) => source.includes(signature))) continue;
   const raw = (await stat(file)).size;
   threeChunks.push({
@@ -79,7 +99,7 @@ for (const page of pages) {
 await mkdir(path.dirname(OUTPUT), { recursive: true });
 await writeFile(
   OUTPUT,
-  JSON.stringify({ chunks: threeChunks, totals, pages: pageReport }, null, 2),
+  JSON.stringify({ chunks: threeChunks, postfxChunks, totals, pages: pageReport }, null, 2),
 );
 
 process.stdout.write(
@@ -88,6 +108,11 @@ process.stdout.write(
 for (const chunk of threeChunks) {
   process.stdout.write(
     `  ${chunk.file}  ${(chunk.bytes / KB).toFixed(0)} KB (${(chunk.gzipBytes / KB).toFixed(0)} KB gzip)\n`,
+  );
+}
+for (const chunk of postfxChunks) {
+  process.stdout.write(
+    `post-processing chunk (lazy, high tier): ${chunk.file}  ${(chunk.bytes / KB).toFixed(0)} KB (${(chunk.gzipBytes / KB).toFixed(0)} KB gzip)\n`,
   );
 }
 

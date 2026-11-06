@@ -1,0 +1,45 @@
+/**
+ * Post-processing of the `high` quality tier (docs/adr/0011): a low-key bloom, a gentle vignette
+ * and the tone mapping the renderer would otherwise apply itself. Plain data (no three types):
+ * `src/three/world/PostFX.tsx` turns it into effects.
+ *
+ * Bloom works on the linear, un-tone-mapped colours. Sunlit walls and clouds stay below the
+ * threshold; the glowing glass is multiplied by `glassGain` while the composer runs so windows and
+ * lanterns (and the sun's halo, the glints on the sea) are the only things that pass it.
+ */
+export const POSTFX = {
+  /** Visitors who asked for less data get no extra chunk and no extra render targets. */
+  reducedDataQuery: "(prefers-reduced-data: reduce)",
+
+  /**
+   * MSAA samples of the composer's input buffer (the canvas' own `antialias` does not reach it).
+   * 2 matches the look of the 4 on the other tiers for these hard low-poly edges; 0 leaves
+   * stair-steps and dashes on thin roof lines. Every sample costs a full half-float colour and depth
+   * copy, so this is the main memory item.
+   */
+  multisampling: 2,
+
+  bloom: {
+    intensity: 0.8,
+    luminanceThreshold: 0.95,
+    luminanceSmoothing: 0.25,
+    /** Mip-blur spread, 0..1 (small: a halo around the light, not a veil over the picture). */
+    radius: 0.5,
+    /** Levels of the mip chain; fewer levels = less memory and a tighter glow. */
+    levels: 5,
+  },
+
+  /** `offset` is where the darkening starts (0 centre .. 1 corner), `darkness` how strong it gets. */
+  vignette: { offset: 0.3, darkness: 0.4 },
+
+  /** Brightness multiplier of the window / lantern glass while the composer runs. */
+  glassGain: 2.0,
+
+  /** Memory model (see `estimatePostFxMegabytes`): bytes per pixel of the half-float targets. */
+  memory: {
+    colorBytes: 8,
+    depthBytes: 4,
+    /** The bloom mip chain (all levels, down and up) in units of one full-resolution colour target. */
+    bloomChainShare: 0.9,
+  },
+} as const;

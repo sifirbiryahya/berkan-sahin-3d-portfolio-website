@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { DEFAULT_QUALITY, TOUCH_QUALITY } from "@/config/quality";
 import { SCENE_LOAD_TIMEOUT_MS, SCENE_ROUTE } from "@/config/scene";
 import { cx } from "@/lib/cx";
+import { parseFxOff, parseQualityOverride } from "@/lib/sceneParams";
 import { canCreateWebGL2 } from "@/lib/webgl";
 import { useSceneStore } from "@/store/scene";
 
@@ -44,7 +45,10 @@ export function SceneHost() {
     const coarse =
       typeof window.matchMedia === "function" && window.matchMedia(TOUCH_QUERY).matches;
     store.setTouch(coarse);
-    store.setQuality(coarse ? TOUCH_QUALITY : DEFAULT_QUALITY);
+    // The URL overrides are read once, here (docs/adr/0011).
+    const qualityOverride = parseQualityOverride(window.location.search);
+    store.setOverrides({ quality: qualityOverride, fxOff: parseFxOff(window.location.search) });
+    store.setQuality(qualityOverride ?? (coarse ? TOUCH_QUALITY : DEFAULT_QUALITY));
     store.enterSquare();
   }, [active, hasEnteredSquare, status]);
 

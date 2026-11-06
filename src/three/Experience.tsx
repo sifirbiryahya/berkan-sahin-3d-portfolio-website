@@ -21,12 +21,16 @@ import { Clouds } from "./world/Clouds";
 import { Lighting } from "./world/Lighting";
 import { Sea } from "./world/Sea";
 import { Sky } from "./world/Sky";
+import { usePostProcessingEnabled } from "./world/usePostProcessingEnabled";
 import { useWorldResources } from "./world/useWorldResources";
 import { WorldMotion } from "./world/WorldMotion";
 
 // Development tools: the import sits behind a build-time constant, so production drops the chunk.
 const DevTools: ComponentType | null =
   process.env.NODE_ENV !== "production" ? lazy(() => import("./dev/DevTools")) : null;
+
+// Bloom and vignette (high tier only): their own chunk, requested only when they will run.
+const PostFX = lazy(() => import("./world/PostFX"));
 
 export interface ExperienceProps {
   tier: QualityTier;
@@ -43,6 +47,7 @@ export function Experience({ tier }: ExperienceProps) {
   });
   const [transition] = useState(createTransitionState);
   const [openings] = useState(createDoorOpenings);
+  const postFx = usePostProcessingEnabled(tier);
 
   return (
     <>
@@ -65,6 +70,11 @@ export function Experience({ tier }: ExperienceProps) {
       <WorldMotion world={world} />
       <Character sim={sim} materials={materials} />
       <TargetMarker sim={sim} />
+      {postFx ? (
+        <Suspense fallback={null}>
+          <PostFX materials={materials} />
+        </Suspense>
+      ) : null}
       {DevTools ? (
         <Suspense fallback={null}>
           <DevTools />

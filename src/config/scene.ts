@@ -22,7 +22,7 @@ export const PERFORMANCE_START_DELAY_MS = 2000;
 
 /**
  * useFrame priorities (R3F runs lower numbers first; only positive ones take over rendering, so
- * these stay negative): the character moves first, then its body and the target marker (`body`) animate, then the camera
+ * these stay negative, except the two render takeovers at the end): the character moves first, then its body and the target marker (`body`) animate, then the camera
  * follows the new position.
  */
 export const FRAME_PRIORITY = {
@@ -37,6 +37,13 @@ export const FRAME_PRIORITY = {
   labels: -0.5,
   /** A positive priority takes over rendering: used to hold the first frame until the shaders are compiled. */
   holdRender: 1,
+  /**
+   * Post-processing (high tier). Both are positive on purpose: the composer is the renderer while it
+   * is mounted. The counter reset runs after ReadySignal read the previous frame's counters (0) and
+   * before the composer draws; the composer comes last.
+   */
+  postFxReset: 0.5,
+  postFx: 2,
 } as const;
 
 /** The shader precompile may take this long; "ready" is announced anyway when it never finishes. */

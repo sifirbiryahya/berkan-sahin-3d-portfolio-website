@@ -5,7 +5,7 @@
  *   src/components UI code. May not import src/three (single exception: SceneLoader.tsx).
  *   config|store|content|lib   shared layers. May not import components, three or app.
  *
- * `three`, `three/*` and `@react-three/*` may only be imported inside src/three.
+ * `three`, `three/*`, `postprocessing` and `@react-three/*` may only be imported inside src/three.
  *
  * The rules are specifier-based (regular expressions on the import string), not
  * resolution-based, so they work for the "@/" alias and for relative paths alike and need no
@@ -14,8 +14,8 @@
  * interior pages never ship three is the build-output test (stage 0C).
  */
 
-/** `three`, `three/...`, `@react-three/...` (bare packages). */
-const THREE_PACKAGE = String.raw`^(three(/|$)|@react-three/)`;
+/** `three`, `three/...`, `postprocessing`, `@react-three/...` (bare packages). */
+const THREE_PACKAGE = String.raw`^(three(/|$)|postprocessing(/|$)|@react-three/)`;
 /** A path into the src/three layer: `@/three/x`, `../../three/x` (but not the bare package). */
 const THREE_LAYER = String.raw`^(?!three(/|$))(.*/)?three(/|$)`;
 const COMPONENTS_LAYER = String.raw`(^|/)components(/|$)`;
@@ -25,7 +25,7 @@ const UPPER_OR_THREE_LAYER = String.raw`^(?!three(/|$))(.*/)?(components|three|a
 const COMPONENTS_OR_APP_LAYER = String.raw`(^|/)(components|app)(/|$)`;
 
 const MSG_THREE_PACKAGE =
-  "three, three/* and @react-three/* may only be imported inside src/three (ADR-0004).";
+  "three, three/*, postprocessing and @react-three/* may only be imported inside src/three (ADR-0004).";
 const MSG_THREE_LAYER =
   "src/components must not import src/three. The only bridge is components/scene/SceneLoader.tsx (ADR-0004).";
 const MSG_UPPER_LAYER = "src/three must not import src/components or src/app (ADR-0004).";

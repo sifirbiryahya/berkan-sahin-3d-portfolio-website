@@ -105,3 +105,74 @@ Renderer: ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 SUPER (0x00002187) Direct3D11 v
 | triangles                       | 71760                        |
 | geometries / textures           | 79 / 12                      |
 | world build / shader compile    | 162 ms / 257 ms              |
+
+## 3D budget: step 10: medium tier (post-processing off) (median of 5 cold loads, ?quality=medium)
+
+Renderer: ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 SUPER (0x00002187) Direct3D11 vs_5_0 ps_5_0, D3D11)
+
+| metric                                         | value                        |
+| ---------------------------------------------- | ---------------------------- |
+| scene chunks (transferred)                     | 299 KB                       |
+| post-processing chunk (transferred)            | 0 KB                         |
+| textures (transferred)                         | 548 KB                       |
+| page shell: HTML, CSS, shared JS (transferred) | 492 KB                       |
+| tier / post-processing at the end              | medium / false               |
+| initial 3D payload                             | 846 KB (target <= 10 MB: ok) |
+| time to scene ready                            | 1745 ms                      |
+| total blocking time until ready                | 67 ms                        |
+| longest long task                              | 90 ms                        |
+| fps (5 s, rAF)                                 | 144.1                        |
+| draw calls                                     | 77                           |
+| triangles                                      | 71760                        |
+| geometries / textures                          | 79 / 12                      |
+| world build / shader compile                   | 190 ms / 308 ms              |
+
+## 3D budget: step 10: high tier (bloom + vignette, MSAA 2) (median of 5 cold loads, ?quality=high)
+
+Renderer: ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 SUPER (0x00002187) Direct3D11 vs_5_0 ps_5_0, D3D11)
+
+| metric                                         | value                        |
+| ---------------------------------------------- | ---------------------------- |
+| scene chunks (transferred)                     | 299 KB                       |
+| post-processing chunk (transferred)            | 25 KB                        |
+| textures (transferred)                         | 548 KB                       |
+| page shell: HTML, CSS, shared JS (transferred) | 492 KB                       |
+| tier / post-processing at the end              | high / true                  |
+| initial 3D payload                             | 872 KB (target <= 10 MB: ok) |
+| time to scene ready                            | 1513 ms                      |
+| total blocking time until ready                | 140 ms                       |
+| longest long task                              | 126 ms                       |
+| fps (5 s, rAF)                                 | 144.1                        |
+| draw calls                                     | 89                           |
+| triangles                                      | 72731                        |
+| geometries / textures                          | 81 / 23                      |
+| world build / shader compile                   | 165 ms / 273 ms              |
+
+## Step 10: what the post-processing costs (GTX 1650 SUPER, headed, frame limiter off)
+
+`rAF` frame rate with the limiter off is only a GPU-cost signal when the GPU is the bottleneck, so the
+canvas was enlarged until it is (1920x1080 at device pixel ratio 1.5 = 4.67 Mpx, the `high` DPR cap).
+Median fps of one 5 s sample after "ready" + 3 s; frame time = 1000 / fps.
+
+| canvas                                  | medium          | high, `fx=off`  | high (bloom + vignette, MSAA 2) | cost of post-processing |
+| --------------------------------------- | --------------- | --------------- | ------------------------------- | ----------------------- |
+| 1920x1080 @ 1.5 (4.67 Mpx), limiter off | 453 fps, 2.2 ms | 409 fps, 2.4 ms | 261 fps, 3.8 ms                 | +1.4 ms                 |
+| 1440x900 @ 1 (1.30 Mpx), limiter off    | 892 fps, 1.1 ms | n/a             | 866 fps, 1.2 ms                 | +0.03 ms (CPU-bound)    |
+| 1440x900 @ 1, display-limited (144 Hz)  | 144.1 fps       | n/a             | 144.1 fps                       | not visible             |
+
+`high` stays far above 60 fps on this GPU in every case. The 5-run tables above show the cold-load
+side: post-processing chunk 25 KB transferred (lazy, requested only on `high`), shader compile and
+world build unchanged, total blocking time until ready 67 ms (medium) vs 140 ms (high; it includes
+the first composer frame and the 1536 shadow map, the chunk itself loads in parallel with the scene).
+Draw calls 77 -> 89 (the composer's passes; the counters are accumulated over the whole frame),
+triangles +0.9k (the extra clouds), under the budget of 120 / 100k.
+
+"Scene chunks" in these two tables are every JavaScript file that `/` fetches and `/cv` does not
+(the script now measures that instead of the three.js chunk alone, because the bundler splits the
+scene into several chunks once the post-processing chunk shares three with it): 299 KB. Earlier
+tables measured the single three.js chunk (282 KB at the end of steps 8-9), so the +17 KB is mostly
+the changed definition (the `/` route's own chunk), not new code.
+
+Render-target memory of the composer (estimate, `estimatePostFxMegabytes`): 1440x900 @ 1 about 48 MB;
+1440x900 @ 1.5 about 109 MB; 1920x1080 @ 1.5 about 174 MB (half-float colour + depth, MSAA 2 copies,
+bloom chain). Released when the tier drops or the visitor opts out.

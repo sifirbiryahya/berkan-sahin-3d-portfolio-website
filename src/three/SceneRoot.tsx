@@ -68,7 +68,9 @@ function QualityGuard() {
         setQuality(lowerQuality(quality));
       }}
       onIncline={() => {
-        const { quality, touch, setQuality } = useSceneStore.getState();
+        const { quality, touch, qualityOverride, setQuality } = useSceneStore.getState();
+        // The visitor chose a tier in the URL: only the step down may change it.
+        if (qualityOverride !== null) return;
         setQuality(raiseQuality(quality, touch));
       }}
       // Too many up/down swings: the device cannot hold `high`. Settle on `medium` (a tier below
@@ -96,6 +98,9 @@ export function SceneRoot({ active }: SceneRootProps) {
   useEffect(() => {
     getProbe().frameloop = running ? "always" : "never";
   }, [running]);
+  useEffect(() => {
+    getProbe().quality = quality;
+  }, [quality]);
 
   return (
     <Canvas

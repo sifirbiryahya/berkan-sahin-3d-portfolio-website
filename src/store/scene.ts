@@ -23,6 +23,13 @@ export interface SceneState {
   quality: QualityTier;
   /** A coarse-pointer (phone/tablet) device: its quality tier never steps up automatically. */
   touch: boolean;
+  /**
+   * The tier the URL asked for (`?quality=`), or null. While set, the quality does not step up on
+   * its own (the visitor chose); it still steps down when the frame rate collapses.
+   */
+  qualityOverride: QualityTier | null;
+  /** `?fx=off`: no post-processing whatever the tier. */
+  fxOff: boolean;
 }
 
 export interface SceneActions {
@@ -33,6 +40,8 @@ export interface SceneActions {
   setContextLost: (lost: boolean) => void;
   setQuality: (quality: QualityTier) => void;
   setTouch: (touch: boolean) => void;
+  /** Called once with what the URL asked for (the starting tier is set separately). */
+  setOverrides: (overrides: { quality: QualityTier | null; fxOff: boolean }) => void;
   reset: () => void;
 }
 
@@ -43,6 +52,8 @@ const INITIAL_STATE: SceneState = {
   contextLost: false,
   quality: DEFAULT_QUALITY,
   touch: false,
+  qualityOverride: null,
+  fxOff: false,
 };
 
 export const useSceneStore = create<SceneState & SceneActions>()((set) => ({
@@ -53,6 +64,7 @@ export const useSceneStore = create<SceneState & SceneActions>()((set) => ({
   setContextLost: (contextLost) => set({ contextLost }),
   setQuality: (quality) => set({ quality }),
   setTouch: (touch) => set({ touch }),
+  setOverrides: ({ quality, fxOff }) => set({ qualityOverride: quality, fxOff }),
   reset: () => set(INITIAL_STATE),
 }));
 

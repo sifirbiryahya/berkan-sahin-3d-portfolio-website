@@ -6,6 +6,12 @@
  * macOS).
  *
  *   node scripts/measure-scene-budget.mjs [--label before] [--runs 3] [--write file.md]
+ *       [--query "quality=high"] [--uncapped]
+ *
+ * --query appends a query string to the measured URL (for example the `?quality=high` override of
+ * docs/adr/0011, so the high tier can be measured deterministically). --uncapped (with --headed)
+ * lifts the 60/144 Hz frame limiter so the fps shows how much GPU headroom is left instead of the
+ * display's refresh rate.
  *
  * The frame rate is only meaningful on a real GPU: the report prints the WebGL renderer string so a
  * software renderer (SwiftShader) is visible. Pass --headed to use the machine's GPU window.
@@ -35,6 +41,10 @@ const label = option("label", "current");
 const runs = Number(option("runs", "3"));
 const outFile = option("write", "");
 const headed = args.includes("--headed");
+const query = option("query", "");
+const uncapped = args.includes("--uncapped");
+const SCENE_URL = query ? `${BASE}/?${query}` : BASE;
+const UNCAPPED_ARGS = ["--disable-frame-rate-limit", "--disable-gpu-vsync"];
 
 const nextBin = path.join(process.cwd(), "node_modules", "next", "dist", "bin", "next");
 const server = spawn(process.execPath, [nextBin, "start", "-p", String(PORT)], {
@@ -62,15 +72,32 @@ if (!existsSync(threeReportPath)) {
   spawnSync(process.execPath, [path.join("scripts", "find-three-chunks.mjs")], { stdio: "ignore" });
 }
 const threeReport = JSON.parse(readFileSync(threeReportPath, "utf8"));
-const threeFiles = new Set(threeReport.chunks.map((chunk) => chunk.file));
+const postfxFiles = new Set((threeReport.postfxChunks ?? []).map((chunk) => chunk.file));
 
 const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
 const kb = (bytes) => `${(bytes / KB).toFixed(0)} KB`;
 const ms = (value) => `${Math.round(value)} ms`;
 const line = (cells) => `| ${cells.join(" | ")} |`;
 
+/**
+ * The JavaScript every page ships (no scene): what an interior page requests. The scene's own
+ * chunks are everything else a cold load of "/" fetches, however the bundler happens to split them.
+ */
+async function sharedScripts(browser) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const scripts = new Set();
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.endsWith(".js")) scripts.add(pathname.split("/").pop() ?? "");
+  });
+  await page.goto(`${BASE}/cv`, { waitUntil: "networkidle" });
+  await context.close();
+  return scripts;
+}
+
 /** One cold load of "/" in a fresh context; resolves with everything measured. */
-async function coldLoad(browser) {
+async function coldLoad(browser, shared) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
   const session = await context.newCDPSession(page);
@@ -94,7 +121,7 @@ async function coldLoad(browser) {
       }
     }).observe({ type: "longtask", buffered: true });
   });
-  await page.goto(BASE, { waitUntil: "commit" });
+  await page.goto(SCENE_URL, { waitUntil: "commit" });
   await page.waitForSelector('[data-scene-status="ready"]', {
     state: "attached",
     timeout: SCENE_TIMEOUT_MS,
@@ -124,6 +151,8 @@ async function coldLoad(browser) {
 
   const probe = await page.evaluate(() => ({
     render: window.__scene?.render,
+    quality: window.__scene?.quality,
+    postfx: window.__scene?.postfx,
     timing: window.__scene?.timing,
     renderer: (() => {
       const canvas = document.createElement("canvas");
@@ -134,14 +163,17 @@ async function coldLoad(browser) {
   }));
 
   let sceneChunkBytes = 0;
+  let postfxBytes = 0;
   let textureBytes = 0;
   let otherBytes = 0;
   for (const { url, bytes } of requests.values()) {
     const { pathname } = new URL(url);
     if (pathname.startsWith("/textures/")) textureBytes += bytes;
     else if (pathname.startsWith("/models/")) textureBytes += bytes;
-    else if (threeFiles.has(pathname.split("/").pop() ?? "")) sceneChunkBytes += bytes;
-    else otherBytes += bytes;
+    else if (!pathname.endsWith(".js") || shared.has(pathname.split("/").pop() ?? ""))
+      otherBytes += bytes;
+    else if (postfxFiles.has(pathname.split("/").pop() ?? "")) postfxBytes += bytes;
+    else sceneChunkBytes += bytes;
   }
 
   await context.close();
@@ -151,6 +183,7 @@ async function coldLoad(browser) {
     longestTaskMs,
     fps,
     sceneChunkBytes,
+    postfxBytes,
     textureBytes,
     otherBytes,
     ...probe,
@@ -160,11 +193,17 @@ async function coldLoad(browser) {
 await waitForServer();
 const browser = await chromium.launch({
   headless: !headed,
-  args: ["--ignore-gpu-blocklist", "--enable-gpu-rasterization", "--enable-unsafe-swiftshader"],
+  args: [
+    "--ignore-gpu-blocklist",
+    "--enable-gpu-rasterization",
+    "--enable-unsafe-swiftshader",
+    ...(uncapped ? UNCAPPED_ARGS : []),
+  ],
 });
 const results = [];
 try {
-  for (let run = 0; run < runs; run += 1) results.push(await coldLoad(browser));
+  const shared = await sharedScripts(browser);
+  for (let run = 0; run < runs; run += 1) results.push(await coldLoad(browser, shared));
 } finally {
   await browser.close();
   stop();
@@ -172,16 +211,19 @@ try {
 
 const pick = (key) => median(results.map((result) => result[key]));
 const first = results[0];
-const payload = pick("sceneChunkBytes") + pick("textureBytes");
+const payload = pick("sceneChunkBytes") + pick("postfxBytes") + pick("textureBytes");
 const out = [
-  `## 3D budget: ${label} (median of ${runs} cold loads)`,
+  `## 3D budget: ${label} (median of ${runs} cold loads${query ? `, ?${query}` : ""}${uncapped ? ", frame limiter off" : ""})`,
   "",
   `Renderer: ${first?.renderer ?? "unknown"}`,
   "",
   line(["metric", "value"]),
   line(["---", "---"]),
-  line(["scene chunk (transferred)", kb(pick("sceneChunkBytes"))]),
+  line(["scene chunks (transferred)", kb(pick("sceneChunkBytes"))]),
+  line(["post-processing chunk (transferred)", kb(pick("postfxBytes"))]),
   line(["textures (transferred)", kb(pick("textureBytes"))]),
+  line(["page shell: HTML, CSS, shared JS (transferred)", kb(pick("otherBytes"))]),
+  line(["tier / post-processing at the end", `${first?.quality ?? "?"} / ${first?.postfx ?? "?"}`]),
   line([
     "initial 3D payload",
     `${kb(payload)} (target <= ${PAYLOAD_TARGET_BYTES / MB} MB: ${payload <= PAYLOAD_TARGET_BYTES ? "ok" : "OVER"})`,
