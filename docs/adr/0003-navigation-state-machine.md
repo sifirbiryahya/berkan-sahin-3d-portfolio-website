@@ -31,5 +31,5 @@ PLAN §4.4 adlarıyla eşleme:
 - Kare başına değişen veri (konum, hız, yol) store'a girmez.
 - Geçiş orkestrasyonu (çıkış animasyonu → sonra `router.push`) makinededir; App Router'ın route-exit animasyonlarına dayanılmaz.
 - Olaylar (Aşama 6'da kodlanır): `CLICK_GROUND`, `KEY_MOVE`, `NAV_CLICKED(houseId)`, `ARRIVED`, `DOOR_OPENED`, `ROUTE_CHANGED`, `BACK`, `SCENE_READY`, `SCENE_LOAD_FAILED`, `WEBGL_CONTEXT_LOST`, `REDUCED_MOTION_CHANGED`.
-- Doğrudan iç sayfa girişinde `phase = inside` (sahne yüklenmemiş); meydana dönüşte sahne yüklenir ve `phase` kapıda `idle` olur.
+- Doğrudan iç sayfa girişinde `phase = inside` (sahne yüklenmemiş); meydana dönüşte sahne yüklenir, çıkış sekansı oynar ve `phase` kapıda `idle` olur. Giriş/çıkış sekansları, `sequence` alanı ve tüm geçiş tablosu: ADR-0010.
 - Kalıcı veri: son girilen ev (kapıda doğma), kalite katmanı, ayarlar.

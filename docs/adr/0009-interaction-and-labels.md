@@ -42,7 +42,7 @@ Kapak zaten ayrı mesh (`door-pivot` > `door`, menteşe solda). `DoorController`
 
 ### Giriş overlay'i (geçici)
 
-`entering`'de `EnteringOverlay` (modal diyalog) hedef rotayı gösterir; "Sayfaya git" gerçek bir `<Link>`, "Vazgeç"/Esc `CANCEL`. Otomatik `router.push` ve çıkış animasyonu Aşama 7'dedir.
+**Aşama 7'de değişti (ADR-0010):** `EnteringOverlay` kaldırıldı; `entering` artık gerçek giriş sekansıdır, Vazgeç/Esc yalnız sekans başlamadan önce çalışır, reduced-motion'da zemin tıklaması da anında yerleşir.
 
 ### contact evi
 
