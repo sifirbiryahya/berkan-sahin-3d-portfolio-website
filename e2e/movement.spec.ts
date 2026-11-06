@@ -5,17 +5,22 @@ import { NAV, NAV_OBSTACLES } from "@/config/navigation";
 import { SPAWN_POINT, WORLD_HOUSES } from "@/config/world";
 import { distanceToNearest } from "@/three/navigation/shapes";
 
+import { bar, centerOf, groundPoint, scene } from "./helpers";
+
 const SCENE_TIMEOUT_MS = 120_000;
 const WALK_TIMEOUT_MS = 60_000;
 const VIEWPORT = { width: 1440, height: 900 } as const;
-/** Screen points (at the viewport above, camera at the spawn point). */
-const CLICKS = {
-  plaza: { x: 1000, y: 650 },
-  otherPlaza: { x: 300, y: 650 },
+/**
+ * Where to click: the ground points and the house come from the scene probe (the framing of the
+ * camera depends on the screen, docs/adr/0012), the bar from the page.
+ */
+const clickPoints = {
+  plaza: (page: Page) => groundPoint(page, "plazaEast"),
+  otherPlaza: (page: Page) => groundPoint(page, "plazaWest"),
   /** The wall of the "about" house straight ahead. */
-  houseWall: { x: 610, y: 430 },
-  nav: { x: 720, y: 850 },
-} as const;
+  houseWall: async (page: Page) => scene(page, (probe) => probe.houseScreen.about),
+  nav: (page: Page) => centerOf(bar(page)),
+};
 const ARRIVED_TOLERANCE_M = 0.05;
 const WHEEL_NOTCHES = 40;
 const WHEEL_DELTA = 100;
@@ -61,7 +66,8 @@ test.describe("walking with the right mouse button", () => {
     const start = await player(page);
     expect(start).toMatchObject({ x: SPAWN_POINT.x, z: SPAWN_POINT.z, moving: false });
 
-    await page.mouse.click(CLICKS.plaza.x, CLICKS.plaza.y, { button: "right" });
+    const plaza = await clickPoints.plaza(page);
+    await page.mouse.click(plaza.x, plaza.y, { button: "right" });
     await expect.poll(() => page.evaluate(() => window.__scene?.player.moving)).toBe(true);
     await waitUntilStopped(page);
 
@@ -76,8 +82,9 @@ test.describe("walking with the right mouse button", () => {
 
   test("the left button does not move the character", async ({ page }) => {
     await openSquare(page);
-    await page.mouse.click(CLICKS.plaza.x, CLICKS.plaza.y, { button: "left" });
-    await page.mouse.click(CLICKS.plaza.x, CLICKS.plaza.y, { button: "middle" });
+    const plaza = await clickPoints.plaza(page);
+    await page.mouse.click(plaza.x, plaza.y, { button: "left" });
+    await page.mouse.click(plaza.x, plaza.y, { button: "middle" });
     await page.waitForTimeout(500);
     expect(await player(page)).toMatchObject({ moves: 0, moving: false });
   });
@@ -101,7 +108,8 @@ test.describe("walking with the right mouse button", () => {
 
   test("a right click on the 2D menu does not walk", async ({ page }) => {
     await openSquare(page);
-    await page.mouse.click(CLICKS.nav.x, CLICKS.nav.y, { button: "right" });
+    const menu = await clickPoints.nav(page);
+    await page.mouse.click(menu.x, menu.y, { button: "right" });
     await page.waitForTimeout(300);
     expect((await player(page))?.moves).toBe(0);
   });
@@ -110,7 +118,8 @@ test.describe("walking with the right mouse button", () => {
     page,
   }) => {
     await openSquare(page);
-    await page.mouse.click(CLICKS.houseWall.x, CLICKS.houseWall.y, { button: "right" });
+    const wall = await clickPoints.houseWall(page);
+    await page.mouse.click(wall.x, wall.y, { button: "right" });
     await expect.poll(() => page.evaluate(() => window.__scene?.player.moves)).toBe(1);
     const moved = await player(page);
     const target = { x: moved?.targetX ?? 0, z: moved?.targetZ ?? 0 };
@@ -127,11 +136,13 @@ test.describe("walking with the right mouse button", () => {
 
   test("a new right click replaces the walk in progress", async ({ page }) => {
     await openSquare(page);
-    await page.mouse.click(CLICKS.plaza.x, CLICKS.plaza.y, { button: "right" });
+    const plaza = await clickPoints.plaza(page);
+    await page.mouse.click(plaza.x, plaza.y, { button: "right" });
     await expect.poll(() => page.evaluate(() => window.__scene?.player.speed)).toBeGreaterThan(0.5);
     const first = await player(page);
 
-    await page.mouse.click(CLICKS.otherPlaza.x, CLICKS.otherPlaza.y, { button: "right" });
+    const other = await clickPoints.otherPlaza(page);
+    await page.mouse.click(other.x, other.y, { button: "right" });
     await expect.poll(() => page.evaluate(() => window.__scene?.player.moves)).toBe(2);
     const second = await player(page);
     expect(second?.targetX).not.toBeCloseTo(first?.targetX ?? 0, 1);

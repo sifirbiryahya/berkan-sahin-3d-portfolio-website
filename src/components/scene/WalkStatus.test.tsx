@@ -84,6 +84,18 @@ describe("WalkStatus", () => {
     main.remove();
   });
 
+  it("puts Vazgeç below the 44 px gear of the square at every width, not on top of it", () => {
+    useSceneStore.getState().setStatus("ready");
+    render(<WalkStatus />);
+    act(() => useNavigationStore.getState().dispatch({ type: "NAV_CLICKED", houseId: "cv" }));
+
+    const corner = document.querySelector("[data-walk-cancel]");
+    // The gear ends at 3.75 rem (phone) or 4.25 rem (sm); the button starts below at 7 rem or 5.25 rem.
+    expect(corner?.className).toContain("top-[max(7rem,");
+    expect(corner?.className).toContain("sm:top-[max(5.25rem,");
+    expect(corner?.className).not.toMatch(/(^|\s)sm:top-6(\s|$)/);
+  });
+
   it("has no Vazgeç button for a walk to the ground, but Escape still stops it", () => {
     useSceneStore.getState().setStatus("ready");
     render(<WalkStatus />);

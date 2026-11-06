@@ -39,6 +39,19 @@ export const FOUNTAIN = {
 /** Where the character will start (stage 5); the camera rig follows this point for now. */
 export const SPAWN_POINT: Vec3 = { x: 0, y: 0, z: 6 };
 
+/**
+ * Named points on the open plaza. The scene probe publishes where each one is on the screen, so an
+ * end-to-end test can click or tap the ground whatever the camera framing is (the framing depends on
+ * the shape of the screen, docs/adr/0012). Both lie between the fountain and the houses, clear of
+ * every obstacle (checked by a unit test), in front of the spawn point.
+ */
+export const GROUND_SAMPLES = {
+  plazaEast: { x: 9, y: GROUND_Y, z: 3 },
+  plazaWest: { x: -9, y: GROUND_Y, z: 3 },
+} as const satisfies Record<string, Vec3>;
+
+export type GroundSampleName = keyof typeof GROUND_SAMPLES;
+
 /** How far in front of a door the "stand here" target lies. */
 export const DOOR_FRONT_DISTANCE = 2.2;
 

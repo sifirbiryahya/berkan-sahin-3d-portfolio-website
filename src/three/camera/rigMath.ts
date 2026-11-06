@@ -11,23 +11,6 @@ export function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
 
-/** `WheelEvent.deltaMode` values. */
-const DOM_DELTA_LINE = 1;
-const DOM_DELTA_PAGE = 2;
-
-/** A wheel delta in pixels, whatever unit the browser reports it in (pixels, lines or pages). */
-export function wheelPixels(delta: number, deltaMode: number): number {
-  if (deltaMode === DOM_DELTA_LINE) return delta * CAMERA.wheelLinePixels;
-  if (deltaMode === DOM_DELTA_PAGE) return delta * CAMERA.wheelPagePixels;
-  return delta;
-}
-
-/** Zoom in/out: the new distance after a wheel movement, kept inside the allowed range. */
-export function zoomDistance(current: number, wheelNotches: number): number {
-  const { min, max } = CAMERA.distance;
-  return clamp(current + wheelNotches * CAMERA.wheelZoomStep, min, max);
-}
-
 /** 0 on a landscape screen, growing to 1 on a phone held upright (`CAMERA.portrait.fullAspect`). */
 export function portraitBlend(aspect: number): number {
   const { fullAspect } = CAMERA.portrait;
@@ -53,15 +36,6 @@ export function elevationForDistance(distance: number, aspect = CAMERA.reference
 export function lookAheadZ(aspect: number): number {
   const share = 1 + (CAMERA.portrait.lookAheadShare - 1) * portraitBlend(aspect);
   return CAMERA.lookAtOffset.z * share;
-}
-
-/**
- * A portrait screen shows less of the world sideways (the field of view is vertical), so the
- * camera backs off: distance * clamp(referenceAspect / aspect, 1, portraitScaleMax).
- */
-export function distanceForAspect(distance: number, aspect: number): number {
-  const scale = clamp(CAMERA.referenceAspect / aspect, 1, CAMERA.portraitScaleMax);
-  return distance * scale;
 }
 
 /** Camera position relative to the target for an orbit distance, elevation and azimuth. */
@@ -116,9 +90,13 @@ export interface RigPose {
   lookAt: Vec3;
 }
 
-/** The camera pose for a target point, a (smoothed) zoom distance and the screen aspect. */
-export function rigPose(target: Vec3, zoom: number, aspect: number): RigPose {
-  const distance = distanceForAspect(zoom, aspect);
+/**
+ * The camera pose for a target point, a (smoothed) zoom, the screen aspect and that aspect's fit
+ * scale (`fitScaleForAspect` in `framing.ts`; 1 where the houses fit anyway): the orbit distance is
+ * `zoom * fitScale`, the elevation follows the zoom alone.
+ */
+export function rigPose(target: Vec3, zoom: number, aspect: number, fitScale = 1): RigPose {
+  const distance = zoom * fitScale;
   const offset = cameraOffset(distance, elevationForDistance(zoom, aspect), CAMERA.azimuthDeg);
   return {
     position: { x: target.x + offset.x, y: target.y + offset.y, z: target.z + offset.z },
@@ -134,8 +112,14 @@ export function rigPose(target: Vec3, zoom: number, aspect: number): RigPose {
  * Same result as `rigPose`, written into `out` without creating objects: the camera rig calls it
  * every frame.
  */
-export function writeRigPose(target: Vec3, zoom: number, aspect: number, out: RigPose): RigPose {
-  const distance = distanceForAspect(zoom, aspect);
+export function writeRigPose(
+  target: Vec3,
+  zoom: number,
+  aspect: number,
+  out: RigPose,
+  fitScale = 1,
+): RigPose {
+  const distance = zoom * fitScale;
   const elevation = degToRad(elevationForDistance(zoom, aspect));
   const azimuth = degToRad(CAMERA.azimuthDeg);
   const horizontal = Math.cos(elevation) * distance;

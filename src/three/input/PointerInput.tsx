@@ -16,7 +16,7 @@ import { getWorldGrid } from "../navigation/worldGrid";
 import { pointerToNdc } from "./groundPick";
 import { pickTarget, type PickResult } from "./pickVolumes";
 import { decideCommand, hoverTarget, isPlainLeftClick } from "./command";
-import { isTap, isTouchLike, type PointerDown } from "./tap";
+import { TapTracker, isTouchLike } from "./tap";
 
 /** Runs `task` when the browser is idle (soon after, where `requestIdleCallback` is missing). */
 function whenIdle(task: () => void): () => void {
@@ -33,7 +33,11 @@ const raycaster = new Raycaster();
 const pointer = new Vector2();
 
 /** A mouse click may take as long as it likes but must not turn into a drag. */
-const MOUSE_CLICK_LIMITS = { maxDurationMs: Infinity, maxMovePx: INTERACTION.tap.maxMovePx };
+const MOUSE_CLICK_LIMITS = {
+  maxDurationMs: Infinity,
+  longPressMaxMs: Infinity,
+  maxMovePx: INTERACTION.tap.maxMovePx,
+};
 
 const CURSOR_HOUSE = "pointer";
 const CURSOR_DEFAULT = "";
@@ -44,7 +48,9 @@ const CURSOR_DEFAULT = "";
  * - right click = walk there, or to the door of the
  *   house clicked; the browser's context menu is suppressed on the canvas only;
  * - left click = enter the house clicked (the ground does nothing, as in stage 5);
- * - tap with a finger or pen = the same as a right click (nothing else would walk on a phone);
+ * - tap with a finger or pen = the same as a right click (nothing else would walk on a phone). A press
+ *   that stays put for up to `INTERACTION.tap.longPressMaxMs` counts as a tap; a second finger
+ *   landing makes it a pinch (the camera rig zooms) and no tap;
  * - moving the mouse over a house lights it up and turns the cursor into a pointer;
  * - while the exit sequence is still running the same clicks are queued in the machine and carried
  *   out when it ends (the character cannot walk before then).
@@ -103,7 +109,7 @@ export function PointerInput({ sim }: { sim: PlayerSim }) {
       }
     };
 
-    let down: (PointerDown & { id: number }) | null = null;
+    const taps = new TapTracker();
     let lastType = "mouse";
 
     canvas.addEventListener(
@@ -123,8 +129,9 @@ export function PointerInput({ sim }: { sim: PlayerSim }) {
       "pointerdown",
       (event: PointerEvent) => {
         lastType = event.pointerType;
-        if (!event.isPrimary) return;
-        down = { id: event.pointerId, x: event.clientX, y: event.clientY, timeMs: event.timeStamp };
+        // A mouse button released outside the window never reports: start fresh with every click.
+        if (!isTouchLike(event.pointerType)) taps.reset();
+        taps.down(event.pointerId, event.clientX, event.clientY, event.timeStamp);
       },
       { signal },
     );
@@ -132,32 +139,26 @@ export function PointerInput({ sim }: { sim: PlayerSim }) {
     canvas.addEventListener(
       "pointerup",
       (event: PointerEvent) => {
-        const start = down;
-        down = null;
-        if (start === null || start.id !== event.pointerId) return;
-        if (isTouchLike(event.pointerType)) {
-          const end = { x: event.clientX, y: event.clientY, timeMs: event.timeStamp };
-          if (isTap(start, end)) command(pick(event.clientX, event.clientY), true);
-        } else if (
-          isPlainLeftClick(event) &&
-          isTap(
-            start,
-            { x: event.clientX, y: event.clientY, timeMs: start.timeMs },
-            MOUSE_CLICK_LIMITS,
-          )
-        ) {
-          // A mouse's left click: only a house answers (a control-click is a right click, handled by contextmenu).
-          command(pick(event.clientX, event.clientY), false);
-        }
+        const touch = isTouchLike(event.pointerType);
+        const kind = taps.up(
+          event.pointerId,
+          event.clientX,
+          event.clientY,
+          event.timeStamp,
+          touch ? INTERACTION.tap : MOUSE_CLICK_LIMITS,
+        );
+        if (kind === null) return;
+        // A finger: tap (or a still long press) = walk. A mouse's left click: only a house answers
+        // (a control-click is a right click, handled by contextmenu).
+        if (touch) command(pick(event.clientX, event.clientY), true);
+        else if (isPlainLeftClick(event)) command(pick(event.clientX, event.clientY), false);
       },
       { signal },
     );
 
     canvas.addEventListener(
       "pointercancel",
-      () => {
-        down = null;
-      },
+      (event: PointerEvent) => taps.cancel(event.pointerId),
       { signal },
     );
 

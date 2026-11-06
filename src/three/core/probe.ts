@@ -1,5 +1,6 @@
 import { DEFAULT_QUALITY, type QualityTier } from "@/config/quality";
 import type { HouseId } from "@/config/routes";
+import type { GroundSampleName } from "@/config/world";
 import type { NavigationPhase } from "@/store/navigation";
 
 /**
@@ -7,6 +8,17 @@ import type { NavigationPhase } from "@/store/navigation";
  * canvas keeps its identity across navigation, that frames stop on interior pages and that a lost
  * context is handled. No personal or sensitive data is in here.
  */
+/** A house on the screen: the middle of its walls and the box around its corners (CSS pixels). */
+export interface HouseScreen {
+  x: number;
+  y: number;
+  visible: boolean;
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
 export interface SceneProbe {
   /** Frames rendered since the scene mounted. */
   frames: number;
@@ -38,7 +50,16 @@ export interface SceneProbe {
   /** How far each door is open, 0..1. */
   doorOpen: Record<HouseId, number>;
   /** Screen position (CSS pixels, canvas-relative) of each house's body: a click target for tests. */
-  houseScreen: Record<HouseId, { x: number; y: number; visible: boolean }>;
+  houseScreen: Record<HouseId, HouseScreen>;
+  /**
+   * Screen position (CSS pixels, canvas-relative) of each named ground sample point
+   * (`GROUND_SAMPLES`): a click or tap target that does not depend on the camera framing.
+   */
+  groundScreen: Record<GroundSampleName, { x: number; y: number; visible: boolean }>;
+  /** The character on the screen: its middle, its height in pixels and whether the beacon marks it. */
+  characterScreen: { x: number; y: number; heightPx: number; beacon: boolean };
+  /** The camera framing: the smoothed aspect, the fit scale of that aspect and the orbit distance. */
+  framing: { aspect: number; fitScale: number; distance: number };
   /** Renderer counters of the last sampled frame (the budget script reads them in production). */
   render: { calls: number; triangles: number; geometries: number; textures: number };
   /** Milliseconds the scene setup took, per step; 0 until the step has finished. */
@@ -52,6 +73,10 @@ declare global {
   interface Window {
     __scene?: SceneProbe;
   }
+}
+
+function emptyHouseScreen(): HouseScreen {
+  return { x: 0, y: 0, visible: false, left: 0, top: 0, right: 0, bottom: 0 };
 }
 
 export function getProbe(): SceneProbe {
@@ -68,11 +93,17 @@ export function getProbe(): SceneProbe {
     highlighted: null,
     doorOpen: { about: 0, cv: 0, posts: 0, contact: 0 },
     houseScreen: {
-      about: { x: 0, y: 0, visible: false },
-      cv: { x: 0, y: 0, visible: false },
-      posts: { x: 0, y: 0, visible: false },
-      contact: { x: 0, y: 0, visible: false },
+      about: emptyHouseScreen(),
+      cv: emptyHouseScreen(),
+      posts: emptyHouseScreen(),
+      contact: emptyHouseScreen(),
     },
+    groundScreen: {
+      plazaEast: { x: 0, y: 0, visible: false },
+      plazaWest: { x: 0, y: 0, visible: false },
+    },
+    characterScreen: { x: 0, y: 0, heightPx: 0, beacon: false },
+    framing: { aspect: 0, fitScale: 1, distance: 0 },
     render: { calls: 0, triangles: 0, geometries: 0, textures: 0 },
     timing: { buildMs: 0, compileMs: 0 },
     quality: DEFAULT_QUALITY,
@@ -101,4 +132,15 @@ export function publishPlayer(
 
 export function publishZoom(probe: SceneProbe, zoom: number): void {
   probe.zoom = zoom;
+}
+
+export function publishFraming(
+  probe: SceneProbe,
+  aspect: number,
+  fitScale: number,
+  distance: number,
+): void {
+  probe.framing.aspect = aspect;
+  probe.framing.fitScale = fitScale;
+  probe.framing.distance = distance;
 }

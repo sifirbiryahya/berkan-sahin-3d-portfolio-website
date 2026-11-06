@@ -3,17 +3,18 @@ import { useEffect, useMemo } from "react";
 import { Vector3, type Camera, type Group } from "three";
 
 import { houseClickHeightM } from "@/config/navigation";
-import { INTERACTION } from "@/config/interaction";
 import { HOUSES, type HouseId } from "@/config/routes";
 import { FRAME_PRIORITY } from "@/config/scene";
-import { WORLD_HOUSES } from "@/config/world";
+import { GROUND_SAMPLES, WORLD_HOUSES, type GroundSampleName } from "@/config/world";
 import { getLabelFrame, hideLabels, publishLabelFrame } from "@/store/labelScreen";
 
 import { ANCHORS, houseGroupName } from "../builders/contract";
-import { getProbe } from "../core/probe";
-import { clampInPlace, writeScreen } from "./projectLabel";
+import { houseCorners } from "../camera/framing";
+import { getProbe, type HouseScreen } from "../core/probe";
+import { writeScreen } from "./projectLabel";
 
 const HALF = 1 / 2;
+const SAMPLE_NAMES = Object.keys(GROUND_SAMPLES) as GroundSampleName[];
 
 interface HouseAnchors {
   id: HouseId;
@@ -21,6 +22,8 @@ interface HouseAnchors {
   label: Vector3;
   /** The middle of the walls: a point inside the house a click test can aim at. */
   body: Vector3;
+  /** The corners of the house's box (ground and roof): the test probe publishes their screen box. */
+  corners: Vector3[];
 }
 
 // Module-level temporaries: nothing is allocated per frame.
@@ -43,11 +46,36 @@ function project(
 
 const placed = { x: 0, y: 0 };
 
+/** The screen box around the corners of a house; the house counts as visible only if all are in front. */
+function writeBounds(
+  corners: readonly Vector3[],
+  camera: Camera,
+  size: { width: number; height: number },
+  out: HouseScreen,
+): void {
+  let left = Infinity;
+  let top = Infinity;
+  let right = -Infinity;
+  let bottom = -Infinity;
+  for (const corner of corners) {
+    if (!project(corner, camera, size, placed)) return;
+    left = Math.min(left, placed.x);
+    right = Math.max(right, placed.x);
+    top = Math.min(top, placed.y);
+    bottom = Math.max(bottom, placed.y);
+  }
+  out.left = left;
+  out.top = top;
+  out.right = right;
+  out.bottom = bottom;
+}
+
 /**
  * Each frame, after the camera moved: where on the screen do the four house labels belong? The DOM
  * labels (`components/scene/HouseLabels`) read the answer through `store/labelScreen` and move
  * themselves, so React never re-renders for it (docs/adr/0009). The middle of every house's body is
- * published to the test probe, so a test can click a house without guessing coordinates.
+ * published to the test probe, with the named ground sample points, so a test can click a house or
+ * the ground without guessing coordinates.
  */
 export function LabelProjector({ world }: { world: Group }) {
   const anchors = useMemo(() => {
@@ -62,10 +90,22 @@ export function LabelProjector({ world }: { world: Group }) {
         houseClickHeightM(house.id) * HALF,
         WORLD_HOUSES[house.id].position.z,
       );
-      found.push({ id: house.id, label: anchor.getWorldPosition(new Vector3()), body });
+      const corners = houseCorners(house.id).map(
+        (corner) => new Vector3(corner.x, corner.y, corner.z),
+      );
+      found.push({ id: house.id, label: anchor.getWorldPosition(new Vector3()), body, corners });
     }
     return found;
   }, [world]);
+  // The named ground points tests aim at, as vectors (built once).
+  const samples = useMemo(
+    () =>
+      SAMPLE_NAMES.map((name) => {
+        const { x, y, z } = GROUND_SAMPLES[name];
+        return { name, point: new Vector3(x, y, z) };
+      }),
+    [],
+  );
 
   // If this component goes away the labels must not stay frozen where they were.
   useEffect(() => hideLabels, []);
@@ -78,13 +118,23 @@ export function LabelProjector({ world }: { world: Group }) {
       const { id } = anchor;
       const placement = frame[id];
       placement.visible = project(anchor.label, camera, size, placed);
+      // (Not clamped to the screen here: the plaques keep themselves clear of the edges and of
+      // each other in `HouseLabels`, which knows their size.)
       if (placement.visible) {
-        clampInPlace(placed, size, INTERACTION.labels.edgeMarginPx);
         placement.x = placed.x;
         placement.y = placed.y;
       }
       const screen = probe.houseScreen[id];
       screen.visible = project(anchor.body, camera, size, placed);
+      if (screen.visible) {
+        screen.x = placed.x;
+        screen.y = placed.y;
+      }
+      writeBounds(anchor.corners, camera, size, screen);
+    }
+    for (const sample of samples) {
+      const screen = probe.groundScreen[sample.name];
+      screen.visible = project(sample.point, camera, size, placed);
       if (screen.visible) {
         screen.x = placed.x;
         screen.y = placed.y;

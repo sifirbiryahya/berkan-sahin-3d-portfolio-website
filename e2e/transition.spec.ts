@@ -16,6 +16,7 @@ import {
   collectProblems,
   expectBackOnSquare,
   expectEntered,
+  groundPoint,
   isFalling,
   isRealProblem,
   isRising,
@@ -335,8 +336,8 @@ test.describe("hurried clicks and cancelling", () => {
 
 /** The camera is back at its follow position (the pull-back after the exit is over). */
 const PULLED_BACK_DOLLY = 0.02;
-/** Screen point (at the shared viewport) on the plaza ground, right of and below the character. */
-const PLAZA_CLICK = { x: 1000, y: 650 } as const;
+/** Screen offset from the character to a free place on the plaza (right of it and a little below). */
+const BESIDE_CHARACTER = { x: 280, y: 60 } as const;
 const QUEUED_TEXT = "Hedef kaydedildi; yürüyüş birazdan başlayacak.";
 const QUEUE_POLL_MS = 5;
 const MIN_WALK_M = 1;
@@ -428,7 +429,12 @@ test.describe("a walk asked for while the exit is still running (docs/adr/0010)"
     await leaveAndWaitForTail(page, "about", { pulledBack: true });
     const before = await scene(page, (probe) => probe.player);
 
-    await page.mouse.click(PLAZA_CLICK.x, PLAZA_CLICK.y, { button: "right" });
+    // On the plaza right of and below the character (wherever it stands: it is at the door here, and
+    // the named ground samples may be off the screen from there).
+    const character = await scene(page, (probe) => probe.characterScreen);
+    await page.mouse.click(character.x + BESIDE_CHARACTER.x, character.y + BESIDE_CHARACTER.y, {
+      button: "right",
+    });
 
     // The request was heard (the live region says so) and, as long as it waited, nothing walked.
     const waiting = await expectQueued(page, "ground");
@@ -529,7 +535,8 @@ test.describe("preferences and failures", () => {
       await openSquare(page);
       const start = await scene(page, (probe) => probe.player);
 
-      await page.mouse.click(1000, 650, { button: "right" });
+      const plaza = await groundPoint(page, "plazaEast");
+      await page.mouse.click(plaza.x, plaza.y, { button: "right" });
 
       await expect.poll(() => scene(page, (probe) => probe.player.moves)).toBe(1);
       const end = await scene(page, (probe) => probe.player);

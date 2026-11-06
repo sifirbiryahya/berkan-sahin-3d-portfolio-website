@@ -10,14 +10,21 @@ export const CAMERA = {
   far: 900,
   /** 0 = directly behind the character, looking north (-z). The angle is fixed (no rotation). */
   azimuthDeg: 0,
-  /** Orbit distance from the target. The wheel zooms between `min` and `max`. */
-  distance: { default: 24, min: 14, max: 40 },
+  /**
+   * Orbit distance from the target. The wheel and a pinch zoom between `min` and `max`. `default`
+   * is the distance at which all four houses just fit a 16:9 screen (docs/adr/0012); the camera
+   * actually orbits at the zoom times the `fit` scale of the screen it runs on.
+   */
+  distance: { default: 23.5, min: 12, max: 40 },
   /** Elevation above the ground: lower when zoomed in, higher when zoomed out. */
   elevationDeg: { atMinDistance: 15, atMaxDistance: 26 },
   /** The camera looks at the target plus this offset (a little above and ahead of the feet). */
-  lookAtOffset: { x: 7, y: 3, z: -16 },
-  /** Exponential smoothing rates (per second): higher = snappier. */
-  smoothing: { follow: 6, zoom: 8 },
+  lookAtOffset: { x: 4, y: 3, z: -16 },
+  /**
+   * Exponential smoothing rates (per second): higher = snappier. `aspect` smooths the screen shape
+   * itself, so turning a phone between portrait and landscape glides instead of jumping.
+   */
+  smoothing: { follow: 6, zoom: 8, aspect: 7 },
   /** The followed point stays this far inside the walkable area's outline (nothing but lawn shows). */
   followBoundsInsetM: 2,
   /** Metres of zoom per mouse-wheel notch. */
@@ -27,12 +34,32 @@ export const CAMERA = {
   /** `WheelEvent.deltaMode` LINE and PAGE events are scaled to pixels by these. */
   wheelLinePixels: 16,
   wheelPagePixels: 800,
+  /** Two-finger pinch: the zoom distance is divided by the ratio of the finger distances. */
+  pinch: {
+    /** Fingers closer than this (CSS px) start no pinch (a double-touch with one hand is not one). */
+    minStartDistancePx: 24,
+  },
   /**
-   * The vertical field of view is fixed, so a portrait screen sees less width. Below this aspect
-   * the distance grows by `referenceAspect / aspect`, at most `portraitScaleMax` times.
+   * Screens shaped differently from `referenceAspect` see a different slice of the world, so the
+   * camera orbits at the smallest multiple of the zoom (`fitScaleForAspect`, between `minScale` and
+   * `maxScale`) that keeps all four houses in the picture: footprints and roofs (plus
+   * `roofHeadroomM` for the flag and the label above) must lie inside it, `margin*` (a share of the
+   * half picture) from its edges. `marginBottom` is the larger: the bar of the square covers the
+   * lower edge. Solved by bisection.
    */
+  fit: {
+    marginX: 0.02,
+    marginTop: 0.05,
+    marginBottom: 0.1,
+    roofHeadroomM: 3,
+    minScale: 0.8,
+    maxScale: 8,
+    solveIterations: 22,
+    /** A new aspect closer than this to the last one reuses the last answer. */
+    aspectEpsilon: 0.0005,
+  },
+  /** The aspect the elevation boost and the look-ahead below are measured from. */
   referenceAspect: 16 / 9,
-  portraitScaleMax: 3.1,
   /**
    * A narrow screen also looks down more steeply and less far ahead, so the plaza fills the tall
    * frame instead of leaving half of it to the sky. The blend grows from 0 at `referenceAspect`

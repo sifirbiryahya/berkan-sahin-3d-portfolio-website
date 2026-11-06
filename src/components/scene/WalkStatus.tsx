@@ -77,11 +77,13 @@ export function WalkStatus() {
         {announced ? walkStatusText(phase, label, queued) : ""}
       </div>
       {button ? (
-        // Under the brand panel on a phone (it would cover the heading beside it at 320 px), in the
-        // corner from `sm` up. The glass behind it keeps the amber text readable over any sky.
+        // Always under the gear of the square (a 44 px button at the top right; docs/adr/0012): below
+        // the brand panel on a phone (it would cover the heading beside it at 320 px), right under the
+        // gear from `sm` up, where the brand panel stands clear on the left. Both add the safe-area
+        // inset. The glass behind it keeps the amber text readable over any sky.
         <div
           data-walk-cancel
-          className="pointer-events-none fixed top-28 right-4 z-(--z-raised) sm:top-6 sm:right-6"
+          className="pointer-events-none fixed top-[max(7rem,calc(var(--safe-top)+6rem))] right-[max(1rem,var(--safe-right))] z-(--z-raised) sm:top-[max(5.25rem,calc(var(--safe-top)+3.75rem))] sm:right-[max(1.5rem,var(--safe-right))]"
         >
           <GlassPanel padding="none" className="pointer-events-auto p-1">
             <Button variant="secondary" size="md" onClick={cancelAndRefocus}>

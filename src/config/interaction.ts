@@ -3,9 +3,15 @@
  * `src/components/scene` both read it (CLAUDE.md rule 4: no magic numbers).
  */
 
+import { SQUARE_MENU_ID } from "./settings";
+
 export const INTERACTION = {
-  /** A touch or pen contact is a tap (a walk command) when it is short and hardly moves. */
-  tap: { maxDurationMs: 400, maxMovePx: 12 },
+  /**
+   * A touch or pen contact is a tap (a walk command) when it is short and hardly moves. A press that
+   * stays put for up to `longPressMaxMs` counts as one too (a slow tap; the long-press menu of the
+   * browser is suppressed on the canvas).
+   */
+  tap: { maxDurationMs: 400, longPressMaxMs: 700, maxMovePx: 12 },
   /** The doors: how far they swing and how the opening is eased. */
   door: {
     openAngleDeg: 100,
@@ -46,6 +52,19 @@ export const INTERACTION = {
   labels: {
     /** Labels stay this far inside the viewport edge, so they stay on screen and in reach. */
     edgeMarginPx: 12,
+    /** Free space kept between a label and another label, the brand panel, the gear or the bar. */
+    gapPx: 8,
+    /** The little pointer under a label hangs this far below its box and takes room too. */
+    tailPx: 7,
+    /**
+     * What a label must not cover: the parts of the page on top of the square (the heading panel,
+     * the gear, the bar of the square). Measured when the page is laid out, not every frame.
+     */
+    obstacleSelectors: [
+      "main > header > *",
+      'button[aria-haspopup="dialog"]',
+      `#${SQUARE_MENU_ID} > *`,
+    ] as readonly string[],
   },
   /**
    * The ring on the ground for a walk that waits for the exit to end (docs/adr/0010): the same ring
@@ -77,6 +96,9 @@ export const INTERACTION_TEXT = {
   statusAtDoor: "Kapı açılıyor.",
   /** A walk asked for during the exit is waiting; Esc drops it. */
   statusQueued: "Hedef kaydedildi; yürüyüş birazdan başlayacak.",
+  /** Read with the labels region: how to move between the houses without a mouse. */
+  labelsKeys:
+    "Evler arasında gezinmek için sol ve sağ ok tuşlarını, ilk ve son ev için Home ve End tuşlarını kullanın. Enter karakteri eve yürütür, Esc yürüyüşü iptal eder.",
 } as const;
 
 /** Accessible name of a link that walks the character to a house and in. */

@@ -8,6 +8,7 @@ import { GROUND_Y } from "@/config/world";
 import { getProbe, publishPlayer, type SceneProbe } from "../core/probe";
 import type { MaterialSet } from "../materials/createMaterialSet";
 import { stepFollower } from "../movement/follower";
+import { CharacterBeacon } from "./CharacterBeacon";
 import { CharacterBody } from "./CharacterBody";
 import { stepTurn, type PlayerSim } from "./playerSim";
 
@@ -46,12 +47,15 @@ export function Character({ sim, materials }: { sim: PlayerSim; materials: Mater
   }, FRAME_PRIORITY.character);
 
   return (
-    <group
-      ref={group}
-      position={[sim.follower.x, GROUND_Y, sim.follower.z]}
-      rotation={[0, sim.follower.yaw, 0]}
-    >
-      <CharacterBody sim={sim} materials={materials} />
-    </group>
+    <>
+      <group
+        ref={group}
+        position={[sim.follower.x, GROUND_Y, sim.follower.z]}
+        rotation={[0, sim.follower.yaw, 0]}
+      >
+        <CharacterBody sim={sim} materials={materials} />
+      </group>
+      <CharacterBeacon sim={sim} />
+    </>
   );
 }

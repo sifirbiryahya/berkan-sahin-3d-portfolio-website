@@ -9,32 +9,15 @@ import {
   clamp,
   clampFollowTarget,
   damp,
-  distanceForAspect,
   dollyGoal,
   elevationForDistance,
   lookAheadZ,
   lookAtShiftX,
   portraitBlend,
-  wheelPixels,
   rigPose,
   type RigPose,
   writeRigPose,
-  zoomDistance,
 } from "./rigMath";
-
-const START = CAMERA.distance.default;
-
-describe("zoomDistance", () => {
-  it("zooms by the configured step per wheel notch", () => {
-    expect(zoomDistance(START, 1)).toBeCloseTo(START + CAMERA.wheelZoomStep);
-    expect(zoomDistance(START, -2)).toBeCloseTo(START - 2 * CAMERA.wheelZoomStep);
-  });
-
-  it("never leaves the allowed range", () => {
-    expect(zoomDistance(CAMERA.distance.max, 100)).toBe(CAMERA.distance.max);
-    expect(zoomDistance(CAMERA.distance.min, -100)).toBe(CAMERA.distance.min);
-  });
-});
 
 describe("elevationForDistance", () => {
   it("is lowest zoomed in and highest zoomed out, and grows in between", () => {
@@ -52,18 +35,6 @@ describe("elevationForDistance", () => {
   it("clamps outside the range", () => {
     expect(elevationForDistance(0)).toBeCloseTo(CAMERA.elevationDeg.atMinDistance);
     expect(elevationForDistance(1000)).toBeCloseTo(CAMERA.elevationDeg.atMaxDistance);
-  });
-});
-
-describe("distanceForAspect", () => {
-  it("keeps the distance on landscape screens", () => {
-    expect(distanceForAspect(14, 16 / 9)).toBe(14);
-    expect(distanceForAspect(14, 21 / 9)).toBe(14);
-  });
-
-  it("backs off on portrait screens, up to the configured maximum", () => {
-    expect(distanceForAspect(14, 1)).toBeCloseTo(14 * (CAMERA.referenceAspect / 1));
-    expect(distanceForAspect(10, 9 / 19)).toBeCloseTo(10 * CAMERA.portraitScaleMax);
   });
 });
 
@@ -149,14 +120,32 @@ describe("clamp", () => {
   });
 });
 
+describe("the fit scale", () => {
+  it("multiplies the orbit distance, not the elevation", () => {
+    const plain = rigPose(SPAWN_POINT, CAMERA.distance.default, 16 / 9);
+    const far = rigPose(SPAWN_POINT, CAMERA.distance.default, 16 / 9, 2);
+    const offset = (pose: RigPose) =>
+      Math.hypot(
+        pose.position.x - SPAWN_POINT.x,
+        pose.position.y - SPAWN_POINT.y,
+        pose.position.z - SPAWN_POINT.z,
+      );
+    expect(offset(far)).toBeCloseTo(2 * offset(plain));
+    expect((far.position.y - SPAWN_POINT.y) / (far.position.z - SPAWN_POINT.z)).toBeCloseTo(
+      (plain.position.y - SPAWN_POINT.y) / (plain.position.z - SPAWN_POINT.z),
+    );
+    expect(far.lookAt).toEqual(plain.lookAt);
+  });
+});
+
 describe("writeRigPose", () => {
   it("gives the same pose as rigPose without allocating a new one", () => {
     const out = { position: { x: 0, y: 0, z: 0 }, lookAt: { x: 0, y: 0, z: 0 } };
     for (const aspect of [16 / 9, 9 / 19]) {
       for (const zoom of [CAMERA.distance.min, CAMERA.distance.default, CAMERA.distance.max]) {
-        const result = writeRigPose(SPAWN_POINT, zoom, aspect, out);
+        const result = writeRigPose(SPAWN_POINT, zoom, aspect, out, 1.7);
         expect(result).toBe(out);
-        expect(out).toEqual(rigPose(SPAWN_POINT, zoom, aspect));
+        expect(out).toEqual(rigPose(SPAWN_POINT, zoom, aspect, 1.7));
       }
     }
   });
@@ -183,15 +172,6 @@ describe("clampFollowTarget", () => {
     const out = { x: 0, z: 0 };
     clampFollowTarget({ x: 5, z: 5 }, { minX: 0, maxX: 4, minZ: 0, maxZ: 4 }, 3, out);
     expect(out).toEqual({ x: 2, z: 2 });
-  });
-});
-
-describe("wheelPixels", () => {
-  it("passes pixel deltas through and scales lines and pages to pixels", () => {
-    expect(wheelPixels(100, 0)).toBe(100);
-    expect(wheelPixels(3, 1)).toBe(3 * CAMERA.wheelLinePixels);
-    expect(wheelPixels(1, 2)).toBe(CAMERA.wheelPagePixels);
-    expect(wheelPixels(-120, 0)).toBe(-120);
   });
 });
 

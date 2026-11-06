@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+
+import { CHARACTER } from "@/config/character";
+
+import { beaconPulse, beaconVisibility, metresPerPixel, screenHeightPx } from "./beaconMath";
+
+describe("metresPerPixel and screenHeightPx", () => {
+  it("cover the view height at the depth: 90 degrees sees twice the depth", () => {
+    expect(metresPerPixel(10, 100, 90)).toBeCloseTo(0.2);
+    expect(screenHeightPx(2, 10, 100, 90)).toBeCloseTo(10);
+  });
+
+  it("a farther character is smaller on the screen, a taller screen shows it larger", () => {
+    expect(screenHeightPx(2, 40, 800, 48)).toBeLessThan(screenHeightPx(2, 20, 800, 48));
+    expect(screenHeightPx(2, 20, 1600, 48)).toBeCloseTo(2 * screenHeightPx(2, 20, 800, 48));
+  });
+});
+
+describe("beaconVisibility", () => {
+  const { showBelowPx, fadePx } = CHARACTER.beacon;
+
+  it("is off for a character that is big enough", () => {
+    expect(beaconVisibility(showBelowPx)).toBe(0);
+    expect(beaconVisibility(showBelowPx * 3)).toBe(0);
+  });
+
+  it("is fully on once the character is fadePx smaller, and ramps in between", () => {
+    expect(beaconVisibility(showBelowPx - fadePx)).toBe(1);
+    expect(beaconVisibility(0)).toBe(1);
+    expect(beaconVisibility(showBelowPx - fadePx / 2)).toBeCloseTo(0.5);
+  });
+});
+
+describe("beaconPulse", () => {
+  it("is still under reduced motion", () => {
+    for (const time of [0, 0.3, 5]) expect(beaconPulse(time, true)).toBe(1);
+  });
+
+  it("breathes around 1 by the configured amplitude, once per period", () => {
+    const { pulseAmplitude, pulsePeriodS } = CHARACTER.beacon;
+    expect(beaconPulse(0, false)).toBeCloseTo(1);
+    expect(beaconPulse(pulsePeriodS / 4, false)).toBeCloseTo(1 + pulseAmplitude);
+    expect(beaconPulse(pulsePeriodS, false)).toBeCloseTo(1);
+  });
+});

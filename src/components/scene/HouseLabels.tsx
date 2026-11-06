@@ -1,13 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 
 import { HOUSE_ICONS } from "@/components/interior/navIcons";
-import { INTERACTION_TEXT, houseLinkLabel } from "@/config/interaction";
+import { INTERACTION, INTERACTION_TEXT, houseLinkLabel } from "@/config/interaction";
 import { HOUSES, type House } from "@/config/routes";
-import { INTERACTION } from "@/config/interaction";
-import { keepPlaqueOnScreen } from "@/lib/labelLayout";
+import { WORLD_HOUSES } from "@/config/world";
+import {
+  RECT_STRIDE,
+  placePlaque,
+  writeRect,
+  type PlaqueSize,
+  type PlaqueSpot,
+} from "@/lib/labelLayout";
 import { useNavigationStore } from "@/store/navigation";
 import { getLabelFrame, subscribeLabelFrame, type LabelFrame } from "@/store/labelScreen";
 import { useSceneStore } from "@/store/scene";
@@ -38,7 +44,7 @@ function HouseLabel({
         data-house-label={house.id}
         // Hidden until the scene has placed it: a label at (0, 0) would flash in the corner.
         style={{ visibility: "hidden" }}
-        className="pointer-events-auto absolute top-0 left-0 flex min-h-11 items-center gap-2 rounded-lg border border-transparent glass-surface px-3 py-1.5 text-sm font-medium whitespace-nowrap text-foreground transition-[border-color,background-color] duration-(--duration-base) ease-out-soft after:absolute after:top-full after:left-1/2 after:-translate-x-1/2 after:border-x-[6px] after:border-t-[7px] after:border-x-transparent after:border-t-background/85 after:content-[''] hover:border-secondary data-[highlighted=true]:border-secondary data-[highlighted=true]:ring-2 data-[highlighted=true]:ring-secondary/60"
+        className="pointer-events-auto absolute top-0 left-0 flex min-h-11 touch-none items-center gap-2 rounded-lg border border-transparent glass-surface px-3 py-1.5 text-sm font-medium whitespace-nowrap text-foreground transition-[border-color,background-color] duration-(--duration-base) ease-out-soft after:absolute after:top-full after:left-1/2 after:-translate-x-1/2 after:border-x-[6px] after:border-t-[7px] after:border-x-transparent after:border-t-background/85 after:content-[''] hover:border-secondary data-[highlighted=true]:border-secondary data-[highlighted=true]:ring-2 data-[highlighted=true]:ring-secondary/60"
         {...handlers}
       >
         <Icon aria-hidden className="size-4 shrink-0 text-secondary" />
@@ -48,28 +54,112 @@ function HouseLabel({
   );
 }
 
+/** The houses from west to east: the order the arrow keys walk through the plaques. */
+const HOUSES_WEST_TO_EAST: readonly House[] = [...HOUSES].sort(
+  (a, b) => WORLD_HOUSES[a.id].position.x - WORLD_HOUSES[b.id].position.x,
+);
+
+/** Where the focus goes for a key, or null when the key is not one of ours. */
+export function nextLabelIndex(key: string, current: number, count: number): number | null {
+  if (count === 0) return null;
+  if (key === "ArrowRight") return Math.min(current + 1, count - 1);
+  if (key === "ArrowLeft") return Math.max(current - 1, 0);
+  if (key === "Home") return 0;
+  if (key === "End") return count - 1;
+  return null;
+}
+
+const MAX_OBSTACLES = 8;
+const OBSTACLE_SLOTS = MAX_OBSTACLES + HOUSES.length;
+const AREA_SLOT = 0;
+
+/** What the layout needs to know about the page, measured when it changes (not every frame). */
+interface PageGeometry {
+  /** The safe area for plaques: [left, top, right, bottom]. */
+  area: Float64Array;
+  /** Obstacles first, then the plaques placed so far this frame. */
+  blockers: Float64Array;
+  obstacles: number;
+}
+
+function createGeometry(): PageGeometry {
+  return {
+    area: new Float64Array(RECT_STRIDE),
+    blockers: new Float64Array(OBSTACLE_SLOTS * RECT_STRIDE),
+    obstacles: 0,
+  };
+}
+
+/** Measures the safe area and the parts of the page that cover the scene. */
+function measure(geometry: PageGeometry, safe: HTMLElement | null): void {
+  const margin = INTERACTION.labels.edgeMarginPx;
+  const rect = safe?.getBoundingClientRect();
+  // Without layout (no safe-area box measured) the whole window counts.
+  const hasBox = rect !== undefined && rect.width > 0 && rect.height > 0;
+  writeRect(
+    geometry.area,
+    AREA_SLOT,
+    (hasBox ? rect.left : 0) + margin,
+    (hasBox ? rect.top : 0) + margin,
+    (hasBox ? rect.right : document.documentElement.clientWidth) - margin,
+    (hasBox ? rect.bottom : window.innerHeight) - margin,
+  );
+  let count = 0;
+  for (const selector of INTERACTION.labels.obstacleSelectors) {
+    for (const element of document.querySelectorAll(selector)) {
+      if (count >= MAX_OBSTACLES) break;
+      const box = element.getBoundingClientRect();
+      if (box.width === 0 || box.height === 0) continue;
+      writeRect(geometry.blockers, count, box.left, box.top, box.right, box.bottom);
+      count += 1;
+    }
+  }
+  geometry.obstacles = count;
+}
+
+// Reused every frame: nothing is created per frame but the style strings.
+const size: PlaqueSize = { width: 0, height: 0, tail: INTERACTION.labels.tailPx };
+const spot: PlaqueSpot = { x: 0, y: 0 };
+
 /** Writes one frame of placements into the label elements (position and visibility only). */
 function place(
   elements: Map<string, HTMLAnchorElement>,
-  widths: Map<string, number>,
+  sizes: Map<string, { width: number; height: number }>,
+  geometry: PageGeometry,
   frame: LabelFrame,
 ): void {
-  const viewWidth = document.documentElement.clientWidth;
+  let count = geometry.obstacles;
   for (const house of HOUSES) {
     const element = elements.get(house.id);
     if (!element) continue;
     const placement = frame[house.id];
     element.style.visibility = placement.visible ? "visible" : "hidden";
-    if (placement.visible) {
-      // Anchored at the bottom centre of the pill: it floats above the point, whole on screen.
-      const x = keepPlaqueOnScreen(
-        placement.x,
-        widths.get(house.id) ?? 0,
-        viewWidth,
-        INTERACTION.labels.edgeMarginPx,
-      );
-      element.style.transform = `translate3d(${x}px, ${placement.y}px, 0) translate(-50%, -100%)`;
-    }
+    if (!placement.visible) continue;
+    const measured = sizes.get(house.id);
+    size.width = measured?.width ?? 0;
+    size.height = measured?.height ?? 0;
+    placePlaque(
+      placement.x,
+      placement.y,
+      size,
+      geometry.area,
+      geometry.blockers,
+      count,
+      INTERACTION.labels.gapPx,
+      spot,
+    );
+    // The next plaque keeps clear of this one too (pointer included).
+    writeRect(
+      geometry.blockers,
+      count,
+      spot.x - size.width / 2,
+      spot.y - size.height,
+      spot.x + size.width / 2,
+      spot.y + size.tail,
+    );
+    count += 1;
+    // Anchored at the bottom centre of the pill: it floats above the point, whole on screen.
+    element.style.transform = `translate3d(${spot.x}px, ${spot.y}px, 0) translate(-50%, -100%)`;
   }
 }
 
@@ -77,7 +167,9 @@ function place(
  * The four plaques of the houses, floating above their roofs in the scene (docs/design/01). Only
  * while the 3D scene runs; without it the bar below is the way into the houses. They are links
  * in the page, not 3D objects, so they are crisp at any pixel ratio, selectable by keyboard and
- * announced by screen readers (docs/adr/0009).
+ * announced by screen readers (docs/adr/0009). They keep clear of the screen's edges, of each
+ * other and of the heading, the gear and the bar (docs/adr/0012). Left/Right/Home/End move the
+ * focus between them, west to east.
  */
 export function HouseLabels() {
   const ready = useSceneStore((state) => state.status === "ready");
@@ -86,32 +178,76 @@ export function HouseLabels() {
     (state) => state.phase === "entering" || state.phase === "exiting",
   );
   const elements = useRef(new Map<string, HTMLAnchorElement>());
-  const widths = useRef(new Map<string, number>());
+  const sizes = useRef(new Map<string, { width: number; height: number }>());
+  const geometry = useRef<PageGeometry>(createGeometry());
+  const safeArea = useRef<HTMLDivElement>(null);
+  const region = useRef<HTMLElement>(null);
+  const keysId = useId();
   const shown = ready && !covered;
 
   useEffect(() => {
     if (!shown) return undefined;
     const current = elements.current;
-    const sizes = widths.current;
-    // A plaque's width only changes with its text or the font: measure it when it does, not per frame.
+    const measured = sizes.current;
+    const page = geometry.current;
+    const remeasure = () => measure(page, safeArea.current);
+    // A plaque's size only changes with its text or the font: measure it when it does, not per frame.
     const observer =
       typeof ResizeObserver === "undefined"
         ? null
         : new ResizeObserver((entries) => {
             for (const entry of entries) {
               const id = entry.target.getAttribute("data-house-label");
-              if (id !== null)
-                sizes.set(id, entry.borderBoxSize[0]?.inlineSize ?? entry.contentRect.width);
+              if (id === null) {
+                // The safe area or something that covers the scene changed size.
+                remeasure();
+                continue;
+              }
+              const box = entry.borderBoxSize[0];
+              measured.set(id, {
+                width: box?.inlineSize ?? entry.contentRect.width,
+                height: box?.blockSize ?? entry.contentRect.height,
+              });
             }
           });
     for (const element of current.values()) {
-      sizes.set(element.dataset.houseLabel ?? "", element.offsetWidth);
+      measured.set(element.dataset.houseLabel ?? "", {
+        width: element.offsetWidth,
+        height: element.offsetHeight,
+      });
       observer?.observe(element);
     }
-    place(current, sizes, getLabelFrame());
-    const stop = subscribeLabelFrame((frame) => place(current, sizes, frame));
+    // The covered parts and the safe area change with the window, the font and the keyboard.
+    const obstacleBoxes = INTERACTION.labels.obstacleSelectors.flatMap((selector) => [
+      ...document.querySelectorAll(selector),
+    ]);
+    if (safeArea.current) observer?.observe(safeArea.current);
+    for (const box of obstacleBoxes) observer?.observe(box);
+    const controller = new AbortController();
+    window.addEventListener("resize", remeasure, { signal: controller.signal });
+    window.addEventListener("orientationchange", remeasure, { signal: controller.signal });
+    // Left/Right/Home/End move the focus between the plaques (a listener on the region, not a prop:
+    // the region is a landmark, not a control).
+    region.current?.addEventListener(
+      "keydown",
+      (event: KeyboardEvent) => {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const links = HOUSES_WEST_TO_EAST.map((house) => current.get(house.id));
+        const at = links.findIndex((link) => link === document.activeElement);
+        if (at === -1) return;
+        const next = nextLabelIndex(event.key, at, links.length);
+        if (next === null) return;
+        event.preventDefault();
+        links[next]?.focus();
+      },
+      { signal: controller.signal },
+    );
+    remeasure();
+    place(current, measured, page, getLabelFrame());
+    const stop = subscribeLabelFrame((frame) => place(current, measured, page, frame));
     return () => {
       stop();
+      controller.abort();
       observer?.disconnect();
     };
   }, [shown]);
@@ -120,8 +256,20 @@ export function HouseLabels() {
   return (
     <nav
       aria-label={INTERACTION_TEXT.labelsRegion}
+      aria-describedby={keysId}
+      ref={region}
       className="pointer-events-none fixed inset-0 z-(--z-raised)"
     >
+      <p id={keysId} className="sr-only">
+        {INTERACTION_TEXT.labelsKeys}
+      </p>
+      {/* The part of the screen the notch and the home indicator leave free: plaques stay inside. */}
+      <div
+        ref={safeArea}
+        aria-hidden
+        className="pointer-events-none absolute"
+        style={{ inset: "var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left)" }}
+      />
       <ul>
         {HOUSES.map((house) => (
           <HouseLabel

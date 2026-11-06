@@ -6,7 +6,7 @@ import { getLabelFrame, hideLabels, publishLabelFrame } from "@/store/labelScree
 import { useNavigationStore } from "@/store/navigation";
 import { useSceneStore } from "@/store/scene";
 
-import { HouseLabels } from "./HouseLabels";
+import { HouseLabels, nextLabelIndex } from "./HouseLabels";
 
 function resetAll() {
   useNavigationStore.getState().reset();
@@ -31,6 +31,23 @@ beforeEach(() => {
   });
 });
 afterEach(resetAll);
+
+describe("nextLabelIndex", () => {
+  it("moves one step with the arrows, to the ends with Home and End, and stops at the ends", () => {
+    expect(nextLabelIndex("ArrowRight", 1, 4)).toBe(2);
+    expect(nextLabelIndex("ArrowLeft", 1, 4)).toBe(0);
+    expect(nextLabelIndex("ArrowRight", 3, 4)).toBe(3);
+    expect(nextLabelIndex("ArrowLeft", 0, 4)).toBe(0);
+    expect(nextLabelIndex("Home", 2, 4)).toBe(0);
+    expect(nextLabelIndex("End", 1, 4)).toBe(3);
+  });
+
+  it("leaves every other key alone", () => {
+    expect(nextLabelIndex("Enter", 1, 4)).toBeNull();
+    expect(nextLabelIndex("ArrowDown", 1, 4)).toBeNull();
+    expect(nextLabelIndex("ArrowRight", 0, 0)).toBeNull();
+  });
+});
 
 describe("HouseLabels", () => {
   it("is absent without a running scene (the bar is the way in)", () => {
@@ -141,5 +158,142 @@ describe("HouseLabels", () => {
       queued: { kind: "home" },
     });
     expect(screen.queryByRole("navigation", { name: "Meydandaki evler" })).toBeNull();
+  });
+
+  describe("arrow keys", () => {
+    /** West to east: CV (x -15), Hakkimda (0), Paylasimlar (15), Iletisim (16). */
+    const WEST_TO_EAST = ["cv", "about", "posts", "contact"];
+
+    function open() {
+      useSceneStore.getState().setStatus("ready");
+      render(<HouseLabels />);
+    }
+
+    it("describes the keys to a screen reader on the region", () => {
+      open();
+      const region = screen.getByRole("navigation", { name: "Meydandaki evler" });
+      const description = document.getElementById(region.getAttribute("aria-describedby") ?? "");
+      expect(description).toHaveTextContent("ok tuşlarını");
+      expect(description).toHaveTextContent("Enter");
+      expect(description).toHaveTextContent("Esc");
+      expect(description).toHaveClass("sr-only");
+    });
+
+    it("moves the focus east and west with the arrow keys, and to the ends with Home and End", () => {
+      open();
+      label("cv").focus();
+
+      fireEvent.keyDown(label("cv"), { key: "ArrowRight" });
+      expect(label("about")).toHaveFocus();
+      fireEvent.keyDown(label("about"), { key: "ArrowRight" });
+      expect(label("posts")).toHaveFocus();
+      fireEvent.keyDown(label("posts"), { key: "End" });
+      expect(label("contact")).toHaveFocus();
+      fireEvent.keyDown(label("contact"), { key: "ArrowRight" });
+      expect(label("contact")).toHaveFocus();
+      fireEvent.keyDown(label("contact"), { key: "ArrowLeft" });
+      expect(label("posts")).toHaveFocus();
+      fireEvent.keyDown(label("posts"), { key: "Home" });
+      expect(label(WEST_TO_EAST[0] ?? "")).toHaveFocus();
+    });
+
+    it("lights up the house of the focused plaque, as a Tab would", () => {
+      open();
+      label("cv").focus();
+      fireEvent.keyDown(label("cv"), { key: "ArrowRight" });
+      expect(useInteractionStore.getState().focusedHouseId).toBe("about");
+    });
+
+    it("keeps the arrow keys of the browser (Alt+Left) and other keys untouched", () => {
+      open();
+      label("about").focus();
+      expect(fireEvent.keyDown(label("about"), { key: "ArrowLeft", altKey: true })).toBe(true);
+      expect(label("about")).toHaveFocus();
+      expect(fireEvent.keyDown(label("about"), { key: "a" })).toBe(true);
+      expect(fireEvent.keyDown(label("about"), { key: "ArrowRight" })).toBe(false);
+    });
+
+    it("follows the link on Enter (a click walks the character there)", () => {
+      open();
+      label("about").focus();
+      fireEvent.click(label("about"));
+      expect(useNavigationStore.getState()).toMatchObject({
+        phase: "moving",
+        targetHouseId: "about",
+      });
+    });
+  });
+
+  describe("layout", () => {
+    function setBox(
+      element: Element,
+      box: { left: number; top: number; width: number; height: number },
+    ) {
+      element.getBoundingClientRect = () =>
+        ({
+          ...box,
+          right: box.left + box.width,
+          bottom: box.top + box.height,
+          x: box.left,
+          y: box.top,
+          toJSON: () => ({}),
+        }) as DOMRect;
+    }
+
+    function publish(positions: Record<string, [number, number]>) {
+      act(() => {
+        for (const [id, [x, y]] of Object.entries(positions)) {
+          const placement = getLabelFrame()[id as "cv"];
+          placement.x = x;
+          placement.y = y;
+          placement.visible = true;
+        }
+        publishLabelFrame();
+      });
+    }
+
+    /** Where a plaque went: x, y of its transform. */
+    function spot(id: string): { x: number; y: number } {
+      const match = /translate3d\((-?[\d.]+)px, (-?[\d.]+)px/.exec(label(id).style.transform);
+      return { x: Number(match?.[1]), y: Number(match?.[2]) };
+    }
+
+    it("moves a plaque that would sit on another one", () => {
+      useSceneStore.getState().setStatus("ready");
+      render(<HouseLabels />);
+      for (const id of ["cv", "about"]) {
+        Object.defineProperty(label(id), "offsetWidth", { value: 100, configurable: true });
+      }
+      // Two houses whose anchors coincide: the second plaque must not lie on the first.
+      publish({ about: [500, 300], cv: [500, 300], posts: [100, 600], contact: [900, 600] });
+
+      const first = spot("about");
+      const second = spot("cv");
+      expect(first).toEqual({ x: 500, y: 300 });
+      expect(second.x !== first.x || second.y !== first.y).toBe(true);
+    });
+
+    it("keeps a plaque off the heading panel and the bar of the page", () => {
+      document.body.insertAdjacentHTML(
+        "beforeend",
+        '<main><header><div id="brand"></div></header></main>',
+      );
+      const brand = document.getElementById("brand");
+      if (!brand) throw new Error("no brand panel");
+      setBox(brand, { left: 16, top: 16, width: 300, height: 90 });
+      try {
+        useSceneStore.getState().setStatus("ready");
+        render(<HouseLabels />);
+        publish({ about: [100, 70], cv: [500, 300], posts: [100, 600], contact: [900, 600] });
+
+        const moved = spot("about");
+        // The plaque (zero-sized in jsdom, plus its pointer) is no longer inside the panel.
+        const insidePanel =
+          moved.x > 16 - 8 && moved.x < 316 + 8 && moved.y > 16 - 8 && moved.y < 106 + 8;
+        expect(insidePanel).toBe(false);
+      } finally {
+        document.querySelector("main")?.remove();
+      }
+    });
   });
 });

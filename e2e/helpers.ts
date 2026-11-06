@@ -1,7 +1,7 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type CDPSession, type Locator, type Page } from "@playwright/test";
 
 import { HOUSES, type HouseId } from "@/config/routes";
-import { WORLD_HOUSES } from "@/config/world";
+import { WORLD_HOUSES, type GroundSampleName } from "@/config/world";
 
 /** Helpers shared by the end-to-end specs of the square and its door transitions. */
 
@@ -22,6 +22,55 @@ export async function scene<T>(page: Page, read: (probe: Probe) => T): Promise<T
   const snapshot = await page.evaluate(() => structuredClone(window.__scene));
   if (!snapshot) throw new Error("the scene probe is missing");
   return read(snapshot);
+}
+
+/**
+ * Where a named ground sample point (`GROUND_SAMPLES`) is on the screen right now, in CSS pixels.
+ * Specs click and tap there instead of at hard-coded coordinates, so they do not depend on how the
+ * camera frames the square on a given screen (docs/adr/0012).
+ */
+export async function groundPoint(
+  page: Page,
+  name: GroundSampleName,
+): Promise<{ x: number; y: number }> {
+  const at = await scene(page, (probe) => probe.groundScreen[name]);
+  expect(at.visible, `the ground sample ${name} is in front of the camera`).toBe(true);
+  return { x: at.x, y: at.y };
+}
+
+/** The middle of an element on the screen, in CSS pixels. */
+export async function centerOf(locator: Locator): Promise<{ x: number; y: number }> {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error("the element has no box on the screen");
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+/** One finger for the DevTools protocol touch events. */
+export interface TouchPoint {
+  x: number;
+  y: number;
+  id: number;
+}
+
+/**
+ * Real multi-touch through the DevTools protocol (Playwright's touchscreen only taps): the browser
+ * turns these into pointer events like a finger would. Chromium only (the mobile project).
+ */
+export async function openTouch(page: Page): Promise<{
+  start: (points: TouchPoint[]) => Promise<void>;
+  move: (points: TouchPoint[]) => Promise<void>;
+  /** Lifts the fingers that are not in `remaining`. */
+  end: (remaining?: TouchPoint[]) => Promise<void>;
+}> {
+  const cdp: CDPSession = await page.context().newCDPSession(page);
+  const send = async (type: "touchStart" | "touchMove" | "touchEnd", touchPoints: TouchPoint[]) => {
+    await cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+  };
+  return {
+    start: (points) => send("touchStart", points),
+    move: (points) => send("touchMove", points),
+    end: (remaining = []) => send("touchEnd", remaining),
+  };
 }
 
 export async function waitForSceneReady(page: Page): Promise<void> {

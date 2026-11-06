@@ -10,16 +10,17 @@ import {
   SCENE_TIMEOUT_MS,
   VIEWPORT,
   WALK_TIMEOUT_MS,
+  centerOf,
   expectBackOnSquare,
   expectEntered,
+  groundPoint,
   openSquare,
   scene,
   veilOpacity,
 } from "./helpers";
 
-/** The title panel of the square (top left at 1440 x 900). */
-const TITLE_PANEL = { x: 150, y: 75 } as const;
-const GROUND_CLICK = { x: 1000, y: 650 } as const;
+/** The title panel of the square (top left): the first block of the page header. */
+const TITLE_PANEL = "main > header > *";
 
 test.describe("every house and every bar entry leads the character to the right door", () => {
   test.setTimeout(SCENE_TIMEOUT_MS + WALK_TIMEOUT_MS);
@@ -96,7 +97,8 @@ test.describe("hover and focus agree between the house, its label and the bar", 
     );
     expect(await page.locator("canvas").evaluate((canvas) => canvas.style.cursor)).toBe("pointer");
 
-    await page.mouse.move(GROUND_CLICK.x, GROUND_CLICK.y);
+    const ground = await groundPoint(page, "plazaEast");
+    await page.mouse.move(ground.x, ground.y);
     await expect.poll(() => scene(page, (probe) => probe.highlighted)).toBeNull();
     expect(await page.locator("canvas").evaluate((canvas) => canvas.style.cursor)).toBe("");
     await expect(page.locator('a[data-house-label="about"]')).toHaveAttribute(
@@ -109,7 +111,8 @@ test.describe("hover and focus agree between the house, its label and the bar", 
     await openSquare(page);
     await page.locator('nav[aria-label="Sayfalar"] a[data-target="posts"]').hover();
     await expect.poll(() => scene(page, (probe) => probe.highlighted)).toBe("posts");
-    await page.mouse.move(GROUND_CLICK.x, GROUND_CLICK.y);
+    const ground = await groundPoint(page, "plazaEast");
+    await page.mouse.move(ground.x, ground.y);
     await expect.poll(() => scene(page, (probe) => probe.highlighted)).toBeNull();
 
     await page.locator('a[data-house-label="cv"]').focus();
@@ -193,10 +196,11 @@ test.describe("the control hint", () => {
     await expect(hint).toHaveText(isMobile ? "Dokun → Hedef seç" : "Sağ tık → Hedef seç");
     await expect(hint).toHaveAttribute("data-visible", "true");
 
+    const ground = await groundPoint(page, "plazaEast");
     if (isMobile) {
-      await page.touchscreen.tap(200, 400);
+      await page.touchscreen.tap(ground.x, ground.y);
     } else {
-      await page.mouse.click(GROUND_CLICK.x, GROUND_CLICK.y, { button: "right" });
+      await page.mouse.click(ground.x, ground.y, { button: "right" });
     }
     await expect(hint).toHaveAttribute("data-visible", "false");
     expect(await scene(page, (probe) => probe.player.moves)).toBe(1);
@@ -220,11 +224,13 @@ test.describe("stage 5 follow-ups", () => {
 
   test("a right click on the title panel does not walk the character", async ({ page }) => {
     await openSquare(page);
-    await page.mouse.click(TITLE_PANEL.x, TITLE_PANEL.y, { button: "right" });
+    const panel = await centerOf(page.locator(TITLE_PANEL));
+    await page.mouse.click(panel.x, panel.y, { button: "right" });
     await page.waitForTimeout(400);
     expect(await scene(page, (probe) => probe.player.moves)).toBe(0);
-    // The ground right next to the panel still works.
-    await page.mouse.click(GROUND_CLICK.x, GROUND_CLICK.y, { button: "right" });
+    // The ground away from the panel still works.
+    const ground = await groundPoint(page, "plazaEast");
+    await page.mouse.click(ground.x, ground.y, { button: "right" });
     await expect.poll(() => scene(page, (probe) => probe.player.moves)).toBe(1);
   });
 

@@ -1,0 +1,117 @@
+import { useFrame } from "@react-three/fiber";
+import { useEffect, useRef } from "react";
+import { Vector3, type Group, type MeshBasicMaterial } from "three";
+
+import { CAMERA } from "@/config/camera";
+import { CHARACTER } from "@/config/character";
+import { FRAME_PRIORITY } from "@/config/scene";
+import { GROUND_Y } from "@/config/world";
+
+import { getProbe, type SceneProbe } from "../core/probe";
+import { useReducedMotion } from "../core/useReducedMotion";
+import { beaconPulse, beaconVisibility, metresPerPixel, screenHeightPx } from "./beaconMath";
+import type { PlayerSim } from "./playerSim";
+
+const HALF = 1 / 2;
+const DOWN_ANGLE = -Math.PI / 2;
+const TRIANGLE_SEGMENTS = 3;
+
+// Module-level temporaries: nothing is allocated per frame.
+const toCharacter = new Vector3();
+const forward = new Vector3();
+const middle = new Vector3();
+
+/**
+ * A ring and a chevron of constant size on the screen that mark the character when the camera is
+ * so far that it is only a few dozen pixels tall (a phone held upright, docs/adr/0012). Drawn in
+ * pixel units and scaled by the metres one pixel covers at the character's depth; always facing the
+ * camera; drawn through walls (the character may stand behind a house). Static under reduced
+ * motion. It only shows below `CHARACTER.beacon.showBelowPx` of character height, so on a laptop
+ * it is not there at all.
+ */
+export function CharacterBeacon({ sim }: { sim: PlayerSim }) {
+  const { beacon, body, scale } = CHARACTER;
+  const reducedMotion = useReducedMotion();
+  const group = useRef<Group>(null);
+  const probe = useRef<SceneProbe | null>(null);
+  const characterHeightM = body.heightM * scale;
+
+  // The ring and the chevron each have a material (R3F owns and disposes them); both are faded here.
+  const ringPaint = useRef<MeshBasicMaterial>(null);
+  const chevronPaint = useRef<MeshBasicMaterial>(null);
+
+  useEffect(() => {
+    probe.current = getProbe();
+    return () => {
+      probe.current = null;
+    };
+  }, []);
+
+  useFrame(({ camera, size, clock }) => {
+    const node = group.current;
+    const ring = ringPaint.current;
+    const chevron = chevronPaint.current;
+    if (!node || !ring || !chevron) return;
+
+    camera.updateMatrixWorld();
+    middle.set(sim.follower.x, GROUND_Y + characterHeightM * HALF, sim.follower.z);
+    camera.getWorldDirection(forward);
+    const depth = toCharacter.copy(middle).sub(camera.position).dot(forward);
+    const heightPx =
+      depth > camera.near
+        ? screenHeightPx(characterHeightM, depth, size.height, CAMERA.fovDeg)
+        : Infinity;
+    const share = sim.hidden ? 0 : beaconVisibility(heightPx);
+    node.visible = share > 0;
+    if (probe.current) {
+      const screen = probe.current.characterScreen;
+      middle.project(camera);
+      screen.x = (middle.x + 1) * HALF * size.width;
+      screen.y = (1 - middle.y) * HALF * size.height;
+      screen.heightPx = Number.isFinite(heightPx) ? heightPx : 0;
+      screen.beacon = node.visible;
+    }
+    if (share === 0) return;
+
+    ring.opacity = beacon.opacity * share;
+    chevron.opacity = ring.opacity;
+    node.position.set(sim.follower.x, GROUND_Y + characterHeightM * HALF, sim.follower.z);
+    node.quaternion.copy(camera.quaternion);
+    node.scale.setScalar(
+      metresPerPixel(depth, size.height, CAMERA.fovDeg) *
+        beaconPulse(clock.elapsedTime, reducedMotion),
+    );
+  }, FRAME_PRIORITY.labels);
+
+  const inner = beacon.ringRadiusPx - beacon.ringWidthPx * HALF;
+  const outer = beacon.ringRadiusPx + beacon.ringWidthPx * HALF;
+  const chevronY = outer + beacon.chevronGapPx + beacon.chevronRadiusPx;
+  return (
+    <group ref={group} visible={false} renderOrder={beacon.renderOrder}>
+      <mesh renderOrder={beacon.renderOrder}>
+        <ringGeometry args={[inner, outer, beacon.ringSegments]} />
+        <meshBasicMaterial
+          ref={ringPaint}
+          color={beacon.color}
+          transparent
+          opacity={beacon.opacity}
+          depthTest={false}
+          depthWrite={false}
+          toneMapped={false}
+        />
+      </mesh>
+      <mesh position={[0, chevronY, 0]} renderOrder={beacon.renderOrder}>
+        <circleGeometry args={[beacon.chevronRadiusPx, TRIANGLE_SEGMENTS, DOWN_ANGLE]} />
+        <meshBasicMaterial
+          ref={chevronPaint}
+          color={beacon.color}
+          transparent
+          opacity={beacon.opacity}
+          depthTest={false}
+          depthWrite={false}
+          toneMapped={false}
+        />
+      </mesh>
+    </group>
+  );
+}

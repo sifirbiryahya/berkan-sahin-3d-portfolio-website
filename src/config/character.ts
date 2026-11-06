@@ -142,6 +142,28 @@ export const CHARACTER = {
   /** Flat discs on the ground (shadow, marker) are pulled towards the camera by this offset. */
   decal: { polygonOffset: -1 },
 
+  /**
+   * The beacon that marks the character when the camera is far (a phone held upright shows it only
+   * about 25 px tall, docs/adr/0012): a ring and a chevron of constant size on the screen, drawn
+   * through walls. It appears below `showBelowPx` of character height and is fully there
+   * `fadePx` lower. Sizes are screen pixels. Static under reduced motion (no pulse).
+   */
+  beacon: {
+    showBelowPx: 64,
+    fadePx: 24,
+    ringRadiusPx: 30,
+    ringWidthPx: 3.5,
+    ringSegments: 48,
+    chevronRadiusPx: 12,
+    chevronGapPx: 6,
+    color: "#f2c14e",
+    opacity: 0.92,
+    renderOrder: 10,
+    /** The ring breathes by this share of its size, once per period. */
+    pulseAmplitude: 0.07,
+    pulsePeriodS: 1.6,
+  },
+
   /** The ring that appears where the visitor clicked (the snapped target). */
   marker: {
     innerRadiusM: 0.35,
