@@ -1,3 +1,6 @@
+import { QUALITY, type QualityTier } from "./quality";
+import { TEXTURES } from "./materials";
+
 /**
  * Render budgets of the 3D scene. Unit tests check the generated geometry against them, and the
  * dev stats overlay warns when the live renderer exceeds them. Plain data.
@@ -7,7 +10,7 @@ export const BUDGET = {
   drawCalls: 120,
   /** Triangles in the whole scene. */
   triangles: 100_000,
-  /** GPU memory for textures, including mip maps, in megabytes. */
+  /** GPU memory for textures and the shadow map, including mip maps, in megabytes. */
   textureMegabytes: 24,
   /** Dynamic lights in the scene. */
   lights: 2,
@@ -15,4 +18,29 @@ export const BUDGET = {
   house: { triangles: 3000, meshes: 6, materials: 6 },
   /** Largest total size of the files in public/textures, in kilobytes. */
   textureFilesKilobytes: 1500,
+  /** Compressed bytes the scene may cost on a cold load (chunk + textures), in megabytes. */
+  initialPayloadMegabytes: 10,
 } as const;
+
+const BYTES_PER_PIXEL = 4;
+/** A full mip chain adds a third of the base level. */
+const MIP_CHAIN_FACTOR = 4 / 3;
+const BYTES_PER_MEGABYTE = 1024 * 1024;
+
+/**
+ * GPU memory of the scene's textures and the shadow map under a quality tier, in megabytes
+ * (uncompressed RGBA with mip maps; the shadow map is one depth value per texel, no mip maps).
+ * Normal maps only count on tiers that use them. Render targets of the post-processing pass depend
+ * on the canvas size and are measured at run time instead (scripts/measure-scene-budget.mjs).
+ */
+export function estimateTextureMegabytes(tier: QualityTier): number {
+  const settings = QUALITY[tier];
+  let bytes = 0;
+  for (const texture of Object.values(TEXTURES)) {
+    const maps = "normal" in texture && settings.normalMaps ? 2 : 1;
+    bytes +=
+      maps * texture.pixels.width * texture.pixels.height * BYTES_PER_PIXEL * MIP_CHAIN_FACTOR;
+  }
+  bytes += settings.shadowMapSize ** 2 * BYTES_PER_PIXEL;
+  return bytes / BYTES_PER_MEGABYTE;
+}

@@ -1,7 +1,8 @@
 /**
  * Graphics quality tiers. Plain data (no three types): `src/three` turns it into renderer and
- * material settings. The tier is chosen once from the device and can step down at runtime
- * (PerformanceMonitor); a settings panel may offer `high` later (stage 6).
+ * material settings. The tier is chosen once from the device, steps down at runtime when the frame
+ * rate drops and steps up again (never on a touch device) when it stays high (PerformanceMonitor).
+ * There is no settings panel yet: `high` is reached only by that automatic step up.
  */
 export const QUALITY_TIERS = ["low", "medium", "high"] as const;
 export type QualityTier = (typeof QUALITY_TIERS)[number];
@@ -17,12 +18,47 @@ export interface QualitySettings {
   normalMaps: boolean;
   /** MSAA. Cannot change after the context exists, so it is decided before the canvas mounts. */
   antialias: boolean;
+  /** Share of the optional vegetation (extra trees, bushes, grass) that is built, 0..1. */
+  foliageScale: number;
+  /** Clouds in the sky. */
+  cloudCount: number;
+  /** Bloom and vignette (an extra render pass with its own render targets). */
+  postprocessing: boolean;
 }
 
 export const QUALITY: Record<QualityTier, QualitySettings> = {
-  low: { dprMax: 1, shadowMapSize: 0, anisotropy: 1, normalMaps: false, antialias: false },
-  medium: { dprMax: 1.5, shadowMapSize: 1024, anisotropy: 4, normalMaps: true, antialias: true },
-  high: { dprMax: 2, shadowMapSize: 2048, anisotropy: 8, normalMaps: true, antialias: true },
+  low: {
+    dprMax: 1,
+    shadowMapSize: 0,
+    anisotropy: 1,
+    normalMaps: false,
+    antialias: false,
+    foliageScale: 0.5,
+    cloudCount: 5,
+    postprocessing: false,
+  },
+  medium: {
+    dprMax: 1.5,
+    shadowMapSize: 1024,
+    anisotropy: 4,
+    normalMaps: true,
+    antialias: true,
+    foliageScale: 1,
+    cloudCount: 9,
+    postprocessing: false,
+  },
+  // 1536 instead of 2048: with the frustum fitted to the plaza (LIGHTING.shadow.extent) the texel
+  // density is the same, and the shadow map costs 9 MB instead of 16 MB (see BUDGET).
+  high: {
+    dprMax: 1.5,
+    shadowMapSize: 1536,
+    anisotropy: 8,
+    normalMaps: true,
+    antialias: true,
+    foliageScale: 1,
+    cloudCount: 12,
+    postprocessing: true,
+  },
 };
 
 /** Tier used on a normal desktop, and on a coarse-pointer (phone/tablet) device. */
@@ -33,4 +69,14 @@ export const TOUCH_QUALITY: QualityTier = "low";
 export function lowerQuality(tier: QualityTier): QualityTier {
   if (tier === "high") return "medium";
   return "low";
+}
+
+/**
+ * One step up when the frame rate stays high; `high` is the ceiling. A touch device never steps
+ * up past `TOUCH_QUALITY` (battery and heat), and `low` only rises when the device is not touch.
+ */
+export function raiseQuality(tier: QualityTier, touch: boolean): QualityTier {
+  if (touch) return tier;
+  if (tier === "low") return "medium";
+  return "high";
 }

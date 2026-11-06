@@ -1,0 +1,35 @@
+## 3D budget: before stage 8 (baseline) (median of 3 cold loads)
+
+Renderer: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)
+
+| metric                          | value                        |
+| ------------------------------- | ---------------------------- |
+| scene chunk (transferred)       | 262 KB                       |
+| textures (transferred)          | 548 KB                       |
+| initial 3D payload              | 809 KB (target <= 10 MB: ok) |
+| time to scene ready             | 5114 ms                      |
+| total blocking time until ready | 3716 ms                      |
+| longest long task               | 1223 ms                      |
+| fps (5 s, rAF)                  | 3.3                          |
+| draw calls                      | 0                            |
+| triangles                       | 0                            |
+| geometries / textures           | 0 / 0                        |
+| world build / shader compile    | 0 ms / 0 ms                  |
+
+## 3D budget: before stage 8 (baseline, headed GPU) (median of 3 cold loads)
+
+Renderer: ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 SUPER (0x00002187) Direct3D11 vs_5_0 ps_5_0, D3D11)
+
+| metric                          | value                        |
+| ------------------------------- | ---------------------------- |
+| scene chunk (transferred)       | 262 KB                       |
+| textures (transferred)          | 548 KB                       |
+| initial 3D payload              | 809 KB (target <= 10 MB: ok) |
+| time to scene ready             | 1701 ms                      |
+| total blocking time until ready | 165 ms                       |
+| longest long task               | 149 ms                       |
+| fps (5 s, rAF)                  | 142.4                        |
+| draw calls                      | 62                           |
+| triangles                       | 17404                        |
+| geometries / textures           | 62 / 11                      |
+| world build / shader compile    | 0 ms / 0 ms                  |

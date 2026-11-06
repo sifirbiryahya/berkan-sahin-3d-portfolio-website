@@ -9,6 +9,8 @@ export interface TextureSet {
   /** OpenGL-convention normal map, when the material has one. */
   normal?: string;
   tileSizeM: number;
+  /** Picture size in pixels (the colour and the normal map share it); a test checks it against the files. */
+  pixels: { width: number; height: number };
   /** Picture width divided by height; 1 (square) when absent. */
   aspect?: number;
   /** Constant roughness (there is no roughness map). */
@@ -21,6 +23,7 @@ export const TEXTURES = {
     color: "/textures/paving-color.webp",
     normal: "/textures/paving-normal.webp",
     tileSizeM: 5,
+    pixels: { width: 1024, height: 512 },
     aspect: 2,
     roughness: 0.92,
   },
@@ -29,6 +32,7 @@ export const TEXTURES = {
     color: "/textures/roof-color.webp",
     normal: "/textures/roof-normal.webp",
     tileSizeM: 4,
+    pixels: { width: 512, height: 512 },
     roughness: 0.82,
   },
   /** Dark rock: quay, mole, castle island base. */
@@ -36,18 +40,21 @@ export const TEXTURES = {
     color: "/textures/rock-color.webp",
     normal: "/textures/rock-normal.webp",
     tileSizeM: 4,
+    pixels: { width: 512, height: 512 },
     roughness: 0.95,
   },
   /** Plaster for the house walls (light grey: tinted per house with vertex colours). */
   plaster: {
     color: "/textures/plaster-color.webp",
     tileSizeM: 4,
+    pixels: { width: 512, height: 512 },
     roughness: 0.9,
   },
   /** Planks: timber, doors, shutters, pier. */
   planks: {
     color: "/textures/planks-color.webp",
     tileSizeM: 4,
+    pixels: { width: 512, height: 512 },
     roughness: 0.78,
   },
 } as const satisfies Record<string, TextureSet>;

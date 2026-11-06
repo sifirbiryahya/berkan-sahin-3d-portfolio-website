@@ -36,6 +36,10 @@ export interface SceneProbe {
   doorOpen: Record<HouseId, number>;
   /** Screen position (CSS pixels, canvas-relative) of each house's body: a click target for tests. */
   houseScreen: Record<HouseId, { x: number; y: number; visible: boolean }>;
+  /** Renderer counters of the last sampled frame (the budget script reads them in production). */
+  render: { calls: number; triangles: number; geometries: number; textures: number };
+  /** Milliseconds the scene setup took, per step; 0 until the step has finished. */
+  timing: { buildMs: number; compileMs: number };
 }
 
 declare global {
@@ -62,6 +66,8 @@ export function getProbe(): SceneProbe {
       posts: { x: 0, y: 0, visible: false },
       contact: { x: 0, y: 0, visible: false },
     },
+    render: { calls: 0, triangles: 0, geometries: 0, textures: 0 },
+    timing: { buildMs: 0, compileMs: 0 },
   };
   return window.__scene;
 }

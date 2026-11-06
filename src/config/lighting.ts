@@ -15,8 +15,8 @@ export const LIGHTING = {
 
   /** Static shadow of the sun over the plaza (map size comes from the quality tier). */
   shadow: {
-    /** Half-width of the orthographic shadow frustum in metres. */
-    extent: 36,
+    /** Half-width of the orthographic shadow frustum in metres: the plaza (radius 20) and the quay. */
+    extent: 28,
     lightDistance: 80,
     near: 1,
     far: 140,

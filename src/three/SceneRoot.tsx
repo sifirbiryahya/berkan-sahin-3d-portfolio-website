@@ -7,7 +7,7 @@ import { ACESFilmicToneMapping, NeutralToneMapping } from "three";
 
 import { CAMERA } from "@/config/camera";
 import { LIGHTING } from "@/config/lighting";
-import { QUALITY, lowerQuality } from "@/config/quality";
+import { QUALITY, lowerQuality, raiseQuality } from "@/config/quality";
 import {
   PERFORMANCE_BOUNDS,
   PERFORMANCE_FLIPFLOPS,
@@ -41,7 +41,10 @@ function frameRateBounds(): [number, number] {
   return [PERFORMANCE_BOUNDS.low, PERFORMANCE_BOUNDS.high];
 }
 
-/** Steps the quality tier down when the frame rate stays low. Starts a little after "ready". */
+/**
+ * Steps the quality tier down when the frame rate stays low and up when it stays high. Starts a
+ * little after "ready".
+ */
 function QualityGuard() {
   const ready = useSceneStore((state) => state.status === "ready");
   const [armed, setArmed] = useState(false);
@@ -63,6 +66,16 @@ function QualityGuard() {
       onDecline={() => {
         const { quality, setQuality } = useSceneStore.getState();
         setQuality(lowerQuality(quality));
+      }}
+      onIncline={() => {
+        const { quality, touch, setQuality } = useSceneStore.getState();
+        setQuality(raiseQuality(quality, touch));
+      }}
+      // Too many up/down swings: the device cannot hold `high`. Settle on `medium` (a tier below
+      // that already has its own decline rule) and stop measuring.
+      onFallback={() => {
+        const { quality, setQuality } = useSceneStore.getState();
+        if (quality === "high") setQuality(lowerQuality(quality));
       }}
     />
   );

@@ -21,6 +21,8 @@ export interface SceneState {
   /** WebGL context is currently lost (rendering is paused until it is restored). */
   contextLost: boolean;
   quality: QualityTier;
+  /** A coarse-pointer (phone/tablet) device: its quality tier never steps up automatically. */
+  touch: boolean;
 }
 
 export interface SceneActions {
@@ -30,6 +32,7 @@ export interface SceneActions {
   setProgress: (progress: number) => void;
   setContextLost: (lost: boolean) => void;
   setQuality: (quality: QualityTier) => void;
+  setTouch: (touch: boolean) => void;
   reset: () => void;
 }
 
@@ -39,6 +42,7 @@ const INITIAL_STATE: SceneState = {
   hasEnteredSquare: false,
   contextLost: false,
   quality: DEFAULT_QUALITY,
+  touch: false,
 };
 
 export const useSceneStore = create<SceneState & SceneActions>()((set) => ({
@@ -48,6 +52,7 @@ export const useSceneStore = create<SceneState & SceneActions>()((set) => ({
   setProgress: (progress) => set({ progress }),
   setContextLost: (contextLost) => set({ contextLost }),
   setQuality: (quality) => set({ quality }),
+  setTouch: (touch) => set({ touch }),
   reset: () => set(INITIAL_STATE),
 }));
 

@@ -1,7 +1,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 
-import { READY_AFTER_FRAMES } from "@/config/scene";
+import { PROBE_RENDER_EVERY_FRAMES, READY_AFTER_FRAMES } from "@/config/scene";
 import { useSceneStore } from "@/store/scene";
 
 import { getProbe } from "./probe";
@@ -17,7 +17,18 @@ export function ReadySignal() {
   const announced = useRef(false);
 
   useFrame(({ gl }) => {
-    getProbe().frames += 1;
+    const probe = getProbe();
+    probe.frames += 1;
+    // Also every frame until "ready", so a slow device still reports its counters.
+    if (!announced.current || probe.frames % PROBE_RENDER_EVERY_FRAMES === 0) {
+      const { render, memory } = gl.info;
+      probe.render = {
+        calls: render.calls,
+        triangles: render.triangles,
+        geometries: memory.geometries,
+        textures: memory.textures,
+      };
+    }
     if (announced.current) return;
     frames.current += 1;
     if (frames.current >= READY_AFTER_FRAMES) {

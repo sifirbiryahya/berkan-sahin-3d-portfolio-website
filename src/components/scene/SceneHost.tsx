@@ -43,6 +43,7 @@ export function SceneHost() {
     }
     const coarse =
       typeof window.matchMedia === "function" && window.matchMedia(TOUCH_QUERY).matches;
+    store.setTouch(coarse);
     store.setQuality(coarse ? TOUCH_QUALITY : DEFAULT_QUALITY);
     store.enterSquare();
   }, [active, hasEnteredSquare, status]);

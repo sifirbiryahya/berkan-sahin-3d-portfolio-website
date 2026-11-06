@@ -56,6 +56,9 @@ export const BOAT_MOTION = {
   phaseStep: 1.7,
 } as const;
 
+/** The probe's renderer counters are refreshed every this many frames (cheap, production too). */
+export const PROBE_RENDER_EVERY_FRAMES = 30;
+
 /** Development-only tools (stripped from the production build). */
 export const DEV_TOOLS = {
   /** The renderer counters are written to the overlay every this many frames. */
