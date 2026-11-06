@@ -2,9 +2,10 @@
 
 import { LazyMotion, domAnimation, useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { PAGE_FADE_DURATION_S, PAGE_FADE_EASE } from "@/config/motion";
+import { useNavigationStore } from "@/store/navigation";
 
 /**
  * Set after the first mount. The very first render (the server HTML and its hydration) must not
@@ -16,7 +17,10 @@ let hasMounted = false;
 /** Basic fade-in for interior pages; rendered by template.tsx, which remounts on navigation. */
 export function PageFade({ children }: Readonly<{ children: ReactNode }>) {
   const reduceMotion = useReducedMotion();
-  const fadeIn = hasMounted;
+  // The door transition brings the page in under its own light: no second fade on top of it. Read
+  // once, when this page mounts (the machine is still in its sequence then, even though the route
+  // has already changed).
+  const [fadeIn] = useState(() => hasMounted && useNavigationStore.getState().sequence === null);
 
   useEffect(() => {
     hasMounted = true;

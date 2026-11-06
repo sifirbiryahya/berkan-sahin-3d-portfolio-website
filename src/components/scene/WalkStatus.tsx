@@ -2,12 +2,16 @@
 
 import { useEffect } from "react";
 
+import { Button } from "@/components/ui/Button";
+import { GlassPanel } from "@/components/ui/GlassPanel";
 import { INTERACTION_TEXT } from "@/config/interaction";
 import { HOUSES } from "@/config/routes";
+import { MAIN_CONTENT_ID } from "@/config/site";
+import { TRANSITION_TEXT } from "@/config/transition";
 import { useNavigationStore } from "@/store/navigation";
 import { useSceneStore } from "@/store/scene";
 
-/** What a screen reader hears about a walk, or "" when there is nothing to say. */
+/** What a screen reader hears about the character, or "" when there is nothing to say. */
 export function walkStatusText(phase: string, targetLabel: string | undefined): string {
   if (phase === "moving") {
     return targetLabel === undefined
@@ -18,30 +22,69 @@ export function walkStatusText(phase: string, targetLabel: string | undefined): 
   return "";
 }
 
+function cancel(): void {
+  useNavigationStore.getState().dispatch({ type: "CANCEL" });
+}
+
+/** The button goes away when pressed: keep the keyboard on the page instead of dropping it on <body>. */
+function cancelAndRefocus(): void {
+  cancel();
+  document.getElementById(MAIN_CONTENT_ID)?.focus({ preventScroll: true });
+}
+
 /**
- * Tells screen-reader users (a polite live region, not role=status: the loading overlay owns that role) what the character is doing (a walk started from the keyboard would
- * otherwise be silent, WCAG 4.1.3) and gives the keyboard a way to stop it: Escape. The entering
- * dialog has its own Escape handling, so this one is only active while walking or at the door.
+ * Tells screen-reader users what the character is doing (a walk started from the keyboard would
+ * otherwise be silent, WCAG 4.1.3: a polite live region, not role=status, which the loading overlay
+ * owns) and gives everyone a way to stop a walk to a house before the door sequence starts: a
+ * "Vazgeç" button and the Escape key (docs/adr/0010). Once the sequence runs it plays to the end.
  */
 export function WalkStatus() {
   const ready = useSceneStore((state) => state.status === "ready");
   const phase = useNavigationStore((state) => state.phase);
   const targetHouseId = useNavigationStore((state) => state.targetHouseId);
-  const walking = ready && (phase === "moving" || phase === "approachingDoor");
+  const cancellable = ready && (phase === "moving" || phase === "approachingDoor");
+  const button = cancellable && targetHouseId !== null;
 
   useEffect(() => {
-    if (!walking) return undefined;
+    if (!cancellable) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") useNavigationStore.getState().dispatch({ type: "CANCEL" });
+      if (event.key !== "Escape") return;
+      // Focus on the button goes away with it: keep it on the page.
+      const onButton = document.activeElement?.closest("[data-walk-cancel]") != null;
+      if (onButton) cancelAndRefocus();
+      else cancel();
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [walking]);
+  }, [cancellable]);
 
   const label = HOUSES.find((house) => house.id === targetHouseId)?.label;
+  const announced = cancellable;
   return (
-    <div aria-live="polite" aria-atomic="true" data-testid="walk-status" className="sr-only">
-      {walking ? walkStatusText(phase, label) : ""}
-    </div>
+    <>
+      <div aria-live="polite" aria-atomic="true" data-testid="walk-status" className="sr-only">
+        {announced ? walkStatusText(phase, label) : ""}
+      </div>
+      {button ? (
+        // Under the brand panel on a phone (it would cover the heading beside it at 320 px), in the
+        // corner from `sm` up. The glass behind it keeps the amber text readable over any sky.
+        <div
+          data-walk-cancel
+          className="pointer-events-none fixed top-28 right-4 z-(--z-raised) sm:top-6 sm:right-6"
+        >
+          <GlassPanel padding="none" className="pointer-events-auto p-1">
+            <Button variant="secondary" size="md" onClick={cancelAndRefocus}>
+              {TRANSITION_TEXT.cancel}
+              <span
+                aria-hidden
+                className="text-xs font-normal text-foreground-muted pointer-coarse:hidden"
+              >
+                {TRANSITION_TEXT.cancelHint}
+              </span>
+            </Button>
+          </GlassPanel>
+        </div>
+      ) : null}
+    </>
   );
 }

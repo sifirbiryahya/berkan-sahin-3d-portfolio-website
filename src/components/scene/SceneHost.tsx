@@ -50,13 +50,15 @@ export function SceneHost() {
   // A chunk or texture that hangs (no error, no progress) must not trap the visitor behind the
   // loading overlay: after a while the 2D menu takes over.
   useEffect(() => {
-    if (status !== "loading") return undefined;
+    // Only while the visitor is on the square: a load that is waiting behind an interior page
+    // (they left "/" meanwhile) has not hung, it is just not being looked at.
+    if (status !== "loading" || !active) return undefined;
     const timer = setTimeout(
       () => useSceneStore.getState().setStatus("failed"),
       SCENE_LOAD_TIMEOUT_MS,
     );
     return () => clearTimeout(timer);
-  }, [status]);
+  }, [status, active]);
 
   const showScene = hasEnteredSquare && status !== "failed" && status !== "unsupported";
   const showFallback = active && (status === "failed" || status === "unsupported");
@@ -77,7 +79,7 @@ export function SceneHost() {
           </SceneErrorBoundary>
         </div>
       ) : null}
-      {active && status === "loading" ? <LoadingOverlay /> : null}
+      {showScene ? <LoadingOverlay visible={active && status === "loading"} /> : null}
       {showFallback ? <SceneFallback /> : null}
     </>
   );

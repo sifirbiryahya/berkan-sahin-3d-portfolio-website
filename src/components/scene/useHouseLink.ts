@@ -7,7 +7,7 @@ import { highlightedHouse, useInteractionStore } from "@/store/interaction";
 import { useNavigationStore } from "@/store/navigation";
 import { useSceneStore } from "@/store/scene";
 
-import { walksInsteadOfFollowing } from "./linkIntercept";
+import { houseLinkAction } from "./linkIntercept";
 
 /** A target a link can walk the character to: a house, or the middle of the square. */
 export type WalkTarget = HouseId | "home";
@@ -28,8 +28,11 @@ export function useHouseLink(target: WalkTarget) {
     (event: MouseEvent<HTMLAnchorElement>) => {
       const { status } = useSceneStore.getState();
       const navigation = useNavigationStore.getState();
-      if (!walksInsteadOfFollowing(event, status, navigation.phase)) return;
+      const action = houseLinkAction(event, status, navigation.phase);
+      if (action === "follow") return;
+      // Walking, or a transition under way: either way the browser must not follow the link too.
       event.preventDefault();
+      if (action === "swallow") return;
       useInteractionStore.getState().dismissHint();
       navigation.dispatch(
         target === "home" ? { type: "GO_HOME" } : { type: "NAV_CLICKED", houseId: target },

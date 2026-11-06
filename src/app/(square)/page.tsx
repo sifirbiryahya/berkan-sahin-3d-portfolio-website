@@ -2,7 +2,6 @@ import { preload } from "react-dom";
 
 import { CompassLogo } from "@/components/brand/CompassLogo";
 import { ControlHint } from "@/components/scene/ControlHint";
-import { EnteringOverlay } from "@/components/scene/EnteringOverlay";
 import { HouseLabels } from "@/components/scene/HouseLabels";
 import { SquareMenu } from "@/components/scene/SquareMenu";
 import { WalkStatus } from "@/components/scene/WalkStatus";
@@ -50,7 +49,6 @@ export default function SquarePage() {
         <ControlHint />
         <WalkStatus />
         <SquareMenu />
-        <EnteringOverlay />
       </main>
     </>
   );

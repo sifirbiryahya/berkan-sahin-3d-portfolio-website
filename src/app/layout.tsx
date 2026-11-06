@@ -7,8 +7,9 @@ import "@/styles/globals.css";
 import { SkipLink } from "@/components/a11y/SkipLink";
 import { NavigationSync } from "@/components/scene/NavigationSync";
 import { SceneHost } from "@/components/scene/SceneHost";
+import { TransitionDirector } from "@/components/scene/TransitionDirector";
 import { env } from "@/config/env";
-import { SITE } from "@/config/site";
+import { PAGE_CONTENT_ID, SITE } from "@/config/site";
 
 // next/font options must be inline literals (statically analysed by the compiler).
 // "latin-ext" is required for Turkish letters (ş, ğ, İ, ı).
@@ -50,7 +51,11 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
         <SkipLink />
         <SceneHost />
         <NavigationSync />
-        {children}
+        <TransitionDirector />
+        {/* `contents`: no box of its own, the pages lay out exactly as before. */}
+        <div id={PAGE_CONTENT_ID} className="contents">
+          {children}
+        </div>
       </body>
     </html>
   );

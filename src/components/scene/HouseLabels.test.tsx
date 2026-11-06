@@ -107,4 +107,21 @@ describe("HouseLabels", () => {
     act(() => useInteractionStore.getState().setHovered(null));
     expect(posts).toHaveAttribute("data-highlighted", "false");
   });
+
+  it("gives way to the door transition while it runs, and returns after it", () => {
+    useSceneStore.getState().setStatus("ready");
+    render(<HouseLabels />);
+    expect(screen.getByRole("navigation", { name: "Meydandaki evler" })).toBeInTheDocument();
+
+    act(() => {
+      const { dispatch } = useNavigationStore.getState();
+      dispatch({ type: "NAV_CLICKED", houseId: "cv" });
+      dispatch({ type: "ARRIVED" });
+      dispatch({ type: "DOOR_OPENED", atMs: 1000, reduced: false });
+    });
+    expect(screen.queryByRole("navigation", { name: "Meydandaki evler" })).toBeNull();
+
+    act(() => useNavigationStore.getState().reset());
+    expect(screen.getByRole("navigation", { name: "Meydandaki evler" })).toBeInTheDocument();
+  });
 });

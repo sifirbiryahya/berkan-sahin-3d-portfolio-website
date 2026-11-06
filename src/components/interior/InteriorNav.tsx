@@ -5,10 +5,11 @@ import { usePathname } from "next/navigation";
 import { useRef } from "react";
 
 import { ArrowLeft } from "@/components/ui/icons";
-import { HOUSES, ROUTES } from "@/config/routes";
+import { HOUSES } from "@/config/routes";
 import { cx } from "@/lib/cx";
 import { isActivePath } from "@/lib/nav";
 
+import { BackToSquareLink } from "./BackToSquareLink";
 import { HOUSE_ICONS } from "./navIcons";
 import { useKeepFocusAboveBar } from "./useKeepFocusAboveBar";
 
@@ -52,14 +53,13 @@ export function InteriorNav() {
           );
         })}
         <li className="flex flex-1 lg:mt-auto lg:flex-none">
-          {/* prefetch off: the square will pull in the 3D scene bundle (docs/PLAN.md, 0C). */}
-          <Link href={ROUTES.square} prefetch={false} className={cx(ITEM, BACK_LINK)}>
+          <BackToSquareLink className={cx(ITEM, BACK_LINK)}>
             <ArrowLeft aria-hidden className={ICON} />
             <span aria-hidden className="lg:hidden">
               Meydan
             </span>
             <span className="sr-only lg:not-sr-only">Meydana Dön</span>
-          </Link>
+          </BackToSquareLink>
         </li>
       </ul>
     </nav>

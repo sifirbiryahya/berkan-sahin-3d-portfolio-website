@@ -81,8 +81,10 @@ function place(
  */
 export function HouseLabels() {
   const ready = useSceneStore((state) => state.status === "ready");
-  // The plaques give way to the entering dialog, which would otherwise show them faintly behind it.
-  const covered = useNavigationStore((state) => state.phase === "entering");
+  // The plaques give way to the door transition (the camera is at the door, they would only slide about).
+  const covered = useNavigationStore(
+    (state) => state.phase === "entering" || state.phase === "exiting",
+  );
   const elements = useRef(new Map<string, HTMLAnchorElement>());
   const widths = useRef(new Map<string, number>());
   const shown = ready && !covered;

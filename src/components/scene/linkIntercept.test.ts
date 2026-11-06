@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import type { NavigationPhase } from "@/store/navigation";
+import { NAVIGATION_PHASES, type NavigationPhase } from "@/store/navigation";
 import type { SceneStatus } from "@/store/scene";
 
-import { walksInsteadOfFollowing, type ClickShape } from "./linkIntercept";
+import {
+  backLinkAction,
+  houseLinkAction,
+  isPlainPrimaryClick,
+  type ClickShape,
+} from "./linkIntercept";
 
 const plain: ClickShape = {
   button: 0,
@@ -12,31 +17,71 @@ const plain: ClickShape = {
   shiftKey: false,
   altKey: false,
 };
+const STATUSES: SceneStatus[] = ["unloaded", "loading", "ready", "failed", "unsupported"];
 
-describe("walksInsteadOfFollowing", () => {
-  it("is true for a plain primary click while the scene runs and the character is free", () => {
-    for (const phase of ["idle", "moving", "approachingDoor"] as const) {
-      expect(walksInsteadOfFollowing(plain, "ready", phase)).toBe(true);
-    }
-  });
-
-  it("leaves the link alone whenever the scene is not running", () => {
-    for (const status of ["unloaded", "loading", "failed", "unsupported"] as const) {
-      expect(walksInsteadOfFollowing(plain, status satisfies SceneStatus, "idle")).toBe(false);
-    }
-  });
-
-  it("leaves the link alone while entering, inside or exiting", () => {
-    for (const phase of ["entering", "inside", "exiting"] as const) {
-      expect(walksInsteadOfFollowing(plain, "ready", phase satisfies NavigationPhase)).toBe(false);
-    }
-  });
-
-  it("leaves the link alone for other buttons and for every modifier key", () => {
-    expect(walksInsteadOfFollowing({ ...plain, button: 1 }, "ready", "idle")).toBe(false);
-    expect(walksInsteadOfFollowing({ ...plain, button: 2 }, "ready", "idle")).toBe(false);
+describe("isPlainPrimaryClick", () => {
+  it("is the left button with no modifier key", () => {
+    expect(isPlainPrimaryClick(plain)).toBe(true);
+    expect(isPlainPrimaryClick({ ...plain, button: 1 })).toBe(false);
+    expect(isPlainPrimaryClick({ ...plain, button: 2 })).toBe(false);
     for (const key of ["ctrlKey", "metaKey", "shiftKey", "altKey"] as const) {
-      expect(walksInsteadOfFollowing({ ...plain, [key]: true }, "ready", "idle")).toBe(false);
+      expect(isPlainPrimaryClick({ ...plain, [key]: true })).toBe(false);
+    }
+  });
+});
+
+describe("houseLinkAction (the bar and the plaques)", () => {
+  it("walks while the scene runs and the character is free", () => {
+    for (const phase of ["idle", "moving", "approachingDoor"] as const) {
+      expect(houseLinkAction(plain, "ready", phase)).toBe("walk");
+    }
+  });
+
+  it("swallows the click while a transition is under way, so Next does not navigate behind it", () => {
+    for (const phase of ["entering", "inside", "exiting"] as const) {
+      expect(houseLinkAction(plain, "ready", phase)).toBe("swallow");
+    }
+  });
+
+  it("is an ordinary link whenever the scene is not running", () => {
+    for (const status of STATUSES.filter((candidate) => candidate !== "ready")) {
+      for (const phase of NAVIGATION_PHASES) {
+        expect(houseLinkAction(plain, status, phase)).toBe("follow");
+      }
+    }
+  });
+
+  it("is an ordinary link for another button or a modifier key, in every phase", () => {
+    for (const phase of NAVIGATION_PHASES) {
+      expect(houseLinkAction({ ...plain, ctrlKey: true }, "ready", phase)).toBe("follow");
+      expect(houseLinkAction({ ...plain, button: 1 }, "ready", phase)).toBe("follow");
+    }
+  });
+});
+
+describe("backLinkAction ('Meydana Dön')", () => {
+  it("starts the exit from an interior page, whether or not the 3D scene was ever loaded", () => {
+    for (const status of ["unloaded", "loading", "ready"] as const) {
+      expect(backLinkAction(plain, status, "inside", false)).toBe("back");
+    }
+  });
+
+  it("swallows the click while the entry reveals the page, or while entering or exiting", () => {
+    expect(backLinkAction(plain, "ready", "inside", true)).toBe("swallow");
+    expect(backLinkAction(plain, "ready", "entering", true)).toBe("swallow");
+    expect(backLinkAction(plain, "ready", "exiting", true)).toBe("swallow");
+  });
+
+  it("is an ordinary link without a working scene, with a modifier key, or on the square", () => {
+    expect(backLinkAction(plain, "failed", "inside", false)).toBe("follow");
+    expect(backLinkAction(plain, "unsupported", "inside", false)).toBe("follow");
+    expect(backLinkAction({ ...plain, metaKey: true }, "ready", "inside", false)).toBe("follow");
+    for (const phase of [
+      "idle",
+      "moving",
+      "approachingDoor",
+    ] as const satisfies readonly NavigationPhase[]) {
+      expect(backLinkAction(plain, "ready", phase, false)).toBe("follow");
     }
   });
 });
