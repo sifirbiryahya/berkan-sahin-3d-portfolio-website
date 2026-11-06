@@ -11,7 +11,7 @@ import { houseGroupName } from "../builders/contract";
 import type { PlayerSim } from "../character/playerSim";
 import { getProbe } from "../core/probe";
 import { useReducedMotion } from "../core/useReducedMotion";
-import { doorAngleRad, easeOpening, isDoorOpen, wantsDoorOpen } from "./doorMotion";
+import { doorAngleRad, easeOpening, exitDoorSnap, isDoorOpen, wantsDoorOpen } from "./doorMotion";
 
 /** How far each door is open (0 = shut, 1 = wide open); shared with `DoorLight`. */
 export type DoorOpenings = Record<HouseId, number>;
@@ -69,8 +69,11 @@ export function DoorController({
       const distance = Math.hypot(sim.follower.x - doorPoint.x, sim.follower.z - doorPoint.z);
       const target = wantsDoorOpen(navigation, house.id, distance) ? 1 : 0;
       const before = openings[house.id];
-      if (before === target) continue;
-      const after = easeOpening(before, target, dt, reducedMotion);
+      // Under the light, waiting for the scene: no easing, the doors are as the reveal needs them.
+      const snap = exitDoorSnap(navigation, house.id);
+      if (before === target && snap === null) continue;
+      const after = snap ?? easeOpening(before, target, dt, reducedMotion);
+      if (after === before) continue;
       // `openings` is a plain per-frame object owned by Experience (like the player), not React state.
       writeOpening(openings, house.id, after);
       probe.doorOpen[house.id] = after;
@@ -83,7 +86,11 @@ export function DoorController({
       targetHouseId !== null &&
       isDoorOpen(openings[targetHouseId])
     ) {
-      navigation.dispatch({ type: "DOOR_OPENED" });
+      navigation.dispatch({
+        type: "DOOR_OPENED",
+        atMs: performance.now(),
+        reduced: reducedMotion,
+      });
     }
   }, FRAME_PRIORITY.body);
 

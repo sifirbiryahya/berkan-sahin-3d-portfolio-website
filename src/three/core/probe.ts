@@ -27,6 +27,10 @@ export interface SceneProbe {
   zoom: number;
   /** The navigation phase and the house the pointer or focus lights up (stage 6). */
   phase: NavigationPhase;
+  /** The running door sequence, if any (stage names as in `store/sequence`). */
+  sequence: { kind: "enter" | "exit"; stage: string } | null;
+  /** How far the camera has dollied towards a door, 0..1. */
+  dolly: number;
   highlighted: HouseId | null;
   /** How far each door is open, 0..1. */
   doorOpen: Record<HouseId, number>;
@@ -48,6 +52,8 @@ export function getProbe(): SceneProbe {
     player: { x: 0, z: 0, speed: 0, moving: false, targetX: 0, targetZ: 0, moves: 0 },
     zoom: 0,
     phase: "idle",
+    sequence: null,
+    dolly: 0,
     highlighted: null,
     doorOpen: { about: 0, cv: 0, posts: 0, contact: 0 },
     houseScreen: {

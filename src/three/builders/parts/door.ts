@@ -1,8 +1,7 @@
-import { Color, Group, type Matrix4 } from "three";
+import { BufferAttribute, Color, Group, type BufferGeometry, type Matrix4 } from "three";
 
 import { BUILDER_COLORS, HOUSE, type HousePalette } from "@/config/builders";
 
-import { paint } from "@/three/geometry/attributes";
 import { MeshBatch } from "@/three/geometry/batch";
 import { place, placementMatrix, quadGeometry } from "@/three/geometry/shapes";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
@@ -59,6 +58,8 @@ export function addDoorFrame(stone: MeshBatch, frontWall: Matrix4, palette: Hous
 }
 
 const glowColor = new Color();
+const COLOR_COMPONENTS = 3;
+const HALF = 1 / 2;
 
 /**
  * The light of the room behind the door: a glowing quad on the wall, in the door's size. The closed
@@ -66,11 +67,42 @@ const glowColor = new Color();
  * unlit warm material as the windows), so it costs neither a mesh nor a material.
  */
 export function addDoorGlow(glass: MeshBatch, frontWall: Matrix4): void {
+  const { columns, rows } = DOOR.glow;
+  const pane = quadGeometry(DOOR.width, DOOR.height, columns, rows);
+  paintDoorGlow(pane);
+  place(pane, { position: { x: 0, y: DOOR.height / 2, z: DOOR.glow.inset } });
+  glass.add(pane, frontWall);
+}
+
+/**
+ * How bright the room behind the door looks at a point of the doorway: 1 at the bright spot (low,
+ * in the middle), falling to `edgeBrightness` at the frame. `u` runs -1..1 across the door, `v`
+ * 0..1 from the floor to the lintel.
+ */
+export function doorGlowIntensity(u: number, v: number): number {
+  const { edgeBrightness, focusHeightFraction, falloffPower } = DOOR.glow;
+  const vertical =
+    v < focusHeightFraction
+      ? (focusHeightFraction - v) / focusHeightFraction
+      : (v - focusHeightFraction) / (1 - focusHeightFraction);
+  const distance = Math.min(1, Math.hypot(u, vertical));
+  return 1 - (1 - edgeBrightness) * distance ** falloffPower;
+}
+
+/** Gives the quad (centred on the origin) its vertex colours: the warm light, shaded by depth. */
+function paintDoorGlow(pane: BufferGeometry): void {
   glowColor.set(BUILDER_COLORS.glow).multiplyScalar(DOOR.glow.brightness);
-  const pane = place(quadGeometry(DOOR.width, DOOR.height), {
-    position: { x: 0, y: DOOR.height / 2, z: DOOR.glow.inset },
-  });
-  glass.add(paint(pane, glowColor), frontWall);
+  const positions = pane.getAttribute("position");
+  const colors = new Float32Array(positions.count * COLOR_COMPONENTS);
+  for (let i = 0; i < positions.count; i += 1) {
+    const u = positions.getX(i) / (DOOR.width / 2);
+    const v = positions.getY(i) / DOOR.height + HALF;
+    const intensity = doorGlowIntensity(u, v);
+    colors[i * COLOR_COMPONENTS] = glowColor.r * intensity;
+    colors[i * COLOR_COMPONENTS + 1] = glowColor.g * intensity;
+    colors[i * COLOR_COMPONENTS + 2] = glowColor.b * intensity;
+  }
+  pane.setAttribute("color", new BufferAttribute(colors, COLOR_COMPONENTS));
 }
 
 /**

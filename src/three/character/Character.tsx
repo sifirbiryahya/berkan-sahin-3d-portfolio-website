@@ -35,6 +35,8 @@ export function Character({ sim }: { sim: PlayerSim }) {
     if (node) {
       node.position.set(follower.x, GROUND_Y, follower.z);
       node.rotation.y = follower.yaw;
+      // Inside a house (the door transition) the character is out of sight.
+      node.visible = !sim.hidden;
     }
     if (probe.current) publishPlayer(probe.current, sim);
   }, FRAME_PRIORITY.character);

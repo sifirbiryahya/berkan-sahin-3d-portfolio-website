@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CHARACTER } from "@/config/character";
 import { SPAWN_POINT, WORLD_HOUSES } from "@/config/world";
 
-import { cameBackFromHouse, hasNewRequest, planWalk } from "./walkPlan";
+import { hasNewRequest, mustReturnToDoor, planWalk } from "./walkPlan";
 import { doorEntryPose } from "./spawn";
 
 describe("planWalk", () => {
@@ -59,25 +59,22 @@ describe("hasNewRequest", () => {
   });
 });
 
-describe("cameBackFromHouse", () => {
-  it("is true when inside or exiting turns idle with a house remembered", () => {
-    for (const phase of ["inside", "exiting"] as const) {
-      expect(cameBackFromHouse({ phase: "idle", lastHouseId: "cv" }, { phase })).toBe(true);
+describe("mustReturnToDoor", () => {
+  it("is true on the square while the character is still out of sight", () => {
+    for (const phase of ["idle", "moving", "approachingDoor"] as const) {
+      expect(mustReturnToDoor({ phase }, { phase: "inside" }, true)).toBe(true);
     }
   });
 
-  it("is false for every other change, and with no house remembered", () => {
-    expect(cameBackFromHouse({ phase: "idle", lastHouseId: null }, { phase: "inside" })).toBe(
-      false,
-    );
-    expect(cameBackFromHouse({ phase: "idle", lastHouseId: "cv" }, { phase: "moving" })).toBe(
-      false,
-    );
-    expect(cameBackFromHouse({ phase: "inside", lastHouseId: "cv" }, { phase: "inside" })).toBe(
-      false,
-    );
-    expect(cameBackFromHouse({ phase: "moving", lastHouseId: "cv" }, { phase: "inside" })).toBe(
-      false,
-    );
+  it("is true when an entry ends before it completed, even if the character was not hidden yet", () => {
+    expect(mustReturnToDoor({ phase: "idle" }, { phase: "entering" }, false)).toBe(true);
+  });
+
+  it("is false while a sequence runs, inside, and whenever the character is where it should be", () => {
+    for (const phase of ["entering", "inside", "exiting"] as const) {
+      expect(mustReturnToDoor({ phase }, { phase: "idle" }, true)).toBe(false);
+    }
+    expect(mustReturnToDoor({ phase: "idle" }, { phase: "moving" }, false)).toBe(false);
+    expect(mustReturnToDoor({ phase: "idle" }, { phase: "exiting" }, false)).toBe(false);
   });
 });

@@ -18,6 +18,8 @@ export interface PlayerSim {
   moveVersion: number;
   /** Counts jumps (`placePlayer`); the camera snaps to the character instead of gliding. */
   placeVersion: number;
+  /** The character is out of sight: inside a house, during the door transition. */
+  hidden: boolean;
 }
 
 export function createPlayerSim(spawn: Vec3, spawnYawDeg: number): PlayerSim {
@@ -26,6 +28,7 @@ export function createPlayerSim(spawn: Vec3, spawnYawDeg: number): PlayerSim {
     target: { x: spawn.x, z: spawn.z },
     moveVersion: 0,
     placeVersion: 0,
+    hidden: false,
   };
 }
 
@@ -69,4 +72,48 @@ export function stopPlayer(sim: PlayerSim): void {
   startPath(sim.follower, []);
   sim.target.x = sim.follower.x;
   sim.target.z = sim.follower.z;
+}
+
+/**
+ * Walks in a straight line to a point, ignoring the navigation grid: through a door, which the
+ * grid treats as a wall. The target marker is not restarted (this is not a click).
+ */
+export function walkStraight(sim: PlayerSim, point: GroundPoint): void {
+  startPath(sim.follower, [{ x: point.x, z: point.z }]);
+  sim.target.x = point.x;
+  sim.target.z = point.z;
+}
+
+const HALF_TURN_DEG = 180;
+
+function radToDeg(radians: number): number {
+  return (radians * HALF_TURN_DEG) / Math.PI;
+}
+
+/**
+ * A walk command with the visitor's motion preference applied: normally `requestMove`; under
+ * reduced motion the character is placed where the route would have ended, facing the way it would
+ * have walked (nothing crosses the screen, and the camera, which snaps under reduced motion,
+ * follows at once). The target marker still announces the spot. Returns false if there is no route.
+ */
+export function moveOrPlace(
+  sim: PlayerSim,
+  grid: NavGrid,
+  click: GroundPoint,
+  reducedMotion: boolean,
+): boolean {
+  if (!reducedMotion) return requestMove(sim, grid, click);
+  const route = planRoute(grid, { x: sim.follower.x, z: sim.follower.z }, click);
+  if (route === null) return false;
+  const dx = route.target.x - sim.follower.x;
+  const dz = route.target.z - sim.follower.z;
+  const yawDeg = dx === 0 && dz === 0 ? radToDeg(sim.follower.yaw) : radToDeg(Math.atan2(dx, dz));
+  placePlayer(sim, route.target, yawDeg);
+  sim.moveVersion += 1;
+  return true;
+}
+
+/** Shows or hides the character (inside a house during the door transition). */
+export function setPlayerHidden(sim: PlayerSim, hidden: boolean): void {
+  sim.hidden = hidden;
 }

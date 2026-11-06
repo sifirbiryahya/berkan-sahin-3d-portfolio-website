@@ -1,30 +1,58 @@
 import { useFrame } from "@react-three/fiber";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import { FRAME_PRIORITY } from "@/config/scene";
 import { highlightedHouse, useInteractionStore } from "@/store/interaction";
 import { useNavigationStore, type NavigationEvent } from "@/store/navigation";
+import { sceneLife, useSceneStore } from "@/store/scene";
 
-import { placePlayer, requestMove, stopPlayer, type PlayerSim } from "../character/playerSim";
+import {
+  placePlayer,
+  requestMove,
+  setPlayerHidden,
+  stopPlayer,
+  walkStraight,
+  type PlayerSim,
+} from "../character/playerSim";
 import { getProbe } from "../core/probe";
 import { useReducedMotion } from "../core/useReducedMotion";
 import { getWorldGrid } from "../navigation/worldGrid";
-import { doorExitPose } from "./spawn";
-import { cameBackFromHouse, hasNewRequest, planWalk, type WalkPlan } from "./walkPlan";
+import {
+  FRESH_FLAGS,
+  characterAction,
+  sceneReadyForReveal,
+  type CharacterFlags,
+} from "../transition/choreography";
+import { doorExitPose, doorwayPose } from "./spawn";
+import { hasNewRequest, mustReturnToDoor, planWalk, type WalkPlan } from "./walkPlan";
+
+/** The one-shot steps already taken in the sequence that is running, and the frames waited. */
+interface Choreography {
+  seqId: number;
+  flags: CharacterFlags;
+  framesWaited: number;
+}
 
 /**
- * Connects the navigation machine (`store/navigation`) to the character:
+ * Connects the navigation machine (`store/navigation`) to the character (docs/adr/0009, 0010):
  *
  * - a walk to a house or "home" (asked by a label, the bar or a click on a house) is planned here,
  *   when the machine files a new request;
  * - the moment the character stops walking while the machine says "moving" is the arrival;
- * - coming back from an interior page puts the character at the door it left by;
+ * - the door transition: through the door at the start of the entry, into the doorway, out of it at
+ *   the end of the exit, and the signal that the square is rendering again once enough frames
+ *   have really been drawn;
  * - under reduced motion nothing is walked: the character is placed at the goal at once.
  *
  * It also mirrors the phase and the lit house into the test probe.
  */
 export function NavigationBridge({ sim }: { sim: PlayerSim }) {
   const reducedMotion = useReducedMotion();
+  const choreography = useRef<Choreography>({
+    seqId: 0,
+    flags: { ...FRESH_FLAGS },
+    framesWaited: 0,
+  });
 
   useEffect(() => {
     // An event raised from inside a store listener would reach the listeners after this one with a
@@ -43,24 +71,40 @@ export function NavigationBridge({ sim }: { sim: PlayerSim }) {
 
     return useNavigationStore.subscribe((state, previous) => {
       if (hasNewRequest(state, previous)) carryOut(planWalk(state, reducedMotion));
-      // A walk cancelled on the keyboard: the character stops where it stands.
-      if (previous.phase === "moving" && state.phase === "idle" && sim.follower.moving) {
-        stopPlayer(sim);
+
+      // A walk cancelled on the keyboard, or cut short by a page change: the character stops.
+      const stopped =
+        (previous.phase === "moving" && state.phase === "idle") || state.phase === "inside";
+      if (stopped && sim.follower.moving) stopPlayer(sim);
+
+      // The exit is waiting for the scene: the character is in the doorway, out of sight, and the
+      // camera is at the door (the driver holds the dolly) before the first frame is drawn.
+      const waiting = state.sequence?.stage === "waiting" && state.phase === "exiting";
+      if (waiting && previous.sequence?.stage !== "waiting" && state.targetHouseId !== null) {
+        const pose = doorwayPose(state.targetHouseId);
+        placePlayer(sim, pose.point, pose.yawDeg);
+        setPlayerHidden(sim, true);
       }
-      if (cameBackFromHouse(state, previous) && state.lastHouseId !== null) {
+
+      // An entry that never happened (the page did not come): back in front of the door, visible.
+      if (mustReturnToDoor(state, previous, sim.hidden) && state.lastHouseId !== null) {
         const pose = doorExitPose(state.lastHouseId);
         placePlayer(sim, pose.point, pose.yawDeg);
+        setPlayerHidden(sim, false);
       }
     });
   }, [sim, reducedMotion]);
 
-  // The same state the test probe shows: the phase and the house that is lit.
+  // The same state the test probe shows: the phase, the sequence and the house that is lit.
   useEffect(() => {
     const probe = getProbe();
-    probe.phase = useNavigationStore.getState().phase;
-    const stopNavigation = useNavigationStore.subscribe(() => {
-      probe.phase = useNavigationStore.getState().phase;
-    });
+    const mirror = () => {
+      const { phase, sequence } = useNavigationStore.getState();
+      probe.phase = phase;
+      probe.sequence = sequence === null ? null : { kind: sequence.kind, stage: sequence.stage };
+    };
+    mirror();
+    const stopNavigation = useNavigationStore.subscribe(mirror);
     const stopInteraction = useInteractionStore.subscribe((state) => {
       probe.highlighted = highlightedHouse(state);
     });
@@ -70,10 +114,50 @@ export function NavigationBridge({ sim }: { sim: PlayerSim }) {
     };
   }, []);
 
-  // After the character moved this frame: a walk that ended is an arrival.
+  // After the character moved this frame: arrivals, and the steps of the door transition.
   useFrame(() => {
-    const { phase, dispatch } = useNavigationStore.getState();
+    const navigation = useNavigationStore.getState();
+    const { phase, sequence, targetHouseId, dispatch } = navigation;
     if (phase === "moving" && !sim.follower.moving) dispatch({ type: "ARRIVED" });
+    if (sequence === null || targetHouseId === null) {
+      choreography.current.framesWaited = 0;
+      return;
+    }
+
+    const state = choreography.current;
+    if (state.seqId !== sequence.seqId) {
+      state.seqId = sequence.seqId;
+      state.flags = { ...FRESH_FLAGS };
+      state.framesWaited = 0;
+    }
+    const now = performance.now();
+
+    const action = characterAction(sequence, now, state.flags, sim.follower.moving);
+    if (action === "walkIn") {
+      walkStraight(sim, doorwayPose(targetHouseId).point);
+      state.flags.walkedIn = true;
+    } else if (action === "hide") {
+      setPlayerHidden(sim, true);
+      state.flags.walkedIn = true;
+      state.flags.hidden = true;
+    } else if (action === "emerge") {
+      setPlayerHidden(sim, false);
+      walkStraight(sim, doorExitPose(targetHouseId).point);
+      state.flags.emerged = true;
+    } else if (action === "placeOut") {
+      const pose = doorExitPose(targetHouseId);
+      placePlayer(sim, pose.point, pose.yawDeg);
+      setPlayerHidden(sim, false);
+      state.flags.emerged = true;
+    } else if (action === "done") {
+      dispatch({ type: "SEQUENCE_DONE", seqId: sequence.seqId, atMs: now });
+    }
+
+    // Count the frames that really rendered while the exit waits for the scene.
+    state.framesWaited = sequence.stage === "waiting" ? state.framesWaited + 1 : 0;
+    if (sceneReadyForReveal(sequence, sceneLife(useSceneStore.getState()), state.framesWaited)) {
+      dispatch({ type: "SCENE_READY", atMs: now });
+    }
   }, FRAME_PRIORITY.body);
 
   return null;

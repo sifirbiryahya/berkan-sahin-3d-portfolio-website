@@ -50,14 +50,17 @@ export function hasNewRequest(
   );
 }
 
-/** Did the visitor just come back to the square from a house (the character must stand at its door)? */
-export function cameBackFromHouse(
-  next: Pick<NavigationState, "phase" | "lastHouseId">,
+/**
+ * Must the character be put back in front of the door? After an entry that did not complete (the
+ * pushed page never came, the browser went back) the machine is back to idle or walking while the
+ * character is hidden in the doorway, or still on its way through the door: it belongs in front of it.
+ */
+export function mustReturnToDoor(
+  next: Pick<NavigationState, "phase">,
   previous: Pick<NavigationState, "phase">,
+  hidden: boolean,
 ): boolean {
-  return (
-    (previous.phase === "inside" || previous.phase === "exiting") &&
-    next.phase === "idle" &&
-    next.lastHouseId !== null
-  );
+  const onTheSquare =
+    next.phase === "idle" || next.phase === "moving" || next.phase === "approachingDoor";
+  return onTheSquare && (hidden || previous.phase === "entering");
 }

@@ -7,10 +7,11 @@ import { INTERACTION } from "@/config/interaction";
 import { CLICK_VOLUMES } from "@/config/navigation";
 import type { HouseId } from "@/config/routes";
 import { GROUND_Y } from "@/config/world";
+import { prefersReducedMotion } from "@/lib/reducedMotion";
 import { useInteractionStore } from "@/store/interaction";
 import { useNavigationStore } from "@/store/navigation";
 
-import { requestMove, type PlayerSim } from "../character/playerSim";
+import { moveOrPlace, type PlayerSim } from "../character/playerSim";
 import { getWorldGrid } from "../navigation/worldGrid";
 import { pointerToNdc } from "./groundPick";
 import { pickTarget, type PickResult } from "./pickVolumes";
@@ -91,7 +92,7 @@ export function PointerInput({ sim }: { sim: PlayerSim }) {
       if (decided.kind === "enter") {
         useInteractionStore.getState().dismissHint();
         navigation.dispatch({ type: "NAV_CLICKED", houseId: decided.houseId });
-      } else if (requestMove(sim, getWorldGrid(), decided.point)) {
+      } else if (moveOrPlace(sim, getWorldGrid(), decided.point, prefersReducedMotion())) {
         useInteractionStore.getState().dismissHint();
         navigation.dispatch({ type: "CLICK_GROUND" });
       }

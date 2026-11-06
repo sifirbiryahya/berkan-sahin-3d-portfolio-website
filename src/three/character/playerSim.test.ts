@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { gridFromMap } from "../navigation/gridFixtures";
 import { stepFollower } from "../movement/follower";
-import { createPlayerSim, placePlayer, requestMove, stopPlayer } from "./playerSim";
+import {
+  createPlayerSim,
+  moveOrPlace,
+  placePlayer,
+  requestMove,
+  stopPlayer,
+  walkStraight,
+} from "./playerSim";
 
 const grid = gridFromMap([
   "............",
@@ -103,5 +110,56 @@ describe("requestMove", () => {
     expect(requestMove(sim, gridFromMap(["##"]), { x: 1, z: 0.5 })).toBe(false);
     expect(sim.moveVersion).toBe(0);
     expect(sim.follower.moving).toBe(false);
+  });
+});
+
+describe("walkStraight", () => {
+  it("walks a straight line over blocked cells (a door is a wall to the grid) and stops there", () => {
+    const sim = createPlayerSim({ x: 3.5, y: 0, z: 0.5 }, 0);
+    walkStraight(sim, { x: 5.5, z: 2.5 });
+    expect(sim.follower.moving).toBe(true);
+    expect(sim.moveVersion).toBe(0);
+    while (sim.follower.moving) stepFollower(sim.follower, 1 / 60);
+    expect(sim.follower.x).toBeCloseTo(5.5);
+    expect(sim.follower.z).toBeCloseTo(2.5);
+    expect(sim.target).toEqual({ x: 5.5, z: 2.5 });
+  });
+});
+
+describe("moveOrPlace", () => {
+  it("walks when motion is allowed", () => {
+    const sim = createPlayerSim({ x: 0.5, y: 0, z: 0.5 }, 0);
+    expect(moveOrPlace(sim, grid, { x: 10.5, z: 0.5 }, false)).toBe(true);
+    expect(sim.follower.moving).toBe(true);
+  });
+
+  it("places the character at the end of the route under reduced motion, facing the way it went", () => {
+    const sim = createPlayerSim({ x: 0.5, y: 0, z: 0.5 }, 0);
+    expect(moveOrPlace(sim, grid, { x: 10.5, z: 0.5 }, true)).toBe(true);
+    expect(sim.follower).toMatchObject({ x: 10.5, z: 0.5, moving: false, speed: 0 });
+    expect(sim.follower.yaw).toBeCloseTo(Math.PI / 2);
+    expect(sim.moveVersion).toBe(1);
+    expect(sim.placeVersion).toBe(1);
+    expect(sim.target).toEqual({ x: 10.5, z: 0.5 });
+  });
+
+  it("places it at the nearest free place when the click is on an obstacle", () => {
+    const sim = createPlayerSim({ x: 0.5, y: 0, z: 0.5 }, 0);
+    moveOrPlace(sim, grid, { x: 5.5, z: 2.5 }, true);
+    const index = Math.floor(sim.follower.z) * grid.cols + Math.floor(sim.follower.x);
+    expect(grid.blocked[index]).toBe(0);
+    expect(sim.follower.moving).toBe(false);
+  });
+
+  it("keeps its facing when the click is where it already stands", () => {
+    const sim = createPlayerSim({ x: 0.5, y: 0, z: 0.5 }, 90);
+    expect(moveOrPlace(sim, grid, { x: 0.5, z: 0.5 }, true)).toBe(true);
+    expect(sim.follower.yaw).toBeCloseTo(Math.PI / 2);
+  });
+
+  it("reports failure and changes nothing when there is no free cell", () => {
+    const sim = createPlayerSim({ x: 0.5, y: 0, z: 0.5 }, 0);
+    expect(moveOrPlace(sim, gridFromMap(["##"]), { x: 1, z: 0.5 }, true)).toBe(false);
+    expect(sim.placeVersion).toBe(0);
   });
 });

@@ -7,7 +7,9 @@ import { degToRad, pointAhead } from "@/lib/geometry";
 
 import { isWalkable } from "../navigation/grid";
 import { getWorldGrid } from "../navigation/worldGrid";
-import { createInitialPlayerSim, doorEntryPose, doorExitPose } from "./spawn";
+import { TRANSITION } from "@/config/transition";
+
+import { createInitialPlayerSim, doorEntryPose, doorExitPose, doorwayPose } from "./spawn";
 
 describe("door poses", () => {
   it.each(HOUSES.map((house) => house.id))(
@@ -49,5 +51,27 @@ describe("createInitialPlayerSim", () => {
     expect(sim.follower).toMatchObject({ x: point.x, z: point.z });
     expect(sim.follower.yaw).toBeCloseTo(degToRad(yawDeg));
     expect(sim.target).toEqual(point);
+  });
+});
+
+describe("doorwayPose", () => {
+  it.each(HOUSES.map((house) => house.id))("%s: just behind the door plane, facing out", (id) => {
+    const house = WORLD_HOUSES[id];
+    const { point, yawDeg } = doorwayPose(id);
+
+    expect(yawDeg).toBe(house.yawDeg);
+    const toDoor = Math.hypot(point.x - house.doorPoint.x, point.z - house.doorPoint.z);
+    expect(toDoor).toBeCloseTo(TRANSITION.doorway.insetM);
+    const toCentre = (p: { x: number; z: number }) =>
+      Math.hypot(p.x - house.position.x, p.z - house.position.z);
+    expect(toCentre(point)).toBeLessThan(toCentre(house.doorPoint));
+  });
+
+  it("starts a player in the doorway, out of sight, when the scene is mounted mid-exit", () => {
+    const sim = createInitialPlayerSim("posts", true);
+    const { point } = doorwayPose("posts");
+    expect(sim.hidden).toBe(true);
+    expect(sim.follower).toMatchObject({ x: point.x, z: point.z });
+    expect(createInitialPlayerSim("posts", false).hidden).toBe(false);
   });
 });

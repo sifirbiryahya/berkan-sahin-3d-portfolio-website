@@ -4,15 +4,18 @@ import { CAMERA } from "@/config/camera";
 import { SPAWN_POINT } from "@/config/world";
 
 import {
+  applyDolly,
   cameraOffset,
   clamp,
   clampFollowTarget,
   damp,
   distanceForAspect,
+  dollyGoal,
   elevationForDistance,
   lookAtShiftX,
   wheelPixels,
   rigPose,
+  type RigPose,
   writeRigPose,
   zoomDistance,
 } from "./rigMath";
@@ -187,5 +190,78 @@ describe("wheelPixels", () => {
     expect(wheelPixels(3, 1)).toBe(3 * CAMERA.wheelLinePixels);
     expect(wheelPixels(1, 2)).toBe(CAMERA.wheelPagePixels);
     expect(wheelPixels(-120, 0)).toBe(-120);
+  });
+});
+
+describe("the dolly towards a door", () => {
+  const config = {
+    standoffM: 2,
+    eyeHeightM: 1.5,
+    lookHeightM: 1,
+    approachM: 6,
+    controlHeightM: 4,
+  };
+  const doorPoint = { x: -12, y: 0, z: -5 };
+  const yawDeg = 90; // faces +x
+  const goal = dollyGoal(doorPoint, yawDeg, config);
+
+  const start = (): RigPose => ({
+    position: { x: 0, y: 8, z: 28 },
+    lookAt: { x: 7, y: 3, z: -10 },
+  });
+
+  it("ends in front of the door, at eye height, looking at its middle", () => {
+    expect(goal.position.x).toBeCloseTo(-10);
+    expect(goal.position.y).toBeCloseTo(1.5);
+    expect(goal.position.z).toBeCloseTo(-5);
+    expect(goal.lookAt).toEqual({ x: -12, y: 1, z: -5 });
+  });
+
+  it("leaves the follow camera alone at 0 and lands exactly on the goal at 1", () => {
+    const untouched = start();
+    applyDolly(untouched, 0, goal);
+    expect(untouched).toEqual(start());
+
+    const landed = start();
+    applyDolly(landed, 1, goal);
+    expect(landed.position.x).toBeCloseTo(goal.position.x);
+    expect(landed.position.y).toBeCloseTo(goal.position.y);
+    expect(landed.position.z).toBeCloseTo(goal.position.z);
+    expect(landed.lookAt.x).toBeCloseTo(goal.lookAt.x);
+    expect(landed.lookAt.z).toBeCloseTo(goal.lookAt.z);
+  });
+
+  it("clamps an amount outside 0..1", () => {
+    const past = start();
+    applyDolly(past, 3, goal);
+    const end = start();
+    applyDolly(end, 1, goal);
+    expect(past).toEqual(end);
+    const before = start();
+    applyDolly(before, -2, goal);
+    expect(before).toEqual(start());
+  });
+
+  it("comes closer to the door all the way (never backs off on the way in)", () => {
+    let previous = Infinity;
+    for (let i = 0; i <= 50; i += 1) {
+      const pose = start();
+      applyDolly(pose, i / 50, goal);
+      const distance = Math.hypot(
+        pose.position.x - doorPoint.x,
+        pose.position.y - 1,
+        pose.position.z - doorPoint.z,
+      );
+      expect(distance).toBeLessThanOrEqual(previous + 1e-9);
+      previous = distance;
+    }
+  });
+
+  it("makes the last stretch run along the door's normal, away from the house", () => {
+    const near = start();
+    applyDolly(near, 0.97, goal);
+    // Still on the door's side: x grows towards +x (the way the door faces) while z is near the door's.
+    expect(near.position.x).toBeGreaterThan(doorPoint.x);
+    expect(Math.abs(near.position.z - doorPoint.z)).toBeLessThan(2);
   });
 });

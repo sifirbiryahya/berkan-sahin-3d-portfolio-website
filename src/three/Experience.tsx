@@ -13,6 +13,8 @@ import { HouseHighlight } from "./interaction/HouseHighlight";
 import { NavigationBridge } from "./interaction/NavigationBridge";
 import { createInitialPlayerSim } from "./interaction/spawn";
 import { LabelProjector } from "./labels/LabelProjector";
+import { TransitionDriver } from "./transition/TransitionDriver";
+import { createTransitionState } from "./transition/state";
 import { Atmosphere } from "./world/Atmosphere";
 import { Boats } from "./world/Boats";
 import { Lighting } from "./world/Lighting";
@@ -33,12 +35,17 @@ export function Experience({ tier }: ExperienceProps) {
   const { world } = useWorldResources(tier);
   // The player lives as long as this component: one plain object, stepped by the frame loop. It
   // starts in the middle of the plaza, or at the door of the house the visitor came back from.
-  const [sim] = useState(() => createInitialPlayerSim(useNavigationStore.getState().lastHouseId));
+  const [sim] = useState(() => {
+    const { lastHouseId, phase } = useNavigationStore.getState();
+    return createInitialPlayerSim(lastHouseId, phase === "exiting");
+  });
+  const [transition] = useState(createTransitionState);
   const [openings] = useState(createDoorOpenings);
 
   return (
     <>
-      <CameraRig sim={sim} />
+      <TransitionDriver state={transition} />
+      <CameraRig sim={sim} transition={transition} />
       <PointerInput sim={sim} />
       <NavigationBridge sim={sim} />
       <Atmosphere />

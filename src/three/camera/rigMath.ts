@@ -128,3 +128,67 @@ export function writeRigPose(target: Vec3, zoom: number, aspect: number, out: Ri
   out.lookAt.z = target.z + CAMERA.lookAtOffset.z;
   return out;
 }
+
+/**
+ * Where the dolly ends and the curve it follows (docs/adr/0010): `position` / `lookAt` at the door,
+ * `control` the bend that makes the last stretch run straight out of the door.
+ */
+export interface DollyGoal {
+  position: Vec3;
+  control: Vec3;
+  lookAt: Vec3;
+}
+
+/**
+ * The dolly goal for a door: the camera ends `standoffM` in front of the door, at eye height,
+ * looking at its middle. `doorPoint` is on the wall at the door, `yawDeg` the way the door faces.
+ */
+export function dollyGoal(
+  doorPoint: Vec3,
+  yawDeg: number,
+  config: {
+    standoffM: number;
+    eyeHeightM: number;
+    lookHeightM: number;
+    approachM: number;
+    controlHeightM: number;
+  },
+): DollyGoal {
+  const yaw = degToRad(yawDeg);
+  const nx = Math.sin(yaw);
+  const nz = Math.cos(yaw);
+  const base = doorPoint.y;
+  return {
+    position: {
+      x: doorPoint.x + nx * config.standoffM,
+      y: base + config.eyeHeightM,
+      z: doorPoint.z + nz * config.standoffM,
+    },
+    control: {
+      x: doorPoint.x + nx * (config.standoffM + config.approachM),
+      y: base + config.controlHeightM,
+      z: doorPoint.z + nz * (config.standoffM + config.approachM),
+    },
+    lookAt: { x: doorPoint.x, y: base + config.lookHeightM, z: doorPoint.z },
+  };
+}
+
+/**
+ * Moves a pose along the dolly, in place (the camera rig calls it every frame): `amount` 0 leaves
+ * the follow camera as it is, 1 puts it at the goal. The position follows a quadratic curve from
+ * where it was through the goal's control point, the look-at point moves in a straight line.
+ */
+export function applyDolly(pose: RigPose, amount: number, goal: DollyGoal): void {
+  const t = clamp(amount, 0, 1);
+  if (t === 0) return;
+  const a = (1 - t) * (1 - t);
+  const b = 2 * (1 - t) * t;
+  const c = t * t;
+  const { position, lookAt } = pose;
+  position.x = a * position.x + b * goal.control.x + c * goal.position.x;
+  position.y = a * position.y + b * goal.control.y + c * goal.position.y;
+  position.z = a * position.z + b * goal.control.z + c * goal.position.z;
+  lookAt.x += (goal.lookAt.x - lookAt.x) * t;
+  lookAt.y += (goal.lookAt.y - lookAt.y) * t;
+  lookAt.z += (goal.lookAt.z - lookAt.z) * t;
+}

@@ -9,7 +9,9 @@ import type { Vec3 } from "@/lib/geometry";
 import { getProbe, publishZoom, type SceneProbe } from "../core/probe";
 import type { PlayerSim } from "../character/playerSim";
 import { useReducedMotion } from "../core/useReducedMotion";
+import { DOLLY_GOALS, type TransitionState } from "../transition/state";
 import {
+  applyDolly,
   clampFollowTarget,
   damp,
   wheelPixels,
@@ -36,7 +38,7 @@ const focus: Vec3 = { x: 0, y: 0, z: 0 };
  * It runs after the character's frame callback (`FRAME_PRIORITY`), so it always sees this frame's
  * position: without that the camera would trail by one frame and jitter while walking.
  */
-export function CameraRig({ sim }: { sim: PlayerSim }) {
+export function CameraRig({ sim, transition }: { sim: PlayerSim; transition: TransitionState }) {
   const gl = useThree((state) => state.gl);
   const reducedMotion = useReducedMotion();
   const zoomGoal = useRef<number>(CAMERA.distance.default);
@@ -91,6 +93,10 @@ export function CameraRig({ sim }: { sim: PlayerSim }) {
     focus.x = followX.current;
     focus.z = followZ.current;
     writeRigPose(focus, zoom.current, size.width / size.height, pose);
+    // The door transition: swing in towards the door of the house being entered or left.
+    if (transition.dolly > 0 && transition.houseId !== null) {
+      applyDolly(pose, transition.dolly, DOLLY_GOALS[transition.houseId]);
+    }
     camera.position.set(pose.position.x, pose.position.y, pose.position.z);
     camera.lookAt(pose.lookAt.x, pose.lookAt.y, pose.lookAt.z);
     if (probe.current) publishZoom(probe.current, zoom.current);
