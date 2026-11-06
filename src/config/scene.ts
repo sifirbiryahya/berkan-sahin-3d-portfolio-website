@@ -33,10 +33,47 @@ export const FRAME_PRIORITY = {
   camera: -1,
   /** After the camera moved, before the render (any priority above 0 would take over rendering). */
   labels: -0.5,
+  /** A positive priority takes over rendering: used to hold the first frame until the shaders are compiled. */
+  holdRender: 1,
 } as const;
+
+/** The shader precompile may take this long; "ready" is announced anyway when it never finishes. */
+export const SHADER_COMPILE_TIMEOUT_MS = 5000;
 
 /** Frames to render after the content mounted before the scene is announced as ready. */
 export const READY_AFTER_FRAMES = 2;
+
+/**
+ * How the single loading percentage is split: the texture download (drei's loading manager), the
+ * staged world build and the shader precompile. The shares add up to 1.
+ */
+export const LOAD_PROGRESS_SHARES = { textures: 0.5, build: 0.3, compile: 0.2 } as const;
+
+/** The loading percentage is whole numbers from 0 to this. */
+export const PROGRESS_MAX_PERCENT = 100;
+
+/**
+ * Relative cost of each world build stage (any common unit): the build progress is the finished
+ * weight over the total weight. The keys are the stage kinds used by `worldBuildStages`.
+ */
+export const BUILD_STAGE_WEIGHTS = {
+  ground: 2,
+  house: 3,
+  fountain: 1,
+  trees: 2,
+  props: 2,
+  pier: 1,
+  lighthouse: 1,
+  boats: 1,
+  castle: 2,
+  mountains: 1,
+} as const;
+
+/**
+ * A finished world build that no mounted component has claimed within this time is dropped and
+ * freed (the scene was unmounted while it was still loading).
+ */
+export const WORLD_BUILD_UNCLAIMED_TTL_MS = 10_000;
 
 export const SCENE_TEXT = {
   loading: "Meydan yükleniyor",

@@ -33,3 +33,21 @@ Renderer: ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 SUPER (0x00002187) Direct3D11 v
 | triangles                       | 17404                        |
 | geometries / textures           | 62 / 11                      |
 | world build / shader compile    | 0 ms / 0 ms                  |
+
+## 3D budget: after step 2 (staged build + compileAsync + held first render) (median of 3 cold loads)
+
+Renderer: ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 SUPER (0x00002187) Direct3D11 vs_5_0 ps_5_0, D3D11)
+
+| metric                          | value                        |
+| ------------------------------- | ---------------------------- |
+| scene chunk (transferred)       | 263 KB                       |
+| textures (transferred)          | 548 KB                       |
+| initial 3D payload              | 810 KB (target <= 10 MB: ok) |
+| time to scene ready             | 1548 ms                      |
+| total blocking time until ready | 60 ms                        |
+| longest long task               | 83 ms                        |
+| fps (5 s, rAF)                  | 144.1                        |
+| draw calls                      | 58                           |
+| triangles                       | 17255                        |
+| geometries / textures           | 59 / 11                      |
+| world build / shader compile    | 67 ms / 216 ms               |

@@ -1,16 +1,20 @@
 import { useProgress } from "@react-three/drei";
 import { useEffect } from "react";
 
-import { useSceneStore } from "@/store/scene";
+import { PROGRESS_MAX_PERCENT } from "@/config/scene";
 
-/** Copies drei's loading progress (whole percent) into the scene store for the DOM overlay. */
+import { loadTracker } from "./loadTracker";
+
+/**
+ * Feeds drei's texture loading progress into the combined loading percentage (the build and the
+ * shader precompile report the rest, see `loadTracker`).
+ */
 export function ProgressBridge() {
   const progress = useProgress((state) => state.progress);
-  const setProgress = useSceneStore((state) => state.setProgress);
 
   useEffect(() => {
-    setProgress(Math.round(progress));
-  }, [progress, setProgress]);
+    loadTracker.report("textures", progress / PROGRESS_MAX_PERCENT);
+  }, [progress]);
 
   return null;
 }
