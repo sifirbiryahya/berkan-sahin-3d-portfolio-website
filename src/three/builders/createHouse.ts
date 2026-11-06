@@ -1,12 +1,13 @@
-import { ExtrudeGeometry, Group, Shape, type Matrix4 } from "three";
+import { ExtrudeGeometry, Group, Shape, type BufferGeometry, type Matrix4 } from "three";
 
 import { HOUSE, type HouseVariant } from "@/config/builders";
 import { DOOR_FRONT_DISTANCE } from "@/config/world";
 
-import { prepare } from "@/three/geometry/attributes";
+import { bakeAo, prepare } from "@/three/geometry/attributes";
 import { MeshBatch } from "@/three/geometry/batch";
 import { mulberry32 } from "@/three/geometry/rng";
 import { placementMatrix } from "@/three/geometry/shapes";
+import { sliceAtHeights } from "@/three/geometry/slice";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
 
 import { ANCHORS, createAnchor, houseGroupName } from "./contract";
@@ -16,6 +17,7 @@ import { addDoorFrame, addDoorGlow, createDoorLeaf, frontWallMatrix } from "./pa
 import { addFlag } from "./parts/flag";
 import { addRoof, gableRise, type RoofInfo } from "./parts/roof";
 import { block, styled } from "./parts/style";
+import { houseAoLevels, houseFootAo, houseWallAo, type HouseAoSpec } from "./parts/houseAo";
 import { addGableWindow, addWall, type WallSpec } from "./parts/wall";
 
 export interface HouseOptions extends HouseVariant {
@@ -234,11 +236,26 @@ export function createHouse(options: HouseOptions, mats: MaterialSet): Group {
     );
   }
 
+  // Baked occlusion: the plaster walls are cut at the heights where it falls off, then darkened.
+  const ao: HouseAoSpec = {
+    wallTop,
+    storeyHeight: STOREY,
+    depth,
+    overhang,
+    roofKind: options.roof,
+    ridgeAxis: roof.ridgeAxis,
+  };
+  const darkenWalls = (merged: BufferGeometry) =>
+    bakeAo(sliceAtHeights(merged, houseAoLevels(ao)), (position, normal) =>
+      houseWallAo(position, normal, ao),
+    );
+  const darkenFoot = (merged: BufferGeometry) => bakeAo(merged, houseFootAo);
+
   group.add(
-    batches.walls.toMesh("walls", mats.plaster, { cast: true, receive: true }),
+    batches.walls.toMesh("walls", mats.plaster, { cast: true, receive: true }, darkenWalls),
     batches.timber.toMesh("timber", mats.timber, { cast: true, receive: true }),
     batches.roof.toMesh("roof", mats.roof, { cast: true, receive: true }),
-    batches.stone.toMesh("stone", mats.stone, { cast: true, receive: true }),
+    batches.stone.toMesh("stone", mats.stone, { cast: true, receive: true }, darkenFoot),
     batches.glass.toMesh("glass", mats.glass),
     createDoorLeaf(depth, palette, mats),
   );

@@ -40,8 +40,8 @@ import { meshesOf } from "./testing";
 const mats: MaterialSet = createFlatMaterialSet();
 const world = buildWorld(mats);
 
-/** Draw calls reserved for the parts that are not built here (sea plane and sky dome). */
-const RESERVED_DRAW_CALLS = 4;
+/** Draw calls reserved for the parts that are not built here (sea plane, sky dome and clouds). */
+const RESERVED_DRAW_CALLS = 5;
 /** The whole scene should stay close to this many draw calls (the budget is the hard limit). */
 const DRAW_CALL_TARGET = 75;
 const TRIANGLE_TARGET = 30_000;

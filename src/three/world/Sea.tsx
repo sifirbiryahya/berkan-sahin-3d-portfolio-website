@@ -1,15 +1,16 @@
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { Color, UniformsLib, UniformsUtils, Vector4, type ShaderMaterial } from "three";
+import { Color, UniformsLib, UniformsUtils, Vector2, Vector4, type ShaderMaterial } from "three";
 
 import { LIGHTING } from "@/config/lighting";
 import { MAX_FRAME_DT_S } from "@/config/scene";
+import { FOAM_SPOTS } from "@/config/scenery";
 import { COAST_X, SEA_LEVEL } from "@/config/world";
 import { degToRad } from "@/lib/geometry";
 
 import { useReducedMotion } from "../core/useReducedMotion";
 import { SEA_FRAGMENT, SEA_VERTEX } from "./seaShader";
-import { sunDirection } from "./sunDirection";
+import { skySunDirection } from "./sunDirection";
 
 const TWO_PI = Math.PI * 2;
 const QUARTER_TURN = Math.PI / 2;
@@ -25,7 +26,8 @@ export function Sea() {
   const reducedMotion = useReducedMotion();
 
   const uniforms = useMemo(() => {
-    const { sea, sun } = LIGHTING;
+    const { sea } = LIGHTING;
+    const { foam } = sea;
     return UniformsUtils.merge([
       UniformsLib.fog,
       {
@@ -33,8 +35,8 @@ export function Sea() {
         uDeep: { value: new Color(sea.deep) },
         uShallow: { value: new Color(sea.shallow) },
         uSky: { value: new Color(sea.reflect) },
-        uSunDirection: { value: sunDirection() },
-        uSunColor: { value: new Color(sun.color) },
+        uSunDirection: { value: skySunDirection() },
+        uSunColor: { value: new Color(LIGHTING.sky.sun.color) },
         uWaves: {
           value: sea.waves.map((wave) => {
             const heading = degToRad(wave.headingDeg);
@@ -53,6 +55,28 @@ export function Sea() {
         uGlintPower: { value: sea.glintPower },
         uGlintStrength: { value: sea.glintStrength },
         uWaveFade: { value: sea.waveFade },
+        uFoamColor: { value: new Color(foam.color) },
+        uShore: {
+          value: new Vector4(
+            foam.shore.width,
+            foam.shore.solid,
+            foam.shore.speed,
+            foam.shore.scale,
+          ),
+        },
+        uShoreMix: { value: new Vector2(foam.shore.breakup, foam.shore.strength) },
+        uCrest: {
+          value: new Vector4(
+            foam.crest.threshold,
+            foam.crest.soft,
+            foam.crest.scale,
+            foam.crest.breakup,
+          ),
+        },
+        uCrestStrength: { value: foam.crest.strength },
+        uHeightScale: { value: 1 / sea.waves.reduce((sum, wave) => sum + wave.slope, 0) },
+        uFoamFade: { value: new Vector2(foam.fade.near, foam.fade.far) },
+        uSpots: { value: FOAM_SPOTS.map((spot) => new Vector4(spot.x, spot.z, spot.radius, 0)) },
       },
     ]);
   }, []);

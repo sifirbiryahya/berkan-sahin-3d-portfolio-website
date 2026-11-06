@@ -1,4 +1,10 @@
-/** Cheap sea: wave normals from a few sine waves, Fresnel sky reflection, sun glint, fog. */
+import { FOAM_SPOTS } from "@/config/scenery";
+
+/**
+ * Cheap sea: wave normals from a few sine waves, Fresnel sky reflection, sun glint, surf foam along
+ * the quay and around the rocks, foam on the wave crests, fog. The foam is made from a little value
+ * noise (a handful of ALU operations, no texture, no loops over more than the four waves).
+ */
 export const SEA_VERTEX = /* glsl */ `
   #include <common>
   #include <fog_pars_vertex>
@@ -21,7 +27,7 @@ export const SEA_FRAGMENT = /* glsl */ `
   uniform vec3 uSky;
   uniform vec3 uSunDirection;
   uniform vec3 uSunColor;
-  uniform vec4 uWaves[4]; // heading x, heading z, frequency, slope
+  uniform vec4 uWaves[4]; // heading x, heading z, frequency, slope (= amplitude in metres)
   uniform float uCoastX;
   uniform float uShallowRange;
   uniform float uFresnelPower;
@@ -29,20 +35,60 @@ export const SEA_FRAGMENT = /* glsl */ `
   uniform float uGlintPower;
   uniform float uGlintStrength;
   uniform float uWaveFade;
+  uniform vec3 uFoamColor;
+  uniform vec4 uShore;   // width (m), share of the band that stays solid, wash speed, noise scale
+  uniform vec2 uShoreMix; // breakup, strength
+  uniform vec4 uCrest;   // threshold, soft edge, noise scale, breakup
+  uniform float uCrestStrength;
+  uniform float uHeightScale; // 1 / the sum of the wave amplitudes
+  uniform vec2 uFoamFade; // camera distances where the foam starts to fade and is gone
+  uniform vec4 uSpots[${FOAM_SPOTS.length}]; // rocks in the sea: x, z, radius at the water line
   varying vec3 vWorld;
+
+  float hash21(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+  }
+
+  float valueNoise(vec2 p) {
+    vec2 cell = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(hash21(cell), hash21(cell + vec2(1.0, 0.0)), f.x),
+      mix(hash21(cell + vec2(0.0, 1.0)), hash21(cell + vec2(1.0, 1.0)), f.x),
+      f.y
+    );
+  }
+
+  // Distance from this point of the water to the nearest shore: the quay (a straight line along
+  // uCoastX) or one of the rocks.
+  float shoreDistance() {
+    float nearest = vWorld.x >= uCoastX ? vWorld.x - uCoastX : 1.0e4;
+    for (int i = 0; i < ${FOAM_SPOTS.length}; i++) {
+      vec4 spot = uSpots[i];
+      nearest = min(nearest, max(length(vWorld.xz - spot.xy) - spot.z, 0.0));
+    }
+    return nearest;
+  }
 
   void main() {
     vec2 slope = vec2(0.0);
+    float height = 0.0;
     for (int i = 0; i < 4; i++) {
       vec4 wave = uWaves[i];
       float phase = dot(wave.xy, vWorld.xz) * wave.z + sqrt(9.8 * wave.z) * uTime;
       slope += wave.xy * (wave.w * wave.z * cos(phase));
+      height += wave.w * sin(phase);
     }
+    height *= uHeightScale; // -1 .. 1
     vec3 toCamera = cameraPosition - vWorld;
+    float distanceToCamera = length(toCamera);
     // Waves flatten with distance (they would only alias into moire).
-    slope *= 1.0 / (1.0 + length(toCamera) * uWaveFade);
+    slope *= 1.0 / (1.0 + distanceToCamera * uWaveFade);
     vec3 normal = normalize(vec3(-slope.x, 1.0, -slope.y));
-    vec3 view = normalize(toCamera);
+    vec3 view = toCamera / distanceToCamera;
 
     float fresnel = mix(uFresnelBase, 1.0, pow(1.0 - max(dot(normal, view), 0.0), uFresnelPower));
     float shore = 1.0 - smoothstep(0.0, uShallowRange, vWorld.x - uCoastX);
@@ -51,6 +97,30 @@ export const SEA_FRAGMENT = /* glsl */ `
 
     vec3 mirrored = reflect(-uSunDirection, normal);
     color += uSunColor * (pow(max(dot(mirrored, view), 0.0), uGlintPower) * uGlintStrength);
+
+    // Surf: a band along every shore that washes in and out, torn up by noise (each stretch of
+    // shore has its own phase), solid at the rock and lacy at its front.
+    float t = uTime * uShore.z;
+    vec2 shoreUv = vWorld.xz * uShore.w;
+    float breakup = valueNoise(shoreUv + vec2(t * 0.2, 0.0));
+    float lace = valueNoise(shoreUv * 2.7 - vec2(0.0, t * 0.35));
+    float wash = 0.5 + 0.5 * sin(t + breakup * 6.0 + (vWorld.x + vWorld.z) * 0.06);
+    float reach = uShore.x * (0.35 + 0.65 * wash);
+    // 0 at the shore, 1 at the front of the wash; noise tears the front into lace.
+    float across = shoreDistance() / max(reach, 0.001);
+    float torn = across + (lace - 0.5) * 0.7 + (breakup - 0.5) * uShoreMix.x;
+    float surf = 1.0 - smoothstep(uShore.y, 1.0, torn);
+    float surfFade = 1.0 - smoothstep(uFoamFade.y, uFoamFade.y * 2.5, distanceToCamera);
+
+    // Crest foam: patches where the summed wave height is high, near the camera only.
+    float patches = valueNoise(vWorld.xz * uCrest.z + vec2(uTime * 0.15, uTime * 0.05));
+    float grain = valueNoise(vWorld.xz * uCrest.z * 5.0 - vec2(uTime * 0.2, 0.0));
+    float crest = smoothstep(uCrest.x, uCrest.x + uCrest.y, height + (patches - 0.5) * uCrest.w);
+    crest *= 0.55 + 0.45 * grain;
+    float crestFade = 1.0 - smoothstep(uFoamFade.x, uFoamFade.y, distanceToCamera);
+
+    float foam = max(surf * surfFade * uShoreMix.y, crest * crestFade * uCrestStrength);
+    color = mix(color, uFoamColor, clamp(foam, 0.0, 1.0));
 
     gl_FragColor = vec4(color, 1.0);
     #include <tonemapping_fragment>

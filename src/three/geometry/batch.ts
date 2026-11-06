@@ -22,8 +22,23 @@ export class MeshBatch {
     return this.parts.length === 0;
   }
 
-  toMesh(name: string, material: Material, shadows: ShadowFlags = {}): Mesh {
-    const mesh = new Mesh(mergeOrThrow(this.parts, name), material);
+  /**
+   * Merge the parts into one mesh. `finish` may rework the merged geometry first (slice it, bake
+   * occlusion into its colours) and returns the geometry to use.
+   */
+  toMesh(
+    name: string,
+    material: Material,
+    shadows: ShadowFlags = {},
+    finish?: (merged: BufferGeometry) => BufferGeometry,
+  ): Mesh {
+    const merged = mergeOrThrow(this.parts, name);
+    const geometry = finish ? finish(merged) : merged;
+    if (geometry !== merged) {
+      geometry.computeBoundingSphere();
+      geometry.computeBoundingBox();
+    }
+    const mesh = new Mesh(geometry, material);
     mesh.name = name;
     mesh.castShadow = shadows.cast ?? false;
     mesh.receiveShadow = shadows.receive ?? false;

@@ -17,6 +17,7 @@ import { TransitionDriver } from "./transition/TransitionDriver";
 import { createTransitionState } from "./transition/state";
 import { Atmosphere } from "./world/Atmosphere";
 import { Boats } from "./world/Boats";
+import { Clouds } from "./world/Clouds";
 import { Lighting } from "./world/Lighting";
 import { Sea } from "./world/Sea";
 import { Sky } from "./world/Sky";
@@ -32,7 +33,7 @@ export interface ExperienceProps {
 
 /** The town square: atmosphere, lights, sky, sea, the built world, the player and the camera. */
 export function Experience({ tier }: ExperienceProps) {
-  const { world } = useWorldResources(tier);
+  const { world, materials } = useWorldResources(tier);
   // The player lives as long as this component: one plain object, stepped by the frame loop. It
   // starts in the middle of the plaza, or at the door of the house the visitor came back from.
   const [sim] = useState(() => {
@@ -52,6 +53,7 @@ export function Experience({ tier }: ExperienceProps) {
       <Lighting tier={tier} />
       <Sky />
       <Sea />
+      <Clouds tier={tier} materials={materials} />
       {/* The shared geometry and materials belong to useWorldResources, not to this element. */}
       <primitive object={world} dispose={null} />
       <HouseHighlight world={world} />

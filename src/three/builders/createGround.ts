@@ -1,10 +1,18 @@
 import { Color, Group, Mesh, type BufferGeometry } from "three";
 
+import { AO, FOUNTAIN_BUILD, HOUSE } from "@/config/builders";
+import { TREES } from "@/config/props";
 import { GROUND, LAND_RADIUS, QUAY_INNER_X } from "@/config/scenery";
-import { COAST_X, PLAZA } from "@/config/world";
-import type { Vec3 } from "@/lib/geometry";
+import { COAST_X, FOUNTAIN, PLAZA, WORLD_HOUSE_LIST } from "@/config/world";
+import { degToRad, type Vec3 } from "@/lib/geometry";
 
-import { paint, paintBy, prepare } from "@/three/geometry/attributes";
+import { bakeAo, paint, paintBy, prepare } from "@/three/geometry/attributes";
+import {
+  contactAo,
+  distanceToCircle,
+  distanceToRect,
+  type FootprintRect,
+} from "@/three/geometry/ao";
 import { MeshBatch } from "@/three/geometry/batch";
 import { mulberry32 } from "@/three/geometry/rng";
 import { place, quadGeometry } from "@/three/geometry/shapes";
@@ -90,6 +98,42 @@ function groundColor(radius: number, out: Color): Color {
   return out.set(stops[stops.length - 1]?.color ?? GROUND.plaza.color);
 }
 
+/** The plinths of the houses on the ground (the walls stand this far inside the stone edge). */
+const HOUSE_RECTS: readonly FootprintRect[] = WORLD_HOUSE_LIST.map((house) => ({
+  x: house.position.x,
+  z: house.position.z,
+  yaw: degToRad(house.yawDeg),
+  halfWidth: house.footprint.width / 2 + HOUSE.plinth.overhang,
+  halfDepth: house.footprint.depth / 2 + HOUSE.plinth.overhang,
+}));
+const TREE_SPOTS = [...TREES.round, ...TREES.cypress];
+
+/**
+ * Colour multiplier of a ground point for baked occlusion: dark against the house plinths, around
+ * the stepped basin of the fountain and at the foot of trees. Only the cobbled disc is shaded: the
+ * land beyond it is meshed too coarsely for a small shadow.
+ */
+export function groundAo(x: number, z: number): number {
+  if (Math.hypot(x, z) > PLAZA.radius) return 1;
+  const { house, fountain, tree } = AO.ground;
+  let factor = 1;
+  for (const rect of HOUSE_RECTS) {
+    factor *= contactAo(distanceToRect(x, z, rect), house.radius, house.strength);
+  }
+  const basin = FOUNTAIN.basinRadius + FOUNTAIN_BUILD.step.extraRadius;
+  factor *= contactAo(
+    distanceToCircle(x, z, FOUNTAIN.position.x, FOUNTAIN.position.z, basin),
+    fountain.radius,
+    fountain.strength,
+  );
+  for (const spot of TREE_SPOTS) {
+    const scale = spot.scale ?? 1;
+    const distance = distanceToCircle(x, z, spot.x, spot.z, tree.trunkRadius * scale);
+    factor *= contactAo(distance, tree.radius * scale, tree.strength);
+  }
+  return factor;
+}
+
 function cobbles(): BufferGeometry {
   const { ringCount, segments, jitter } = GROUND.plaza;
   const discRadii = Array.from({ length: ringCount + 1 }, (_, i) => (PLAZA.radius * i) / ringCount);
@@ -102,10 +146,11 @@ function cobbles(): BufferGeometry {
   );
   const { tileSizeM, aspect } = surfaceUV("paving");
   applyWorldUV(geometry, tileSizeM, aspect);
-  return paintBy(geometry, (position, out) => {
+  paintBy(geometry, (position, out) => {
     groundColor(Math.hypot(position.x, position.z), out);
     out.multiplyScalar(1 + (hashUnit(position.x, position.z) * 2 - 1) * jitter);
   });
+  return bakeAo(geometry, (position) => groundAo(position.x, position.z));
 }
 
 /**

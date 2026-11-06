@@ -2,6 +2,7 @@ import { MeshBasicMaterial, MeshStandardMaterial, type Material, type Texture } 
 
 import { FLAT_ROUGHNESS, MATERIAL_GAIN } from "@/config/builders";
 import { TEXTURES, type TextureName } from "@/config/materials";
+import { CLOUDS } from "@/config/sky";
 
 import { SURFACE_TEXTURE, type SurfaceName } from "./surfaces";
 
@@ -34,6 +35,8 @@ export interface MaterialSet {
   flat: MeshStandardMaterial;
   /** Unlit vertex colours, still fogged (mountains). */
   backdrop: MeshBasicMaterial;
+  /** Unlit, fogged vertex colours, brightened to survive the fog (clouds). */
+  cloud: MeshBasicMaterial;
 }
 
 function surfaceMaterial(
@@ -52,6 +55,12 @@ function surfaceMaterial(
     normalMap: maps?.normal ?? null,
   });
   material.color.setScalar(gain);
+  return material;
+}
+
+function cloudMaterial(): MeshBasicMaterial {
+  const material = new MeshBasicMaterial({ name: "cloud", vertexColors: true });
+  material.color.setScalar(CLOUDS.gain);
   return material;
 }
 
@@ -86,6 +95,7 @@ export function createMaterialSet(textures: LoadedTextures = {}): MaterialSet {
       metalness: 0,
     }),
     backdrop: new MeshBasicMaterial({ name: "backdrop", vertexColors: true }),
+    cloud: cloudMaterial(),
   };
 }
 

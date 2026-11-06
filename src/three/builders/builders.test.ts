@@ -68,8 +68,8 @@ const BUILDER_TRIANGLE_CAP: Record<string, number> = {
   sailboat: 200,
   lighthouse: 500,
   "castle-island": 800,
-  mountains: 500,
-  ground: 2500,
+  mountains: 6000,
+  ground: 6000,
 };
 
 describe("houses stay within the budget", () => {

@@ -10,8 +10,8 @@ export const GROUND = {
   seed: 5,
   plaza: {
     /** Rings of the cobble disc (the centre is a fan). */
-    ringCount: 12,
-    segments: 56,
+    ringCount: 18,
+    segments: 90,
     color: "#e8dcc4",
     /** Random brightness change of each vertex colour, +-6 %. */
     jitter: 0.06,
@@ -19,10 +19,10 @@ export const GROUND = {
   /** The land around the plaza: ring radii and colours (the first colour is the plaza rim). */
   land: {
     radii: [PLAZA.radius + 0.6, 26, 36, 60],
-    colors: ["#cbb48f", "#9c9560", "#7f8f54", "#738a4f"],
+    colors: ["#d8c298", "#b3a766", "#95aa5c", "#8aa658"],
   },
   /** The far land: one flat quad, just below the cobbles. */
-  far: { y: -0.04, color: "#738a4f", minX: -520, minZ: -520, maxZ: 130 },
+  far: { y: -0.04, color: "#8aa658", minX: -520, minZ: -520, maxZ: 130 },
   /** The stone edge of the quay along `COAST_X`. */
   quay: { thickness: 1, bottom: SEA_LEVEL - 1, zMin: -250, zMax: 70, color: "#cdbf9f" },
   /** The invisible ground-picking plane covers the walkable land (not the sea). */
@@ -126,19 +126,99 @@ export const CASTLE = {
   roofColor: "#b8553a",
 } as const;
 
+/** Radius of a cone-shaped rock (lighthouse mole, castle island) at the water line, minus its jitter. */
+function waterLineRadius(shape: {
+  radiusBottom: number;
+  radiusTop: number;
+  bottom: number;
+  top: number;
+  jitter: number;
+}): number {
+  const t = (SEA_LEVEL - shape.bottom) / (shape.top - shape.bottom);
+  return shape.radiusBottom + (shape.radiusTop - shape.radiusBottom) * t - shape.jitter;
+}
+
+/** Rocks standing in the sea that get a ring of surf foam (the quay's foam runs along COAST_X). */
+export const FOAM_SPOTS: readonly { x: number; z: number; radius: number }[] = [
+  { ...LIGHTHOUSE.position, radius: waterLineRadius(LIGHTHOUSE.mole) },
+  { ...CASTLE.position, radius: waterLineRadius(CASTLE.island) },
+];
+
+/**
+ * The far mountains: five hazy layers on an arc around the world (a seeded fractal ridgeline per
+ * layer, one merged unlit mesh). Near layers are low and dark, far layers high, pale and snowy.
+ * Heights in metres, angles in degrees (0 = east, 90 = north), colours as sRGB hex strings.
+ */
 export const MOUNTAINS = {
   seed: 7,
-  /** Angles where 0 = east (+x), 90 = north (-z), 180 = west. */
   arc: { startDeg: -15, endDeg: 195 },
-  /** Segments per ridge: two triangles each (about 100 triangles per ridge). */
-  segments: 28,
+  /** Columns along the arc: every cell is two triangles per row. */
+  columns: 80,
   bottom: -10,
+  /** Row heights as shares of the way from the foot to the ridge (the first is 0, the last 1). */
+  rows: [0, 0.4, 0.68, 0.86, 1],
+  /** Random push of the inner vertices: sideways in metres, up/down as a share of the height. */
+  crag: { radial: 30, tangential: 12, vertical: 0.1 },
+  /** Fractal noise of the ridgelines: octaves, amplitude falloff and the contrast window. */
+  noise: { octaves: 5, persistence: 0.52, ridge: 0.6, low: 0.25, high: 0.8, sharpness: 1.3 },
   ridges: [
-    { radius: 380, minHeight: 30, maxHeight: 60, color: "#2c4a7c" },
-    { radius: 430, minHeight: 40, maxHeight: 80, color: "#3f5e95" },
-    { radius: 480, minHeight: 50, maxHeight: 100, color: "#5a76ab" },
+    {
+      radius: 370,
+      minHeight: 20,
+      maxHeight: 42,
+      frequency: 6,
+      snowLine: 2,
+      color: "#2a5c86",
+      haze: 0.08,
+    },
+    {
+      radius: 420,
+      minHeight: 28,
+      maxHeight: 56,
+      frequency: 7,
+      snowLine: 0.96,
+      color: "#3a6ea0",
+      haze: 0.14,
+    },
+    {
+      radius: 470,
+      minHeight: 38,
+      maxHeight: 70,
+      frequency: 8,
+      snowLine: 0.9,
+      color: "#5282b4",
+      haze: 0.2,
+    },
+    {
+      radius: 520,
+      minHeight: 46,
+      maxHeight: 84,
+      frequency: 9,
+      snowLine: 0.86,
+      color: "#6f98c6",
+      haze: 0.28,
+    },
+    {
+      radius: 570,
+      minHeight: 52,
+      maxHeight: 96,
+      frequency: 10,
+      snowLine: 0.84,
+      color: "#8eb0d6",
+      haze: 0.36,
+    },
   ],
-  /** Fraction of the ridge colour kept at the foot (the rest is the haze colour). */
-  footBlend: 0.8,
-  haze: "#e4b896",
+  /** The valleys at the foot of a layer fade towards this colour (greener, darker). */
+  foot: { color: "#3c6a6a", height: 0.4 },
+  /** Snow: colour, how softly it starts, and how much flat ground holds more of it. */
+  snow: { color: "#f6f2ff", soft: 0.1, slopeBias: 0.22, shade: 0.88 },
+  /** Alternating bands of rock: how many over the layer height, and how much they darken. */
+  strata: { bands: 8, amount: 0.07 },
+  /** Spurs and gullies: vertical streaks of light and dark (noise along the arc) over the faces. */
+  spurs: { frequency: 26, amount: 0.3 },
+  /** Baked light: the faces turned towards the sun are brighter by this much around `ambient`. */
+  light: { ambient: 1, amount: 0.2, shadowTint: "#5a6f9a", tintAmount: 0.22 },
+  /** Atmospheric haze: far layers fade towards this colour; low parts of a layer are hazier. */
+  haze: "#cfdcef",
+  footHaze: 0.14,
 } as const;

@@ -79,3 +79,47 @@ export function paintBy(
   geometry.setAttribute("color", new BufferAttribute(data, COLOR_SIZE));
   return geometry;
 }
+
+const scratchNormal = new Vector3();
+
+/** Like `paintBy`, but the face normal of the vertex is known too (baked lighting). */
+export function paintByNormal(
+  geometry: BufferGeometry,
+  colorAt: (position: Vector3, normal: Vector3, out: Color) => void,
+): BufferGeometry {
+  const position = geometry.getAttribute("position");
+  const normal = geometry.getAttribute("normal");
+  const count = position.count;
+  const data = new Float32Array(count * COLOR_SIZE);
+  for (let i = 0; i < count; i += 1) {
+    scratchPosition.fromBufferAttribute(position, i);
+    scratchNormal.fromBufferAttribute(normal, i);
+    colorAt(scratchPosition, scratchNormal, scratchColor);
+    data[i * COLOR_SIZE] = scratchColor.r;
+    data[i * COLOR_SIZE + 1] = scratchColor.g;
+    data[i * COLOR_SIZE + 2] = scratchColor.b;
+  }
+  geometry.setAttribute("color", new BufferAttribute(data, COLOR_SIZE));
+  return geometry;
+}
+
+/**
+ * Bake ambient occlusion: multiply the vertex colours by `factorAt(position, normal)` (1 = open,
+ * below 1 = darker). The geometry must already be painted. The factor is evaluated once per vertex.
+ */
+export function bakeAo(
+  geometry: BufferGeometry,
+  factorAt: (position: Vector3, normal: Vector3) => number,
+): BufferGeometry {
+  const position = geometry.getAttribute("position");
+  const normal = geometry.getAttribute("normal");
+  const color = geometry.getAttribute("color");
+  for (let i = 0; i < position.count; i += 1) {
+    scratchPosition.fromBufferAttribute(position, i);
+    scratchNormal.fromBufferAttribute(normal, i);
+    const factor = factorAt(scratchPosition, scratchNormal);
+    color.setXYZ(i, color.getX(i) * factor, color.getY(i) * factor, color.getZ(i) * factor);
+  }
+  color.needsUpdate = true;
+  return geometry;
+}

@@ -11,7 +11,7 @@ import type { HouseId } from "./routes";
  * are dark or grey; the warm sunset needs them lifted, and a plain vertex colour cannot exceed 1).
  */
 export const MATERIAL_GAIN = {
-  paving: 2.45,
+  paving: 3.3,
   roof: 1.15,
   rock: 1.9,
   plaster: 1,
@@ -254,4 +254,33 @@ export const FOUNTAIN_BUILD = {
   upperColumn: { radius: 0.18, finialRadius: 0.32, finialHeight: 0.3 },
   stone: "#e5d9c0",
   stoneDark: "#cbbd9f",
+} as const;
+
+/**
+ * Baked ambient occlusion (vertex colours multiplied by 1 - strength near a crease; radius in
+ * metres). `sliceSteps` are shares of a radius where the wall faces are cut, so the falloff has
+ * vertices to live on instead of one gradient across a whole storey.
+ */
+export const AO = {
+  house: {
+    /** Walls and plinth darken towards the ground. */
+    foot: { radius: 1.3, strength: 0.4 },
+    /** The wall just under the eaves of the roof. */
+    eave: { radius: 0.9, strength: 0.34 },
+    /** The ground floor wall under the overhanging upper floor. */
+    jetty: { radius: 0.9, strength: 0.42 },
+    sliceSteps: [0.33, 0.66],
+    /** A vertex counts as the wall of a given side when its normal points that way this much. */
+    sideNormal: 0.5,
+    /** Tolerance when deciding that a vertex sits on a plane (metres). */
+    epsilon: 0.01,
+  },
+  ground: {
+    /** Around the footprint of a house (the plinth edge). */
+    house: { radius: 2.6, strength: 0.48 },
+    /** Around the stepped basin of the fountain. */
+    fountain: { radius: 2.4, strength: 0.4 },
+    /** Around the trunk of a tree. */
+    tree: { radius: 2, strength: 0.34, trunkRadius: 0.5 },
+  },
 } as const;

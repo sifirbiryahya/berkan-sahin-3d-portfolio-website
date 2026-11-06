@@ -9,7 +9,7 @@ import { buildWorld, createWorldGroup, worldBuildStages } from "./buildWorld";
 import { countStats } from "./stats";
 
 /** Totals of the world as the single-function build produced it before it was split into stages. */
-const EXPECTED = { meshes: 56, triangles: 16_514, materials: 11 };
+const EXPECTED = { meshes: 56, triangles: 22_256, materials: 11 };
 const EXPECTED_CHILD_ORDER = [
   "ground",
   "house:about",
