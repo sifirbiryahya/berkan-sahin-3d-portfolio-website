@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { canCreateWebGL2, type CanvasFactory } from "./webgl";
 
@@ -41,5 +41,26 @@ describe("canCreateWebGL2", () => {
 
   it("copes with a context that has no lose-context extension", () => {
     expect(canCreateWebGL2(factoryWith(() => ({ getExtension: () => null })))).toBe(true);
+  });
+});
+
+describe("webgl2Supported", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("asks the browser once and remembers the answer (creating a context is not free)", async () => {
+    const createElement = vi.fn(() => ({ getContext: () => null }));
+    vi.stubGlobal("document", { createElement });
+    const { webgl2Supported, resetWebgl2Cache } = await import("./webgl");
+    resetWebgl2Cache();
+
+    expect(webgl2Supported()).toBe(false);
+    expect(webgl2Supported()).toBe(false);
+    expect(createElement).toHaveBeenCalledTimes(1);
+
+    resetWebgl2Cache();
+    expect(webgl2Supported()).toBe(false);
+    expect(createElement).toHaveBeenCalledTimes(2);
   });
 });

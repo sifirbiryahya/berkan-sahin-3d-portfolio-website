@@ -2,11 +2,28 @@ import { create } from "zustand";
 
 import { HOUSES, ROUTES, type HouseId } from "@/config/routes";
 
+import {
+  commitDueMs,
+  doneDueMs,
+  isDue,
+  type SequenceKind,
+  type SequenceStage,
+  type TimedSequence,
+} from "./sequence";
+import { TRANSITION } from "@/config/transition";
+
+import type { SceneLife } from "./scene";
+
 /**
- * Where the visitor is in the 3D square <-> house flow (docs/adr/0003, 0009). The machine is the
- * pure function `transition`; the store only holds its state and applies events. Events that do not
- * fit the current phase are ignored (the same state object comes back), so callers never have to
- * check the phase first.
+ * Where the visitor is in the 3D square <-> house flow (docs/adr/0003, 0009, 0010). The machine is
+ * the pure function `transition`; the store only holds its state and applies events. An event that
+ * does not fit the current state is refused: the very same state object comes back, so callers never
+ * have to check the phase first and subscribers are not told.
+ *
+ * The six phases are what the rest of the app reads. The door transition adds a `sequence` to
+ * entering, exiting and the interior's reveal; it records when each stage began, and the timeline
+ * (`sequence.ts`) turns that into light, camera and character. Timed events carry the sequence id
+ * and the time they were raised, and are accepted only when they are due.
  *
  * Per-frame data (character position, speed, path) never lives here: it changes 60 times a second
  * and stays in refs inside src/three.
@@ -25,6 +42,10 @@ export type NavigationPhase = (typeof NAVIGATION_PHASES)[number];
 /** What the current walk is for. The input plans ground walks itself; the bridge plans the others. */
 export type NavigationDestination = "house" | "home" | "ground";
 
+export interface Sequence extends TimedSequence {
+  seqId: number;
+}
+
 export interface NavigationState {
   phase: NavigationPhase;
   /** The house being walked to, entered or left; null while idle or walking to the ground. */
@@ -34,6 +55,10 @@ export interface NavigationState {
   lastHouseId: HouseId | null;
   /** Counts walk requests the 3D side has to plan (a house or home); it plans when this changes. */
   requestId: number;
+  /** The running door transition (see the module comment); null otherwise. */
+  sequence: Sequence | null;
+  /** Counts sequences started; ids never repeat, so a stale timer cannot hit a newer sequence. */
+  seqCounter: number;
 }
 
 export type NavigationEvent =
@@ -47,13 +72,27 @@ export type NavigationEvent =
   | { type: "ARRIVED" }
   /** No route to the requested place. */
   | { type: "PATH_FAILED" }
-  /** The door of the target house is open. */
-  | { type: "DOOR_OPENED" }
-  /** Stop the walk, back out of the door or out of the entering overlay. */
+  /** Stop the walk, or close the door again, before the sequence has started. */
   | { type: "CANCEL" }
-  | { type: "ROUTE_CHANGED"; pathname: string }
-  /** Leave an interior page towards the square. */
-  | { type: "BACK" };
+  /** The door of the target house is open: the entry sequence starts now. */
+  | { type: "DOOR_OPENED"; atMs: number; reduced: boolean }
+  /** The route is to be pushed (entry: the light is opaque; exit: it covers the interior). */
+  | { type: "SEQUENCE_COMMIT"; seqId: number; atMs: number }
+  /** The reveal is over: the light lifted (entry) or the character is out (exit). */
+  /** The interior page has painted for the first time: the light may start to lift. */
+  | { type: "PAGE_PAINTED"; seqId: number; atMs: number }
+  | { type: "SEQUENCE_DONE"; seqId: number; atMs: number }
+  /** A pushed route did not arrive in time. */
+  | { type: "NAV_TIMEOUT"; seqId: number; atMs: number }
+  | { type: "ROUTE_CHANGED"; pathname: string; scene: SceneLife; atMs: number; reduced: boolean }
+  /** "Meydana Dön" on an interior page. */
+  | { type: "BACK"; atMs: number; reduced: boolean }
+  /** The scene is rendering again after the exit pushed "/". */
+  | { type: "SCENE_READY"; atMs: number }
+  /** The scene cannot run (failed, unsupported, context lost for good). */
+  | { type: "SCENE_FAILED" }
+  /** The page came back from the browser's back/forward cache: take the address as the truth. */
+  | { type: "RESYNC"; pathname: string; scene: SceneLife };
 
 export const INITIAL_NAVIGATION_STATE: NavigationState = {
   phase: "idle",
@@ -61,6 +100,8 @@ export const INITIAL_NAVIGATION_STATE: NavigationState = {
   destination: null,
   lastHouseId: null,
   requestId: 0,
+  sequence: null,
+  seqCounter: 0,
 };
 
 /** The house a pathname belongs to ("/cv", "/paylasimlar/bir-yazi"), or null. */
@@ -76,36 +117,134 @@ export function canWalk(phase: NavigationPhase): boolean {
   return phase === "idle" || phase === "moving" || phase === "approachingDoor";
 }
 
-function onRouteChanged(state: NavigationState, pathname: string): NavigationState {
-  const houseId = houseForPath(pathname);
-  if (houseId !== null) {
+function newSequence(
+  state: NavigationState,
+  kind: SequenceKind,
+  stage: SequenceStage,
+  atMs: number,
+  reduced: boolean,
+  committed: boolean,
+): Sequence {
+  return {
+    seqId: state.seqCounter + 1,
+    kind,
+    stage,
+    reduced,
+    startedAtMs: atMs,
+    committedAtMs: committed ? atMs : null,
+    revealAtMs: null,
+  };
+}
+
+/** The visitor is on an interior page and no sequence is running. */
+function toInside(state: NavigationState, houseId: HouseId): NavigationState {
+  return {
+    ...state,
+    phase: "inside",
+    targetHouseId: houseId,
+    destination: null,
+    lastHouseId: houseId,
+    sequence: null,
+  };
+}
+
+/** The visitor is on the square and nothing is running. */
+function toIdle(state: NavigationState): NavigationState {
+  return { ...state, phase: "idle", targetHouseId: null, destination: null, sequence: null };
+}
+
+/** The route is "/" but the scene is not rendering yet: the exit waits for it, behind the light. */
+function toWaiting(state: NavigationState, atMs: number, reduced: boolean): NavigationState {
+  const houseId = state.targetHouseId;
+  if (houseId === null) return toIdle(state);
+  const sequence = state.sequence;
+  if (state.phase === "exiting" && sequence !== null) {
     return {
       ...state,
-      phase: "inside",
-      targetHouseId: houseId,
-      destination: null,
-      lastHouseId: houseId,
+      sequence: { ...sequence, stage: "waiting", committedAtMs: sequence.committedAtMs ?? atMs },
     };
   }
-  if (pathname === ROUTES.square && (state.phase === "inside" || state.phase === "exiting")) {
-    return { ...state, phase: "idle", targetHouseId: null, destination: null };
+  // Not started by us (the browser's back button, or a push that the back button pre-empted).
+  const started = newSequence(state, "exit", "waiting", atMs, reduced, true);
+  return {
+    ...state,
+    phase: "exiting",
+    destination: null,
+    sequence: started,
+    seqCounter: started.seqId,
+  };
+}
+
+function onRouteChanged(
+  state: NavigationState,
+  event: Extract<NavigationEvent, { type: "ROUTE_CHANGED" }>,
+): NavigationState {
+  const { pathname, scene, atMs, reduced } = event;
+  const houseId = houseForPath(pathname);
+  const sequence = state.sequence;
+
+  if (houseId !== null) {
+    // The page we pushed has arrived: the interior reveals itself under the light.
+    if (
+      state.phase === "entering" &&
+      sequence?.stage === "committed" &&
+      houseId === state.targetHouseId
+    ) {
+      return {
+        ...state,
+        phase: "inside",
+        lastHouseId: houseId,
+        destination: null,
+        // `revealAtMs: null`: the light stays until the page reports its first paint (PAGE_PAINTED).
+        sequence: { ...sequence, stage: "reveal", revealAtMs: null },
+      };
+    }
+    // The same page again while it is still revealing: nothing new.
+    if (state.phase === "inside" && sequence !== null && houseId === state.targetHouseId)
+      return state;
+    // Another interior page while the light is still lifting (a link inside the page was followed):
+    // the light carries on, uninterrupted, over the new page.
+    if (state.phase === "inside" && sequence !== null) {
+      return { ...state, targetHouseId: houseId, lastHouseId: houseId };
+    }
+    // Anything else (forward button, a history jump, a direct visit) is plainly "inside".
+    if (state.phase === "inside" && sequence === null && houseId === state.targetHouseId)
+      return state;
+    return toInside(state, houseId);
   }
-  return state;
+
+  if (pathname !== ROUTES.square) return state;
+
+  // On the square again.
+  if (state.phase === "idle" || state.phase === "moving" || state.phase === "approachingDoor")
+    return state;
+  if (state.phase === "entering" && sequence?.stage !== "committed") return state;
+  if (state.phase === "exiting" && (sequence?.stage === "waiting" || sequence?.stage === "reveal"))
+    return state;
+  if (scene === "dead") return toIdle(state);
+  return toWaiting(state, atMs, reduced);
 }
 
 /** The state machine. Pure: the same inputs always give the same state, nothing is mutated. */
 export function transition(state: NavigationState, event: NavigationEvent): NavigationState {
+  const { sequence } = state;
   switch (event.type) {
     case "NAV_CLICKED":
-      return canWalk(state.phase)
-        ? {
-            ...state,
-            phase: "moving",
-            targetHouseId: event.houseId,
-            destination: "house",
-            requestId: state.requestId + 1,
-          }
-        : state;
+      if (!canWalk(state.phase)) return state;
+      if (
+        (state.phase === "moving" || state.phase === "approachingDoor") &&
+        state.destination === "house" &&
+        state.targetHouseId === event.houseId
+      ) {
+        return state;
+      }
+      return {
+        ...state,
+        phase: "moving",
+        targetHouseId: event.houseId,
+        destination: "house",
+        requestId: state.requestId + 1,
+      };
     case "GO_HOME":
       return canWalk(state.phase)
         ? {
@@ -117,33 +256,117 @@ export function transition(state: NavigationState, event: NavigationEvent): Navi
           }
         : state;
     case "CLICK_GROUND":
-      return canWalk(state.phase)
-        ? { ...state, phase: "moving", targetHouseId: null, destination: "ground" }
-        : state;
+      if (!canWalk(state.phase)) return state;
+      // Another click on the ground while already walking there changes nothing here.
+      if (state.phase === "moving" && state.destination === "ground") return state;
+      return { ...state, phase: "moving", targetHouseId: null, destination: "ground" };
     case "ARRIVED":
       if (state.phase !== "moving") return state;
       return state.destination === "house" && state.targetHouseId !== null
         ? { ...state, phase: "approachingDoor" }
-        : { ...state, phase: "idle", targetHouseId: null, destination: null };
+        : toIdle(state);
     case "PATH_FAILED":
-      return state.phase === "moving"
-        ? { ...state, phase: "idle", targetHouseId: null, destination: null }
-        : state;
-    case "DOOR_OPENED":
-      return state.phase === "approachingDoor"
-        ? { ...state, phase: "entering", lastHouseId: state.targetHouseId }
-        : state;
+      return state.phase === "moving" ? toIdle(state) : state;
     case "CANCEL":
-      return state.phase === "moving" ||
-        state.phase === "approachingDoor" ||
-        state.phase === "entering"
-        ? { ...state, phase: "idle", targetHouseId: null, destination: null }
+      return state.phase === "moving" || state.phase === "approachingDoor" ? toIdle(state) : state;
+    case "DOOR_OPENED": {
+      if (state.phase !== "approachingDoor" || state.targetHouseId === null) return state;
+      const started = newSequence(state, "enter", "run", event.atMs, event.reduced, false);
+      return {
+        ...state,
+        phase: "entering",
+        lastHouseId: state.targetHouseId,
+        sequence: started,
+        seqCounter: started.seqId,
+      };
+    }
+    case "SEQUENCE_COMMIT": {
+      if (sequence === null || sequence.seqId !== event.seqId) return state;
+      const stageOk =
+        (sequence.kind === "enter" && sequence.stage === "run" && state.phase === "entering") ||
+        (sequence.kind === "exit" && sequence.stage === "cover" && state.phase === "exiting");
+      if (!stageOk || !isDue(sequence.startedAtMs, commitDueMs(sequence), event.atMs)) return state;
+      return { ...state, sequence: { ...sequence, stage: "committed", committedAtMs: event.atMs } };
+    }
+    case "PAGE_PAINTED": {
+      if (
+        sequence === null ||
+        sequence.seqId !== event.seqId ||
+        sequence.kind !== "enter" ||
+        sequence.stage !== "reveal" ||
+        sequence.revealAtMs !== null
+      ) {
+        return state;
+      }
+      return { ...state, sequence: { ...sequence, revealAtMs: event.atMs } };
+    }
+    case "SEQUENCE_DONE": {
+      if (sequence === null || sequence.seqId !== event.seqId || sequence.stage !== "reveal") {
+        return state;
+      }
+      if (sequence.revealAtMs === null) return state;
+      if (!isDue(sequence.revealAtMs, doneDueMs(sequence), event.atMs)) return state;
+      if (state.phase === "inside") return { ...state, sequence: null };
+      return state.phase === "exiting" ? toIdle(state) : state;
+    }
+    case "NAV_TIMEOUT": {
+      if (sequence === null || sequence.seqId !== event.seqId || sequence.stage !== "committed") {
+        return state;
+      }
+      const from = sequence.committedAtMs ?? sequence.startedAtMs;
+      if (!isDue(from, TRANSITION.watchdogMs, event.atMs)) return state;
+      if (state.phase === "entering") return toIdle(state);
+      return state.phase === "exiting" && state.targetHouseId !== null
+        ? toInside(state, state.targetHouseId)
         : state;
+    }
     case "ROUTE_CHANGED":
-      return onRouteChanged(state, event.pathname);
-    case "BACK":
-      return state.phase === "inside" ? { ...state, phase: "exiting" } : state;
+      return onRouteChanged(state, event);
+    case "BACK": {
+      if (state.phase !== "inside" || sequence !== null || state.targetHouseId === null)
+        return state;
+      const started = newSequence(state, "exit", "cover", event.atMs, event.reduced, false);
+      return { ...state, phase: "exiting", sequence: started, seqCounter: started.seqId };
+    }
+    case "SCENE_READY":
+      if (state.phase !== "exiting" || sequence?.stage !== "waiting") return state;
+      return { ...state, sequence: { ...sequence, stage: "reveal", revealAtMs: event.atMs } };
+    case "SCENE_FAILED":
+      return state.phase === "exiting" &&
+        (sequence?.stage === "waiting" || sequence?.stage === "reveal")
+        ? toIdle(state)
+        : state;
+    case "RESYNC": {
+      const houseId = houseForPath(event.pathname);
+      if (houseId !== null) {
+        return state.phase === "inside" &&
+          state.sequence === null &&
+          state.targetHouseId === houseId
+          ? state
+          : toInside(state, houseId);
+      }
+      if (event.pathname !== ROUTES.square) return state;
+      return state.phase === "idle" && state.sequence === null && state.targetHouseId === null
+        ? state
+        : toIdle(state);
+    }
   }
+}
+
+/**
+ * The machine's own fields out of the whole store (which also holds the actions). Listing them
+ * here is checked by the compiler: a field added to `NavigationState` and forgotten is an error.
+ */
+function stateOf(all: NavigationState): NavigationState {
+  return {
+    phase: all.phase,
+    targetHouseId: all.targetHouseId,
+    destination: all.destination,
+    lastHouseId: all.lastHouseId,
+    requestId: all.requestId,
+    sequence: all.sequence,
+    seqCounter: all.seqCounter,
+  };
 }
 
 export interface NavigationActions {
@@ -154,8 +377,7 @@ export interface NavigationActions {
 export const useNavigationStore = create<NavigationState & NavigationActions>()((set, get) => ({
   ...INITIAL_NAVIGATION_STATE,
   dispatch: (event) => {
-    const { phase, targetHouseId, destination, lastHouseId, requestId } = get();
-    const current: NavigationState = { phase, targetHouseId, destination, lastHouseId, requestId };
+    const current = stateOf(get());
     const next = transition(current, event);
     if (next !== current) set(next);
   },

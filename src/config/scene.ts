@@ -28,6 +28,8 @@ export const PERFORMANCE_START_DELAY_MS = 2000;
 export const FRAME_PRIORITY = {
   character: -3,
   body: -2,
+  /** Before the camera: writes the dolly the camera reads. */
+  transition: -1.5,
   camera: -1,
   /** After the camera moved, before the render (any priority above 0 would take over rendering). */
   labels: -0.5,

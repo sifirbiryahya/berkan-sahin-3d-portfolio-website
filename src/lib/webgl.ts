@@ -21,3 +21,19 @@ export function canCreateWebGL2(factory: CanvasFactory = document): boolean {
     return false;
   }
 }
+
+let cachedSupport: boolean | null = null;
+
+/**
+ * `canCreateWebGL2` once per page: creating a context is not free, and a click handler should not
+ * pay for it twice. (A browser does not gain WebGL2 while a page is open.)
+ */
+export function webgl2Supported(): boolean {
+  cachedSupport ??= canCreateWebGL2();
+  return cachedSupport;
+}
+
+/** For tests. */
+export function resetWebgl2Cache(): void {
+  cachedSupport = null;
+}

@@ -191,7 +191,20 @@ export const HOUSE = {
      * The warm light behind the leaf: a glowing quad on the wall, hidden while the door is shut and
      * revealed as it swings open (the wall has no opening, so this is the room's light).
      */
-    glow: { brightness: 1, inset: 0.03 },
+    glow: {
+      brightness: 1,
+      inset: 0.03,
+      /**
+       * The light is not flat: brightest low and in the middle (the floor of the room), falling off
+       * towards the frame to this fraction of its brightness, so the doorway reads as a lit room
+       * with depth and not as one orange panel. The quad is cut into a few cells to carry it.
+       */
+      edgeBrightness: 0.3,
+      focusHeightFraction: 0.3,
+      falloffPower: 1.4,
+      columns: 4,
+      rows: 6,
+    },
   },
   chimney: { width: 0.9, capOverhang: 0.1, capHeight: 0.2, aboveRidge: 0.6, embed: 0.3 },
   flag: {

@@ -50,3 +50,14 @@ export const useSceneStore = create<SceneState & SceneActions>()((set) => ({
   setQuality: (quality) => set({ quality }),
   reset: () => set(INITIAL_STATE),
 }));
+
+/**
+ * Can the scene render, or will it never? "dead": WebGL is missing, the scene failed or its context
+ * is gone for good. "ready": rendering. "pending": still loading, or the context is lost for now.
+ */
+export function sceneLife(state: Pick<SceneState, "status" | "contextLost">): SceneLife {
+  if (state.status === "failed" || state.status === "unsupported") return "dead";
+  return state.status === "ready" && !state.contextLost ? "ready" : "pending";
+}
+
+export type SceneLife = "ready" | "pending" | "dead";

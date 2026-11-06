@@ -16,3 +16,5 @@ export const CV_DOWNLOAD = {
 
 /** Id of the main landmark; the skip link targets it. */
 export const MAIN_CONTENT_ID = "icerik";
+/** The element that holds a page's whole content (set inert while the door transition covers it). */
+export const PAGE_CONTENT_ID = "sayfa-icerigi";
