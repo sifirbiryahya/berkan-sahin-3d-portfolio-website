@@ -80,12 +80,9 @@ test.describe("the town square scene", () => {
       await expect(menu.getByRole("link", { name: new RegExp(`^${name}`) })).toBeFocused();
     }
 
-    // Enter on the bar walks the character to the door; the overlay then offers the page.
+    // Enter on the bar walks the character to the door and in: the page opens on its own.
     await menu.getByRole("link", { name: /^CV/ }).press("Enter");
-    const enter = page.getByRole("link", { name: "Sayfaya git" });
-    await expect(enter).toBeFocused({ timeout: WALK_TIMEOUT_MS });
-    await enter.press("Enter");
-    await expect(page).toHaveURL(/\/cv$/);
+    await expect(page).toHaveURL(/\/cv$/, { timeout: WALK_TIMEOUT_MS });
     await expect(page.getByRole("heading", { level: 1, name: "CV" })).toBeVisible();
   });
 

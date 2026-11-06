@@ -120,7 +120,9 @@ test.describe("walking with the right mouse button", () => {
     expect(target.z).toBeGreaterThan(position.z + footprint.depth / 2);
     expect(target.x).toBeCloseTo(WORLD_HOUSES.about.doorApproachPoint.x, 0);
     expect(target.z).toBeCloseTo(WORLD_HOUSES.about.doorApproachPoint.z, 0);
-    await waitUntilStopped(page);
+    // The walk ends at the door and the house opens (the canvas then stops under the light, so the
+    // character's own "moving" flag is no longer updated: the page is the thing to wait for).
+    await expect(page).toHaveURL(/\/hakkimda$/, { timeout: WALK_TIMEOUT_MS });
   });
 
   test("a new right click replaces the walk in progress", async ({ page }) => {

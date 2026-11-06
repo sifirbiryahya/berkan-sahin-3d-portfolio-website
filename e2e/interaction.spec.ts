@@ -1,61 +1,25 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 import { INTERACTION } from "@/config/interaction";
-import { HOUSES, type HouseId } from "@/config/routes";
+import { HOUSES } from "@/config/routes";
 import { WORLD_HOUSES } from "@/config/world";
 
-const SCENE_TIMEOUT_MS = 120_000;
-const WALK_TIMEOUT_MS = 90_000;
-const VIEWPORT = { width: 1440, height: 900 } as const;
-/** How near to the door-front point the character must end up. */
-const DOOR_TOLERANCE_M = 0.5;
+import {
+  DOOR_CLOSE_TIMEOUT_MS,
+  DOOR_TOLERANCE_M,
+  SCENE_TIMEOUT_MS,
+  VIEWPORT,
+  WALK_TIMEOUT_MS,
+  expectBackOnSquare,
+  expectEntered,
+  openSquare,
+  scene,
+  veilOpacity,
+} from "./helpers";
+
 /** The title panel of the square (top left at 1440 x 900). */
 const TITLE_PANEL = { x: 150, y: 75 } as const;
-/** A door that is closing eases out; under a software renderer a frame can take a while. */
-const DOOR_CLOSE_TIMEOUT_MS = 30_000;
 const GROUND_CLICK = { x: 1000, y: 650 } as const;
-
-async function openSquare(page: Page, viewport: { width: number; height: number } = VIEWPORT) {
-  await page.setViewportSize(viewport);
-  await page.goto("/");
-  await page.waitForSelector('[data-scene-status="ready"]', {
-    state: "attached",
-    timeout: SCENE_TIMEOUT_MS,
-  });
-  await expect
-    .poll(() => page.evaluate(() => window.__scene?.frames ?? 0), { timeout: SCENE_TIMEOUT_MS })
-    .toBeGreaterThan(1);
-}
-
-type Probe = NonNullable<Window["__scene"]>;
-
-/** Reads the scene probe (plain data) and picks from it in the test, so closures work. */
-async function scene<T>(page: Page, read: (probe: Probe) => T): Promise<T> {
-  const snapshot = await page.evaluate(() => structuredClone(window.__scene));
-  if (!snapshot) throw new Error("the scene probe is missing");
-  return read(snapshot);
-}
-
-/** Waits until the character stands at the open door of `id` and the entering overlay is up. */
-async function expectEnteredAt(page: Page, id: HouseId) {
-  await expect
-    .poll(() => scene(page, (probe) => probe.phase), { timeout: WALK_TIMEOUT_MS })
-    .toBe("entering");
-  const door = WORLD_HOUSES[id].doorApproachPoint;
-  const player = await scene(page, (probe) => probe.player);
-  expect(Math.hypot(player.x - door.x, player.z - door.z)).toBeLessThan(DOOR_TOLERANCE_M);
-  expect(await scene(page, (probe) => probe.doorOpen[id])).toBeGreaterThanOrEqual(
-    INTERACTION.door.openedAt,
-  );
-  const house = HOUSES.find((candidate) => candidate.id === id);
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await expect(page.getByTestId("entering-route")).toHaveText(house?.href ?? "");
-  // The other three doors stayed shut.
-  for (const other of HOUSES) {
-    if (other.id === id) continue;
-    expect(await scene(page, (probe) => probe.doorOpen[other.id])).toBe(0);
-  }
-}
 
 test.describe("every house and every bar entry leads the character to the right door", () => {
   test.setTimeout(SCENE_TIMEOUT_MS + WALK_TIMEOUT_MS);
@@ -64,7 +28,7 @@ test.describe("every house and every bar entry leads the character to the right 
     test(`${house.label}: the bar entry`, async ({ page }) => {
       await openSquare(page);
       await page.locator(`nav[aria-label="Sayfalar"] a[data-target="${house.id}"]`).click();
-      await expectEnteredAt(page, house.id);
+      await expectEntered(page, house.id);
     });
 
     test(`${house.label}: the label above the roof`, async ({ page }) => {
@@ -72,7 +36,7 @@ test.describe("every house and every bar entry leads the character to the right 
       const label = page.locator(`a[data-house-label="${house.id}"]`);
       await expect(label).toBeVisible();
       await label.click();
-      await expectEnteredAt(page, house.id);
+      await expectEntered(page, house.id);
     });
 
     test(`${house.label}: keyboard (Tab to the bar entry, Enter)`, async ({ page }) => {
@@ -81,7 +45,7 @@ test.describe("every house and every bar entry leads the character to the right 
       await entry.focus();
       await expect(entry).toBeFocused();
       await entry.press("Enter");
-      await expectEnteredAt(page, house.id);
+      await expectEntered(page, house.id);
     });
 
     test.describe(`${house.label}: the house itself`, () => {
@@ -93,7 +57,7 @@ test.describe("every house and every bar entry leads the character to the right 
           const at = await scene(page, (probe) => probe.houseScreen[house.id]);
           expect(at.visible).toBe(true);
           await page.mouse.click(at.x, at.y, { button });
-          await expectEnteredAt(page, house.id);
+          await expectEntered(page, house.id);
         });
       }
     });
@@ -102,12 +66,12 @@ test.describe("every house and every bar entry leads the character to the right 
   test("Ana Sayfa walks to the middle of the square and stays idle", async ({ page }) => {
     await openSquare(page);
     await page.locator('nav[aria-label="Sayfalar"] a[data-target="cv"]').click();
-    // At once, before the walk can end and the dialog (which covers the bar) opens.
+    // At once, before the walk can end and the door sequence (which covers the bar) starts.
     await page.locator('nav[aria-label="Sayfalar"] a[data-target="home"]').click();
     await expect
       .poll(() => scene(page, (probe) => probe.phase), { timeout: WALK_TIMEOUT_MS })
       .toBe("idle");
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page).toHaveURL(/\/$/);
   });
 });
 
@@ -159,55 +123,47 @@ test.describe("hover and focus agree between the house, its label and the bar", 
   });
 });
 
-test.describe("the entering overlay and the way back", () => {
+test.describe("cancelling before the sequence and the way back", () => {
   test.setTimeout(SCENE_TIMEOUT_MS + WALK_TIMEOUT_MS * 2);
 
-  test("Vazgeç closes the door again and the character walks on", async ({ page }) => {
+  test("Vazgeç stops the walk to a house, and the character stays on the square", async ({
+    page,
+  }) => {
     await openSquare(page);
     await page.locator('nav[aria-label="Sayfalar"] a[data-target="about"]').click();
-    await expectEnteredAt(page, "about");
+    await expect.poll(() => scene(page, (probe) => probe.phase)).toBe("moving");
 
-    await page.getByRole("button", { name: "Vazgeç" }).click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.getByRole("button", { name: /Vazgeç/ }).click();
+
     await expect.poll(() => scene(page, (probe) => probe.phase)).toBe("idle");
-    await expect
-      .poll(() => scene(page, (probe) => probe.doorOpen.about), { timeout: DOOR_CLOSE_TIMEOUT_MS })
-      .toBe(0);
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole("button", { name: /Vazgeç/ })).toHaveCount(0);
   });
 
-  test("Escape steps back too", async ({ page }) => {
+  test("Escape stops the walk too, and the door that opened closes again", async ({ page }) => {
     await openSquare(page);
     await page.locator('nav[aria-label="Sayfalar"] a[data-target="cv"]').click();
-    await expectEnteredAt(page, "cv");
+    await expect
+      .poll(() => scene(page, (probe) => probe.doorOpen.cv), { timeout: WALK_TIMEOUT_MS })
+      .toBeGreaterThan(0.2);
+
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+
     await expect.poll(() => scene(page, (probe) => probe.phase)).toBe("idle");
+    await expect
+      .poll(() => scene(page, (probe) => probe.doorOpen.cv), { timeout: DOOR_CLOSE_TIMEOUT_MS })
+      .toBe(0);
+    await expect(page).toHaveURL(/\/$/);
   });
 
   test("coming back from a page, the character stands in front of that house", async ({ page }) => {
     await openSquare(page);
     await page.locator('nav[aria-label="Sayfalar"] a[data-target="posts"]').click();
-    await expectEnteredAt(page, "posts");
+    await expectEntered(page, "posts");
 
-    await page.getByRole("link", { name: "Sayfaya git" }).click();
-    await expect(page).toHaveURL(/\/paylasimlar$/);
     await page.getByRole("link", { name: "Meydana Dön" }).click();
-    await expect(page).toHaveURL(/\/$/);
 
-    await expect.poll(() => scene(page, (probe) => probe.phase)).toBe("idle");
-    await expect
-      .poll(() => scene(page, (probe) => probe.frameloop), { timeout: SCENE_TIMEOUT_MS })
-      .toBe("always");
-    const door = WORLD_HOUSES.posts.doorApproachPoint;
-    await expect
-      .poll(async () => {
-        const player = await scene(page, (probe) => probe.player);
-        return Math.hypot(player.x - door.x, player.z - door.z);
-      })
-      .toBeLessThan(DOOR_TOLERANCE_M);
-    await expect
-      .poll(() => scene(page, (probe) => probe.doorOpen.posts), { timeout: DOOR_CLOSE_TIMEOUT_MS })
-      .toBe(0);
+    await expectBackOnSquare(page, "posts");
   });
 
   test("opening a house page directly and then the square starts at that door", async ({
@@ -218,16 +174,11 @@ test.describe("the entering overlay and the way back", () => {
       .getByRole("link", { name: /Meydan/ })
       .first()
       .click();
-    await page.waitForSelector('[data-scene-status="ready"]', {
-      state: "attached",
-      timeout: SCENE_TIMEOUT_MS,
-    });
-    await expect
-      .poll(() => page.evaluate(() => window.__scene?.frames ?? 0), { timeout: SCENE_TIMEOUT_MS })
-      .toBeGreaterThan(1);
+    await expectBackOnSquare(page, "cv");
     const door = WORLD_HOUSES.cv.doorApproachPoint;
     const player = await scene(page, (probe) => probe.player);
     expect(Math.hypot(player.x - door.x, player.z - door.z)).toBeLessThan(DOOR_TOLERANCE_M);
+    expect(await veilOpacity(page)).toBe(0);
   });
 });
 
@@ -282,7 +233,7 @@ test.describe("stage 5 follow-ups", () => {
     const label = await scene(page, (probe) => probe.houseScreen.about);
     // Just above the walls' middle is the roof of the house straight ahead.
     await page.mouse.click(label.x, label.y - 90, { button: "right" });
-    await expectEnteredAt(page, "about");
+    await expectEntered(page, "about");
   });
 });
 
@@ -293,7 +244,7 @@ test.describe("reduced motion", () => {
   test("a bar entry goes straight to the door, which is open at once", async ({ page }) => {
     await openSquare(page);
     await page.locator('nav[aria-label="Sayfalar"] a[data-target="contact"]').click();
-    await expectEnteredAt(page, "contact");
+    await expectEntered(page, "contact");
     expect(await scene(page, (probe) => probe.player.moving)).toBe(false);
   });
 });
