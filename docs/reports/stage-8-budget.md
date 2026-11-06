@@ -1,3 +1,29 @@
+# Aşama 8 bütçe raporu
+
+Bu rapor Aşama 8'in (8A + 8B) ölçümlerini toplar. Aşağıdaki bölümler kronolojiktir (başlangıç → adım adım → 8B sonu); tabloları `node scripts/measure-scene-budget.mjs` üretir. Gerçek GPU (GTX 1650 SUPER, `--headed`) dışındaki koşular yazılım çizicisiyle (SwiftShader) yapılmıştır; onlarda fps ve TBT karşılaştırılamaz.
+
+## Özet (8B sonu, gerçek GPU, 3 soğuk yüklemenin medyanı)
+
+| ölçüt                                       | Aşama 8 öncesi | 8B sonu (medium) | 8B sonu (high) | bütçe / hedef                        |
+| ------------------------------------------- | -------------- | ---------------- | -------------- | ------------------------------------ |
+| ilk 3D yükü (sahne chunk + doku, aktarılan) | 809 KB         | 850 KB           | 876 KB         | ≤ 10 MB (yaklaşık %8,5)              |
+| sayfa kabuğu (HTML, CSS, ortak JS)          | —              | 492 KB           | 492 KB         | —                                    |
+| çizim çağrısı                               | 62             | 78               | 89             | ≤ 120                                |
+| üçgen                                       | 17,4k          | 78,7k            | 79,6k          | ≤ 100k                               |
+| doku sayısı                                 | 11             | 12               | 23             | —                                    |
+| sahne hazır olma süresi                     | 1701 ms        | 1582 ms          | 1668 ms        | —                                    |
+| TBT (hazır olana dek)                       | 165 ms         | 96 ms            | 198 ms         | —                                    |
+| en uzun görev                               | 149 ms         | 100 ms           | 143 ms         | —                                    |
+| fps (5 sn)                                  | 142            | 144              | 144            | ~60 hedef (ekran 144 Hz ile sınırlı) |
+
+Notlar: high katmanda TBT, ilk karede bloom/vinyet derlemesi yüzünden medium'dan yüksektir; ilk 3D yükü iki katmanda da hedefin onda birinden azdır. Tembel post-processing chunk'ı yalnız high katmanda istenir (+25 KB).
+
+### İç mekân sayfaları (8B)
+
+- Arka planlar `public/images/interiors/*.webp`, 2400×1350, kaynak dosya başına yaklaşık 245–275 KB. `next/image` ile tarayıcıya masaüstünde 1920 w varyantı olarak 55–70 KB, 390 px ekranda (DPR 3) 1200 w varyantı olarak 33–43 KB aktarılır.
+- Dört iç sayfada da three chunk'ı yüklenmez (`check:three-chunks`, `three-isolation` e2e ve tarayıcı ölçümü: 0 chunk).
+- Yazılım çizicisinde (SwiftShader) üretim derlemesinde ölçülen LCP: masaüstü 520–816 ms, mobil 296–340 ms; CLS 0,000 (a11y-perf denetimi). Gerçek cihaz ölçümü Aşama 10'a kalır.
+
 ## 3D budget: before stage 8 (baseline) (median of 3 cold loads)
 
 Renderer: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)
@@ -176,3 +202,45 @@ the changed definition (the `/` route's own chunk), not new code.
 Render-target memory of the composer (estimate, `estimatePostFxMegabytes`): 1440x900 @ 1 about 48 MB;
 1440x900 @ 1.5 about 109 MB; 1920x1080 @ 1.5 about 174 MB (half-float colour + depth, MSAA 2 copies,
 bloom chain). Released when the tier drops or the visitor opts out.
+
+## 3D budget: end of stage 8B (medium, headed GPU) (median of 3 cold loads, ?quality=medium)
+
+Renderer: ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 SUPER (0x00002187) Direct3D11 vs_5_0 ps_5_0, D3D11)
+
+| metric                                         | value                        |
+| ---------------------------------------------- | ---------------------------- |
+| scene chunks (transferred)                     | 303 KB                       |
+| post-processing chunk (transferred)            | 0 KB                         |
+| textures (transferred)                         | 548 KB                       |
+| page shell: HTML, CSS, shared JS (transferred) | 492 KB                       |
+| tier / post-processing at the end              | medium / false               |
+| initial 3D payload                             | 850 KB (target <= 10 MB: ok) |
+| time to scene ready                            | 1582 ms                      |
+| total blocking time until ready                | 96 ms                        |
+| longest long task                              | 100 ms                       |
+| fps (5 s, rAF)                                 | 144.2                        |
+| draw calls                                     | 78                           |
+| triangles                                      | 78745                        |
+| geometries / textures                          | 80 / 12                      |
+| world build / shader compile                   | 208 ms / 315 ms              |
+
+## 3D budget: end of stage 8B (high, headed GPU) (median of 3 cold loads, ?quality=high)
+
+Renderer: ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 SUPER (0x00002187) Direct3D11 vs_5_0 ps_5_0, D3D11)
+
+| metric                                         | value                        |
+| ---------------------------------------------- | ---------------------------- |
+| scene chunks (transferred)                     | 303 KB                       |
+| post-processing chunk (transferred)            | 25 KB                        |
+| textures (transferred)                         | 548 KB                       |
+| page shell: HTML, CSS, shared JS (transferred) | 492 KB                       |
+| tier / post-processing at the end              | high / true                  |
+| initial 3D payload                             | 876 KB (target <= 10 MB: ok) |
+| time to scene ready                            | 1668 ms                      |
+| total blocking time until ready                | 198 ms                       |
+| longest long task                              | 143 ms                       |
+| fps (5 s, rAF)                                 | 144.1                        |
+| draw calls                                     | 89                           |
+| triangles                                      | 79636                        |
+| geometries / textures                          | 81 / 23                      |
+| world build / shader compile                   | 275 ms / 330 ms              |

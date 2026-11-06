@@ -21,8 +21,9 @@ src/
 eslint/boundaries.mjs        modül sınırı kuralları (ADR-0004)
 tests/lint/                  sınır kuralı testi
 e2e/                         Playwright testleri
-public/{models,textures}/LICENSES.md   üçüncü taraf varlık lisansları (şu an boş)
-public/images/interiors/     statik .jpg iç mekân arka planları (Aşama 2: gradyan yer tutucu; Aşama 8: gerçek görseller)
+tools/interiors/             iç mekân görsellerini çizen bağımsız Vite harness'i (yalnız geliştirici; `npm run images:interiors`)
+public/{models,textures}/LICENSES.md   üçüncü taraf varlık lisansları (model yok; yalnız CC0 dokular)
+public/images/interiors/     statik .webp iç mekân arka planları (Aşama 8: kodla üretilir, `npm run images:interiors`)
 docs/                        BRIEF.md, PLAN.md, ARCHITECTURE.md, adr/, design/
 ```
 
