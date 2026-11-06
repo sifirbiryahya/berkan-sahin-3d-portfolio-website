@@ -2,7 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { SCENE_LOAD_TIMEOUT_MS } from "@/config/scene";
+import { LOADING_STAGES, SCENE_LOAD_TIMEOUT_MS } from "@/config/scene";
 import { useSceneStore } from "@/store/scene";
 
 import { SceneHost } from "./SceneHost";
@@ -167,11 +167,11 @@ describe("SceneHost", () => {
     });
   });
 
-  it("shows the loading progress", () => {
+  it("shows the loading stage that follows the progress", () => {
     render(<SceneHost />);
 
     act(() => useSceneStore.getState().setProgress(42));
 
-    expect(screen.getByRole("status")).toHaveTextContent("%42");
+    expect(screen.getByRole("status")).toHaveTextContent(LOADING_STAGES[0].label);
   });
 });

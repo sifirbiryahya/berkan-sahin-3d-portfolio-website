@@ -1,10 +1,16 @@
-import { render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { act, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { LOADING_STAGES } from "@/config/scene";
 import { PAGE_CONTENT_ID } from "@/config/site";
+import { useSceneStore } from "@/store/scene";
 
 import { LoadingOverlay } from "./LoadingOverlay";
 import { holdPageInert } from "./pageInert";
+
+// motion reads the media query once and keeps the answer, so the tests choose it here instead.
+const motion = vi.hoisted(() => ({ reduced: false }));
+vi.mock("motion/react", () => ({ useReducedMotion: () => motion.reduced }));
 
 describe("LoadingOverlay", () => {
   it("is an announcement region while loading", () => {
@@ -68,5 +74,49 @@ describe("LoadingOverlay: the page behind it", () => {
       holdPageInert("transition", false);
     }
     expect(page.inert).toBe(false);
+  });
+});
+
+describe("LoadingOverlay: progress", () => {
+  beforeEach(() => {
+    motion.reduced = true;
+    useSceneStore.getState().reset();
+  });
+
+  afterEach(() => {
+    motion.reduced = false;
+    useSceneStore.getState().reset();
+  });
+
+  it("names the running stage inside the announcement region", () => {
+    act(() => useSceneStore.getState().setProgress(10));
+    render(<LoadingOverlay visible />);
+    expect(screen.getByRole("status")).toHaveTextContent(LOADING_STAGES[0].label);
+    // The percentage is aria-hidden: a screen reader hears the stage, not every percent step.
+    expect(screen.getByText("%10").closest('[aria-hidden="true"]')).not.toBeNull();
+  });
+
+  it("moves on to the next stage label as the percentage grows", () => {
+    act(() => useSceneStore.getState().setProgress(LOADING_STAGES[0].untilPercent));
+    render(<LoadingOverlay visible />);
+    expect(screen.getByRole("status")).toHaveTextContent(LOADING_STAGES[1].label);
+  });
+
+  it("shows the real percentage at once and a resting needle under reduced motion", () => {
+    act(() => useSceneStore.getState().setProgress(42));
+    render(<LoadingOverlay visible />);
+    expect(screen.getByText("%42")).toBeInTheDocument();
+    expect(screen.getByTestId("compass-needle").style.transform).toBe("rotate(0deg)");
+  });
+
+  it("shows an ellipsis before the first report", () => {
+    render(<LoadingOverlay visible />);
+    expect(screen.getByText("…")).toBeInTheDocument();
+  });
+
+  it("holds the needle off north at the start while motion is allowed", () => {
+    motion.reduced = false;
+    render(<LoadingOverlay visible />);
+    expect(screen.getByTestId("compass-needle").style.transform).not.toBe("rotate(0deg)");
   });
 });

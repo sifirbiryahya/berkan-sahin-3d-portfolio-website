@@ -42,6 +42,8 @@ export default defineConfig({
         "src/three/world/worldBuildCache.ts",
         "src/three/world/cloudDrift.ts",
         "src/three/builders/cloudLayout.ts",
+        "src/lib/loadingDisplay.ts",
+        "src/three/builders/roomLayout.ts",
         "src/three/builders/mountainShape.ts",
         "src/three/builders/parts/houseAo.ts",
         "src/three/geometry/ao.ts",

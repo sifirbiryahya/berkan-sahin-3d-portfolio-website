@@ -94,6 +94,42 @@ export const BUILD_STAGE_WEIGHTS = {
  */
 export const WORLD_BUILD_UNCLAIMED_TTL_MS = 10_000;
 
+/**
+ * The loading screen names the part of the work that is running. A stage ends at the cumulative
+ * share of the parts before it (see `LOAD_PROGRESS_SHARES`), so the label follows the one percentage.
+ */
+export const LOADING_STAGES = [
+  {
+    untilPercent: Math.round(LOAD_PROGRESS_SHARES.textures * PROGRESS_MAX_PERCENT),
+    label: "Dokular yükleniyor",
+  },
+  {
+    untilPercent: Math.round(
+      (LOAD_PROGRESS_SHARES.textures + LOAD_PROGRESS_SHARES.build) * PROGRESS_MAX_PERCENT,
+    ),
+    label: "Meydan kuruluyor",
+  },
+  { untilPercent: PROGRESS_MAX_PERCENT, label: "Işık ve gölgeler hazırlanıyor" },
+] as const;
+
+/**
+ * How the displayed percentage and the compass needle follow the real one. The number eases
+ * towards the real percentage (it never jumps), the needle swings from `startOffsetDeg` degrees
+ * away from north to north as loading completes.
+ */
+export const LOADING_DISPLAY = {
+  /** Easing rate (1/s): the share of the remaining distance covered per second is 1 - e^-rate. */
+  easeRate: 5,
+  /** The displayed percentage never moves slower than this (percent per second) while behind. */
+  minSpeedPerSecond: 8,
+  /** Closer than this to the real percentage the displayed one lands on it. */
+  snapDistance: 0.05,
+  /** The needle starts this far (degrees) off north, against the clock. */
+  needleStartOffsetDeg: 300,
+  /** Milliseconds in a second (the animation clock is in milliseconds). */
+  msPerSecond: 1000,
+} as const;
+
 export const SCENE_TEXT = {
   loading: "Meydan yükleniyor",
   unsupportedTitle: "3D meydan bu tarayıcıda açılamadı",
