@@ -12,6 +12,16 @@ export const BUDGET = {
   triangles: 100_000,
   /** GPU memory for textures and the shadow map, including mip maps, in megabytes. */
   textureMegabytes: 24,
+  /**
+   * GPU memory of the composer's render targets (high tier only, docs/adr/0011) at the reference
+   * canvas below; the estimate is `estimatePostFxMegabytes` (src/lib/postfx.ts). The targets exist
+   * only while the visitor is on the square.
+   */
+  postFxMegabytes: 112,
+  /** The canvas the post-processing estimate is taken at: a common laptop window at the tier's pixel ratio cap. */
+  postFxReference: { width: 1440, height: 900, dpr: QUALITY.high.dprMax },
+  /** Textures + shadow map + composer targets together on the high tier at that canvas. */
+  highTierMegabytes: 136,
   /** Dynamic lights in the scene. */
   lights: 2,
   /** One house, merged: triangles, meshes (= draw calls) and materials. */
@@ -31,7 +41,8 @@ const BYTES_PER_MEGABYTE = 1024 * 1024;
  * GPU memory of the scene's textures and the shadow map under a quality tier, in megabytes
  * (uncompressed RGBA with mip maps; the shadow map is one depth value per texel, no mip maps).
  * Normal maps only count on tiers that use them. Render targets of the post-processing pass depend
- * on the canvas size and are measured at run time instead (scripts/measure-scene-budget.mjs).
+ * on the canvas size: `BUDGET.postFxMegabytes` bounds their estimate at a reference canvas, and the
+ * live value is measured by scripts/measure-scene-budget.mjs.
  */
 export function estimateTextureMegabytes(tier: QualityTier): number {
   const settings = QUALITY[tier];

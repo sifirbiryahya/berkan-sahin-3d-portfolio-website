@@ -1,8 +1,10 @@
-import { useThree } from "@react-three/fiber";
-import { useEffect, useMemo } from "react";
+import { useFrame } from "@react-three/fiber";
+import { useMemo, useRef } from "react";
+import type { DirectionalLight } from "three";
 
 import { LIGHTING } from "@/config/lighting";
 import { QUALITY, type QualityTier } from "@/config/quality";
+import { FRAME_PRIORITY } from "@/config/scene";
 
 import { sunDirection } from "./sunDirection";
 
@@ -14,16 +16,22 @@ export interface LightingProps {
  * Exactly two lights: the warm low sun (with a static shadow over the plaza when the quality tier
  * has shadows) and a hemisphere fill. The shadow is rendered once (`autoUpdate` is off on the
  * canvas; ReadySignal and the context-restore handler ask for the update).
+ *
+ * A light that has just been mounted (a tier change gives it a new map size, hence a new light) has
+ * no shadow map yet. Drawing a frame before its first shadow render binds an empty colour texture
+ * to the depth-compare sampler of every lit material, which a real GPU driver reports as
+ * "GL_INVALID_OPERATION: Mismatch between texture format and sampler type" for each draw. A
+ * passive effect cannot prevent that (a frame can run between the commit and the effect), so a
+ * callback that runs before the render asks for the update while the map is missing.
  */
 export function Lighting({ tier }: LightingProps) {
   const { sun, hemisphere, shadow } = LIGHTING;
   const mapSize = QUALITY[tier].shadowMapSize;
-  const getState = useThree((state) => state.get);
-  // The shadow is static (autoUpdate is off): a light with a new map size has an empty shadow map
-  // until one update is requested.
-  useEffect(() => {
-    getState().gl.shadowMap.needsUpdate = true;
-  }, [getState, mapSize]);
+  const light = useRef<DirectionalLight>(null);
+  useFrame(({ gl }) => {
+    const current = light.current;
+    if (current?.castShadow && current.shadow.map === null) gl.shadowMap.needsUpdate = true;
+  }, FRAME_PRIORITY.shadowGuard);
   const position = useMemo(
     () => sunDirection().multiplyScalar(shadow.lightDistance).toArray(),
     [shadow.lightDistance],
@@ -34,6 +42,7 @@ export function Lighting({ tier }: LightingProps) {
       <directionalLight
         // A new map size needs a new light.
         key={mapSize}
+        ref={light}
         color={sun.color}
         intensity={sun.intensity}
         position={position}

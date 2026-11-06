@@ -1,4 +1,4 @@
-import { FOREST, GROUND_COVER } from "@/config/flora";
+import { FLORA_ARC, FOREST, GROUND_COVER } from "@/config/flora";
 import { DOOR_LANES, PROP_CLEARANCE, insideHouseFootprint } from "@/config/props";
 import { PIER } from "@/config/scenery";
 import { COAST_X, WORLD_HOUSE_LIST } from "@/config/world";
@@ -24,11 +24,6 @@ export interface Planting {
 }
 
 const FULL_TURN_DEG = 360;
-/** The land south of the plaza is behind the camera: forests and cover start at this angle (degrees). */
-const FOREST_ARC = { fromDeg: 120, toDeg: 350 };
-/** Cluster size of the tufts and flowers (items per patch). */
-const PATCH_SIZE = 8;
-const PATCH_RADIUS_M = 4.5;
 
 /** The first `ceil(count * scale)` items of a list (never below one while the list has items). */
 export function scaledCount(total: number, scale: number): number {
@@ -67,7 +62,7 @@ export function isCoverFree(x: number, z: number, minRadius: number): boolean {
   });
 }
 
-function polar(random: Random, radius: { min: number; max: number }, arc = FOREST_ARC) {
+function polar(random: Random, radius: { min: number; max: number }, arc = FLORA_ARC) {
   const angle = degToRad(between(random, arc.fromDeg, arc.toDeg));
   const distance = between(random, radius.min, radius.max);
   return { x: Math.cos(angle) * distance, z: Math.sin(angle) * distance };
@@ -118,7 +113,7 @@ function patchedPlantings(
   scale: { min: number; max: number },
 ): Planting[] {
   const random = mulberry32(seed);
-  const patches = Math.max(1, Math.ceil(count / PATCH_SIZE));
+  const patches = Math.max(1, Math.ceil(count / GROUND_COVER.patch.size));
   const centres = Array.from({ length: patches }, () => polar(random, radius));
   const items: Planting[] = [];
   for (let i = 0; i < count; i += 1) {
@@ -126,7 +121,7 @@ function patchedPlantings(
     if (!centre) continue;
     for (let attempt = 0; attempt < GROUND_COVER.attempts; attempt += 1) {
       const angle = random() * Math.PI * 2;
-      const reach = Math.sqrt(random()) * PATCH_RADIUS_M;
+      const reach = Math.sqrt(random()) * GROUND_COVER.patch.radiusM;
       const x = centre.x + Math.cos(angle) * reach;
       const z = centre.z + Math.sin(angle) * reach;
       if (!isCoverFree(x, z, radius.min)) continue;

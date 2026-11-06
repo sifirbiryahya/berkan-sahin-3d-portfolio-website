@@ -21,28 +21,30 @@ export const PERFORMANCE_FLIPFLOPS = 3;
 export const PERFORMANCE_START_DELAY_MS = 2000;
 
 /**
- * useFrame priorities (R3F runs lower numbers first; only positive ones take over rendering, so
- * these stay negative, except the two render takeovers at the end): the character moves first, then its body and the target marker (`body`) animate, then the camera
- * follows the new position.
+ * useFrame priorities. R3F runs lower numbers first, and only a positive priority takes over
+ * rendering, so everything is negative except the three render takeovers at the end. In run order:
+ * - shadowGuard: before anything draws, asks for the static shadow when a light has none yet;
+ * - character: the player moves;
+ * - ambient: flags, fountain jets and boats (own accumulated time);
+ * - body: the player's body, the target marker, the doors and the door light animate;
+ * - transition: writes the dolly the camera reads;
+ * - camera: follows the new position;
+ * - labels: projects the house labels after the camera moved, before the render;
+ * - postFxReset (0.5): the composer's counter reset, after ReadySignal (priority 0) read the
+ *   previous frame's counters and before the composer draws;
+ * - holdRender (1): holds the first frame until the shaders are compiled;
+ * - postFx (2): the composer is the renderer while it is mounted (high tier).
  */
 export const FRAME_PRIORITY = {
+  shadowGuard: -4,
   character: -3,
+  ambient: -2.5,
   body: -2,
-  /** Before the camera: writes the dolly the camera reads. */
   transition: -1.5,
   camera: -1,
-  /** Ambient motion (flags, fountain jets): after the characters, before the camera. */
-  ambient: -2.5,
-  /** After the camera moved, before the render (any priority above 0 would take over rendering). */
   labels: -0.5,
-  /** A positive priority takes over rendering: used to hold the first frame until the shaders are compiled. */
-  holdRender: 1,
-  /**
-   * Post-processing (high tier). Both are positive on purpose: the composer is the renderer while it
-   * is mounted. The counter reset runs after ReadySignal read the previous frame's counters (0) and
-   * before the composer draws; the composer comes last.
-   */
   postFxReset: 0.5,
+  holdRender: 1,
   postFx: 2,
 } as const;
 

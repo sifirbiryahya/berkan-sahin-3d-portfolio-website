@@ -30,7 +30,10 @@ export function createDoorOpenings(): DoorOpenings {
 
 const DOOR_PIVOT_NAME = "door-pivot";
 
-/** The openings are one plain per-frame object owned by Experience, like the player (not React state). */
+/**
+ * The openings are one plain per-frame object owned by Experience, like the player (not React
+ * state).
+ */
 function writeOpening(openings: DoorOpenings, id: HouseId, value: number): void {
   openings[id] = value;
 }
@@ -39,7 +42,8 @@ function writeOpening(openings: DoorOpenings, id: HouseId, value: number): void 
  * Swings each door open as the character walks up to the house it chose, and shut again when it
  * goes elsewhere. When the door of the target house is open the machine moves on to "entering".
  * The door shuts behind the character as it walks in, and on the way out when the character's hand
- * pushes it (the close-door gesture). Only the pivot of a door that is actually moving is touched; a settled door costs one comparison.
+ * pushes it (the close-door gesture). Only the pivot of a door that is actually moving is touched;
+ * a settled door costs one comparison.
  */
 export function DoorController({
   world,
@@ -90,7 +94,7 @@ export function DoorController({
       if (before === target && snap === null) continue;
       const after = snap ?? easeOpening(before, target, dt, reducedMotion);
       if (after === before) continue;
-      // `openings` is a plain per-frame object owned by Experience (like the player), not React state.
+      // `openings` is a plain per-frame object owned by Experience (like the player), not state.
       writeOpening(openings, house.id, after);
       probe.doorOpen[house.id] = after;
       const pivot = pivots.current[house.id];

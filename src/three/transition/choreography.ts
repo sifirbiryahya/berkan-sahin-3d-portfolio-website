@@ -52,11 +52,17 @@ export type CharacterAction =
   | "done"
   | null;
 
+/**
+ * @param walking the follower is still walking (the exit waits for it to stop)
+ * @param turning the character is still turning on the spot (`sim.turnTo !== null`): the push
+ *   waits for the turn to finish, however long a half turn takes at the current frame rate.
+ */
 export function characterAction(
   sequence: Sequence | null,
   nowMs: number,
   flags: CharacterFlags,
   walking: boolean,
+  turning = false,
 ): CharacterAction {
   if (sequence === null) return null;
 
@@ -78,6 +84,7 @@ export function characterAction(
   if (walking) return null;
   if (flags.turnedAtMs === null) return "turnToDoor";
   if (flags.closedAtMs === null) {
+    if (turning) return null;
     return isDue(flags.turnedAtMs, TRANSITION.exit.turnToDoorMs, nowMs) ? "closeDoor" : null;
   }
   const closed = isDue(flags.closedAtMs, TRANSITION.exit.closeDoorMs, nowMs);

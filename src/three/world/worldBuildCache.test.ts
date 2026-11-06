@@ -2,6 +2,7 @@ import { Texture, type BufferGeometry } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { WORLD_BUILD_UNCLAIMED_TTL_MS } from "@/config/scene";
+import * as buildWorld from "@/three/builders/buildWorld";
 import { meshesOf } from "@/three/builders/testing";
 import { createFlatMaterialSet, type MaterialSet } from "@/three/materials/createMaterialSet";
 
@@ -12,6 +13,16 @@ import {
   worldBuildKey,
   type WorldBuildHooks,
 } from "./worldBuildCache";
+
+// The real builders, with the two entry points the cache calls made switchable per test.
+vi.mock("@/three/builders/buildWorld", async (importOriginal) => {
+  const actual = await importOriginal<typeof buildWorld>();
+  return {
+    ...actual,
+    createWorldGroup: vi.fn(actual.createWorldGroup),
+    worldBuildStages: vi.fn(actual.worldBuildStages),
+  };
+});
 
 const instant: WorldBuildHooks = { yieldToMain: () => Promise.resolve() };
 
@@ -147,6 +158,42 @@ describe("acquireWorldBuild", () => {
     );
     await expect(broken.promise).rejects.toThrow("broken materials");
     expect(cachedWorldBuilds()).toBe(0);
+  });
+
+  describe("when setting up the build throws", () => {
+    function resources() {
+      const materials = createFlatMaterialSet();
+      const texture = new Texture();
+      const disposals = [
+        vi.spyOn(texture, "dispose"),
+        ...Object.values(materials).map((material) => vi.spyOn(material, "dispose")),
+      ];
+      return { materials, textures: [texture], disposals };
+    }
+
+    it("frees the materials and textures it was handed when the world group cannot be made", () => {
+      const { disposals, ...made } = resources();
+      vi.mocked(buildWorld.createWorldGroup).mockImplementationOnce(() => {
+        throw new Error("no group");
+      });
+
+      expect(() => acquireWorldBuild("k", () => made, instant)).toThrow("no group");
+
+      for (const spy of disposals) expect(spy).toHaveBeenCalled();
+      expect(cachedWorldBuilds()).toBe(0);
+    });
+
+    it("frees them (and the empty world) when the stages cannot be listed", () => {
+      const { disposals, ...made } = resources();
+      vi.mocked(buildWorld.worldBuildStages).mockImplementationOnce(() => {
+        throw new Error("no stages");
+      });
+
+      expect(() => acquireWorldBuild("k", () => made, instant)).toThrow("no stages");
+
+      for (const spy of disposals) expect(spy).toHaveBeenCalled();
+      expect(cachedWorldBuilds()).toBe(0);
+    });
   });
 
   it("does not grow when it is acquired and released again and again", async () => {

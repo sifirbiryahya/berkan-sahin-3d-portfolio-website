@@ -429,6 +429,54 @@ describe("the exit", () => {
     expect(nav().phase).toBe("exiting");
   });
 
+  it("lets go of the screen once the light has lifted, while the sequence (the door) goes on", () => {
+    const world = makeWorld();
+    begin(world);
+    startExit(world);
+    const seqId = nav().sequence?.seqId ?? 0;
+    world.frame();
+    // The cover rises over the interior: it takes the clicks from the first frame on.
+    expect(world.paints.at(-1)).toMatchObject({ active: true, blocking: true });
+    world.advance(exit.coverMs + 10);
+    routeChanged(world, "/");
+    world.frame();
+    expect(world.paints.at(-1)).toMatchObject({ opacity: 1, active: true, blocking: true });
+
+    nav().dispatch({ type: "SCENE_READY", atMs: world.now() });
+    world.frame();
+    // The reveal has just begun: the light is still (nearly) opaque and still blocks.
+    expect(world.paints.at(-1)?.blocking).toBe(true);
+
+    world.advance(exit.revealMs + 10);
+    world.frame();
+    // The light is gone; the character is still closing the door, and the machine says so.
+    expect(world.paints.at(-1)).toMatchObject({ opacity: 0, active: true, blocking: false });
+    expect(nav()).toMatchObject({ phase: "exiting", sequence: { seqId, stage: "reveal" } });
+  });
+
+  it("releases the screen as soon as the lifting light is below the release opacity", () => {
+    const world = makeWorld();
+    begin(world);
+    startExit(world);
+    world.advance(exit.coverMs + 10);
+    routeChanged(world, "/");
+    nav().dispatch({ type: "SCENE_READY", atMs: world.now() });
+
+    const blockedAt: boolean[] = [];
+    const stepMs = 20;
+    for (let elapsed = 0; elapsed <= exit.revealMs; elapsed += stepMs) {
+      world.frame();
+      const paint = world.paints.at(-1);
+      expect(paint?.blocking).toBe((paint?.opacity ?? 0) > TRANSITION.veil.releaseOpacity);
+      blockedAt.push(paint?.blocking ?? true);
+      world.advance(stepMs);
+    }
+    // It blocks first and lets go before the end of the reveal, and never blocks again.
+    expect(blockedAt[0]).toBe(true);
+    expect(blockedAt.at(-1)).toBe(false);
+    expect(blockedAt.slice(blockedAt.indexOf(false)).every((blocked) => !blocked)).toBe(true);
+  });
+
   it("moves focus to the square when its reveal begins, not at the end (no focus gap)", () => {
     const world = makeWorld();
     begin(world);

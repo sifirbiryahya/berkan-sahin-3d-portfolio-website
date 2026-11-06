@@ -41,7 +41,11 @@ export const SEA_FRAGMENT = /* glsl */ `
   uniform vec4 uCrest;   // threshold, soft edge, noise scale, breakup
   uniform float uCrestStrength;
   uniform float uHeightScale; // 1 / the sum of the wave amplitudes
-  uniform vec2 uFoamFade; // camera distances where the foam starts to fade and is gone
+  uniform vec3 uFoamFade; // camera distances where the crest foam starts to fade and is gone; surf: gone at far * z
+  uniform vec4 uShoreNoise; // breakup drift (x), lace drift (z), lace scale, wash phase gain of the breakup
+  uniform vec4 uShoreWash;  // spatial phase per metre, least reach, lace tear, distance where no quay
+  uniform vec4 uCrestNoise; // patch drift x and z, grain scale, grain drift
+  uniform float uCrestGrainFloor; // share of the foam the grain never removes
   uniform vec4 uSpots[${FOAM_SPOTS.length}]; // rocks in the sea: x, z, radius at the water line
   varying vec3 vWorld;
 
@@ -65,7 +69,7 @@ export const SEA_FRAGMENT = /* glsl */ `
   // Distance from this point of the water to the nearest shore: the quay (a straight line along
   // uCoastX) or one of the rocks.
   float shoreDistance() {
-    float nearest = vWorld.x >= uCoastX ? vWorld.x - uCoastX : 1.0e4;
+    float nearest = vWorld.x >= uCoastX ? vWorld.x - uCoastX : uShoreWash.w;
     for (int i = 0; i < ${FOAM_SPOTS.length}; i++) {
       vec4 spot = uSpots[i];
       nearest = min(nearest, max(length(vWorld.xz - spot.xy) - spot.z, 0.0));
@@ -102,21 +106,21 @@ export const SEA_FRAGMENT = /* glsl */ `
     // shore has its own phase), solid at the rock and lacy at its front.
     float t = uTime * uShore.z;
     vec2 shoreUv = vWorld.xz * uShore.w;
-    float breakup = valueNoise(shoreUv + vec2(t * 0.2, 0.0));
-    float lace = valueNoise(shoreUv * 2.7 - vec2(0.0, t * 0.35));
-    float wash = 0.5 + 0.5 * sin(t + breakup * 6.0 + (vWorld.x + vWorld.z) * 0.06);
-    float reach = uShore.x * (0.35 + 0.65 * wash);
+    float breakup = valueNoise(shoreUv + vec2(t * uShoreNoise.x, 0.0));
+    float lace = valueNoise(shoreUv * uShoreNoise.z - vec2(0.0, t * uShoreNoise.y));
+    float wash = 0.5 + 0.5 * sin(t + breakup * uShoreNoise.w + (vWorld.x + vWorld.z) * uShoreWash.x);
+    float reach = uShore.x * mix(uShoreWash.y, 1.0, wash);
     // 0 at the shore, 1 at the front of the wash; noise tears the front into lace.
     float across = shoreDistance() / max(reach, 0.001);
-    float torn = across + (lace - 0.5) * 0.7 + (breakup - 0.5) * uShoreMix.x;
+    float torn = across + (lace - 0.5) * uShoreWash.z + (breakup - 0.5) * uShoreMix.x;
     float surf = 1.0 - smoothstep(uShore.y, 1.0, torn);
-    float surfFade = 1.0 - smoothstep(uFoamFade.y, uFoamFade.y * 2.5, distanceToCamera);
+    float surfFade = 1.0 - smoothstep(uFoamFade.y, uFoamFade.y * uFoamFade.z, distanceToCamera);
 
     // Crest foam: patches where the summed wave height is high, near the camera only.
-    float patches = valueNoise(vWorld.xz * uCrest.z + vec2(uTime * 0.15, uTime * 0.05));
-    float grain = valueNoise(vWorld.xz * uCrest.z * 5.0 - vec2(uTime * 0.2, 0.0));
+    float patches = valueNoise(vWorld.xz * uCrest.z + uTime * uCrestNoise.xy);
+    float grain = valueNoise(vWorld.xz * uCrest.z * uCrestNoise.z - vec2(uTime * uCrestNoise.w, 0.0));
     float crest = smoothstep(uCrest.x, uCrest.x + uCrest.y, height + (patches - 0.5) * uCrest.w);
-    crest *= 0.55 + 0.45 * grain;
+    crest *= mix(uCrestGrainFloor, 1.0, grain);
     float crestFade = 1.0 - smoothstep(uFoamFade.x, uFoamFade.y, distanceToCamera);
 
     float foam = max(surf * surfFade * uShoreMix.y, crest * crestFade * uCrestStrength);

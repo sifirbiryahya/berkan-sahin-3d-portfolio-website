@@ -34,10 +34,15 @@ const PostFX = lazy(() => import("./world/PostFX"));
 
 export interface ExperienceProps {
   tier: QualityTier;
+  /**
+   * The visitor is on the square. Off the square the canvas is only paused, so the composer's
+   * render targets (~100 MB at a laptop size, docs/adr/0011) are released and built again on return.
+   */
+  active: boolean;
 }
 
 /** The town square: atmosphere, lights, sky, sea, the built world, the player and the camera. */
-export function Experience({ tier }: ExperienceProps) {
+export function Experience({ tier, active }: ExperienceProps) {
   const { world, materials } = useWorldResources(tier);
   // The player lives as long as this component: one plain object, stepped by the frame loop. It
   // starts in the middle of the plaza, or at the door of the house the visitor came back from.
@@ -47,7 +52,7 @@ export function Experience({ tier }: ExperienceProps) {
   });
   const [transition] = useState(createTransitionState);
   const [openings] = useState(createDoorOpenings);
-  const postFx = usePostProcessingEnabled(tier);
+  const postFx = usePostProcessingEnabled(tier) && active;
 
   return (
     <>

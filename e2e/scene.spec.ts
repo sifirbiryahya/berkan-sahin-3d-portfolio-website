@@ -86,6 +86,46 @@ test.describe("the town square scene", () => {
     await expect(page.getByRole("heading", { level: 1, name: "CV" })).toBeVisible();
   });
 
+  test("the page behind the loading screen is inert while it shows and free afterwards", async ({
+    page,
+  }) => {
+    // Record, on every animation frame of the load, whether the page was inert while the scene
+    // said "loading".
+    await page.addInitScript(() => {
+      const seen = { inertWhileLoading: false };
+      (window as unknown as { __inertSeen: typeof seen }).__inertSeen = seen;
+      const tick = () => {
+        const status = document
+          .querySelector("[data-scene-status]")
+          ?.getAttribute("data-scene-status");
+        if (status === "loading" && document.getElementById("sayfa-icerigi")?.inert) {
+          seen.inertWhileLoading = true;
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    await page.goto("/");
+    await page.waitForSelector('[data-scene-status="ready"]', {
+      state: "attached",
+      timeout: SCENE_TIMEOUT_MS,
+    });
+
+    expect(
+      await page.evaluate(
+        () =>
+          (window as unknown as { __inertSeen: { inertWhileLoading: boolean } }).__inertSeen
+            .inertWhileLoading,
+      ),
+    ).toBe(true);
+    await expect
+      .poll(() => page.evaluate(() => document.getElementById("sayfa-icerigi")?.inert))
+      .toBe(false);
+    // Free again for real: the skip link is the first stop of the keyboard.
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "İçeriğe geç" })).toBeFocused();
+  });
+
   test("each texture is downloaded once (the preload and the loader share one request)", async ({
     page,
   }) => {

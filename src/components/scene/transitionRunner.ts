@@ -9,8 +9,13 @@ import { nextDue, veilAt, type Due } from "@/store/sequence";
 /** What the runner paints each frame: the warm light and whether it blocks the page behind it. */
 export interface VeilPaint {
   opacity: number;
-  /** A sequence is running: the light takes pointer events, so a click cannot reach the page behind. */
+  /** A sequence is running (it ends with the exit's last step, which can be after the light lifted). */
   active: boolean;
+  /**
+   * The light takes pointer events, so a click cannot reach the page behind: from the start of the
+   * sequence until the revealing light has lifted below `TRANSITION.veil.releaseOpacity`.
+   */
+  blocking: boolean;
   /** The pushed page is slow to arrive: show a small progress mark. */
   spinner: boolean;
 }
@@ -87,9 +92,15 @@ export function createTransitionRunner(deps: RunnerDeps): TransitionRunner {
         waitingSince !== null &&
         (sequence.stage === "committed" || sequence.stage === "waiting") &&
         now - waitingSince >= TRANSITION.spinnerAfterMs;
+      const opacity = forceOpaque ? 1 : veilAt(sequence, now);
       deps.paint({
-        opacity: forceOpaque ? 1 : veilAt(sequence, now),
+        opacity,
         active: sequence !== null,
+        // The exit's closing of the door goes on after the light has lifted: it must not keep the
+        // screen locked (the walk queue stays locked by the machine's phase).
+        blocking:
+          sequence !== null &&
+          (sequence.stage !== "reveal" || opacity > TRANSITION.veil.releaseOpacity),
         spinner: stuck,
       });
     };

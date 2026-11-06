@@ -23,7 +23,11 @@ export interface WorldResources {
   materials: MaterialSet;
 }
 
-/** Reports the staged build into the loading percentage and the probe's timing. */
+/**
+ * Reports the staged build into the loading percentage and the probe's timing. Module level on
+ * purpose: one object for every mount, so the cached build (which keeps the hooks it was started
+ * with) never calls into a stale closure.
+ */
 const BUILD_HOOKS: WorldBuildHooks = {
   onProgress: (fraction) => loadTracker.report("build", fraction),
   onBuilt: (ms) => {

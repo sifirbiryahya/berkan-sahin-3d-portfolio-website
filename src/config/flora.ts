@@ -49,6 +49,12 @@ export const LAND_COLORS = {
   patchFade: { from: 30, to: 52 },
 } as const;
 
+/**
+ * The land south of the plaza is behind the camera: forests and ground cover start at this angle
+ * and end at the other (degrees, counted like the hills' polar angle).
+ */
+export const FLORA_ARC = { fromDeg: 120, toDeg: 350 } as const;
+
 /** Far forests: clumps of cheap trees on the hills. */
 export const FOREST = {
   seed: 71,
@@ -94,7 +100,11 @@ export const FAR_TREE = {
 /** Grass tufts and wild flowers sprinkled over the lawn and the hills. */
 export const GROUND_COVER = {
   seed: 83,
+  /** Tufts and flowers come in clusters of this many items, spread over this radius (metres). */
+  patch: { size: 8, radiusM: 4.5 },
   tufts: {
+    /** Seed of the one tuft prototype (its blade lean and heights). */
+    seed: 5,
     count: 420,
     /** From the plaza rim (a little clear of the cobbles) out to this radius. */
     radius: { min: PLAZA.radius + 1.4, max: 110 },
@@ -106,7 +116,8 @@ export const GROUND_COVER = {
     count: 120,
     radius: { min: PLAZA.radius + 1.6, max: 70 },
     colors: ["#f4ede0", "#f2c14e", "#e46a8a", "#a58be0", "#ff9a52"],
-    head: { radius: 0.14, y: 0.3 },
+    /** The head is a flattened ball: `squash` is its height as a share of its width. */
+    head: { radius: 0.14, y: 0.3, squash: 0.6 },
     stem: { radius: 0.025, height: 0.3, segments: 3 },
     stemColor: "#4f7d38",
   },

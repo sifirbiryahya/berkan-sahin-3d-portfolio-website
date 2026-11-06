@@ -10,15 +10,14 @@ import { cylinderGeometry, icosphereGeometry, place } from "@/three/geometry/sha
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
 
 const HEAD_DETAIL = 0;
-const TUFT_SEED = 5;
 
 /**
  * A grass tuft (mesh "tuft"): a few thin pyramids leaning outwards, dark at the root and bright
  * at the tip. Instanced by the hundred, so it stays at a handful of triangles.
  */
 export function createTuft(mats: MaterialSet): Group {
-  const { blades } = GROUND_COVER.tufts;
-  const random = mulberry32(TUFT_SEED);
+  const { blades, seed } = GROUND_COVER.tufts;
+  const random = mulberry32(seed);
   const root = new Color(BUILDER_COLORS.grass);
   const tip = new Color(BUILDER_COLORS.grassTip);
   const batch = new MeshBatch();
@@ -53,7 +52,7 @@ export function createWildflower(mats: MaterialSet): Group {
     paint(
       place(icosphereGeometry(head.radius, HEAD_DETAIL), {
         position: { x: 0, y: head.y, z: 0 },
-        scale: { x: 1, y: 0.6, z: 1 },
+        scale: { x: 1, y: head.squash, z: 1 },
       }),
       BUILDER_COLORS.white,
     ),

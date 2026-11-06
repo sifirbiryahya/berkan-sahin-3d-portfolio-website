@@ -35,6 +35,9 @@ function reachableCells(start: { x: number; z: number }): number {
 
 /** Metres of quay (north to south, around z = 0) the shore test looks along. */
 const QUAY_SCAN = 40;
+/** A point on the quay that stays open, and how far from the edge the second check stands. */
+const QUAY_CLEAR_Z = 3;
+const QUAY_CLEAR_INSET = 1;
 
 describe("the grid of the real world", () => {
   it("has a bounded cell count (a search stays cheap)", () => {
@@ -58,6 +61,10 @@ describe("the grid of the real world", () => {
     const shore = WALK_AREA.maxX - NAV.cellSizeM * 2;
     const quaySide = Array.from({ length: QUAY_SCAN }, (_, i) => i - QUAY_SCAN / 2);
     expect(quaySide.some((z) => isWalkable(grid, { x: shore, z }))).toBe(true);
+    // And one known stretch of it, so the scan above cannot pass on a stray gap while the rest of
+    // the quay is shut. If the dressing of the square ever stands on this strip, move the point.
+    expect(isWalkable(grid, { x: shore, z: QUAY_CLEAR_Z })).toBe(true);
+    expect(isWalkable(grid, { x: shore - QUAY_CLEAR_INSET, z: QUAY_CLEAR_Z })).toBe(true);
     expect(isWalkable(grid, { x: 0, z: WALK_AREA.radius + 2 })).toBe(false);
   });
 

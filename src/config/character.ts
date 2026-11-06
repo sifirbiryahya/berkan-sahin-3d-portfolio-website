@@ -19,12 +19,12 @@ export const CHARACTER = {
   },
 
   /**
-   * The size of the body: the adventurer is this tall (hat included) and about this wide. The
-   * navigation agent (`NAV.agent`) and the pick volumes have their own numbers.
+   * The height of the body: the adventurer is this tall (hat included). Its width comes from the
+   * builder (`config/adventurer.ts`); the navigation agent (`NAV.agent`) and the pick volumes have
+   * their own numbers.
    */
   body: {
     heightM: 1.8,
-    radiusM: 0.25,
   },
 
   motion: {

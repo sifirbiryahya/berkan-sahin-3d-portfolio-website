@@ -22,6 +22,7 @@ import { ContextLossGuard } from "./core/ContextLossGuard";
 import { ProgressBridge } from "./core/ProgressBridge";
 import { ReadySignal } from "./core/ReadySignal";
 import { getProbe } from "./core/probe";
+import { useDeviceCapability } from "./core/deviceCapability";
 import { useDocumentVisible } from "./core/useDocumentVisible";
 
 export interface SceneRootProps {
@@ -47,6 +48,7 @@ function frameRateBounds(): [number, number] {
  */
 function QualityGuard() {
   const ready = useSceneStore((state) => state.status === "ready");
+  const device = useDeviceCapability();
   const [armed, setArmed] = useState(false);
 
   useEffect(() => {
@@ -71,7 +73,8 @@ function QualityGuard() {
         const { quality, touch, qualityOverride, setQuality } = useSceneStore.getState();
         // The visitor chose a tier in the URL: only the step down may change it.
         if (qualityOverride !== null) return;
-        setQuality(raiseQuality(quality, touch));
+        // A device without the memory or texture size for the composer stays on `medium`.
+        setQuality(raiseQuality(quality, touch, device));
       }}
       // Too many up/down swings: the device cannot hold `high`. Settle on `medium` (a tier below
       // that already has its own decline rule) and stop measuring.
@@ -125,7 +128,7 @@ export function SceneRoot({ active }: SceneRootProps) {
       <ProgressBridge />
       <ContextLossGuard />
       <Suspense fallback={null}>
-        <Experience tier={quality} />
+        <Experience tier={quality} active={active} />
         <ReadySignal />
       </Suspense>
       {running ? <QualityGuard /> : null}

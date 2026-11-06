@@ -1,6 +1,14 @@
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { Color, UniformsLib, UniformsUtils, Vector2, Vector4, type ShaderMaterial } from "three";
+import {
+  Color,
+  UniformsLib,
+  UniformsUtils,
+  Vector2,
+  Vector3,
+  Vector4,
+  type ShaderMaterial,
+} from "three";
 
 import { LIGHTING } from "@/config/lighting";
 import { MAX_FRAME_DT_S } from "@/config/scene";
@@ -75,7 +83,32 @@ export function Sea() {
         },
         uCrestStrength: { value: foam.crest.strength },
         uHeightScale: { value: 1 / sea.waves.reduce((sum, wave) => sum + wave.slope, 0) },
-        uFoamFade: { value: new Vector2(foam.fade.near, foam.fade.far) },
+        uFoamFade: { value: new Vector3(foam.fade.near, foam.fade.far, foam.fade.goneFactor) },
+        uShoreNoise: {
+          value: new Vector4(
+            foam.shore.noise.breakupDrift,
+            foam.shore.noise.laceDrift,
+            foam.shore.noise.laceScale,
+            foam.shore.noise.washPhase,
+          ),
+        },
+        uShoreWash: {
+          value: new Vector4(
+            foam.shore.wash.spatialPhase,
+            foam.shore.wash.minReach,
+            foam.shore.wash.laceTear,
+            foam.shore.noQuayDistance,
+          ),
+        },
+        uCrestNoise: {
+          value: new Vector4(
+            foam.crest.drift.x,
+            foam.crest.drift.z,
+            foam.crest.grain.scale,
+            foam.crest.grain.drift,
+          ),
+        },
+        uCrestGrainFloor: { value: foam.crest.grain.floor },
         uSpots: { value: FOAM_SPOTS.map((spot) => new Vector4(spot.x, spot.z, spot.radius, 0)) },
       },
     ]);

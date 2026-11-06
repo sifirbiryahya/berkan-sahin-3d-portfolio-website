@@ -12,6 +12,15 @@ import { expect, test, type Page } from "@playwright/test";
 const SCENE_TIMEOUT_MS = 120_000;
 const FRAME_SAMPLE_MS = 600;
 const READY = '[data-scene-status="ready"]';
+/**
+ * Anything the browser says about a GL error. Chromium reports these as console warnings (for
+ * example "GL_INVALID_OPERATION: glDrawArrays: Mismatch between texture format and sampler type"
+ * when a light's shadow map is sampled before it was rendered). The software renderer of CI is
+ * lenient about some of them and a real GPU is not, so this also guards the real-GPU runs.
+ */
+const GL_ERROR = /GL_INVALID|WebGL:|GL ERROR/i;
+/** After "ready": long enough for the tier changes of the performance monitor to show up. */
+const GL_SETTLE_MS = 8000;
 
 interface ChunkReport {
   postfxChunks: { file: string }[];
@@ -27,6 +36,7 @@ const postfxFiles: string[] = (
 function watch(page: Page) {
   const scripts = new Set<string>();
   const problems: string[] = [];
+  const glErrors: string[] = [];
   page.on("request", (request) => {
     const { pathname } = new URL(request.url());
     if (pathname.startsWith("/_next/static/") && pathname.endsWith(".js")) {
@@ -34,6 +44,8 @@ function watch(page: Page) {
     }
   });
   page.on("console", (message) => {
+    // Every console type and the driver lines too: nothing may report a GL error.
+    if (GL_ERROR.test(message.text())) glErrors.push(`${message.type()}: ${message.text()}`);
     if (message.type() === "error" || message.type() === "warning") {
       // Chromium's software GL driver talks about itself; that is not our code.
       if (!/GL Driver Message/i.test(message.text())) {
@@ -42,7 +54,7 @@ function watch(page: Page) {
     }
   });
   page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
-  return { scripts, problems };
+  return { scripts, problems, glErrors };
 }
 
 async function openReady(page: Page, search: string) {
@@ -145,6 +157,24 @@ test.describe("quality tiers and post-processing", () => {
     expect(requestedPostFx(seen.scripts)).toEqual([]);
     expect(seen.problems).toEqual([]);
   });
+
+  // The default URL steps the tier up by itself (medium to high), which replaces the light and its
+  // shadow map: the frame in between used to draw every lit material with an empty shadow texture.
+  for (const search of [
+    "",
+    "?quality=low",
+    "?quality=medium",
+    "?quality=high",
+    "?quality=high&fx=off",
+  ]) {
+    test(`/${search} reports no GL errors`, async ({ page }) => {
+      const seen = watch(page);
+      await openReady(page, search);
+      await page.waitForTimeout(GL_SETTLE_MS);
+      await expectFramesAdvance(page);
+      expect(seen.glErrors).toEqual([]);
+    });
+  }
 
   test("an invalid ?quality= and ?fx= are ignored: the device default applies", async ({
     page,

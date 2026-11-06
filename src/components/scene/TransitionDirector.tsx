@@ -4,11 +4,12 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 import { TRANSITION } from "@/config/transition";
-import { MAIN_CONTENT_ID, PAGE_CONTENT_ID } from "@/config/site";
+import { MAIN_CONTENT_ID } from "@/config/site";
 import { sceneLife, useSceneStore, type SceneLife } from "@/store/scene";
 
 import { TransitionAnnouncer } from "./TransitionAnnouncer";
 import { currentSceneLife } from "./currentSceneLife";
+import { holdPageInert } from "./pageInert";
 import {
   createTransitionRunner,
   type RunnerDeps,
@@ -17,6 +18,7 @@ import {
 } from "./transitionRunner";
 
 const { veil: VEIL } = TRANSITION;
+const INERT_HOLDER = "transition";
 const VEIL_BACKGROUND = `radial-gradient(ellipse at ${VEIL.focusXPercent}% ${VEIL.focusYPercent}%, ${VEIL.centerColor} 0%, ${VEIL.midColor} ${VEIL.midStopPercent}%, ${VEIL.edgeColor} 100%)`;
 
 /**
@@ -43,12 +45,14 @@ export function TransitionDirector() {
     const spinner = spinnerRef.current;
     if (veil === null || spinner === null) return undefined;
 
-    const paint = ({ opacity, active, spinner: showSpinner }: VeilPaint) => {
+    const paint = ({ opacity, active, blocking, spinner: showSpinner }: VeilPaint) => {
       veil.style.opacity = String(opacity);
       veil.style.visibility = active || opacity > 0 ? "visible" : "hidden";
-      // While a sequence runs the light takes the clicks, so nothing behind it can be pressed.
-      veil.style.pointerEvents = active ? "auto" : "none";
+      // While the light covers the screen it takes the clicks, so nothing behind it can be pressed.
+      // It lets go as soon as it has lifted, even if the exit is still closing the door.
+      veil.style.pointerEvents = blocking ? "auto" : "none";
       veil.dataset.active = String(active);
+      veil.dataset.blocking = String(blocking);
       // The loading screen has its own progress mark: two would be one too many.
       spinner.hidden = !showSpinner || useSceneStore.getState().status === "loading";
     };
@@ -64,10 +68,7 @@ export function TransitionDirector() {
       isVisible: () => document.visibilityState === "visible",
       pathname: () => window.location.pathname,
       sceneLife: currentSceneLife,
-      setInert: (inert) => {
-        const page = document.getElementById(PAGE_CONTENT_ID);
-        if (page) page.inert = inert;
-      },
+      setInert: (inert) => holdPageInert(INERT_HOLDER, inert),
       focusMain: () => {
         document.getElementById(MAIN_CONTENT_ID)?.focus({ preventScroll: true });
       },
@@ -111,6 +112,7 @@ export function TransitionDirector() {
         ref={veilRef}
         data-testid="transition-veil"
         data-active="false"
+        data-blocking="false"
         aria-hidden="true"
         className="pointer-events-none invisible fixed inset-0 z-(--z-overlay) flex items-center justify-center opacity-0"
         style={{ background: VEIL_BACKGROUND }}

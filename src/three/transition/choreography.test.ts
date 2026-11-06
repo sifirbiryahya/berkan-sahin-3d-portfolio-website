@@ -5,6 +5,7 @@ import { TRANSITION } from "@/config/transition";
 import { degToRad } from "@/lib/geometry";
 import type { Sequence } from "@/store/navigation";
 
+import { createPlayerSim, stepTurn, turnPlayerTo } from "../character/playerSim";
 import { createFollower, startPath, stepFollower } from "../movement/follower";
 import { doorExitPose, doorwayPose } from "../interaction/spawn";
 
@@ -111,6 +112,36 @@ describe("characterAction: the exit", () => {
 
     const pushing = { ...turning, closedAtMs: T0 + 900 + exit.turnToDoorMs };
     expect(characterAction(reveal(), pushing.closedAtMs + 10, pushing, false)).toBeNull();
+  });
+
+  it("does not push while it is still turning, however long the turn takes", () => {
+    const out = { ...FRESH_FLAGS, emerged: true, turnedAtMs: T0 + 900 };
+    const late = T0 + 900 + exit.turnToDoorMs * 10;
+    expect(characterAction(reveal(), late, out, false, true)).toBeNull();
+    expect(characterAction(reveal(), late, out, false, false)).toBe("closeDoor");
+  });
+
+  describe("a half turn on the spot (the worst case before the push)", () => {
+    const HALF_TURN_DEG = 180;
+    const LIMIT_MS = 5000;
+
+    function halfTurnMs(frameMs: number): number {
+      const sim = createPlayerSim({ x: 0, y: 0, z: 0 }, 0);
+      turnPlayerTo(sim, HALF_TURN_DEG);
+      let elapsed = 0;
+      while (sim.turnTo !== null && elapsed < LIMIT_MS) {
+        stepTurn(sim, frameMs / 1000);
+        elapsed += frameMs;
+      }
+      return elapsed;
+    }
+
+    it.each([8, 16, 33, 50])(
+      "at %i ms per frame it is over in well under two seconds",
+      (frameMs) => {
+        expect(halfTurnMs(frameMs)).toBeLessThan(2000);
+      },
+    );
   });
 
   it("never turns or pushes before it has come out of the doorway", () => {

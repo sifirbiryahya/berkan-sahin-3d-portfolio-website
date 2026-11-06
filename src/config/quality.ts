@@ -80,11 +80,44 @@ export function lowerQuality(tier: QualityTier): QualityTier {
 }
 
 /**
- * One step up when the frame rate stays high; `high` is the ceiling. A touch device never steps
- * up past `TOUCH_QUALITY` (battery and heat), and `low` only rises when the device is not touch.
+ * What a device needs for the automatic step up to `high` (docs/adr/0011): the composer's render
+ * targets are about a hundred megabytes at a typical desktop size. A device that reports less memory
+ * than this, or a GPU with a small maximum texture size, stays on `medium`. The URL override
+ * (`?quality=high`) skips this check: it is the visitor's own choice.
  */
-export function raiseQuality(tier: QualityTier, touch: boolean): QualityTier {
+export const HIGH_TIER_REQUIREMENTS = {
+  /** `navigator.deviceMemory` (rounded gigabytes, Chromium only). Unknown memory passes. */
+  minDeviceMemoryGb: 4,
+  /** `gl.capabilities.maxTextureSize`: below this the GPU is a phone / integrated-class part. */
+  minMaxTextureSize: 8192,
+} as const;
+
+/** What the step up looks at; `deviceMemoryGb` is undefined where the browser does not say. */
+export interface DeviceCapability {
+  deviceMemoryGb: number | undefined;
+  maxTextureSize: number;
+}
+
+/** May the automatic step up reach `high` on this device? */
+export function canReachHighTier(device: DeviceCapability): boolean {
+  const { minDeviceMemoryGb, minMaxTextureSize } = HIGH_TIER_REQUIREMENTS;
+  const memoryOk =
+    device.deviceMemoryGb === undefined || device.deviceMemoryGb >= minDeviceMemoryGb;
+  return memoryOk && device.maxTextureSize >= minMaxTextureSize;
+}
+
+/**
+ * One step up when the frame rate stays high; `high` is the ceiling. A touch device never steps
+ * up past `TOUCH_QUALITY` (battery and heat), `low` only rises when the device is not touch, and
+ * `high` is only reached on a device that passes `canReachHighTier` (when `device` is given).
+ */
+export function raiseQuality(
+  tier: QualityTier,
+  touch: boolean,
+  device: DeviceCapability | null = null,
+): QualityTier {
   if (touch) return tier;
   if (tier === "low") return "medium";
+  if (device !== null && !canReachHighTier(device)) return tier;
   return "high";
 }

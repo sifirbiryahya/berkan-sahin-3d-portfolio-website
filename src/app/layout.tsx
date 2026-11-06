@@ -48,12 +48,15 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
   return (
     <html lang={SITE.lang} className={`${inter.variable} ${playfair.variable}`}>
       <body className="min-h-dvh bg-background text-foreground antialiased">
-        <SkipLink />
         <SceneHost />
         <NavigationSync />
         <TransitionDirector />
-        {/* `contents`: no box of its own, the pages lay out exactly as before. */}
+        {/*
+          `contents`: no box of its own, the pages lay out exactly as before. The skip link lives
+          in it, so whatever makes the page inert (the loading screen, the door light) covers it too.
+        */}
         <div id={PAGE_CONTENT_ID} className="contents">
+          <SkipLink />
           {children}
         </div>
       </body>

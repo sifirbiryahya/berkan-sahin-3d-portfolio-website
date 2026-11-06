@@ -213,21 +213,6 @@ describe("prop layout keep-out rules", () => {
         }
       });
 
-      it("leaves the walking lane from every door to the fountain free", () => {
-        // Only the dressing generated in props.ts keeps a lane (the older authored props predate it).
-        if (!["bushes", "flower bushes", "benches", "stalls", "crates", "barrels"].includes(name)) {
-          return;
-        }
-        for (const spot of spots) {
-          for (const lane of DOOR_LANES) {
-            expect(
-              distanceToSegment(spot, lane.from, lane.to),
-              `${name} at ${spot.x},${spot.z}`,
-            ).toBeGreaterThanOrEqual(PROP_CLEARANCE.doorLane);
-          }
-        }
-      });
-
       it("stands on the land, not in the sea", () => {
         for (const spot of spots) {
           expect(spot.x).toBeLessThan(COAST_X);
@@ -235,7 +220,40 @@ describe("prop layout keep-out rules", () => {
       });
     });
   }
+});
 
+/**
+ * Only the dressing generated in props.ts keeps a walking lane free (the older authored props
+ * predate it): exactly these groups are checked, and each name must exist in PROP_GROUPS.
+ */
+const DOOR_LANE_GROUPS = [
+  "bushes",
+  "flower bushes",
+  "benches",
+  "stalls",
+  "crates",
+  "barrels",
+] as const;
+
+describe("prop layout: door lanes", () => {
+  it.each(DOOR_LANE_GROUPS)(
+    "%s leave the walking lane from every door to the fountain free",
+    (name) => {
+      const group = PROP_GROUPS.find((candidate) => candidate.name === name);
+      expect(group, `no prop group called ${name}`).toBeDefined();
+      for (const spot of group?.spots ?? []) {
+        for (const lane of DOOR_LANES) {
+          expect(
+            distanceToSegment(spot, lane.from, lane.to),
+            `${name} at ${spot.x},${spot.z}`,
+          ).toBeGreaterThanOrEqual(PROP_CLEARANCE.doorLane);
+        }
+      }
+    },
+  );
+});
+
+describe("prop layout: the quay", () => {
   it("keeps the quay lanterns and fences clear of the pier", () => {
     const half = PIER.width / 2;
     for (const spot of [...QUAY_LANTERNS, ...fencePoints()]) {

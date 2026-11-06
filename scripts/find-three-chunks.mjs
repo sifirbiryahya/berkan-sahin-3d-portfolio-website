@@ -4,8 +4,13 @@
  *
  *   node scripts/find-three-chunks.mjs           report + checks (exit 1 on a violation)
  *
- * Output: .next/three-chunks.json (next to the build; Playwright empties test-results/ before a run) (read by the end-to-end isolation tests). Plain Node, so
- * it runs on Windows and macOS (CLAUDE.md rule 12). Run it after `next build`.
+ * Output: .next/three-chunks.json (next to the build; Playwright empties test-results/ before a run)
+ * (read by the end-to-end isolation tests). Plain Node, so it runs on Windows and macOS (CLAUDE.md
+ * rule 12). Run it after `next build`.
+ *
+ * NOTE: the detection works on strings inside three's and postprocessing's minified code (see
+ * SIGNATURES below). After a three or postprocessing version bump, check that the signatures are
+ * still present in the new build (the script reports "0 chunks" or fails if they vanished).
  */
 import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";

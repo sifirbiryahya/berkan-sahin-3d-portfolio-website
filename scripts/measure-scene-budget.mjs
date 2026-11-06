@@ -211,11 +211,17 @@ try {
 
 const pick = (key) => median(results.map((result) => result[key]));
 const first = results[0];
+/** Llvmpipe / SwiftShader run the shaders on the CPU: timings and frame rates mean little there. */
+const SOFTWARE_RENDERER = /swiftshader|llvmpipe|software/i;
+const softwareRenderer = SOFTWARE_RENDERER.test(String(first?.renderer ?? ""));
 const payload = pick("sceneChunkBytes") + pick("postfxBytes") + pick("textureBytes");
 const out = [
   `## 3D budget: ${label} (median of ${runs} cold loads${query ? `, ?${query}` : ""}${uncapped ? ", frame limiter off" : ""})`,
   "",
   `Renderer: ${first?.renderer ?? "unknown"}`,
+  ...(softwareRenderer
+    ? ["", "software renderer: TBT/fps not comparable (the GPU work runs on the CPU)"]
+    : []),
   "",
   line(["metric", "value"]),
   line(["---", "---"]),

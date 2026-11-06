@@ -3,6 +3,8 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { estimatePostFxMegabytes } from "@/lib/postfx";
+
 import { BUDGET, estimateTextureMegabytes } from "./budget";
 import { TEXTURES } from "./materials";
 import {
@@ -10,6 +12,8 @@ import {
   QUALITY,
   QUALITY_TIERS,
   TOUCH_QUALITY,
+  HIGH_TIER_REQUIREMENTS,
+  canReachHighTier,
   lowerQuality,
   raiseQuality,
 } from "./quality";
@@ -45,6 +49,39 @@ describe("quality tiers", () => {
   it("never steps up on a touch device", () => {
     for (const tier of QUALITY_TIERS) expect(raiseQuality(tier, true)).toBe(tier);
   });
+
+  describe("the step up to high needs a capable device", () => {
+    const { minDeviceMemoryGb, minMaxTextureSize } = HIGH_TIER_REQUIREMENTS;
+    const capable = { deviceMemoryGb: minDeviceMemoryGb, maxTextureSize: minMaxTextureSize };
+
+    it("passes a device with enough memory and a large maximum texture size", () => {
+      expect(canReachHighTier(capable)).toBe(true);
+      expect(raiseQuality("medium", false, capable)).toBe("high");
+    });
+
+    it("treats an unknown memory size (not every browser reports it) as capable", () => {
+      expect(canReachHighTier({ ...capable, deviceMemoryGb: undefined })).toBe(true);
+    });
+
+    it("refuses a device that reports little memory", () => {
+      const weak = { ...capable, deviceMemoryGb: minDeviceMemoryGb - 1 };
+      expect(canReachHighTier(weak)).toBe(false);
+      expect(raiseQuality("medium", false, weak)).toBe("medium");
+    });
+
+    it("refuses a GPU with a small maximum texture size", () => {
+      const weak = { ...capable, maxTextureSize: minMaxTextureSize - 1 };
+      expect(canReachHighTier(weak)).toBe(false);
+      expect(raiseQuality("medium", false, weak)).toBe("medium");
+    });
+
+    it("still lets low rise to medium on such a device, and keeps the other rules", () => {
+      const weak = { deviceMemoryGb: 1, maxTextureSize: 2048 };
+      expect(raiseQuality("low", false, weak)).toBe("medium");
+      expect(raiseQuality("high", false, weak)).toBe("high");
+      expect(raiseQuality("medium", true, capable)).toBe("medium");
+    });
+  });
 });
 
 describe("texture memory", () => {
@@ -57,6 +94,20 @@ describe("texture memory", () => {
   it("grows with the tier", () => {
     expect(estimateTextureMegabytes("low")).toBeLessThan(estimateTextureMegabytes("medium"));
     expect(estimateTextureMegabytes("medium")).toBeLessThan(estimateTextureMegabytes("high"));
+  });
+
+  it("the composer's render targets stay within their budget at the reference canvas", () => {
+    expect(estimatePostFxMegabytes(BUDGET.postFxReference)).toBeLessThanOrEqual(
+      BUDGET.postFxMegabytes,
+    );
+  });
+
+  it("the high tier as a whole (textures, shadow map, composer) stays under its ceiling", () => {
+    const total =
+      estimateTextureMegabytes("high") + estimatePostFxMegabytes(BUDGET.postFxReference);
+    expect(total).toBeLessThanOrEqual(BUDGET.highTierMegabytes);
+    // The ceiling is documented in docs/adr/0011: do not let it drift far above what is used.
+    expect(BUDGET.highTierMegabytes - total).toBeLessThan(BUDGET.textureMegabytes);
   });
 
   it("the old 2048 shadow map would have been over budget (the reason for 1536)", () => {

@@ -93,7 +93,25 @@ export function acquireWorldBuild(
   if (existing) return existing;
 
   const { materials, textures } = create();
-  const built: BuiltWorld = { world: createWorldGroup(), materials, textures };
+  // The materials and textures exist now and nothing owns them yet: if setting up the build throws
+  // (before it is cached and can be freed), they would leak on the GPU. Free them and rethrow.
+  let world: Group | null = null;
+  try {
+    world = createWorldGroup();
+    return startBuild(key, { world, materials, textures }, hooks);
+  } catch (error) {
+    if (world) freeBuilt({ world, materials, textures });
+    else {
+      disposeMaterialSet(materials);
+      for (const texture of textures) texture.dispose();
+    }
+    throw error;
+  }
+}
+
+/** Starts the staged build of an assembled (still empty) world and caches it under `key`. */
+function startBuild(key: string, built: BuiltWorld, hooks: WorldBuildHooks): WorldBuild {
+  const { materials } = built;
   const abort = new AbortController();
   const ttlMs = hooks.unclaimedTtlMs ?? WORLD_BUILD_UNCLAIMED_TTL_MS;
   let holders = 0;

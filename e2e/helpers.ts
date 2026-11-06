@@ -35,10 +35,53 @@ export async function waitForSceneReady(page: Page): Promise<void> {
     .toBeGreaterThan(1);
 }
 
+/** A door counts as "was open" when it was seen at least this far open (0..1). */
+const DOOR_SEEN_OPEN = 0.5;
+
+interface DoorRecordWindow {
+  __doorMax?: Record<string, number>;
+}
+
+/**
+ * Records, inside the page, how far open each door has been at its widest since the page loaded.
+ * It hooks every write to `window.__scene.doorOpen` instead of sampling it: a software renderer
+ * can hold the main thread for longer than a door stays open (reduced motion opens it at once).
+ */
+async function recordDoorOpenings(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const widest: Record<string, number> = {};
+    (window as unknown as DoorRecordWindow).__doorMax = widest;
+    let probe: Window["__scene"];
+    Object.defineProperty(window, "__scene", {
+      configurable: true,
+      get: () => probe,
+      set: (value: Window["__scene"]) => {
+        probe = value;
+        const openings = value?.doorOpen;
+        if (!openings) return;
+        for (const id of Object.keys(openings) as (keyof typeof openings)[]) {
+          let current = openings[id];
+          widest[id] = current;
+          Object.defineProperty(openings, id, {
+            configurable: true,
+            enumerable: true,
+            get: () => current,
+            set: (next: number) => {
+              current = next;
+              widest[id] = Math.max(widest[id] ?? 0, next);
+            },
+          });
+        }
+      },
+    });
+  });
+}
+
 export async function openSquare(
   page: Page,
   viewport: { width: number; height: number } = VIEWPORT,
 ): Promise<void> {
+  await recordDoorOpenings(page);
   await page.setViewportSize(viewport);
   await page.goto("/");
   await waitForSceneReady(page);
@@ -85,9 +128,19 @@ export async function expectEntered(page: Page, id: HouseId): Promise<void> {
 
   // (Where the character stopped is not checked: its walk follows the frame rate, the light
   // follows the clock, and a software renderer is slow. The page changed under the light.)
-  // The door is no longer asserted to stay open: it swings shut behind the character as it walks
-  // in (docs/adr/0010), and the canvas stops wherever that motion has got to when the page arrives.
-  // Whether it opened at all is what `expectDoorOpened` and the interaction spec check.
+  // The door is not asserted to stay open: it swings shut behind the character as it walks in
+  // (docs/adr/0010), and the canvas stops wherever that motion has got to when the page arrives. Two
+  // weak facts hold whatever the frame rate: it is a valid opening, and it was seen open on the way.
+  const entered = await scene(page, (probe) => probe.doorOpen[id]);
+  expect(entered).toBeGreaterThanOrEqual(0);
+  expect(entered).toBeLessThanOrEqual(1);
+  const widest = await page.evaluate(
+    (houseId) => (window as unknown as DoorRecordWindow).__doorMax?.[houseId],
+    id,
+  );
+  // `undefined`: the page was not opened with `openSquare`, which installs the recorder.
+  expect(widest, "open the square with openSquare() so the door can be observed").toBeDefined();
+  expect(widest ?? 0).toBeGreaterThan(DOOR_SEEN_OPEN);
   for (const other of HOUSES) {
     if (other.id === id) continue;
     expect(await scene(page, (probe) => probe.doorOpen[other.id])).toBe(0);

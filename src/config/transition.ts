@@ -39,9 +39,14 @@ export const TRANSITION = {
    * so `doorGateMs` plus the walk fits in `doneMs`). The door is already open when the veil lifts.
    *
    * Closing the door: once the character stopped in front of the house it turns to the open leaf
-   * (`turnToDoorMs`, wall clock), pushes it shut (`closeDoorMs`: the gesture, the door swings shut
-   * from its `pushAt` fraction on) and only then is the exit done; it turns back to the plaza after.
+   * (`turnToDoorMs` is the least time the turn gets, wall clock; the push also waits until the turn
+   * has really finished), pushes it shut (`closeDoorMs`: the gesture, the door swings shut from its
+   * `pushAt` fraction on) and only then is the exit done; it turns back to the plaza after.
    * `doneMs` stays the earliest end: the sequence ends at the later of the two.
+   *
+   * The light stops taking clicks once it has lifted below `veil.releaseOpacity`, long before the
+   * door is shut: only the walk queue stays locked (the machine is "exiting" until the end), so the
+   * visitor can look around, scroll the page and use the keyboard while the character finishes.
    */
   exit: {
     coverMs: 450,
@@ -52,8 +57,8 @@ export const TRANSITION = {
     pullBackMs: 1000,
     pullBackEase: "easeInOutSine",
     doneMs: 1500,
-    turnToDoorMs: 500,
-    closeDoorMs: 700,
+    turnToDoorMs: 300,
+    closeDoorMs: 600,
   },
 
   /** `prefers-reduced-motion`: no dolly, no walking, only a short crossfade through the light. */
@@ -84,6 +89,11 @@ export const TRANSITION = {
     focusXPercent: 50,
     focusYPercent: 55,
     midStopPercent: 55,
+    /**
+     * Once a revealing light is below this opacity (0..1) the scene is plainly visible and the light
+     * no longer takes pointer events. While it rises, and while it is opaque, it always does.
+     */
+    releaseOpacity: 0.25,
   },
 
   /**

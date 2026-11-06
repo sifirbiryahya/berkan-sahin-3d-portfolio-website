@@ -43,8 +43,8 @@ interface Choreography {
  *   when the machine files a new request;
  * - the moment the character stops walking while the machine says "moving" is the arrival;
  * - the door transition: through the door at the start of the entry, into the doorway, out of it at
- *   the end of the exit, the turn to the open door and the push that shuts it, and the signal that the square is rendering again once enough frames
- *   have really been drawn;
+ *   the end of the exit, the turn to the open door and the push that shuts it, and the signal that
+ *   the square is rendering again once enough frames have really been drawn;
  * - under reduced motion nothing is walked: the character is placed at the goal at once.
  *
  * It also mirrors the phase and the lit house into the test probe.
@@ -135,7 +135,13 @@ export function NavigationBridge({ sim }: { sim: PlayerSim }) {
     }
     const now = performance.now();
 
-    const action = characterAction(sequence, now, state.flags, sim.follower.moving);
+    const action = characterAction(
+      sequence,
+      now,
+      state.flags,
+      sim.follower.moving,
+      sim.turnTo !== null,
+    );
     if (action === "walkIn") {
       walkStraight(sim, doorwayPose(targetHouseId).point);
       state.flags.walkedIn = true;

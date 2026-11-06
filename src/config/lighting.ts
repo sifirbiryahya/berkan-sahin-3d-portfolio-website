@@ -88,11 +88,46 @@ export const LIGHTING = {
     foam: {
       color: "#fff6e8",
       /** Shore foam: reach in metres, solid share of it, wash speed, noise scale (1 / metres), breakup. */
-      shore: { width: 5.5, solid: 0.35, speed: 0.9, scale: 0.4, breakup: 0.8, strength: 1 },
-      /** Crest foam: where the wave height passes the threshold (0..1), noise scale and strength. */
-      crest: { threshold: 0.5, soft: 0.2, scale: 0.1, breakup: 1, strength: 0.6 },
-      /** Foam fades out between these camera distances (it would only shimmer far away). */
-      fade: { near: 90, far: 320 },
+      shore: {
+        width: 5.5,
+        solid: 0.35,
+        speed: 0.9,
+        scale: 0.4,
+        breakup: 0.8,
+        strength: 1,
+        /**
+         * The noise that tears the surf: how fast the breakup noise drifts along x and the lace noise
+         * along z (per unit of the wash clock), the lace noise scale as a multiple of `scale`, and how
+         * far the breakup noise shifts the phase of the wash (radians per noise unit).
+         */
+        noise: { breakupDrift: 0.2, laceDrift: 0.35, laceScale: 2.7, washPhase: 6 },
+        /**
+         * The wash: phase change per metre of x + z (each stretch of shore has its own phase), the
+         * least reach as a share of `width`, and how far the lace noise tears the front (in reach units).
+         */
+        wash: { spatialPhase: 0.06, minReach: 0.35, laceTear: 0.7 },
+        /** Distance used where the quay does not reach (a large number, in metres). */
+        noQuayDistance: 10_000,
+      },
+      /**
+       * Crest foam: where the wave height passes the threshold (0..1), noise scale and strength; the
+       * drift of the patch noise per second along x and z; the fine grain on top of the patches
+       * (scale as a multiple of `scale`, drift per second, the share of foam the grain never removes).
+       */
+      crest: {
+        threshold: 0.5,
+        soft: 0.2,
+        scale: 0.1,
+        breakup: 1,
+        strength: 0.6,
+        drift: { x: 0.15, z: 0.05 },
+        grain: { scale: 5, drift: 0.2, floor: 0.55 },
+      },
+      /**
+       * The crest foam fades out between these camera distances (it would only shimmer far away);
+       * the surf fades between `far` and `far * goneFactor`.
+       */
+      fade: { near: 90, far: 320, goneFactor: 2.5 },
     },
   },
 
