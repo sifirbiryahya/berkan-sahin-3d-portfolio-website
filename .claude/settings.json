@@ -25,7 +25,6 @@
     "deny": [
       "Read(.env)",
       "Read(.env.*)",
-      "Read(!.env.example)",
       "Bash(cat .env*)",
       "Bash(type .env*)",
       "PowerShell(Get-Content .env*)"
