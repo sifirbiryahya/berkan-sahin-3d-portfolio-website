@@ -1,9 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+import { PAGE_CONTENT_ID } from "../src/config/site";
+
 const MAIN_CONTENT_ID = "icerik";
 /** A visually hidden (sr-only) element is 1px wide; a revealed skip link is much wider. */
 const MIN_REVEALED_WIDTH_PX = 20;
+/** The square's loading screen may take this long on a slow (software GL) machine. */
+const SCENE_READY_TIMEOUT_MS = 120_000;
 
 const PAGES = [
   { path: "/", heading: "Berkan Şahin" },
@@ -66,6 +70,15 @@ for (const { path, heading } of PAGES) {
       page,
     }) => {
       await page.goto(path);
+      // While the square's loading screen shows, the page behind it is inert on purpose (the keyboard
+      // must not reach it), so the skip link is only reachable once loading is over.
+      if (path === "/") {
+        await page.waitForSelector('[data-scene-status="ready"]', {
+          state: "attached",
+          timeout: SCENE_READY_TIMEOUT_MS,
+        });
+      }
+      await expect(page.locator(`#${PAGE_CONTENT_ID}`)).not.toHaveJSProperty("inert", true);
 
       await page.keyboard.press("Tab");
       const skipLink = page.getByRole("link", { name: "İçeriğe geç" });
