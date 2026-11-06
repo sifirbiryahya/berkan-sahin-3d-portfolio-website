@@ -45,8 +45,10 @@ export const TRANSITION = {
    * `doneMs` stays the earliest end: the sequence ends at the later of the two.
    *
    * The light stops taking clicks once it has lifted below `veil.releaseOpacity`, long before the
-   * door is shut: only the walk queue stays locked (the machine is "exiting" until the end), so the
-   * visitor can look around, scroll the page and use the keyboard while the character finishes.
+   * door is shut. The character cannot walk until the end (the machine is "exiting" until then),
+   * but a walk asked for in that tail is not lost: the machine queues it (`queued`, the last request
+   * wins, Esc drops it) and starts it the moment the exit ends (docs/adr/0010). The visitor can also
+   * look around, scroll the page and use the keyboard while the character finishes.
    */
   exit: {
     coverMs: 450,

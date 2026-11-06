@@ -12,7 +12,13 @@ import { useNavigationStore } from "@/store/navigation";
 import { useSceneStore } from "@/store/scene";
 
 /** What a screen reader hears about the character, or "" when there is nothing to say. */
-export function walkStatusText(phase: string, targetLabel: string | undefined): string {
+export function walkStatusText(
+  phase: string,
+  targetLabel: string | undefined,
+  queued = false,
+): string {
+  // The exit itself is announced by the transition announcer; only the request waiting for it is ours.
+  if (phase === "exiting") return queued ? INTERACTION_TEXT.statusQueued : "";
   if (phase === "moving") {
     return targetLabel === undefined
       ? INTERACTION_TEXT.statusWalking
@@ -36,14 +42,19 @@ function cancelAndRefocus(): void {
  * Tells screen-reader users what the character is doing (a walk started from the keyboard would
  * otherwise be silent, WCAG 4.1.3: a polite live region, not role=status, which the loading overlay
  * owns) and gives everyone a way to stop a walk to a house before the door sequence starts: a
- * "Vazgeç" button and the Escape key (docs/adr/0010). Once the sequence runs it plays to the end.
+ * "Vazgeç" button and the Escape key (docs/adr/0010). Once the sequence runs it plays to the end;
+ * a walk asked for during the exit is announced as saved, and Escape drops it.
  */
 export function WalkStatus() {
   const ready = useSceneStore((state) => state.status === "ready");
   const phase = useNavigationStore((state) => state.phase);
   const targetHouseId = useNavigationStore((state) => state.targetHouseId);
-  const cancellable = ready && (phase === "moving" || phase === "approachingDoor");
-  const button = cancellable && targetHouseId !== null;
+  const queued = useNavigationStore((state) => state.queued !== null);
+  const walking = ready && (phase === "moving" || phase === "approachingDoor");
+  // Escape also drops a request that waits for the exit to end (it has no button: the next click replaces it).
+  const waiting = ready && phase === "exiting" && queued;
+  const cancellable = walking || waiting;
+  const button = walking && targetHouseId !== null;
 
   useEffect(() => {
     if (!cancellable) return undefined;
@@ -63,7 +74,7 @@ export function WalkStatus() {
   return (
     <>
       <div aria-live="polite" aria-atomic="true" data-testid="walk-status" className="sr-only">
-        {announced ? walkStatusText(phase, label) : ""}
+        {announced ? walkStatusText(phase, label, queued) : ""}
       </div>
       {button ? (
         // Under the brand panel on a phone (it would cover the heading beside it at 320 px), in the

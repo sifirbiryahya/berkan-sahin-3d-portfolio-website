@@ -23,12 +23,44 @@ describe("decideCommand", () => {
     expect(decideCommand(null, "idle", true)).toBeNull();
   });
 
-  it("is free while idle, walking or at the door, and shut while entering, inside or exiting", () => {
+  it("is free while idle, walking or at the door, and shut while entering or inside", () => {
     for (const phase of NAVIGATION_PHASES) {
       const free = phase === "idle" || phase === "moving" || phase === "approachingDoor";
-      expect(decideCommand(house, phase, true) !== null, phase).toBe(free);
-      expect(decideCommand(ground, phase, true) !== null, phase).toBe(free);
+      const queues = phase === "exiting";
+      expect(decideCommand(house, phase, true) !== null, phase).toBe(free || queues);
+      expect(decideCommand(ground, phase, true) !== null, phase).toBe(free || queues);
     }
+  });
+
+  it("queues only during the exit: the walk and enter commands never come out of it", () => {
+    for (const phase of NAVIGATION_PHASES) {
+      for (const result of [house, ground]) {
+        const kind = decideCommand(result, phase, true)?.kind;
+        expect(kind === "queue", phase).toBe(phase === "exiting");
+        if (phase === "exiting") expect(kind === "walk" || kind === "enter").toBe(false);
+      }
+    }
+  });
+
+  it("puts a house pick on hold while exiting, wherever it was clicked on the house", () => {
+    for (const allowGround of [true, false]) {
+      expect(decideCommand(house, "exiting", allowGround)).toEqual({
+        kind: "queue",
+        request: { kind: "house", houseId: "cv" },
+      });
+    }
+  });
+
+  it("puts a ground pick on hold while exiting, as a plain copy of the point", () => {
+    const command = decideCommand(ground, "exiting", true);
+    expect(command).toEqual({ kind: "queue", request: { kind: "ground", x: 3, z: 4 } });
+    // The request is data of its own: it does not alias the pick's point.
+    expect(command?.kind === "queue" ? command.request : null).not.toBe(ground.point);
+  });
+
+  it("ignores a ground pick that does not ask for a walk (a mouse's left click) while exiting", () => {
+    expect(decideCommand(ground, "exiting", false)).toBeNull();
+    expect(decideCommand(null, "exiting", true)).toBeNull();
   });
 });
 

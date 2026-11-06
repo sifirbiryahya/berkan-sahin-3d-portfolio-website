@@ -5,6 +5,7 @@ import { useNavigationStore } from "@/store/navigation";
 
 import { CameraRig } from "./camera/CameraRig";
 import { Character } from "./character/Character";
+import { QueuedMarker } from "./character/QueuedMarker";
 import { TargetMarker } from "./character/TargetMarker";
 import { DoorController, createDoorOpenings } from "./doors/DoorController";
 import { DoorLight } from "./doors/DoorLight";
@@ -75,6 +76,7 @@ export function Experience({ tier, active }: ExperienceProps) {
       <WorldMotion world={world} />
       <Character sim={sim} materials={materials} />
       <TargetMarker sim={sim} />
+      <QueuedMarker />
       {postFx ? (
         <Suspense fallback={null}>
           <PostFX materials={materials} />

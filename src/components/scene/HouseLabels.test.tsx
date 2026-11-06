@@ -124,4 +124,22 @@ describe("HouseLabels", () => {
     act(() => useNavigationStore.getState().reset());
     expect(screen.getByRole("navigation", { name: "Meydandaki evler" })).toBeInTheDocument();
   });
+
+  it("stays away during the exit, also while a walk waits in the queue (the bar takes requests then)", () => {
+    useSceneStore.getState().setStatus("ready");
+    render(<HouseLabels />);
+
+    act(() => {
+      const { dispatch } = useNavigationStore.getState();
+      dispatch({ type: "ROUTE_CHANGED", pathname: "/cv", scene: "ready", atMs: 1, reduced: false });
+      dispatch({ type: "BACK", atMs: 2, reduced: false });
+      dispatch({ type: "QUEUE_REQUEST", request: { kind: "home" } });
+    });
+
+    expect(useNavigationStore.getState()).toMatchObject({
+      phase: "exiting",
+      queued: { kind: "home" },
+    });
+    expect(screen.queryByRole("navigation", { name: "Meydandaki evler" })).toBeNull();
+  });
 });

@@ -11,6 +11,7 @@ import {
   useNavigationStore,
   type NavigationEvent,
   type NavigationState,
+  type QueuedRequest,
   type Sequence,
 } from "./navigation";
 
@@ -101,6 +102,7 @@ describe("navigation phases and the start state", () => {
       requestId: 0,
       sequence: null,
       seqCounter: 0,
+      queued: null,
     });
   });
 });
@@ -450,6 +452,239 @@ describe("the exit sequence", () => {
   });
 });
 
+describe("the exit queue (a walk asked for while the exit is still running)", () => {
+  const ground: QueuedRequest = { kind: "ground", x: 4, z: -7 };
+  const house: QueuedRequest = { kind: "house", houseId: "posts" };
+  const home: QueuedRequest = { kind: "home" };
+  const REQUESTS = [ground, house, home] as const;
+
+  const queue = (from: NavigationState, request: QueuedRequest): NavigationState =>
+    transition(from, { type: "QUEUE_REQUEST", request });
+  const finish = (from: NavigationState, atMs = READY_AT + exit.doneMs): NavigationState =>
+    transition(from, { type: "SEQUENCE_DONE", seqId: sequenceOf(from).seqId, atMs });
+  const exitStages = () => [exitingCover(), exitingCommitted(), exitingWaiting(), exitingReveal()];
+
+  it("is accepted in every stage of the exit, leaving the phase and the sequence alone", () => {
+    for (const before of exitStages()) {
+      for (const request of REQUESTS) {
+        const after = queue(before, request);
+        expect(after.queued).toEqual(request);
+        expect(after).toEqual({ ...before, queued: request });
+        expect(after.sequence).toBe(before.sequence);
+      }
+    }
+  });
+
+  it("is refused everywhere else: the very same state comes back", () => {
+    const refusing = [
+      INITIAL_NAVIGATION_STATE,
+      run([{ type: "NAV_CLICKED", houseId: "cv" }]),
+      run([{ type: "GO_HOME" }]),
+      toDoor("cv"),
+      entering(),
+      committedEnter(),
+      arrived(),
+      inside(),
+    ];
+    for (const before of refusing) {
+      for (const request of REQUESTS) expect(queue(before, request)).toBe(before);
+    }
+  });
+
+  it("the last request wins; asking for the same thing again changes nothing", () => {
+    const first = queue(exitingReveal(), ground);
+    expect(queue(first, { ...ground })).toBe(first);
+    expect(queue(first, { kind: "ground", x: 4, z: -7.5 }).queued).toEqual({
+      kind: "ground",
+      x: 4,
+      z: -7.5,
+    });
+
+    const second = queue(first, house);
+    expect(second.queued).toEqual(house);
+    expect(queue(second, { kind: "house", houseId: "posts" })).toBe(second);
+    expect(queue(second, { kind: "house", houseId: "contact" }).queued).toEqual({
+      kind: "house",
+      houseId: "contact",
+    });
+
+    const third = queue(second, home);
+    expect(third.queued).toEqual(home);
+    expect(queue(third, { kind: "home" })).toBe(third);
+    expect(queue(third, ground).queued).toEqual(ground);
+  });
+
+  it("does not make the ordinary walk commands acceptable while exiting", () => {
+    const before = queue(exitingReveal(), ground);
+    expect(transition(before, { type: "NAV_CLICKED", houseId: "cv" })).toBe(before);
+    expect(transition(before, { type: "GO_HOME" })).toBe(before);
+    expect(transition(before, { type: "CLICK_GROUND" })).toBe(before);
+  });
+
+  it("a ground request starts a walk to the ground when the exit ends, and is used up", () => {
+    const waiting = queue(exitingReveal(), ground);
+
+    expect(finish(waiting)).toMatchObject({
+      phase: "moving",
+      destination: "ground",
+      targetHouseId: null,
+      lastHouseId: "cv",
+      sequence: null,
+      queued: null,
+      requestId: waiting.requestId,
+    });
+  });
+
+  it("a house request starts the walk to that house, like a click on it", () => {
+    const waiting = queue(exitingReveal(), house);
+    const started = finish(waiting);
+
+    expect(started).toMatchObject({
+      phase: "moving",
+      destination: "house",
+      targetHouseId: "posts",
+      sequence: null,
+      queued: null,
+      requestId: waiting.requestId + 1,
+    });
+    const click = transition(finish(exitingReveal()), { type: "NAV_CLICKED", houseId: "posts" });
+    expect(started).toEqual(click);
+  });
+
+  it("a home request starts the walk to the middle of the square, like Ana Sayfa", () => {
+    const waiting = queue(exitingReveal(), home);
+    const started = finish(waiting);
+
+    expect(started).toMatchObject({
+      phase: "moving",
+      destination: "home",
+      targetHouseId: null,
+      queued: null,
+      requestId: waiting.requestId + 1,
+    });
+    expect(started).toEqual(transition(finish(exitingReveal()), { type: "GO_HOME" }));
+  });
+
+  it("without a request the exit ends idle, as before", () => {
+    expect(finish(exitingReveal())).toMatchObject({ phase: "idle", queued: null });
+  });
+
+  it("an early SEQUENCE_DONE is refused and keeps the request", () => {
+    const waiting = queue(exitingReveal(), ground);
+    expect(finish(waiting, READY_AT + 200)).toBe(waiting);
+  });
+
+  it("the walk it started arrives and ends idle (a house request goes on to the door)", () => {
+    expect(transition(finish(queue(exitingReveal(), ground)), { type: "ARRIVED" })).toMatchObject({
+      phase: "idle",
+      destination: null,
+    });
+    expect(transition(finish(queue(exitingReveal(), house)), { type: "ARRIVED" })).toMatchObject({
+      phase: "approachingDoor",
+      targetHouseId: "posts",
+    });
+  });
+
+  it("a new request cannot be queued once the walk has started", () => {
+    const walking = finish(queue(exitingReveal(), ground));
+    expect(queue(walking, home)).toBe(walking);
+  });
+
+  it("is kept while the exit moves through its stages", () => {
+    const covering = queue(exitingCover(), ground);
+    const committed = commit(covering, BACK_AT + exit.coverMs);
+    expect(committed.queued).toEqual(ground);
+    const waiting = transition(committed, route("/", BACK_AT + exit.coverMs + 60));
+    expect(waiting).toMatchObject({ phase: "exiting", sequence: { stage: "waiting" } });
+    expect(waiting.queued).toEqual(ground);
+    const revealing = transition(waiting, { type: "SCENE_READY", atMs: READY_AT });
+    expect(revealing).toMatchObject({ sequence: { stage: "reveal" } });
+    expect(revealing.queued).toEqual(ground);
+    // The browser's own back button routes "/" while the cover runs: the queue survives that too.
+    expect(transition(covering, route("/", BACK_AT + 100)).queued).toEqual(ground);
+  });
+
+  describe("is dropped when", () => {
+    it("the interior page is shown again (the exit was abandoned)", () => {
+      for (const before of exitStages()) {
+        const next = transition(queue(before, ground), route("/cv", BACK_AT + 5000));
+        expect(next).toMatchObject({ phase: "inside", sequence: null, queued: null });
+      }
+    });
+
+    it("the pushed route never arrives (NAV_TIMEOUT)", () => {
+      const committed = queue(exitingCommitted(), house);
+      const next = transition(committed, {
+        type: "NAV_TIMEOUT",
+        seqId: sequenceOf(committed).seqId,
+        atMs: BACK_AT + exit.coverMs + TRANSITION.watchdogMs,
+      });
+      expect(next).toMatchObject({ phase: "inside", queued: null });
+    });
+
+    it("the scene cannot run (SCENE_FAILED, or a dead scene on the square route)", () => {
+      expect(transition(queue(exitingWaiting(), ground), { type: "SCENE_FAILED" })).toMatchObject({
+        phase: "idle",
+        queued: null,
+      });
+      expect(transition(queue(exitingReveal(), home), { type: "SCENE_FAILED" })).toMatchObject({
+        phase: "idle",
+        queued: null,
+      });
+      expect(
+        transition(queue(exitingCommitted(), ground), route("/", BACK_AT + 600, "dead")),
+      ).toMatchObject({ phase: "idle", queued: null });
+    });
+
+    it("the page is restored from the cache (RESYNC), on either kind of address", () => {
+      for (const pathname of ["/", "/iletisim"]) {
+        const next = transition(queue(exitingReveal(), ground), {
+          type: "RESYNC",
+          pathname,
+          scene: "ready",
+        });
+        expect(next.queued, pathname).toBeNull();
+        expect(next.sequence, pathname).toBeNull();
+      }
+    });
+
+    it("Escape is pressed (CANCEL): only the request goes, the exit plays on", () => {
+      for (const before of exitStages()) {
+        const waiting = queue(before, ground);
+        const cancelled = transition(waiting, { type: "CANCEL" });
+        expect(cancelled).toEqual(before);
+        expect(cancelled.sequence).toBe(before.sequence);
+      }
+      // And without a request there is nothing to cancel: the same state comes back.
+      const plain = exitingReveal();
+      expect(transition(plain, { type: "CANCEL" })).toBe(plain);
+    });
+  });
+
+  it("a request dropped by Escape is not started when the exit ends", () => {
+    const cancelled = transition(queue(exitingReveal(), ground), { type: "CANCEL" });
+    expect(finish(cancelled)).toMatchObject({ phase: "idle", queued: null });
+  });
+
+  it("the store files the request, does not notify for a repeat, and reset clears it", () => {
+    const { dispatch } = useNavigationStore.getState();
+    useNavigationStore.setState(exitingReveal());
+    let notifications = 0;
+    const unsubscribe = useNavigationStore.subscribe(() => {
+      notifications += 1;
+    });
+
+    dispatch({ type: "QUEUE_REQUEST", request: ground });
+    dispatch({ type: "QUEUE_REQUEST", request: { ...ground } });
+    unsubscribe();
+
+    expect(notifications).toBe(1);
+    expect(useNavigationStore.getState().queued).toEqual(ground);
+    useNavigationStore.getState().reset();
+    expect(useNavigationStore.getState().queued).toBeNull();
+  });
+});
+
 describe("the browser's back, forward and refresh", () => {
   it("back from an interior page to the square (not started by us) plays the exit from 'waiting'", () => {
     const next = transition(inside(), route("/", T0 + 30_000));
@@ -644,7 +879,14 @@ describe("invariants over random event streams", () => {
     const id = random() < 0.85 ? seqId : seqId + 1;
     const scene = pick(["ready", "pending", "dead"] as const);
     const reduced = random() < 0.2;
+    const request = pick<QueuedRequest>([
+      { kind: "ground", x: Math.floor(random() * 3), z: 1 },
+      { kind: "house", houseId },
+      { kind: "home" },
+    ]);
     return pick<NavigationEvent>([
+      { type: "QUEUE_REQUEST", request },
+      { type: "QUEUE_REQUEST", request },
       { type: "NAV_CLICKED", houseId },
       { type: "GO_HOME" },
       { type: "CLICK_GROUND" },
@@ -692,11 +934,20 @@ describe("invariants over random event streams", () => {
     if (sequence !== null && before.sequence !== null && sequence.seqId !== before.sequence.seqId) {
       expect(sequence.seqId, label).toBe(after.seqCounter);
     }
+    // A request waits only while exiting, and only a request or an Escape changes it there.
+    if (after.queued !== null) expect(phase, label).toBe("exiting");
+    if (before.queued !== null && after.phase === "exiting" && after.queued !== before.queued) {
+      expect(["CANCEL", "QUEUE_REQUEST"], label).toContain(event.type);
+    }
+    // A request that was waiting is either still waiting, dropped, or started: never left behind.
+    if (before.queued !== null && after.phase !== "exiting") expect(after.queued, label).toBeNull();
     // A refused event returns the very same state.
     if (after !== before) expect(after, label).not.toEqual(before);
   }
 
   it("holds for every step of many random streams", () => {
+    let queuedSteps = 0;
+    let handedOver = 0;
     for (let seed = 1; seed <= SEEDS; seed += 1) {
       const random = mulberry32(seed);
       let current = INITIAL_NAVIGATION_STATE;
@@ -706,9 +957,14 @@ describe("invariants over random event streams", () => {
         const event = randomEvent(random, current, clock);
         const next = transition(current, event);
         assertInvariants(current, next, event);
+        if (next.queued !== null) queuedSteps += 1;
+        if (current.queued !== null && next.phase === "moving") handedOver += 1;
         current = next;
       }
     }
+    // The streams really do exercise the queue, not just the rest of the machine.
+    expect(queuedSteps).toBeGreaterThan(0);
+    expect(handedOver).toBeGreaterThan(0);
   });
 
   it("every reachable state settles when time advances and the world answers", () => {
@@ -720,17 +976,32 @@ describe("invariants over random event streams", () => {
         clock += Math.floor(random() * 700);
         current = transition(current, randomEvent(random, current, clock));
       }
-      current = settle(current, clock);
+      current = settle(current, clock, seed);
       expect(["idle", "inside"], `seed ${seed}`).toContain(current.phase);
       expect(current.sequence, `seed ${seed}`).toBeNull();
+      expect(current.queued, `seed ${seed}`).toBeNull();
     }
   });
 
-  /** Plays the world forward: time passes, the router answers, the scene comes up. */
-  function settle(from: NavigationState, startMs: number): NavigationState {
+  const QUEUE_KINDS: readonly QueuedRequest[] = [
+    { kind: "ground", x: 2, z: 3 },
+    { kind: "house", houseId: "contact" },
+    { kind: "home" },
+  ];
+
+  /**
+   * Plays the world forward: time passes, the router answers, the scene comes up. The visitor asks
+   * for a walk (one of three kinds, by `seed`) as soon as an exit is under way, so the hand-off at
+   * its end is played out too.
+   */
+  function settle(from: NavigationState, startMs: number, seed: number): NavigationState {
     let current = from;
     let clock = startMs + 60_000;
     for (let guard = 0; guard < 24; guard += 1) {
+      if (current.phase === "exiting" && current.queued === null && seed % 4 !== 0) {
+        const request = QUEUE_KINDS[seed % QUEUE_KINDS.length] as QueuedRequest;
+        current = transition(current, { type: "QUEUE_REQUEST", request });
+      }
       const seq = current.sequence;
       const seqId = seq?.seqId ?? 0;
       if (current.phase === "moving") current = transition(current, { type: "ARRIVED" });

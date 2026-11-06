@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CHARACTER } from "@/config/character";
 import { SPAWN_POINT, WORLD_HOUSES } from "@/config/world";
 
-import { hasNewRequest, mustReturnToDoor, planWalk } from "./walkPlan";
+import { handedOverGroundPoint, hasNewRequest, mustReturnToDoor, planWalk } from "./walkPlan";
 import { doorEntryPose } from "./spawn";
 
 describe("planWalk", () => {
@@ -56,6 +56,39 @@ describe("hasNewRequest", () => {
     expect(hasNewRequest({ requestId: 1, destination: "house" }, { requestId: 1 })).toBe(false);
     expect(hasNewRequest({ requestId: 2, destination: "ground" }, { requestId: 1 })).toBe(false);
     expect(hasNewRequest({ requestId: 2, destination: null }, { requestId: 1 })).toBe(false);
+  });
+});
+
+describe("handedOverGroundPoint", () => {
+  const queuedGround = { phase: "exiting", queued: { kind: "ground", x: 5, z: -2 } } as const;
+  const walkingGround = { phase: "moving", destination: "ground" } as const;
+
+  it("is the queued point when the exit just ended and the machine walks to the ground", () => {
+    expect(handedOverGroundPoint(walkingGround, queuedGround)).toEqual({ x: 5, z: -2 });
+  });
+
+  it("is nothing for houses and home (they are planned from the request counter)", () => {
+    for (const queued of [{ kind: "house", houseId: "cv" }, { kind: "home" }] as const) {
+      expect(
+        handedOverGroundPoint(
+          { phase: "moving", destination: queued.kind === "home" ? "home" : "house" },
+          { phase: "exiting", queued },
+        ),
+      ).toBeNull();
+    }
+  });
+
+  it("is nothing while the exit goes on, when it ended without walking, or with no request", () => {
+    expect(handedOverGroundPoint({ phase: "exiting", destination: null }, queuedGround)).toBeNull();
+    expect(handedOverGroundPoint({ phase: "idle", destination: null }, queuedGround)).toBeNull();
+    expect(handedOverGroundPoint(walkingGround, { phase: "exiting", queued: null })).toBeNull();
+  });
+
+  it("is nothing for an ordinary click on the ground (the input planned that one itself)", () => {
+    expect(handedOverGroundPoint(walkingGround, { phase: "idle", queued: null })).toBeNull();
+    expect(
+      handedOverGroundPoint(walkingGround, { phase: "moving", queued: queuedGround.queued }),
+    ).toBeNull();
   });
 });
 

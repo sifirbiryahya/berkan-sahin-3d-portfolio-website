@@ -37,10 +37,17 @@ describe("houseLinkAction (the bar and the plaques)", () => {
     }
   });
 
-  it("swallows the click while a transition is under way, so Next does not navigate behind it", () => {
-    for (const phase of ["entering", "inside", "exiting"] as const) {
+  it("swallows the click while the door is being entered or inside, so Next does not navigate behind it", () => {
+    for (const phase of ["entering", "inside"] as const) {
       expect(houseLinkAction(plain, "ready", phase)).toBe("swallow");
     }
+  });
+
+  it("queues the click during the exit (the walk starts when it ends); Next still does not navigate", () => {
+    expect(houseLinkAction(plain, "ready", "exiting")).toBe("queue");
+    // Only a plain click on a running scene queues: the rest stay ordinary links.
+    expect(houseLinkAction({ ...plain, shiftKey: true }, "ready", "exiting")).toBe("follow");
+    expect(houseLinkAction(plain, "failed", "exiting")).toBe("follow");
   });
 
   it("is an ordinary link whenever the scene is not running", () => {

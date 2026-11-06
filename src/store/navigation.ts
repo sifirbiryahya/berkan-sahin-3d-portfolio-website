@@ -46,6 +46,14 @@ export interface Sequence extends TimedSequence {
   seqId: number;
 }
 
+/**
+ * A walk the visitor asked for while the exit sequence was still running (docs/adr/0010): kept until
+ * the sequence ends, then carried out as if it had just been asked for. The ground point is the raw
+ * click; the bridge snaps it to a walkable place when the walk starts.
+ */
+export type QueuedRequest =
+  { kind: "ground"; x: number; z: number } | { kind: "house"; houseId: HouseId } | { kind: "home" };
+
 export interface NavigationState {
   phase: NavigationPhase;
   /** The house being walked to, entered or left; null while idle or walking to the ground. */
@@ -59,6 +67,11 @@ export interface NavigationState {
   sequence: Sequence | null;
   /** Counts sequences started; ids never repeat, so a stale timer cannot hit a newer sequence. */
   seqCounter: number;
+  /**
+   * The one walk request waiting for the exit to end (the last one asked for wins); null otherwise.
+   * Never set outside `exiting`: every way out of that phase either applies it or drops it.
+   */
+  queued: QueuedRequest | null;
 }
 
 export type NavigationEvent =
@@ -68,6 +81,8 @@ export type NavigationEvent =
   | { type: "GO_HOME" }
   /** The ground was clicked or tapped (already planned by the input). */
   | { type: "CLICK_GROUND" }
+  /** A walk was asked for while the exit is still running: it starts when the exit ends. */
+  | { type: "QUEUE_REQUEST"; request: QueuedRequest }
   /** The character reached the end of its path. */
   | { type: "ARRIVED" }
   /** No route to the requested place. */
@@ -102,6 +117,7 @@ export const INITIAL_NAVIGATION_STATE: NavigationState = {
   requestId: 0,
   sequence: null,
   seqCounter: 0,
+  queued: null,
 };
 
 /** The house a pathname belongs to ("/cv", "/paylasimlar/bir-yazi"), or null. */
@@ -145,12 +161,42 @@ function toInside(state: NavigationState, houseId: HouseId): NavigationState {
     destination: null,
     lastHouseId: houseId,
     sequence: null,
+    queued: null,
   };
 }
 
-/** The visitor is on the square and nothing is running. */
+/** The visitor is on the square and nothing is running (a queued request, if any, is dropped). */
 function toIdle(state: NavigationState): NavigationState {
-  return { ...state, phase: "idle", targetHouseId: null, destination: null, sequence: null };
+  return {
+    ...state,
+    phase: "idle",
+    targetHouseId: null,
+    destination: null,
+    sequence: null,
+    queued: null,
+  };
+}
+
+function sameRequest(a: QueuedRequest | null, b: QueuedRequest): boolean {
+  if (a === null || a.kind !== b.kind) return false;
+  if (a.kind === "ground" && b.kind === "ground") return a.x === b.x && a.z === b.z;
+  if (a.kind === "house" && b.kind === "house") return a.houseId === b.houseId;
+  return true;
+}
+
+/** The exit is over: the queued request starts exactly as if it had been asked for just now. */
+function endExit(state: NavigationState): NavigationState {
+  const { queued } = state;
+  const idle = toIdle(state);
+  if (queued === null) return idle;
+  switch (queued.kind) {
+    case "ground":
+      return { ...idle, phase: "moving", destination: "ground" };
+    case "house":
+      return transition(idle, { type: "NAV_CLICKED", houseId: queued.houseId });
+    case "home":
+      return transition(idle, { type: "GO_HOME" });
+  }
 }
 
 /** The route is "/" but the scene is not rendering yet: the exit waits for it, behind the light. */
@@ -260,6 +306,10 @@ export function transition(state: NavigationState, event: NavigationEvent): Navi
       // Another click on the ground while already walking there changes nothing here.
       if (state.phase === "moving" && state.destination === "ground") return state;
       return { ...state, phase: "moving", targetHouseId: null, destination: "ground" };
+    case "QUEUE_REQUEST":
+      // Only the exit tail takes a request on hold; the phase, the sequence and the camera are untouched.
+      if (state.phase !== "exiting" || sameRequest(state.queued, event.request)) return state;
+      return { ...state, queued: event.request };
     case "ARRIVED":
       if (state.phase !== "moving") return state;
       return state.destination === "house" && state.targetHouseId !== null
@@ -268,7 +318,11 @@ export function transition(state: NavigationState, event: NavigationEvent): Navi
     case "PATH_FAILED":
       return state.phase === "moving" ? toIdle(state) : state;
     case "CANCEL":
-      return state.phase === "moving" || state.phase === "approachingDoor" ? toIdle(state) : state;
+      if (state.phase === "moving" || state.phase === "approachingDoor") return toIdle(state);
+      // Escape while exiting only drops the waiting request; the exit itself plays to the end.
+      return state.phase === "exiting" && state.queued !== null
+        ? { ...state, queued: null }
+        : state;
     case "DOOR_OPENED": {
       if (state.phase !== "approachingDoor" || state.targetHouseId === null) return state;
       const started = newSequence(state, "enter", "run", event.atMs, event.reduced, false);
@@ -307,7 +361,7 @@ export function transition(state: NavigationState, event: NavigationEvent): Navi
       if (sequence.revealAtMs === null) return state;
       if (!isDue(sequence.revealAtMs, doneDueMs(sequence), event.atMs)) return state;
       if (state.phase === "inside") return { ...state, sequence: null };
-      return state.phase === "exiting" ? toIdle(state) : state;
+      return state.phase === "exiting" ? endExit(state) : state;
     }
     case "NAV_TIMEOUT": {
       if (sequence === null || sequence.seqId !== event.seqId || sequence.stage !== "committed") {
@@ -366,6 +420,7 @@ function stateOf(all: NavigationState): NavigationState {
     requestId: all.requestId,
     sequence: all.sequence,
     seqCounter: all.seqCounter,
+    queued: all.queued,
   };
 }
 

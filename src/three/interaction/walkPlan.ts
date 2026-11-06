@@ -51,6 +51,21 @@ export function hasNewRequest(
 }
 
 /**
+ * The ground point to plan a walk to when the exit sequence just ended and handed over a queued
+ * ground request (the machine goes `exiting` -> `moving`; the point is only in the previous state),
+ * or null. Houses and "home" go through `requestId` like any other request.
+ */
+export function handedOverGroundPoint(
+  next: Pick<NavigationState, "phase" | "destination">,
+  previous: Pick<NavigationState, "phase" | "queued">,
+): GroundPoint | null {
+  const { queued } = previous;
+  if (previous.phase !== "exiting" || queued === null || queued.kind !== "ground") return null;
+  if (next.phase !== "moving" || next.destination !== "ground") return null;
+  return { x: queued.x, z: queued.z };
+}
+
+/**
  * Must the character be put back in front of the door? After an entry that did not complete (the
  * pushed page never came, the browser went back) the machine is back to idle or walking while the
  * character is hidden in the doorway, or still on its way through the door: it belongs in front of it.

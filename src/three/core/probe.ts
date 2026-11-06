@@ -30,6 +30,8 @@ export interface SceneProbe {
   phase: NavigationPhase;
   /** The running door sequence, if any (stage names as in `store/sequence`). */
   sequence: { kind: "enter" | "exit"; stage: string } | null;
+  /** The kind of walk request waiting for the exit to end, if any (docs/adr/0010). */
+  queued: "ground" | "house" | "home" | null;
   /** How far the camera has dollied towards a door, 0..1. */
   dolly: number;
   highlighted: HouseId | null;
@@ -61,6 +63,7 @@ export function getProbe(): SceneProbe {
     zoom: 0,
     phase: "idle",
     sequence: null,
+    queued: null,
     dolly: 0,
     highlighted: null,
     doorOpen: { about: 0, cv: 0, posts: 0, contact: 0 },

@@ -1,25 +1,38 @@
 import type { HouseId } from "@/config/routes";
-import { canWalk, type NavigationPhase } from "@/store/navigation";
+import { canWalk, type NavigationPhase, type QueuedRequest } from "@/store/navigation";
 
 import type { GroundPoint } from "../navigation/shapes";
 import type { PickResult } from "./pickVolumes";
 
 /** What a click or tap asks for. */
 export type Command =
-  { kind: "enter"; houseId: HouseId } | { kind: "walk"; point: GroundPoint } | null;
+  | { kind: "enter"; houseId: HouseId }
+  | { kind: "walk"; point: GroundPoint }
+  /** The exit is still running: the request waits in the machine until it ends. */
+  | { kind: "queue"; request: QueuedRequest }
+  | null;
 
 /**
  * Decides what a pick means right now. A house always means "go in" while the character is free to
  * walk; a point on the ground means "walk there" only when the input allows ground commands (a
- * right click or a tap; a mouse's left click does not); nothing at all while entering, inside or
- * exiting.
+ * right click or a tap; a mouse's left click does not). While exiting the same picks are put on
+ * hold instead (`queue`, docs/adr/0010); nothing at all while entering or inside.
  */
 export function decideCommand(
   result: PickResult | null,
   phase: NavigationPhase,
   allowGround: boolean,
 ): Command {
-  if (result === null || !canWalk(phase)) return null;
+  if (result === null) return null;
+  if (phase === "exiting") {
+    if (result.kind === "house") {
+      return { kind: "queue", request: { kind: "house", houseId: result.houseId } };
+    }
+    return allowGround
+      ? { kind: "queue", request: { kind: "ground", x: result.point.x, z: result.point.z } }
+      : null;
+  }
+  if (!canWalk(phase)) return null;
   if (result.kind === "house") return { kind: "enter", houseId: result.houseId };
   return allowGround ? { kind: "walk", point: result.point } : null;
 }

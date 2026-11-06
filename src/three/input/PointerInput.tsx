@@ -45,7 +45,9 @@ const CURSOR_DEFAULT = "";
  *   house clicked; the browser's context menu is suppressed on the canvas only;
  * - left click = enter the house clicked (the ground does nothing, as in stage 5);
  * - tap with a finger or pen = the same as a right click (nothing else would walk on a phone);
- * - moving the mouse over a house lights it up and turns the cursor into a pointer.
+ * - moving the mouse over a house lights it up and turns the cursor into a pointer;
+ * - while the exit sequence is still running the same clicks are queued in the machine and carried
+ *   out when it ends (the character cannot walk before then).
  *
  * A click is a ray through the camera met with the houses, the fountain and the ground by plain
  * maths (no scene raycast), so a house answers with its id and the ground with a point. The
@@ -89,7 +91,10 @@ export function PointerInput({ sim }: { sim: PlayerSim }) {
       const navigation = useNavigationStore.getState();
       const decided = decideCommand(result, navigation.phase, allowGround);
       if (decided === null) return;
-      if (decided.kind === "enter") {
+      if (decided.kind === "queue") {
+        useInteractionStore.getState().dismissHint();
+        navigation.dispatch({ type: "QUEUE_REQUEST", request: decided.request });
+      } else if (decided.kind === "enter") {
         useInteractionStore.getState().dismissHint();
         navigation.dispatch({ type: "NAV_CLICKED", houseId: decided.houseId });
       } else if (moveOrPlace(sim, getWorldGrid(), decided.point, prefersReducedMotion())) {

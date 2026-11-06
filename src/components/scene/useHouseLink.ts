@@ -34,6 +34,13 @@ export function useHouseLink(target: WalkTarget) {
       event.preventDefault();
       if (action === "swallow") return;
       useInteractionStore.getState().dismissHint();
+      if (action === "queue") {
+        navigation.dispatch({
+          type: "QUEUE_REQUEST",
+          request: target === "home" ? { kind: "home" } : { kind: "house", houseId: target },
+        });
+        return;
+      }
       navigation.dispatch(
         target === "home" ? { type: "GO_HOME" } : { type: "NAV_CLICKED", houseId: target },
       );

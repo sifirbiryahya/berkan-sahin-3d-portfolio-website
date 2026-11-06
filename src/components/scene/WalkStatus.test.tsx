@@ -111,6 +111,95 @@ describe("WalkStatus", () => {
     expect(useNavigationStore.getState().phase).toBe("entering");
   });
 
+  describe("a walk waiting for the exit to end", () => {
+    function startExit(): void {
+      act(() => {
+        const { dispatch } = useNavigationStore.getState();
+        dispatch({
+          type: "ROUTE_CHANGED",
+          pathname: "/cv",
+          scene: "ready",
+          atMs: 1,
+          reduced: false,
+        });
+        dispatch({ type: "BACK", atMs: 2, reduced: false });
+      });
+      expect(useNavigationStore.getState().phase).toBe("exiting");
+    }
+
+    it("is announced once it is saved, and the live region empties when it is dropped", () => {
+      useSceneStore.getState().setStatus("ready");
+      render(<WalkStatus />);
+      startExit();
+      expect(screen.getByTestId("walk-status")).toHaveTextContent("");
+
+      act(() =>
+        useNavigationStore
+          .getState()
+          .dispatch({ type: "QUEUE_REQUEST", request: { kind: "ground", x: 1, z: 2 } }),
+      );
+
+      expect(screen.getByTestId("walk-status")).toHaveTextContent(
+        "Hedef kaydedildi; yürüyüş birazdan başlayacak.",
+      );
+      expect(screen.queryByRole("button", { name: /Vazgeç/ })).toBeNull();
+
+      fireEvent.keyDown(document, { key: "Escape" });
+
+      expect(screen.getByTestId("walk-status")).toHaveTextContent("");
+    });
+
+    it("Escape drops only the request: the exit goes on", () => {
+      useSceneStore.getState().setStatus("ready");
+      render(<WalkStatus />);
+      startExit();
+      act(() =>
+        useNavigationStore
+          .getState()
+          .dispatch({ type: "QUEUE_REQUEST", request: { kind: "home" } }),
+      );
+      const { sequence } = useNavigationStore.getState();
+
+      fireEvent.keyDown(document, { key: "Escape" });
+
+      expect(useNavigationStore.getState()).toMatchObject({ phase: "exiting", queued: null });
+      expect(useNavigationStore.getState().sequence).toBe(sequence);
+    });
+
+    it("leaves Escape alone during the exit when nothing is waiting", () => {
+      useSceneStore.getState().setStatus("ready");
+      render(<WalkStatus />);
+      startExit();
+      const before = useNavigationStore.getState();
+
+      fireEvent.keyDown(document, { key: "Escape" });
+
+      expect(useNavigationStore.getState()).toBe(before);
+    });
+
+    it("hands over to the walking message when the walk starts", () => {
+      useSceneStore.getState().setStatus("ready");
+      render(<WalkStatus />);
+      act(() => {
+        useNavigationStore.setState({
+          ...useNavigationStore.getState(),
+          phase: "moving",
+          destination: "ground",
+          queued: null,
+        });
+      });
+      expect(screen.getByTestId("walk-status")).toHaveTextContent("Karakter yürüyor");
+    });
+  });
+
+  it("walkStatusText: the queued message belongs to the exit only", () => {
+    expect(walkStatusText("exiting", "CV", true)).toBe(
+      "Hedef kaydedildi; yürüyüş birazdan başlayacak.",
+    );
+    expect(walkStatusText("exiting", "CV", false)).toBe("");
+    expect(walkStatusText("idle", undefined, true)).toBe("");
+  });
+
   it("leaves Escape alone when nobody is walking", () => {
     useSceneStore.getState().setStatus("ready");
     render(<WalkStatus />);

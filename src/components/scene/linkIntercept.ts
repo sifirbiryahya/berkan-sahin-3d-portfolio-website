@@ -26,12 +26,14 @@ export function isPlainPrimaryClick(click: ClickShape): boolean {
 /**
  * What a click on a link that stands for a house (the bar, the plaques) does:
  * - "walk": the character walks to the door and in (the 3D scene is running and free to walk);
+ * - "queue": the exit sequence is still running, so the walk cannot start yet: the machine keeps
+ *   the request and starts it when the exit ends (the browser must not follow the link);
  * - "swallow": nothing at all, but the browser must not follow the link either: a transition is
  *   under way, and a second navigation would pre-empt the one the machine pushes;
  * - "follow": an ordinary link (a modifier key, no WebGL, a failed scene): the 2D menu must always
  *   work (docs/PLAN.md section 4.1, point 5).
  */
-export type LinkAction = "walk" | "swallow" | "follow";
+export type LinkAction = "walk" | "queue" | "swallow" | "follow";
 
 export function houseLinkAction(
   click: ClickShape,
@@ -40,7 +42,8 @@ export function houseLinkAction(
 ): LinkAction {
   if (!isPlainPrimaryClick(click)) return "follow";
   if (sceneStatus !== "ready") return "follow";
-  return canWalk(phase) ? "walk" : "swallow";
+  if (canWalk(phase)) return "walk";
+  return phase === "exiting" ? "queue" : "swallow";
 }
 
 /** What a click on "Meydana Dön" does: start the exit, do nothing, or follow the plain link. */

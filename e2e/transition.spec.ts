@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { HOUSES } from "@/config/routes";
+import { HOUSES, type HouseId } from "@/config/routes";
 import { TRANSITION } from "@/config/transition";
 import { WORLD_HOUSES } from "@/config/world";
 
@@ -330,6 +330,171 @@ test.describe("hurried clicks and cancelling", () => {
     await back.press("Enter");
     await expectBackOnSquare(page, "about");
     await expect(page.locator("main#icerik")).toBeFocused();
+  });
+});
+
+/** The camera is back at its follow position (the pull-back after the exit is over). */
+const PULLED_BACK_DOLLY = 0.02;
+/** Screen point (at the shared viewport) on the plaza ground, right of and below the character. */
+const PLAZA_CLICK = { x: 1000, y: 650 } as const;
+const QUEUED_TEXT = "Hedef kaydedildi; yürüyüş birazdan başlayacak.";
+const QUEUE_POLL_MS = 5;
+const MIN_WALK_M = 1;
+
+/** What the page looked like at one instant in which a request was waiting in the machine. */
+interface QueuedSnapshot {
+  kind: string;
+  phase: string;
+  moves: number;
+  status: string;
+}
+
+interface QueueRecorderWindow {
+  __queuedSnapshots?: QueuedSnapshot[];
+}
+
+/**
+ * Records, from inside the page, what it looks like while a request waits in the machine. The wait
+ * is brief (the tail of the exit) and a software renderer is slow: polling from the test would race it.
+ */
+async function recordQueue(page: Page): Promise<void> {
+  await page.evaluate((pollMs) => {
+    const snapshots: QueuedSnapshot[] = [];
+    (window as unknown as QueueRecorderWindow).__queuedSnapshots = snapshots;
+    setInterval(() => {
+      const probe = window.__scene;
+      if (!probe?.queued) return;
+      snapshots.push({
+        kind: probe.queued,
+        phase: probe.phase,
+        moves: probe.player.moves,
+        status: document.querySelector('[data-testid="walk-status"]')?.textContent ?? "",
+      });
+    }, pollMs);
+  }, QUEUE_POLL_MS);
+}
+
+const queuedSnapshots = (page: Page) =>
+  page.evaluate(() => (window as unknown as QueueRecorderWindow).__queuedSnapshots ?? []);
+
+/** Waits until a request of this kind has been seen waiting; returns everything recorded so far. */
+async function expectQueued(page: Page, kind: string): Promise<QueuedSnapshot[]> {
+  await expect
+    .poll(async () => (await queuedSnapshots(page)).some((snapshot) => snapshot.kind === kind))
+    .toBe(true);
+  return queuedSnapshots(page);
+}
+
+/**
+ * Enters `id`, leaves again and waits for the tail of the exit: the light has lifted enough to take
+ * clicks (and, with `pulledBack`, the camera is back in its follow position) but the machine is
+ * still `exiting`, so the character cannot walk yet.
+ */
+async function leaveAndWaitForTail(
+  page: Page,
+  id: HouseId,
+  { pulledBack }: { pulledBack: boolean },
+): Promise<void> {
+  await barEntry(page, id).click();
+  await expectEntered(page, id);
+  await page.getByRole("link", { name: "Meydana Dön" }).click();
+  await page.waitForFunction(
+    (maxDolly) => {
+      const probe = window.__scene;
+      const veil = document.querySelector('[data-testid="transition-veil"]');
+      return (
+        probe?.phase === "exiting" &&
+        probe.sequence?.stage === "reveal" &&
+        veil?.getAttribute("data-blocking") === "false" &&
+        (maxDolly === null || probe.dolly <= maxDolly)
+      );
+    },
+    pulledBack ? PULLED_BACK_DOLLY : null,
+    { polling: ENTERING_POLL_MS, timeout: SEQUENCE_TIMEOUT_MS },
+  );
+}
+
+test.describe("a walk asked for while the exit is still running (docs/adr/0010)", () => {
+  test.setTimeout(SCENE_TIMEOUT_MS + SEQUENCE_TIMEOUT_MS * 4 + WALK_TIMEOUT_MS);
+
+  test("a click on the ground is kept, and the character walks there as soon as the exit ends", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "right-click path; the touch path shares the same command");
+    const problems = collectProblems(page);
+    await openSquare(page);
+    await recordQueue(page);
+    await leaveAndWaitForTail(page, "about", { pulledBack: true });
+    const before = await scene(page, (probe) => probe.player);
+
+    await page.mouse.click(PLAZA_CLICK.x, PLAZA_CLICK.y, { button: "right" });
+
+    // The request was heard (the live region says so) and, as long as it waited, nothing walked.
+    const waiting = await expectQueued(page, "ground");
+    expect(waiting.some((snapshot) => snapshot.status === QUEUED_TEXT)).toBe(true);
+    for (const snapshot of waiting) {
+      expect(snapshot.phase).toBe("exiting");
+      expect(snapshot.moves).toBe(before.moves);
+    }
+
+    // The exit ends, the request is used up and the walk begins: exactly one planned walk.
+    await expect
+      .poll(() => scene(page, (probe) => probe.player.moves), { timeout: SEQUENCE_TIMEOUT_MS })
+      .toBe(before.moves + 1);
+    await expect.poll(() => scene(page, (probe) => probe.queued)).toBeNull();
+    await expect
+      .poll(() => scene(page, (probe) => probe.phase), { timeout: WALK_TIMEOUT_MS })
+      .toBe("idle");
+
+    const end = await scene(page, (probe) => probe.player);
+    expect(end.moving).toBe(false);
+    expect(Math.hypot(end.x - end.targetX, end.z - end.targetZ)).toBeLessThan(DOOR_TOLERANCE_M);
+    expect(Math.hypot(end.x - before.x, end.z - before.z)).toBeGreaterThan(MIN_WALK_M);
+    expect(problems.filter(isRealProblem)).toEqual([]);
+  });
+
+  test("a bar link is kept too, and the character walks to that house and goes in afterwards", async ({
+    page,
+  }) => {
+    const problems = collectProblems(page);
+    await openSquare(page);
+    await recordQueue(page);
+    await leaveAndWaitForTail(page, "about", { pulledBack: false });
+    const history = await historyLength(page);
+
+    await barEntry(page, "contact").click();
+
+    await expectQueued(page, "house");
+    // The click did not navigate behind the machine's back.
+    await expect(page).toHaveURL(/\/$/);
+    expect(await historyLength(page)).toBe(history);
+
+    await expectEntered(page, "contact");
+    expect(await scene(page, (probe) => probe.queued)).toBeNull();
+    expect(problems.filter(isRealProblem)).toEqual([]);
+  });
+
+  test("Escape during the tail drops the request; the exit ends and the character stays put", async ({
+    page,
+  }) => {
+    await openSquare(page);
+    await recordQueue(page);
+    await leaveAndWaitForTail(page, "about", { pulledBack: false });
+    const movesBefore = await scene(page, (probe) => probe.player.moves);
+
+    await barEntry(page, "cv").click();
+    await expectQueued(page, "house");
+    await page.keyboard.press("Escape");
+
+    await expect.poll(() => scene(page, (probe) => probe.queued)).toBeNull();
+    await expect(page.getByTestId("walk-status")).toHaveText("");
+    // The exit itself was not cancelled: it plays to the end on the same square.
+    await expectBackOnSquare(page, "about");
+    await page.waitForTimeout(TRANSITION.exit.doneMs);
+    expect(await scene(page, (probe) => probe.phase)).toBe("idle");
+    expect(await scene(page, (probe) => probe.player.moves)).toBe(movesBefore);
+    await expect(page).toHaveURL(/\/$/);
   });
 });
 

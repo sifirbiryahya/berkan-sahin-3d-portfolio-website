@@ -47,6 +47,16 @@ export const INTERACTION = {
     /** Labels stay this far inside the viewport edge, so they stay on screen and in reach. */
     edgeMarginPx: 12,
   },
+  /**
+   * The ring on the ground for a walk that waits for the exit to end (docs/adr/0010): the same ring
+   * as the target marker (`CHARACTER.marker`), dimmer, and breathing slowly (static under reduced motion).
+   */
+  queuedMarker: {
+    opacity: 0.5,
+    /** Opacity swings by this much either way while it breathes. */
+    pulseAmplitude: 0.15,
+    pulsePeriodS: 1.6,
+  },
   hint: {
     /** The control hint is shown for this long after the scene is ready, in milliseconds. */
     visibleMs: 10_000,
@@ -65,6 +75,8 @@ export const INTERACTION_TEXT = {
   statusWalking: "Karakter yürüyor. İptal etmek için Esc tuşuna basın.",
   statusWalkingTo: "yürünüyor",
   statusAtDoor: "Kapı açılıyor.",
+  /** A walk asked for during the exit is waiting; Esc drops it. */
+  statusQueued: "Hedef kaydedildi; yürüyüş birazdan başlayacak.",
 } as const;
 
 /** Accessible name of a link that walks the character to a house and in. */

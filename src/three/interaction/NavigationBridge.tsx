@@ -9,6 +9,7 @@ import { sceneLife, useSceneStore } from "@/store/scene";
 
 import { startGesture } from "../character/gesture";
 import {
+  moveOrPlace,
   placePlayer,
   requestMove,
   setPlayerHidden,
@@ -27,7 +28,13 @@ import {
   type CharacterFlags,
 } from "../transition/choreography";
 import { doorCloseYawDeg, doorExitPose, doorwayPose } from "./spawn";
-import { hasNewRequest, mustReturnToDoor, planWalk, type WalkPlan } from "./walkPlan";
+import {
+  handedOverGroundPoint,
+  hasNewRequest,
+  mustReturnToDoor,
+  planWalk,
+  type WalkPlan,
+} from "./walkPlan";
 
 /** The one-shot steps already taken in the sequence that is running, and the frames waited. */
 interface Choreography {
@@ -75,6 +82,13 @@ export function NavigationBridge({ sim }: { sim: PlayerSim }) {
     return useNavigationStore.subscribe((state, previous) => {
       if (hasNewRequest(state, previous)) carryOut(planWalk(state, reducedMotion));
 
+      // A ground click made during the exit: the exit just ended, so plan that walk now, the way the
+      // input would have planned it on the click.
+      const handedOver = handedOverGroundPoint(state, previous);
+      if (handedOver !== null && !moveOrPlace(sim, getWorldGrid(), handedOver, reducedMotion)) {
+        later({ type: "PATH_FAILED" });
+      }
+
       // A walk cancelled on the keyboard, or cut short by a page change: the character stops.
       const stopped =
         (previous.phase === "moving" && state.phase === "idle") || state.phase === "inside";
@@ -102,9 +116,10 @@ export function NavigationBridge({ sim }: { sim: PlayerSim }) {
   useEffect(() => {
     const probe = getProbe();
     const mirror = () => {
-      const { phase, sequence } = useNavigationStore.getState();
+      const { phase, sequence, queued } = useNavigationStore.getState();
       probe.phase = phase;
       probe.sequence = sequence === null ? null : { kind: sequence.kind, stage: sequence.stage };
+      probe.queued = queued === null ? null : queued.kind;
     };
     mirror();
     const stopNavigation = useNavigationStore.subscribe(mirror);

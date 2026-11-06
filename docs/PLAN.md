@@ -69,7 +69,7 @@ Bu dosya, Aşama 0 sırasında onaylanan planın Aşama 0C ve Aşama 1–11 böl
 
 ### 3.6 Çıktılar
 
-`docs/adr/0002` (Canvas yaşam döngüsü), `0003` (3D↔2D durum makinesi; Mimari › Durum makinesi tablosu donar, kod Aşama 6'da), `0005` (CSP/başlık kararı; Report-Only sonuçlarına göre), `docs/spikes/0001-r3f-next.md` (ölçümler + bulgular). CI'a chunk betiği eklenir.
+`docs/adr/0002` (Canvas yaşam döngüsü), `0003` (3D↔2D durum makinesi; Mimari › Durum makinesi tablosu donar, kod Aşama 6'da; **Aşama 9'da kasıtlı olarak değişti:** çıkış sırasındaki yürüme istekleri `queued` + `QUEUE_REQUEST` ile sıraya alınır, bkz. ADR-0003 ve ADR-0010 "Ek (Aşama 9)"), `0005` (CSP/başlık kararı; Report-Only sonuçlarına göre), `docs/spikes/0001-r3f-next.md` (ölçümler + bulgular). CI'a chunk betiği eklenir.
 
 ### 3.7 Aşama 0C kabul kriterleri
 
