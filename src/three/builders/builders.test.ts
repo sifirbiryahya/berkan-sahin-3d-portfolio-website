@@ -3,16 +3,20 @@ import { describe, expect, it } from "vitest";
 
 import { HOUSE, HOUSE_VARIANTS } from "@/config/builders";
 import { BUDGET } from "@/config/budget";
-import { PIER } from "@/config/scenery";
+import { BARRELS, BENCHES, CRATES, STALLS } from "@/config/props";
+import { BOATS, PIER } from "@/config/scenery";
 import { DOOR_FRONT_DISTANCE, WORLD_HOUSE_LIST, type WorldHouse } from "@/config/world";
 import { PART_ATTRIBUTES } from "@/three/geometry/attributes";
 import { createFlatMaterialSet, type MaterialSet } from "@/three/materials/createMaterialSet";
 
 import { ANCHORS, HOUSE_ANCHORS, MESH_NAMES, houseGroupName } from "./contract";
+import { createBush } from "./createBush";
 import { createCastleIsland } from "./createCastleIsland";
+import { createClutter } from "./createClutter";
 import { createFence } from "./createFence";
 import { createFountain } from "./createFountain";
 import { createGround } from "./createGround";
+import { createTuft, createWildflower } from "./createGroundCover";
 import { createHouse, type HouseOptions } from "./createHouse";
 import { createLantern } from "./createLantern";
 import { createLighthouse } from "./createLighthouse";
@@ -20,7 +24,7 @@ import { createMountains } from "./createMountains";
 import { createPier } from "./createPier";
 import { createPlanter } from "./createPlanter";
 import { createSailboat } from "./createSailboat";
-import { createTree } from "./createTree";
+import { createFarTree, createTree } from "./createTree";
 import { countStats } from "./stats";
 import { meshesOf, positionHash } from "./testing";
 
@@ -45,11 +49,21 @@ const BUILDERS: Record<string, () => Group> = {
   fountain: () => createFountain(mats),
   "tree:round": () => createTree({ kind: "round", seed: 1 }, mats),
   "tree:cypress": () => createTree({ kind: "cypress", seed: 1 }, mats),
+  "tree:pine": () => createTree({ kind: "pine", seed: 1 }, mats),
+  "far-tree:round": () => createFarTree("round", 1, mats),
+  "far-tree:pine": () => createFarTree("pine", 1, mats),
+  bush: () => createBush(1, false, mats),
+  "flower-bush": () => createBush(1, true, mats),
+  tuft: () => createTuft(mats),
+  wildflower: () => createWildflower(mats),
+  clutter: () =>
+    createClutter({ barrels: BARRELS, crates: CRATES, benches: BENCHES, stalls: STALLS }, mats),
   fence: () => createFence({ segments: 3 }, mats),
   planter: () => createPlanter(1, mats),
   lantern: () => createLantern(mats),
   pier: () => createPier(mats),
   sailboat: () => createSailboat(mats),
+  "sailboat:2": () => createSailboat(mats, BOATS[2]?.palette ?? 0),
   lighthouse: () => createLighthouse(mats),
   "castle-island": () => createCastleIsland(mats),
   mountains: () => createMountains(mats),
@@ -58,18 +72,27 @@ const BUILDERS: Record<string, () => Group> = {
 
 /** Total triangle caps for the small builders (a regression alarm, not a design limit). */
 const BUILDER_TRIANGLE_CAP: Record<string, number> = {
-  fountain: 800,
+  fountain: 1200,
   "tree:round": 400,
   "tree:cypress": 400,
+  "tree:pine": 400,
+  "far-tree:round": 100,
+  "far-tree:pine": 100,
+  bush: 300,
+  "flower-bush": 400,
+  tuft: 30,
+  wildflower: 60,
+  clutter: 2500,
   fence: 400,
   planter: 400,
   lantern: 200,
   pier: 500,
-  sailboat: 200,
+  sailboat: 400,
+  "sailboat:2": 400,
   lighthouse: 500,
-  "castle-island": 800,
+  "castle-island": 3000,
   mountains: 6000,
-  ground: 6000,
+  ground: 9000,
 };
 
 describe("houses stay within the budget", () => {

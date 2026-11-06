@@ -8,10 +8,10 @@
 export const LIGHTING = {
   /** "neutral" keeps the palette's hues; "aces" is the A/B alternative. */
   toneMapping: "neutral" as "neutral" | "aces",
-  exposure: 1.2,
+  exposure: 1.25,
 
-  sun: { color: "#ffc78f", intensity: 4.2, azimuthDeg: -35, elevationDeg: 32 },
-  hemisphere: { skyColor: "#7ea8f0", groundColor: "#e2b385", intensity: 1.6 },
+  sun: { color: "#ffc27c", intensity: 4.4, azimuthDeg: -35, elevationDeg: 32 },
+  hemisphere: { skyColor: "#7aa8f2", groundColor: "#ebb678", intensity: 1.6 },
 
   /** Static shadow of the sun over the plaza (map size comes from the quality tier). */
   shadow: {
@@ -25,7 +25,7 @@ export const LIGHTING = {
   },
 
   /** Exponential fog, tinted like the horizon so the far scenery melts into the sky. */
-  fog: { color: "#f2d4bf", density: 0.0008 },
+  fog: { color: "#f6d6ae", density: 0.0008 },
 
   /**
    * The sky dome: a vertical gradient plus the sun. The sun that is DRAWN (and glints on the sea)
@@ -35,12 +35,12 @@ export const LIGHTING = {
    */
   sky: {
     radius: 500,
-    horizon: "#f2d4bf",
-    middle: "#9cc4ee",
-    zenith: "#3a7fd6",
+    horizon: "#f6d6ae",
+    middle: "#62a8f0",
+    zenith: "#2a6fd6",
     /** Heights (sine of the elevation) where the gradient reaches the middle and the zenith colour. */
-    middleHeight: 0.1,
-    zenithHeight: 0.5,
+    middleHeight: 0.08,
+    zenithHeight: 0.42,
     sun: {
       azimuthDeg: 150,
       elevationDeg: 12,
@@ -55,7 +55,7 @@ export const LIGHTING = {
       /** Wide golden glow over the horizon on the sun's side. */
       glowColor: "#ffc690",
       glowPower: 3.5,
-      glowStrength: 0.3,
+      glowStrength: 0.22,
     },
   },
 

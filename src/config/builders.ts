@@ -50,6 +50,12 @@ export interface HouseVariant {
   flag: boolean;
   /** A lantern hanging next to the door, merged into the house meshes. */
   harbourLantern: boolean;
+  /** Lanterns hanging from the two front corners. */
+  cornerLanterns: boolean;
+  /** Ivy columns climbing the walls (0 = none): the front corners first, then the sides. */
+  ivyColumns: number;
+  /** Flower boxes under the windows of the front wall. */
+  windowBoxes: boolean;
   palette: HousePalette;
   seed: number;
 }
@@ -63,7 +69,10 @@ export const HOUSE_VARIANTS: Record<HouseId, HouseVariant> = {
     jetty: true,
     chimney: "right",
     flag: false,
-    harbourLantern: false,
+    harbourLantern: true,
+    cornerLanterns: true,
+    ivyColumns: 4,
+    windowBoxes: true,
     palette: {
       plaster: "#ecd9b4",
       timber: "#6b4a30",
@@ -82,7 +91,10 @@ export const HOUSE_VARIANTS: Record<HouseId, HouseVariant> = {
     jetty: true,
     chimney: "left",
     flag: true,
-    harbourLantern: false,
+    harbourLantern: true,
+    cornerLanterns: true,
+    ivyColumns: 3,
+    windowBoxes: true,
     palette: {
       plaster: "#f0e0c2",
       timber: "#5e3f28",
@@ -102,6 +114,9 @@ export const HOUSE_VARIANTS: Record<HouseId, HouseVariant> = {
     chimney: null,
     flag: false,
     harbourLantern: true,
+    cornerLanterns: true,
+    ivyColumns: 4,
+    windowBoxes: true,
     palette: {
       plaster: "#e6d3b0",
       timber: "#5a3d2a",
@@ -120,7 +135,10 @@ export const HOUSE_VARIANTS: Record<HouseId, HouseVariant> = {
     jetty: false,
     chimney: "left",
     flag: false,
-    harbourLantern: false,
+    harbourLantern: true,
+    cornerLanterns: true,
+    ivyColumns: 4,
+    windowBoxes: true,
     palette: {
       plaster: "#f2dcb8",
       timber: "#68452c",
@@ -218,7 +236,15 @@ export const HOUSE = {
     clothSegments: { width: 4, height: 2 },
   },
   /** The lantern hanging beside the door of the "posts" house. */
-  wallLantern: { lateral: 1.18, height: 2.05, armLength: 0.45, armSize: 0.06 },
+  wallLantern: {
+    lateral: 1.18,
+    height: 2.05,
+    armLength: 0.45,
+    armSize: 0.06,
+    /** Corner lanterns hang this high and this far in from the corner. */
+    cornerHeight: 2.3,
+    cornerInset: 0.3,
+  },
   /** The house label floats this far above the roof. */
   labelClearance: 1.2,
 } as const;
@@ -230,9 +256,13 @@ export const BUILDER_COLORS = {
   white: "#f4ede0",
   /** Foliage gradient, from the trunk side to the tips. */
   foliageDark: "#3f6a34",
-  foliageLight: "#82a652",
+  foliageLight: "#8cb853",
   cypress: "#2f5a35",
   cypressLight: "#4b7a47",
+  pine: "#2b5a3c",
+  grass: "#5f9034",
+  grassTip: "#bcd964",
+  pineLight: "#4f8a52",
   trunk: "#6b4a30",
   fence: "#9a7a52",
   /** Tint of the terracotta pots (the roof texture is already terracotta). */

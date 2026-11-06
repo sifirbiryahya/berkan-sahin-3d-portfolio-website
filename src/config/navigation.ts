@@ -2,7 +2,22 @@ import { degToRad, type Vec3 } from "@/lib/geometry";
 
 import { HOUSE, HOUSE_VARIANTS } from "./builders";
 import { isHouseId, type HouseId } from "./routes";
-import { ALL_LANTERNS, ALL_PLANTERS, LANTERN, PLANTER, TREE, TREES, type PropSpot } from "./props";
+import {
+  ALL_LANTERNS,
+  ALL_PLANTERS,
+  BARRELS,
+  BENCHES,
+  BUSHES,
+  CRATES,
+  FLOWER_BUSHES,
+  LANTERN,
+  PLANTER,
+  PROP_SOLID_RADIUS,
+  STALLS,
+  TREE,
+  TREES,
+  type PropSpot,
+} from "./props";
 import { PIER } from "./scenery";
 import {
   COAST_X,
@@ -111,6 +126,13 @@ export const NAV_SOURCE: NavSource = {
   props: [
     { kind: "tree-round", spots: TREES.round, radiusM: TREE.trunk.radiusBottom, scaled: true },
     { kind: "tree-cypress", spots: TREES.cypress, radiusM: TREE.trunk.radiusBottom, scaled: true },
+    { kind: "tree-pine", spots: TREES.pine, radiusM: TREE.trunk.radiusBottom, scaled: true },
+    { kind: "bush", spots: BUSHES, radiusM: PROP_SOLID_RADIUS.bush, scaled: true },
+    { kind: "flower-bush", spots: FLOWER_BUSHES, radiusM: PROP_SOLID_RADIUS.bush, scaled: true },
+    { kind: "barrel", spots: BARRELS, radiusM: PROP_SOLID_RADIUS.barrel, scaled: true },
+    { kind: "crate", spots: CRATES, radiusM: PROP_SOLID_RADIUS.crate, scaled: true },
+    { kind: "bench", spots: BENCHES, radiusM: PROP_SOLID_RADIUS.bench, scaled: false },
+    { kind: "stall", spots: STALLS, radiusM: PROP_SOLID_RADIUS.stall, scaled: false },
     { kind: "planter", spots: ALL_PLANTERS, radiusM: PLANTER.bush.radius, scaled: false },
     // The base is a square: its half diagonal reaches every corner.
     {

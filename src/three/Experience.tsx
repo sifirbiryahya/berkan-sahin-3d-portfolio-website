@@ -22,6 +22,7 @@ import { Lighting } from "./world/Lighting";
 import { Sea } from "./world/Sea";
 import { Sky } from "./world/Sky";
 import { useWorldResources } from "./world/useWorldResources";
+import { WorldMotion } from "./world/WorldMotion";
 
 // Development tools: the import sits behind a build-time constant, so production drops the chunk.
 const DevTools: ComponentType | null =
@@ -61,6 +62,7 @@ export function Experience({ tier }: ExperienceProps) {
       <DoorLight openings={openings} />
       <LabelProjector world={world} />
       <Boats world={world} />
+      <WorldMotion world={world} />
       <Character sim={sim} />
       <TargetMarker sim={sim} />
       {DevTools ? (

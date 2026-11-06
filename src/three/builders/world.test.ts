@@ -12,6 +12,14 @@ import { BUDGET } from "@/config/budget";
 import {
   ALL_LANTERNS,
   ALL_PLANTERS,
+  BARRELS,
+  BENCHES,
+  BUSHES,
+  CRATES,
+  DOOR_LANES,
+  FLOWER_BUSHES,
+  STALLS,
+  distanceToSegment,
   FENCE,
   FENCE_RUNS,
   FOUNTAIN_KEEP_OUT,
@@ -22,7 +30,7 @@ import {
   TREES,
   type PropSpot,
 } from "@/config/props";
-import { PIER } from "@/config/scenery";
+import { BOATS, PIER } from "@/config/scenery";
 import { COAST_X, FOUNTAIN, WORLD_HOUSE_LIST, type WorldHouse } from "@/config/world";
 import { degToRad, groundDistance } from "@/lib/geometry";
 import { disposeObject3D, type Disposable } from "@/three/geometry/dispose";
@@ -34,6 +42,8 @@ import {
 
 import { buildWorld } from "./buildWorld";
 import { houseGroupName } from "./contract";
+import { CASTLE_FLAGS_MESH } from "./createCastleIsland";
+import { FOUNTAIN_JETS_MESH } from "./createFountain";
 import { countStats } from "./stats";
 import { meshesOf } from "./testing";
 
@@ -43,8 +53,8 @@ const world = buildWorld(mats);
 /** Draw calls reserved for the parts that are not built here (sea plane, sky dome and clouds). */
 const RESERVED_DRAW_CALLS = 5;
 /** The whole scene should stay close to this many draw calls (the budget is the hard limit). */
-const DRAW_CALL_TARGET = 75;
-const TRIANGLE_TARGET = 30_000;
+const DRAW_CALL_TARGET = 90;
+const TRIANGLE_TARGET = 80_000;
 
 describe("buildWorld totals", () => {
   const stats = countStats(world);
@@ -54,7 +64,7 @@ describe("buildWorld totals", () => {
     expect(stats.triangles).toBeLessThanOrEqual(BUDGET.triangles);
   });
 
-  it("stays near the planned size (about 75 draw calls, about 30k triangles)", () => {
+  it("stays near the planned size (at most 90 draw calls, 80k triangles)", () => {
     expect(stats.meshes).toBeLessThanOrEqual(DRAW_CALL_TARGET);
     expect(stats.triangles).toBeLessThanOrEqual(TRIANGLE_TARGET);
   });
@@ -78,7 +88,21 @@ describe("buildWorld totals", () => {
   });
 
   it("instances repeated props: one InstancedMesh per material, not one mesh per prop", () => {
-    for (const name of ["trees:round", "trees:cypress", "planters", "lanterns", "fences"]) {
+    const repeated = [
+      "trees:round",
+      "trees:cypress",
+      "trees:pine",
+      "bushes",
+      "flower-bushes",
+      "planters",
+      "lanterns",
+      "fences",
+      "tufts",
+      "wildflowers",
+      "forest:round",
+      "forest:pine",
+    ];
+    for (const name of repeated) {
       const group = world.getObjectByName(name) as Group;
       expect(group, name).toBeDefined();
       expect(group.children.length).toBeGreaterThan(0);
@@ -93,7 +117,15 @@ describe("buildWorld totals", () => {
   });
 
   it("names the boats so they can be animated", () => {
-    expect(world.getObjectByName("sailboat:0")).toBeDefined();
+    for (const index of BOATS.keys()) {
+      expect(world.getObjectByName(`sailboat:${index}`)).toBeDefined();
+    }
+    expect(BOATS).toHaveLength(3);
+  });
+
+  it("builds the animated castle flags and fountain jets under their well-known names", () => {
+    expect(world.getObjectByName(CASTLE_FLAGS_MESH)).toBeInstanceOf(Mesh);
+    expect(world.getObjectByName(FOUNTAIN_JETS_MESH)).toBeInstanceOf(Mesh);
   });
 });
 
@@ -127,6 +159,13 @@ function fencePoints(): PropSpot[] {
 const PROP_GROUPS: { name: string; spots: readonly PropSpot[]; clearance: number }[] = [
   { name: "round trees", spots: TREES.round, clearance: PROP_CLEARANCE.round },
   { name: "cypresses", spots: TREES.cypress, clearance: PROP_CLEARANCE.cypress },
+  { name: "pines", spots: TREES.pine, clearance: PROP_CLEARANCE.pine },
+  { name: "bushes", spots: BUSHES, clearance: PROP_CLEARANCE.bush },
+  { name: "flower bushes", spots: FLOWER_BUSHES, clearance: PROP_CLEARANCE.bush },
+  { name: "benches", spots: BENCHES, clearance: PROP_CLEARANCE.bench },
+  { name: "stalls", spots: STALLS, clearance: PROP_CLEARANCE.stall },
+  { name: "crates", spots: CRATES, clearance: PROP_CLEARANCE.crate },
+  { name: "barrels", spots: BARRELS, clearance: PROP_CLEARANCE.barrel },
   { name: "planters", spots: ALL_PLANTERS, clearance: PROP_CLEARANCE.planter },
   { name: "lanterns", spots: ALL_LANTERNS, clearance: PROP_CLEARANCE.lantern },
   { name: "fences", spots: fencePoints(), clearance: PROP_CLEARANCE.fence },
@@ -170,6 +209,21 @@ describe("prop layout keep-out rules", () => {
               distance,
               `${name} at ${spot.x},${spot.z} vs ${house.id}`,
             ).toBeGreaterThanOrEqual(PROP_CLEARANCE.approach);
+          }
+        }
+      });
+
+      it("leaves the walking lane from every door to the fountain free", () => {
+        // Only the dressing generated in props.ts keeps a lane (the older authored props predate it).
+        if (!["bushes", "flower bushes", "benches", "stalls", "crates", "barrels"].includes(name)) {
+          return;
+        }
+        for (const spot of spots) {
+          for (const lane of DOOR_LANES) {
+            expect(
+              distanceToSegment(spot, lane.from, lane.to),
+              `${name} at ${spot.x},${spot.z}`,
+            ).toBeGreaterThanOrEqual(PROP_CLEARANCE.doorLane);
           }
         }
       });

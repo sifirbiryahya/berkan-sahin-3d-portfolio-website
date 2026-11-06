@@ -13,7 +13,18 @@ import {
   walkBounds,
   type NavSource,
 } from "./navigation";
-import { ALL_LANTERNS, ALL_PLANTERS, TREE, TREES } from "./props";
+import {
+  ALL_LANTERNS,
+  ALL_PLANTERS,
+  BARRELS,
+  BENCHES,
+  BUSHES,
+  CRATES,
+  FLOWER_BUSHES,
+  STALLS,
+  TREE,
+  TREES,
+} from "./props";
 import { PIER } from "./scenery";
 import { COAST_X, FOUNTAIN, PLAZA, WORLD_HOUSE_LIST } from "./world";
 
@@ -83,9 +94,19 @@ describe("obstacles derived from the world layout", () => {
     expect(PIER.startX).toBeLessThan(WALK_AREA.maxX + NAV.shoreMarginM);
   });
 
-  it("has a circle for every tree trunk, planter and lantern, scaled with the tree", () => {
+  it("has a circle for every tree trunk, bush, planter, lantern, crate, barrel, bench and stall, scaled with the tree", () => {
     const spots =
-      TREES.round.length + TREES.cypress.length + ALL_PLANTERS.length + ALL_LANTERNS.length;
+      TREES.round.length +
+      TREES.cypress.length +
+      TREES.pine.length +
+      ALL_PLANTERS.length +
+      ALL_LANTERNS.length +
+      BUSHES.length +
+      FLOWER_BUSHES.length +
+      BARRELS.length +
+      CRATES.length +
+      BENCHES.length +
+      STALLS.length;
     const circles = NAV_OBSTACLES.filter((obstacle) => obstacle.kind === "circle");
     expect(circles).toHaveLength(spots + 1); // + the fountain
     const bigTree = TREES.round.find((spot) => (spot.scale ?? 1) > 1);

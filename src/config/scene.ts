@@ -31,6 +31,8 @@ export const FRAME_PRIORITY = {
   /** Before the camera: writes the dolly the camera reads. */
   transition: -1.5,
   camera: -1,
+  /** Ambient motion (flags, fountain jets): after the characters, before the camera. */
+  ambient: -2.5,
   /** After the camera moved, before the render (any priority above 0 would take over rendering). */
   labels: -0.5,
   /** A positive priority takes over rendering: used to hold the first frame until the shaders are compiled. */
@@ -57,16 +59,24 @@ export const PROGRESS_MAX_PERCENT = 100;
  * weight over the total weight. The keys are the stage kinds used by `worldBuildStages`.
  */
 export const BUILD_STAGE_WEIGHTS = {
-  ground: 2,
-  house: 3,
+  groundDisc: 6,
+  groundLand: 1,
+  groundFar: 2,
+  groundAssemble: 1,
+  houseStep: 2,
   fountain: 1,
   trees: 2,
+  bushes: 2,
   props: 2,
+  clutter: 1,
   pier: 1,
   lighthouse: 1,
-  boats: 1,
+  boat: 1,
   castle: 2,
-  mountains: 1,
+  groundCover: 2,
+  forest: 2,
+  mountainLayer: 1,
+  mountainAssemble: 1,
 } as const;
 
 /**
@@ -83,12 +93,18 @@ export const SCENE_TEXT = {
 
 export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
-/** Gentle motion of the sailboats (own accumulated time; none under reduced motion). */
+/** Gentle motion of the sailing ships (own accumulated time; none under reduced motion). */
 export const BOAT_MOTION = {
-  bobAmplitude: 0.08,
+  bobAmplitude: 0.1,
   bobSpeed: 1.1,
-  rollAmplitude: 0.03,
+  /** Bow up and down (radians) and sideways roll (radians); the roll runs at this share of the speed. */
+  pitchAmplitude: 0.03,
+  rollAmplitude: 0.045,
   rollSpeed: 0.8,
+  rollRatio: 1.3,
+  /** Slow swing about the heading, as if at anchor: degrees and speed. */
+  swayDeg: 3,
+  swaySpeed: 0.21,
   /** Each boat starts this far (radians) further into the cycle than the previous one. */
   phaseStep: 1.7,
 } as const;

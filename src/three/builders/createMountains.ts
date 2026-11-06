@@ -129,17 +129,31 @@ function layerGeometry(ridge: Ridge, index: number): BufferGeometry {
   });
 }
 
+/** The geometry of one mountain layer (the heavy part of the build: one stage per layer). */
+export function mountainLayerGeometry(index: number): BufferGeometry {
+  const ridge = MOUNTAINS.ridges[index];
+  if (!ridge) throw new Error(`There is no mountain layer ${index}`);
+  return layerGeometry(ridge, index);
+}
+
+/** Merge the layers into the one mountain mesh (the layers are consumed). */
+export function assembleMountains(layers: readonly BufferGeometry[], mats: MaterialSet): Group {
+  const batch = new MeshBatch();
+  for (const layer of layers) batch.add(layer);
+  const group = new Group();
+  group.name = "mountains";
+  group.add(batch.toMesh("mountains", mats.backdrop));
+  return group;
+}
+
 /**
  * Five layered mountain ranges on an arc far behind the town, merged into one vertex-coloured mesh
  * ("mountains", unlit material, one draw call): fractal ridgelines (`ridgeHeight`), craggy faces,
  * snow on the highest peaks and haze growing with distance. Fog does the rest.
  */
 export function createMountains(mats: MaterialSet): Group {
-  const batch = new MeshBatch();
-  MOUNTAINS.ridges.forEach((ridge, index) => batch.add(layerGeometry(ridge, index)));
-
-  const group = new Group();
-  group.name = "mountains";
-  group.add(batch.toMesh("mountains", mats.backdrop));
-  return group;
+  return assembleMountains(
+    MOUNTAINS.ridges.map((_, index) => mountainLayerGeometry(index)),
+    mats,
+  );
 }

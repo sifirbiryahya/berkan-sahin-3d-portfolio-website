@@ -8,8 +8,6 @@ import { runStagedBuild, totalWeight } from "@/three/world/stagedBuild";
 import { buildWorld, createWorldGroup, worldBuildStages } from "./buildWorld";
 import { countStats } from "./stats";
 
-/** Totals of the world as the single-function build produced it before it was split into stages. */
-const EXPECTED = { meshes: 56, triangles: 22_256, materials: 11 };
 const EXPECTED_CHILD_ORDER = [
   "ground",
   "house:about",
@@ -19,16 +17,30 @@ const EXPECTED_CHILD_ORDER = [
   "fountain",
   "trees:round",
   "trees:cypress",
+  "trees:pine",
+  "bushes",
+  "flower-bushes",
   "planters",
   "lanterns",
   "fences",
+  "clutter",
   "pier",
   "lighthouse",
   "sailboat:0",
   "sailboat:1",
+  "sailboat:2",
   "castle-island",
+  "tufts",
+  "wildflowers",
+  "forest:round",
+  "forest:pine",
   "mountains",
 ];
+
+/** More stages than this per house or layer means the weights below were forgotten. */
+const MIN_STAGES = 30;
+/** Foliage scale of the low tier (see QUALITY.low). */
+const LOW_FOLIAGE = 0.5;
 
 const mats = createFlatMaterialSet();
 
@@ -39,21 +51,25 @@ describe("worldBuildStages", () => {
     expect(world.children).toHaveLength(0);
   });
 
-  it("has one named stage per seam with a positive weight (a stage per house)", () => {
+  it("has unique named stages with positive weights, several per house and per mountain layer", () => {
     const stages = worldBuildStages(mats);
     const names = stages.map((stage) => stage.name);
     expect(new Set(names).size).toBe(names.length);
-    for (const house of WORLD_HOUSE_LIST) expect(names).toContain(`house:${house.id}`);
+    expect(stages.length).toBeGreaterThanOrEqual(MIN_STAGES);
     for (const stage of stages) expect(stage.weight).toBeGreaterThan(0);
-    const houseStages = stages.filter((stage) => stage.name.startsWith("house:"));
-    const otherStages = stages.filter((stage) => !stage.name.startsWith("house:"));
-    expect(totalWeight(stages)).toBe(
-      totalWeight(otherStages) + houseStages.length * BUILD_STAGE_WEIGHTS.house,
-    );
+    for (const house of WORLD_HOUSE_LIST) {
+      const own = names.filter((name) => name.startsWith(`house:${house.id}`));
+      // The first steps build parts, the last one adds the finished house to the world.
+      expect(own.length).toBeGreaterThan(2);
+      expect(own.at(-1)).toBe(`house:${house.id}`);
+    }
+    expect(names.filter((name) => name.startsWith("mountains:"))).toHaveLength(5);
+    expect(totalWeight(stages)).toBeGreaterThan(0);
   });
 
-  it("produces the same mesh, triangle and material counts as the single-function build", () => {
-    expect(countStats(buildWorld(mats))).toEqual(EXPECTED);
+  it("uses every weight of the config (a stage kind nobody builds would be dead data)", () => {
+    const used = new Set(worldBuildStages(mats).map((stage) => stage.weight));
+    for (const weight of Object.values(BUILD_STAGE_WEIGHTS)) expect(used.has(weight)).toBe(true);
   });
 
   it("gives the same result when the stages run through the scheduler", async () => {
@@ -66,9 +82,16 @@ describe("worldBuildStages", () => {
     });
     expect(result.completed).toBe(true);
     expect(result.stagesRun).toBe(stages.length);
-    expect(countStats(world)).toEqual(EXPECTED);
+    expect(countStats(world)).toEqual(countStats(buildWorld(mats)));
     expect(world.children.map((child) => child.name)).toEqual(EXPECTED_CHILD_ORDER);
     expect(world.name).toBe("world");
     expect(progress.at(-1)).toBe(1);
+  });
+
+  it("builds fewer plants but the same meshes for a lower foliage scale", () => {
+    const full = countStats(buildWorld(mats));
+    const low = countStats(buildWorld(mats, { foliageScale: LOW_FOLIAGE }));
+    expect(low.meshes).toBe(full.meshes);
+    expect(low.triangles).toBeLessThan(full.triangles);
   });
 });

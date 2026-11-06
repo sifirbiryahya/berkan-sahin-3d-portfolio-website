@@ -43,6 +43,7 @@ export default defineConfig({
         "src/three/builders/parts/houseAo.ts",
         "src/three/geometry/ao.ts",
         "src/three/geometry/math.ts",
+        "src/three/geometry/noise.ts",
         "src/three/geometry/slice.ts",
       ],
       exclude: ["**/*.test.ts", "src/three/navigation/gridFixtures.ts"],

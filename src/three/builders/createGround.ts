@@ -1,6 +1,7 @@
 import { Color, Group, Mesh, type BufferGeometry } from "three";
 
 import { AO, FOUNTAIN_BUILD, HOUSE } from "@/config/builders";
+import { LAND_COLORS } from "@/config/flora";
 import { TREES } from "@/config/props";
 import { GROUND, LAND_RADIUS, QUAY_INNER_X } from "@/config/scenery";
 import { COAST_X, FOUNTAIN, PLAZA, WORLD_HOUSE_LIST } from "@/config/world";
@@ -14,6 +15,7 @@ import {
   type FootprintRect,
 } from "@/three/geometry/ao";
 import { MeshBatch } from "@/three/geometry/batch";
+import { smoothstep } from "@/three/geometry/math";
 import { mulberry32 } from "@/three/geometry/rng";
 import { place, quadGeometry } from "@/three/geometry/shapes";
 import { trianglesGeometry } from "@/three/geometry/solid";
@@ -22,6 +24,7 @@ import type { MaterialSet } from "@/three/materials/createMaterialSet";
 import { surfaceUV } from "@/three/materials/surfaces";
 
 import { block } from "./parts/style";
+import { farLandGeometry, landColor } from "./terrain";
 
 const QUARTER_TURN = Math.PI / 2;
 /** Triangles smaller than this (squared edge cross product) are dropped: rings squashed on the quay line. */
@@ -41,6 +44,26 @@ function hashUnit(x: number, z: number): number {
 }
 
 type Triangle = [Vec3, Vec3, Vec3];
+
+/** Positions closer than 1 / this share a cache entry (the mesh repeats every vertex 3-6 times). */
+const KEY_RESOLUTION = 1000;
+const KEY_STRIDE = 1_000_000;
+
+/** A function of a ground point, remembered per position: the heavy per-vertex work runs once per corner. */
+function memoByPosition(
+  compute: (x: number, z: number) => number,
+): (x: number, z: number) => number {
+  const cache = new Map<number, number>();
+  return (x, z) => {
+    const key = Math.round(x * KEY_RESOLUTION) * KEY_STRIDE + Math.round(z * KEY_RESOLUTION);
+    let value = cache.get(key);
+    if (value === undefined) {
+      value = compute(x, z);
+      cache.set(key, value);
+    }
+    return value;
+  };
+}
 
 /**
  * Triangles of a polar grid: rings at the given radii (a radius of 0 is a single centre point)
@@ -80,22 +103,27 @@ function ringTriangles(radii: readonly number[], segments: number): Triangle[] {
 }
 
 /** Colour stops from the plaza rim outwards: the plaza colour, then the land colours at their radii. */
+const GROUND_STOPS: readonly { radius: number; color: Color }[] = [
+  { radius: PLAZA.radius, color: new Color(GROUND.plaza.color) },
+  ...GROUND.land.radii.map((radius, i) => ({
+    radius,
+    color: new Color(GROUND.land.colors[i] ?? "#ffffff"),
+  })),
+];
+
 function groundColor(radius: number, out: Color): Color {
-  const stops = [
-    { radius: PLAZA.radius, color: GROUND.plaza.color },
-    ...GROUND.land.radii.map((r, i) => ({ radius: r, color: GROUND.land.colors[i] ?? "#ffffff" })),
-  ];
-  const first = stops[0];
-  if (!first || radius <= first.radius) return out.set(first?.color ?? GROUND.plaza.color);
-  for (let i = 1; i < stops.length; i += 1) {
-    const from = stops[i - 1];
-    const to = stops[i];
+  const first = GROUND_STOPS[0];
+  if (!first || radius <= first.radius) return out.copy(first?.color ?? out);
+  for (let i = 1; i < GROUND_STOPS.length; i += 1) {
+    const from = GROUND_STOPS[i - 1];
+    const to = GROUND_STOPS[i];
     if (from && to && radius <= to.radius) {
-      const t = (radius - from.radius) / (to.radius - from.radius);
-      return out.set(from.color).lerp(new Color(to.color), t);
+      return out
+        .copy(from.color)
+        .lerp(to.color, (radius - from.radius) / (to.radius - from.radius));
     }
   }
-  return out.set(stops[stops.length - 1]?.color ?? GROUND.plaza.color);
+  return out.copy(GROUND_STOPS[GROUND_STOPS.length - 1]?.color ?? out);
 }
 
 /** The plinths of the houses on the ground (the walls stand this far inside the stone edge). */
@@ -106,7 +134,10 @@ const HOUSE_RECTS: readonly FootprintRect[] = WORLD_HOUSE_LIST.map((house) => ({
   halfWidth: house.footprint.width / 2 + HOUSE.plinth.overhang,
   halfDepth: house.footprint.depth / 2 + HOUSE.plinth.overhang,
 }));
-const TREE_SPOTS = [...TREES.round, ...TREES.cypress];
+/** Only the trees that can shade a cobble matter for the baked occlusion (the rest are far away). */
+const TREE_SPOTS = [...TREES.round, ...TREES.cypress, ...TREES.pine].filter(
+  (spot) => Math.hypot(spot.x, spot.z) < PLAZA.radius + AO.ground.tree.radius * (spot.scale ?? 1),
+);
 
 /**
  * Colour multiplier of a ground point for baked occlusion: dark against the house plinths, around
@@ -134,31 +165,73 @@ export function groundAo(x: number, z: number): number {
   return factor;
 }
 
-function cobbles(): BufferGeometry {
-  const { ringCount, segments, jitter } = GROUND.plaza;
-  const discRadii = Array.from({ length: ringCount + 1 }, (_, i) => (PLAZA.radius * i) / ringCount);
-  const landRadii = [PLAZA.radius, ...GROUND.land.radii];
-  const geometry = prepare(
-    trianglesGeometry(
-      [...ringTriangles(discRadii, segments), ...ringTriangles(landRadii, segments)],
-      BELOW,
-    ),
-  );
+const landScratch = new Color();
+
+/** Brightness of the stone bands around the fountain (1 between them, smooth edges). */
+function bandFactor(radius: number): number {
+  let factor = 1;
+  for (const band of GROUND.plaza.bands) {
+    const edge = 1 - smoothstep(0, band.width / 2, Math.abs(radius - band.radius));
+    factor *= 1 + (band.factor - 1) * edge;
+  }
+  return factor;
+}
+
+/** The ring colour at a radius, blended into the patchy meadow (forest, earth paths) further out. */
+function paintedGround(
+  x: number,
+  z: number,
+  jitter: number,
+  shake: (x: number, z: number) => number,
+  out: Color,
+): Color {
+  const radius = Math.hypot(x, z);
+  groundColor(radius, out);
+  const { from, to } = LAND_COLORS.patchFade;
+  const blend = smoothstep(from, to, radius);
+  if (blend > 0) out.lerp(landColor(x, z, 0, landScratch), blend);
+  return out.multiplyScalar(bandFactor(radius) * (1 + (shake(x, z) * 2 - 1) * jitter));
+}
+
+function cobbleGeometry(triangles: Triangle[]): BufferGeometry {
+  const { jitter } = GROUND.plaza;
+  const occlusion = memoByPosition(groundAo);
+  const shake = memoByPosition(hashUnit);
+  const geometry = prepare(trianglesGeometry(triangles, BELOW));
   const { tileSizeM, aspect } = surfaceUV("paving");
   applyWorldUV(geometry, tileSizeM, aspect);
   paintBy(geometry, (position, out) => {
-    groundColor(Math.hypot(position.x, position.z), out);
-    out.multiplyScalar(1 + (hashUnit(position.x, position.z) * 2 - 1) * jitter);
+    paintedGround(position.x, position.z, jitter, shake, out);
   });
-  return bakeAo(geometry, (position) => groundAo(position.x, position.z));
+  return bakeAo(geometry, (position) => occlusion(position.x, position.z));
+}
+
+/** The cobbled disc: concentric rings round the fountain (the heaviest part of the ground build). */
+export function plazaDiscGeometry(): BufferGeometry {
+  const { ringCount, segments } = GROUND.plaza;
+  const discRadii = Array.from({ length: ringCount + 1 }, (_, i) => (PLAZA.radius * i) / ringCount);
+  return cobbleGeometry(ringTriangles(discRadii, segments));
+}
+
+/** The lawn around the disc, out to `LAND_RADIUS`, in a few coarse rings. */
+export function landRingGeometry(): BufferGeometry {
+  return cobbleGeometry(ringTriangles([PLAZA.radius, ...GROUND.land.radii], GROUND.plaza.segments));
+}
+
+/** The geometry pieces of the ground, built one after the other by the staged world build. */
+export interface GroundParts {
+  disc: BufferGeometry;
+  land: BufferGeometry;
+  far: BufferGeometry;
 }
 
 /**
- * The ground: a cobbled plaza disc (about 1.3k triangles, +-6 % colour jitter per vertex) fading
- * into the land around it, a rock quay edge along COAST_X, a flat far land underneath, and the
- * invisible picking plane "ground-pick" (raycast target for walking; the sea is not part of it).
+ * The ground from its pieces: the cobbled plaza disc fading into the lawn (about 1.3k triangles,
+ * +-6 % colour jitter per vertex), a rock quay edge along COAST_X, the far land with its rolling
+ * hills underneath, and the invisible picking plane "ground-pick" (raycast target for walking; the
+ * sea is not part of it). The pieces are consumed (merged and disposed).
  */
-export function createGround(mats: MaterialSet): Group {
+export function assembleGround(parts: GroundParts, mats: MaterialSet): Group {
   const { quay, far } = GROUND;
 
   const quayBatch = new MeshBatch().add(
@@ -170,13 +243,6 @@ export function createGround(mats: MaterialSet): Group {
       omit: ["nx", "ny"],
     }),
   );
-
-  const farWidth = COAST_X - far.minX;
-  const farDepth = far.maxZ - far.minZ;
-  const farLand = place(quadGeometry(farWidth, farDepth), {
-    position: { x: far.minX + farWidth / 2, y: far.y, z: far.minZ + farDepth / 2 },
-    rotation: { x: -QUARTER_TURN, y: 0, z: 0 },
-  });
 
   const pickWidth = QUAY_INNER_X + LAND_RADIUS + GROUND.pickMargin * 2;
   const pick = place(quadGeometry(pickWidth, LAND_RADIUS * 2), {
@@ -191,10 +257,18 @@ export function createGround(mats: MaterialSet): Group {
   const group = new Group();
   group.name = "ground";
   group.add(
-    new MeshBatch().add(cobbles()).toMesh("plaza", mats.paving, { receive: true }),
+    new MeshBatch().add(parts.disc).add(parts.land).toMesh("plaza", mats.paving, { receive: true }),
     quayBatch.toMesh("quay", mats.rock, { receive: true }),
-    new MeshBatch().add(paint(farLand, far.color)).toMesh("land-far", mats.flat, { receive: true }),
+    new MeshBatch().add(parts.far).toMesh("land-far", mats.flat, { receive: true }),
     picker,
   );
   return group;
+}
+
+/** The whole ground in one call (see `assembleGround`). */
+export function createGround(mats: MaterialSet): Group {
+  return assembleGround(
+    { disc: plazaDiscGeometry(), land: landRingGeometry(), far: farLandGeometry() },
+    mats,
+  );
 }

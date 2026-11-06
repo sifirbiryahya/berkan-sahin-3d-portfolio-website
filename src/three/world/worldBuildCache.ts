@@ -21,6 +21,8 @@ export interface WorldBuildHooks {
   /** The build finished after this many milliseconds (wall clock, yields included). */
   onBuilt?: (ms: number) => void;
   yieldToMain?: YieldFn | undefined;
+  /** Share of the optional vegetation to build (the tier's `foliageScale`); 1 when not given. */
+  foliageScale?: number;
   /** Overrides the unclaimed time-to-live (tests). */
   unclaimedTtlMs?: number;
 }
@@ -52,9 +54,13 @@ type TrackedPromise<T> = Promise<T> & { status?: "fulfilled"; value?: T };
 
 const cache = new Map<string, WorldBuild>();
 
-/** Cache key: the texture files and the anisotropy decide the materials, so the whole world. */
-export function worldBuildKey(urls: readonly string[], anisotropy: number): string {
-  return `${urls.join("|")}@${anisotropy}`;
+/** Cache key: the texture files and the anisotropy decide the materials, the foliage share the trees. */
+export function worldBuildKey(
+  urls: readonly string[],
+  anisotropy: number,
+  foliageScale = 1,
+): string {
+  return `${urls.join("|")}@${anisotropy}:${foliageScale}`;
 }
 
 /** Number of builds currently cached (tests and diagnostics). */
@@ -107,7 +113,7 @@ export function acquireWorldBuild(
 
   const promise: TrackedPromise<BuiltWorld> = runStagedBuild(
     built.world,
-    worldBuildStages(materials),
+    worldBuildStages(materials, { foliageScale: hooks.foliageScale ?? 1 }),
     {
       signal: abort.signal,
       onProgress: hooks.onProgress,

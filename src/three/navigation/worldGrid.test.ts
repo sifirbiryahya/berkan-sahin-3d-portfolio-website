@@ -33,6 +33,9 @@ function reachableCells(start: { x: number; z: number }): number {
   return count;
 }
 
+/** Metres of quay (north to south, around z = 0) the shore test looks along. */
+const QUAY_SCAN = 40;
+
 describe("the grid of the real world", () => {
   it("has a bounded cell count (a search stays cheap)", () => {
     expect(grid.cols * grid.rows).toBeLessThan(40_000);
@@ -50,7 +53,11 @@ describe("the grid of the real world", () => {
   it("keeps the character off the quay and out of the water", () => {
     expect(isWalkable(grid, { x: COAST_X - 0.5, z: -8 })).toBe(false);
     expect(isWalkable(grid, { x: COAST_X + 5, z: -8 })).toBe(false);
-    expect(isWalkable(grid, { x: WALK_AREA.maxX - NAV.cellSizeM * 2, z: -13 })).toBe(true);
+    // Right up to the shore margin the character may walk (somewhere along the quay: the dressing of
+    // the square stands in places, so the test does not name one point).
+    const shore = WALK_AREA.maxX - NAV.cellSizeM * 2;
+    const quaySide = Array.from({ length: QUAY_SCAN }, (_, i) => i - QUAY_SCAN / 2);
+    expect(quaySide.some((z) => isWalkable(grid, { x: shore, z }))).toBe(true);
     expect(isWalkable(grid, { x: 0, z: WALK_AREA.radius + 2 })).toBe(false);
   });
 
@@ -87,7 +94,8 @@ describe("a changed layout changes the grid by itself", () => {
     const cv = WORLD_HOUSE_LIST.find((house) => house.id === "cv");
     if (!cv) throw new Error("no cv house");
     const oldCentre = cv.position;
-    const target = { x: oldCentre.x + 6, y: 0, z: oldCentre.z + 14 };
+    // The spawn point is open ground by contract (the dressing of the square keeps clear of it).
+    const target = SPAWN_POINT;
     const moved: NavSource = {
       ...NAV_SOURCE,
       base: NAV_SOURCE.base.map((obstacle) =>

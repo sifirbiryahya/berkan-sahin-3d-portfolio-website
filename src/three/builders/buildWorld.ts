@@ -1,17 +1,26 @@
 import { Group, type Matrix4, type Object3D } from "three";
 
 import { HOUSE_VARIANTS } from "@/config/builders";
-import { BUILD_STAGE_WEIGHTS } from "@/config/scene";
+import { FOREST, GROUND_COVER } from "@/config/flora";
 import {
   ALL_LANTERNS,
   ALL_PLANTERS,
+  BARRELS,
+  BENCHES,
+  BUSH,
+  BUSHES,
+  CRATES,
   FENCE,
   FENCE_RUNS,
+  FLOWER_BUSHES,
+  PLANTER,
+  STALLS,
   TREE,
   TREES,
   type PropSpot,
 } from "@/config/props";
-import { BOATS, CASTLE, LIGHTHOUSE, PIER } from "@/config/scenery";
+import { BUILD_STAGE_WEIGHTS } from "@/config/scene";
+import { BOATS, CASTLE, LIGHTHOUSE, MOUNTAINS, PIER } from "@/config/scenery";
 import { FOUNTAIN, SEA_LEVEL, WORLD_HOUSE_LIST } from "@/config/world";
 import { degToRad } from "@/lib/geometry";
 
@@ -19,26 +28,56 @@ import { instanceMatrix, instantiate } from "@/three/geometry/instantiate";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
 import type { BuildStage } from "@/three/world/stagedBuild";
 
+import { createBush } from "./createBush";
 import { createCastleIsland } from "./createCastleIsland";
+import { createClutter } from "./createClutter";
 import { createFence } from "./createFence";
 import { createFountain } from "./createFountain";
-import { createGround } from "./createGround";
-import { createHouse } from "./createHouse";
+import { assembleGround, landRingGeometry, plazaDiscGeometry } from "./createGround";
+import { createTuft, createWildflower } from "./createGroundCover";
+import { startHouse } from "./createHouse";
 import { createLantern } from "./createLantern";
 import { createLighthouse } from "./createLighthouse";
-import { createMountains } from "./createMountains";
+import { assembleMountains, mountainLayerGeometry } from "./createMountains";
 import { createPier } from "./createPier";
 import { createPlanter } from "./createPlanter";
 import { createSailboat } from "./createSailboat";
-import { createTree } from "./createTree";
+import { createFarTree, createTree } from "./createTree";
+import {
+  flowerPlantings,
+  forestPlantings,
+  takeScaled,
+  tuftPlantings,
+  type Planting,
+} from "./scatter";
+import { farLandGeometry } from "./terrain";
+import type { GroundParts } from "./createGround";
 
 /** Seeds of the prototypes (any fixed numbers: they only make the shapes reproducible). */
-const SEEDS = { roundTree: 1, cypress: 2, planter: 3 } as const;
+const SEEDS = {
+  roundTree: 1,
+  cypress: 2,
+  pine: 4,
+  planter: 3,
+  bush: 5,
+  flowerBush: 6,
+  farRound: 7,
+  farPine: 8,
+} as const;
+
+export interface WorldBuildOptions {
+  /** Share of the optional vegetation (forests, tufts, flowers) to build: `QUALITY[tier].foliageScale`. */
+  foliageScale?: number;
+}
 
 function spotMatrices(spots: readonly PropSpot[]): Matrix4[] {
   return spots.map((spot) =>
     instanceMatrix({ x: spot.x, y: 0, z: spot.z }, spot.yawDeg, spot.scale),
   );
+}
+
+function plantingMatrices(plantings: readonly Planting[]): Matrix4[] {
+  return plantings.map((item) => instanceMatrix(item, item.yawDeg, item.scale));
 }
 
 /** One matrix per fence segment: the run's direction is local +x turned by its yaw. */
@@ -66,107 +105,174 @@ function place(world: Group, object: Object3D, x: number, y: number, z: number, 
 }
 
 /**
- * The build of the town square as a list of stages that fill one group, in the order the old
- * single function used: the ground, each house (placed from `WORLD_HOUSES`), the fountain, the
- * instanced props (trees, planters, lanterns, fence segments), the pier, lighthouse, sailboats,
- * castle island and mountains. Nothing is built until a stage runs, so a scheduler can spread the
- * work over several tasks (`runStagedBuild`). Pure: it only needs the shared materials.
+ * The build of the town square as a list of stages that fill one group: the ground (disc, lawn,
+ * far hills), each house (in a few steps, placed from `WORLD_HOUSES`), the fountain, the instanced
+ * trees, bushes and props, the merged clutter, the ground cover and the far forests, the pier,
+ * lighthouse, sailboats, castle island and mountains (one stage per layer). Nothing is built until
+ * a stage runs, so a scheduler can spread the work over many short tasks (`runStagedBuild`): a
+ * stage should stay around 25 ms or less. Pure: it only needs the shared materials.
  */
-export function worldBuildStages(mats: MaterialSet): BuildStage<Group>[] {
+export function worldBuildStages(
+  mats: MaterialSet,
+  options: WorldBuildOptions = {},
+): BuildStage<Group>[] {
   const weights = BUILD_STAGE_WEIGHTS;
-  const stages: BuildStage<Group>[] = [
-    { name: "ground", weight: weights.ground, run: (world) => world.add(createGround(mats)) },
-  ];
+  const foliageScale = options.foliageScale ?? 1;
+  const stages: BuildStage<Group>[] = [];
+  const add = (name: string, weight: number, run: (world: Group) => void) => {
+    stages.push({ name, weight, run });
+  };
+
+  // The ground, in pieces that are merged at the end.
+  const ground: Partial<GroundParts> = {};
+  add("ground:disc", weights.groundDisc, () => {
+    ground.disc = plazaDiscGeometry();
+  });
+  add("ground:land", weights.groundLand, () => {
+    ground.land = landRingGeometry();
+  });
+  add("ground:far", weights.groundFar, () => {
+    ground.far = farLandGeometry();
+  });
+  add("ground", weights.groundAssemble, (world) => {
+    const { disc, land, far } = ground;
+    if (!disc || !land || !far) throw new Error("The ground pieces are built before the ground");
+    world.add(assembleGround({ disc, land, far }, mats));
+  });
 
   for (const house of WORLD_HOUSE_LIST) {
-    stages.push({
-      name: `house:${house.id}`,
-      weight: weights.house,
-      run: (world) => {
-        const group = createHouse(
-          { id: house.id, footprint: house.footprint, ...HOUSE_VARIANTS[house.id] },
-          mats,
-        );
-        place(world, group, house.position.x, house.position.y, house.position.z, house.yawDeg);
-      },
+    const build = startHouse(
+      { id: house.id, footprint: house.footprint, ...HOUSE_VARIANTS[house.id] },
+      mats,
+    );
+    // The house is only created when its stage list is built: cheap (no geometry until a step runs).
+    build.steps.forEach((step, index) => {
+      add(`house:${house.id}:${index}`, weights.houseStep, () => step());
+    });
+    add(`house:${house.id}`, weights.houseStep, (world) => {
+      const group = build.result();
+      place(world, group, house.position.x, house.position.y, house.position.z, house.yawDeg);
     });
   }
 
-  stages.push(
-    {
-      name: "fountain",
-      weight: weights.fountain,
-      run: (world) => {
-        const { x, y, z } = FOUNTAIN.position;
-        place(world, createFountain(mats), x, y, z);
-      },
-    },
-    {
-      name: "trees",
-      weight: weights.trees,
-      run: (world) => {
-        world.add(
-          instantiate(
-            createTree({ kind: "round", seed: SEEDS.roundTree }, mats),
-            spotMatrices(TREES.round),
-            { name: "trees:round", tints: { foliage: TREE.tints } },
-          ),
-          instantiate(
-            createTree({ kind: "cypress", seed: SEEDS.cypress }, mats),
-            spotMatrices(TREES.cypress),
-            { name: "trees:cypress", tints: { foliage: TREE.tints } },
-          ),
-        );
-      },
-    },
-    {
-      name: "props",
-      weight: weights.props,
-      run: (world) => {
-        world.add(
-          instantiate(createPlanter(SEEDS.planter, mats), spotMatrices(ALL_PLANTERS), {
-            name: "planters",
-          }),
-          instantiate(createLantern(mats), spotMatrices(ALL_LANTERNS), { name: "lanterns" }),
-          instantiate(createFence({ segments: 1 }, mats), fenceMatrices(), { name: "fences" }),
-        );
-      },
-    },
-    {
-      name: "pier",
-      weight: weights.pier,
-      run: (world) => place(world, createPier(mats), PIER.startX, 0, PIER.z),
-    },
-    {
-      name: "lighthouse",
-      weight: weights.lighthouse,
-      run: (world) =>
-        place(world, createLighthouse(mats), LIGHTHOUSE.position.x, 0, LIGHTHOUSE.position.z),
-    },
-    {
-      name: "boats",
-      weight: weights.boats,
-      run: (world) => {
-        BOATS.forEach((spot, index) => {
-          const boat = createSailboat(mats);
-          boat.name = `sailboat:${index}`;
-          boat.scale.setScalar(spot.scale);
-          place(world, boat, spot.x, SEA_LEVEL, spot.z, spot.yawDeg);
-        });
-      },
-    },
-    {
-      name: "castle",
-      weight: weights.castle,
-      run: (world) =>
-        place(world, createCastleIsland(mats), CASTLE.position.x, 0, CASTLE.position.z),
-    },
-    {
-      name: "mountains",
-      weight: weights.mountains,
-      run: (world) => world.add(createMountains(mats)),
-    },
+  add("fountain", weights.fountain, (world) => {
+    const { x, y, z } = FOUNTAIN.position;
+    place(world, createFountain(mats), x, y, z);
+  });
+
+  add("trees", weights.trees, (world) => {
+    world.add(
+      instantiate(
+        createTree({ kind: "round", seed: SEEDS.roundTree }, mats),
+        spotMatrices(TREES.round),
+        { name: "trees:round", tints: { foliage: TREE.tints } },
+      ),
+      instantiate(
+        createTree({ kind: "cypress", seed: SEEDS.cypress }, mats),
+        spotMatrices(TREES.cypress),
+        { name: "trees:cypress", tints: { foliage: TREE.tints } },
+      ),
+      instantiate(createTree({ kind: "pine", seed: SEEDS.pine }, mats), spotMatrices(TREES.pine), {
+        name: "trees:pine",
+        tints: { foliage: TREE.tints },
+      }),
+    );
+  });
+
+  add("bushes", weights.bushes, (world) => {
+    world.add(
+      instantiate(createBush(SEEDS.bush, false, mats), spotMatrices(BUSHES), {
+        name: "bushes",
+        tints: { foliage: BUSH.tints },
+      }),
+      instantiate(createBush(SEEDS.flowerBush, true, mats), spotMatrices(FLOWER_BUSHES), {
+        name: "flower-bushes",
+        tints: { foliage: BUSH.tints, blossoms: BUSH.flowerTints },
+      }),
+    );
+  });
+
+  add("props", weights.props, (world) => {
+    world.add(
+      instantiate(createPlanter(SEEDS.planter, mats), spotMatrices(ALL_PLANTERS), {
+        name: "planters",
+        tints: { blossoms: PLANTER.tints },
+      }),
+      instantiate(createLantern(mats), spotMatrices(ALL_LANTERNS), { name: "lanterns" }),
+      instantiate(createFence({ segments: 1 }, mats), fenceMatrices(), { name: "fences" }),
+    );
+  });
+
+  add("clutter", weights.clutter, (world) => {
+    world.add(
+      createClutter({ barrels: BARRELS, crates: CRATES, benches: BENCHES, stalls: STALLS }, mats),
+    );
+  });
+
+  add("pier", weights.pier, (world) => place(world, createPier(mats), PIER.startX, 0, PIER.z));
+  add("lighthouse", weights.lighthouse, (world) =>
+    place(world, createLighthouse(mats), LIGHTHOUSE.position.x, 0, LIGHTHOUSE.position.z),
   );
+
+  BOATS.forEach((spot, index) => {
+    add(`boat:${index}`, weights.boat, (world) => {
+      const boat = createSailboat(mats, spot.palette);
+      boat.name = `sailboat:${index}`;
+      boat.scale.setScalar(spot.scale);
+      place(world, boat, spot.x, SEA_LEVEL, spot.z, spot.yawDeg);
+    });
+  });
+
+  add("castle", weights.castle, (world) =>
+    place(world, createCastleIsland(mats), CASTLE.position.x, 0, CASTLE.position.z),
+  );
+
+  // Optional vegetation: the share of it that the quality tier allows.
+  add("ground-cover", weights.groundCover, (world) => {
+    const { tufts, flowers } = GROUND_COVER;
+    world.add(
+      instantiate(createTuft(mats), plantingMatrices(takeScaled(tuftPlantings(), foliageScale)), {
+        name: "tufts",
+        tints: { tuft: tufts.tints },
+      }),
+      instantiate(
+        createWildflower(mats),
+        plantingMatrices(takeScaled(flowerPlantings(), foliageScale)),
+        { name: "wildflowers", tints: { heads: flowers.colors } },
+      ),
+    );
+  });
+
+  add("forest", weights.forest, (world) => {
+    const trees = takeScaled(forestPlantings(), foliageScale);
+    const of = (kind: "pine" | "round") => trees.filter((tree) => tree.kind === kind);
+    world.add(
+      instantiate(createFarTree("round", SEEDS.farRound, mats), plantingMatrices(of("round")), {
+        name: "forest:round",
+        tints: { foliage: FOREST.tints },
+      }),
+      instantiate(createFarTree("pine", SEEDS.farPine, mats), plantingMatrices(of("pine")), {
+        name: "forest:pine",
+        tints: { foliage: FOREST.tints },
+      }),
+    );
+  });
+
+  // The mountains: one stage per layer, merged at the end into one mesh.
+  const layers = new Map<number, ReturnType<typeof mountainLayerGeometry>>();
+  MOUNTAINS.ridges.forEach((_, index) => {
+    add(`mountains:${index}`, weights.mountainLayer, () => {
+      layers.set(index, mountainLayerGeometry(index));
+    });
+  });
+  add("mountains", weights.mountainAssemble, (world) => {
+    const ordered = MOUNTAINS.ridges.map((_, index) => {
+      const layer = layers.get(index);
+      if (!layer) throw new Error(`Mountain layer ${index} is built before the mountains`);
+      return layer;
+    });
+    world.add(assembleMountains(ordered, mats));
+  });
   return stages;
 }
 
@@ -178,8 +284,8 @@ export function createWorldGroup(): Group {
 }
 
 /** The whole town square as one group, built synchronously (all stages in a row). */
-export function buildWorld(mats: MaterialSet): Group {
+export function buildWorld(mats: MaterialSet, options: WorldBuildOptions = {}): Group {
   const world = createWorldGroup();
-  for (const stage of worldBuildStages(mats)) stage.run(world);
+  for (const stage of worldBuildStages(mats, options)) stage.run(world);
   return world;
 }

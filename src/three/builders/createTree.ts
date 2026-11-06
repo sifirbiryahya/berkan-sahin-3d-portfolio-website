@@ -1,6 +1,7 @@
 import { Color, Group, type BufferGeometry } from "three";
 
 import { BUILDER_COLORS } from "@/config/builders";
+import { FAR_TREE } from "@/config/flora";
 import { TREE, type TreeKind } from "@/config/props";
 
 import { paintBy } from "@/three/geometry/attributes";
@@ -54,6 +55,18 @@ function cypressCrown(): BufferGeometry[] {
   });
 }
 
+function pineCrown(): BufferGeometry[] {
+  const { tiers, segments } = TREE.pine;
+  const low = Math.min(...tiers.map((tier) => tier.baseY));
+  const high = Math.max(...tiers.map((tier) => tier.baseY + tier.height));
+  return tiers.map((tier) => {
+    const geometry = place(coneGeometry(tier.radius, tier.height, segments), {
+      position: { x: 0, y: tier.baseY, z: 0 },
+    });
+    return shade(geometry, BUILDER_COLORS.pine, BUILDER_COLORS.pineLight, low, high);
+  });
+}
+
 /**
  * A low-poly tree prototype (meshes "trunk" and "foliage"); instanced across the square, so the
  * whole forest costs two draw calls per kind. "round" is a lumpy crown, "cypress" a tall cone.
@@ -69,7 +82,12 @@ export function createTree(options: TreeOptions, mats: MaterialSet): Group {
     ),
   );
   const foliage = new MeshBatch();
-  for (const part of options.kind === "round" ? roundCrown(random) : cypressCrown()) {
+  const crown = {
+    round: () => roundCrown(random),
+    cypress: cypressCrown,
+    pine: pineCrown,
+  }[options.kind];
+  for (const part of crown()) {
     foliage.add(part);
   }
 
@@ -79,5 +97,49 @@ export function createTree(options: TreeOptions, mats: MaterialSet): Group {
     trunk.toMesh("trunk", mats.timber, { cast: true }),
     foliage.toMesh("foliage", mats.foliage, { cast: true, receive: true }),
   );
+  return group;
+}
+
+/**
+ * A cheap tree for the far forests (one crown, a stub of a trunk, never casts a shadow): about a
+ * tenth of the triangles of a near tree. Meshes "trunk" and "foliage".
+ */
+export function createFarTree(kind: "round" | "pine", seed: number, mats: MaterialSet): Group {
+  const { trunk } = FAR_TREE.round;
+  const stub = new MeshBatch().add(
+    styled(
+      cylinderGeometry(trunk.radius, trunk.radius, trunk.height, trunk.segments),
+      null,
+      BUILDER_COLORS.trunk,
+    ),
+  );
+  const foliage = new MeshBatch();
+  if (kind === "round") {
+    const { radius, y, detail, jitter } = FAR_TREE.round;
+    const sphere = jitterVertices(icosphereGeometry(radius, detail), jitter, mulberry32(seed));
+    place(sphere, { position: { x: 0, y, z: 0 } });
+    foliage.add(
+      shade(
+        sphere,
+        BUILDER_COLORS.foliageDark,
+        BUILDER_COLORS.foliageLight,
+        y - radius,
+        y + radius,
+      ),
+    );
+  } else {
+    const { tiers, segments } = FAR_TREE.pine;
+    const low = Math.min(...tiers.map((tier) => tier.baseY));
+    const high = Math.max(...tiers.map((tier) => tier.baseY + tier.height));
+    for (const tier of tiers) {
+      const cone = place(coneGeometry(tier.radius, tier.height, segments), {
+        position: { x: 0, y: tier.baseY, z: 0 },
+      });
+      foliage.add(shade(cone, BUILDER_COLORS.pine, BUILDER_COLORS.pineLight, low, high));
+    }
+  }
+  const group = new Group();
+  group.name = `far-tree:${kind}`;
+  group.add(stub.toMesh("trunk", mats.flat), foliage.toMesh("foliage", mats.foliage));
   return group;
 }

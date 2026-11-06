@@ -69,3 +69,21 @@ Renderer: ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 SUPER (0x00002187) Direct3D11 v
 | triangles                       | 26997                        |
 | geometries / textures           | 60 / 11                      |
 | world build / shader compile    | 135 ms / 242 ms              |
+
+## 3D budget: after steps 6-7 (vegetation, ships, castle) (median of 5 cold loads)
+
+Renderer: ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 SUPER (0x00002187) Direct3D11 vs_5_0 ps_5_0, D3D11)
+
+| metric                          | value                        |
+| ------------------------------- | ---------------------------- |
+| scene chunk (transferred)       | 278 KB                       |
+| textures (transferred)          | 548 KB                       |
+| initial 3D payload              | 825 KB (target <= 10 MB: ok) |
+| time to scene ready             | 1486 ms                      |
+| total blocking time until ready | 57 ms                        |
+| longest long task               | 85 ms                        |
+| fps (5 s, rAF)                  | 144.1                        |
+| draw calls                      | 78                           |
+| triangles                       | 71356                        |
+| geometries / textures           | 80 / 11                      |
+| world build / shader compile    | 162 ms / 260 ms              |

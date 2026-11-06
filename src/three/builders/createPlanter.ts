@@ -18,7 +18,10 @@ import { styled } from "./parts/style";
 
 const FLOWER_DETAIL = 0;
 
-/** A terracotta pot with a bush and a few flowers (meshes "pot" and "foliage"); instanced. */
+/**
+ * A terracotta pot with a bush and a few flowers (meshes "pot", "foliage" and "blossoms"); instanced.
+ * The blossoms are white and tinted per instance (`PLANTER.tints`).
+ */
 export function createPlanter(seed: number, mats: MaterialSet): Group {
   const random = mulberry32(seed);
   const { pot, bush, flower } = PLANTER;
@@ -50,6 +53,7 @@ export function createPlanter(seed: number, mats: MaterialSet): Group {
     ),
   );
 
+  const blossoms = new MeshBatch();
   for (let i = 0; i < flower.count; i += 1) {
     const angle = between(random, 0, Math.PI * 2);
     const reach = flower.spread * random();
@@ -60,8 +64,7 @@ export function createPlanter(seed: number, mats: MaterialSet): Group {
         z: Math.sin(angle) * reach,
       },
     });
-    const color = flower.colors[i % flower.colors.length] ?? BUILDER_COLORS.white;
-    foliage.add(paint(blossom, color));
+    blossoms.add(paint(blossom, BUILDER_COLORS.white));
   }
 
   const group = new Group();
@@ -69,6 +72,7 @@ export function createPlanter(seed: number, mats: MaterialSet): Group {
   group.add(
     potBatch.toMesh("pot", mats.roof, { cast: true, receive: true }),
     foliage.toMesh("foliage", mats.foliage, { receive: true }),
+    blossoms.toMesh("blossoms", mats.flat),
   );
   return group;
 }

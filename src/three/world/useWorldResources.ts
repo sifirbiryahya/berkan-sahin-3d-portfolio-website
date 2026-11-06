@@ -42,7 +42,8 @@ const BUILD_HOOKS: WorldBuildHooks = {
  * and the cached resources must survive that.
  *
  * Normal maps are loaded when the tier that is active at first mount uses them; a later drop to a
- * tier without them just removes the maps from the materials.
+ * tier without them just removes the maps from the materials. The share of optional vegetation
+ * (`foliageScale`) is decided the same way, once, at the first mount.
  */
 export function useWorldResources(tier: QualityTier): WorldResources {
   const settings = QUALITY[tier];
@@ -50,6 +51,7 @@ export function useWorldResources(tier: QualityTier): WorldResources {
   const [withNormals] = useState(settings.normalMaps);
   const files = useMemo(() => listTextureFiles(withNormals), [withNormals]);
   // Decided once, like the normal maps: a later tier change must not rebuild the world.
+  const [foliageScale] = useState(settings.foliageScale);
   const [anisotropy] = useState(() =>
     Math.min(settings.anisotropy, gl.capabilities.getMaxAnisotropy()),
   );
@@ -59,6 +61,7 @@ export function useWorldResources(tier: QualityTier): WorldResources {
     worldBuildKey(
       files.map((file) => file.url),
       anisotropy,
+      foliageScale,
     ),
     () => {
       const loaded: Partial<Record<TextureName, TextureMaps>> = {};
@@ -76,7 +79,7 @@ export function useWorldResources(tier: QualityTier): WorldResources {
       loadTracker.report("textures", 1);
       return { materials: createMaterialSet(loaded), textures: [...textures] };
     },
-    BUILD_HOOKS,
+    { ...BUILD_HOOKS, foliageScale },
   );
   // Always called (React requires `use` to be called again after it suspended); a finished build
   // has its status set, so this returns at once.
