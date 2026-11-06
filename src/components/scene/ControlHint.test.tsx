@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { INTERACTION } from "@/config/interaction";
 import { useInteractionStore } from "@/store/interaction";
 import { useSceneStore } from "@/store/scene";
+import { resetSettingsStoreForTests, useSettingsStore } from "@/store/settings";
 
 import { ControlHint } from "./ControlHint";
 
@@ -23,6 +24,7 @@ beforeEach(() => {
   mockPointer(false);
   useInteractionStore.getState().reset();
   useSceneStore.getState().reset();
+  resetSettingsStoreForTests();
 });
 
 afterEach(() => {
@@ -32,6 +34,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
   useInteractionStore.getState().reset();
   useSceneStore.getState().reset();
+  resetSettingsStoreForTests();
+  window.localStorage.clear();
 });
 
 describe("ControlHint", () => {
@@ -77,5 +81,32 @@ describe("ControlHint", () => {
     act(() => useInteractionStore.getState().dismissHint());
 
     expect(screen.getByTestId("control-hint")).toHaveAttribute("data-visible", "false");
+  });
+
+  it("is never shown when 'Kontrol ipuçları' is switched off in the settings", () => {
+    useSceneStore.getState().setStatus("ready");
+    useSettingsStore.getState().setHints(false);
+    render(<ControlHint />);
+
+    expect(screen.queryByTestId("control-hint")).toBeNull();
+  });
+
+  it("appears again when the setting is switched back on", () => {
+    useSceneStore.getState().setStatus("ready");
+    useSettingsStore.getState().setHints(false);
+    render(<ControlHint />);
+
+    act(() => useSettingsStore.getState().setHints(true));
+
+    expect(screen.getByTestId("control-hint")).toHaveAttribute("data-visible", "true");
+  });
+
+  it("sits above the bottom bar and the safe area, not at a fixed offset", () => {
+    useSceneStore.getState().setStatus("ready");
+    render(<ControlHint />);
+
+    expect(screen.getByTestId("control-hint").parentElement?.className).toContain(
+      "bottom-[calc(var(--square-bar-offset)+0.5rem)]",
+    );
   });
 });

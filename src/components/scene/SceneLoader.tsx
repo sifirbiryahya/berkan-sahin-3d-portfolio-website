@@ -2,8 +2,9 @@
 
 import dynamic from "next/dynamic";
 
-import { webgl2Supported } from "@/lib/webgl";
 import { useSceneStore } from "@/store/scene";
+
+import { currentSimpleReason } from "./simpleDecision";
 
 /**
  * The only bridge between the DOM layer and the 3D layer (docs/adr/0002, ADR-0004). The import is
@@ -28,10 +29,11 @@ export function SceneLoader({ active }: SceneLoaderProps) {
  * on an interior page asks to go back to the square, so the download overlaps the light covering
  * the page (docs/adr/0010). It is deliberately not called earlier (not on load, not on hover, not
  * when idle): an interior page never downloads the scene for a visitor who does not go back.
- * Nothing happens when the scene has been requested already or the browser has no WebGL2.
+ * Nothing happens when the scene has been requested already, the browser has no WebGL2 or simple
+ * mode is on (chosen or started by itself): that mode never downloads the scene (docs/adr/0012).
  */
 export function preloadScene(): void {
-  if (useSceneStore.getState().hasEnteredSquare || !webgl2Supported()) return;
+  if (useSceneStore.getState().hasEnteredSquare || currentSimpleReason() !== null) return;
   // The same module specifier as above: the bundler gives both calls the same chunk.
   // A failed download is reported by the scene loading itself (SceneHost); this early request
   // must not add an unhandled rejection to the console.

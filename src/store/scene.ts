@@ -1,6 +1,7 @@
 import { create } from "zustand";
 
 import { DEFAULT_QUALITY, type QualityTier } from "@/config/quality";
+import type { SimpleReason } from "@/config/settings";
 
 /**
  * State shared between the 3D scene (src/three, writes) and the DOM around it (src/components,
@@ -30,6 +31,12 @@ export interface SceneState {
   qualityOverride: QualityTier | null;
   /** `?fx=off`: no post-processing whatever the tier. */
   fxOff: boolean;
+  /**
+   * Why the square runs without the 3D scene while the status is "unsupported" (stage 9): "unsupported"
+   * is a real limitation (no WebGL2), "setting" and "device" are simple mode, chosen or started by
+   * itself. Null while the scene runs or has not been decided yet.
+   */
+  simpleReason: SimpleReason | null;
 }
 
 export interface SceneActions {
@@ -42,6 +49,10 @@ export interface SceneActions {
   setTouch: (touch: boolean) => void;
   /** Called once with what the URL asked for (the starting tier is set separately). */
   setOverrides: (overrides: { quality: QualityTier | null; fxOff: boolean }) => void;
+  /** The square will not run the 3D scene (status "unsupported"); the reason picks the wording. */
+  setSimple: (reason: SimpleReason) => void;
+  /** Simple mode was left for 3D: back to "nothing decided yet" so the square starts the scene. */
+  leaveSimple: () => void;
   reset: () => void;
 }
 
@@ -54,6 +65,7 @@ const INITIAL_STATE: SceneState = {
   touch: false,
   qualityOverride: null,
   fxOff: false,
+  simpleReason: null,
 };
 
 export const useSceneStore = create<SceneState & SceneActions>()((set) => ({
@@ -65,6 +77,9 @@ export const useSceneStore = create<SceneState & SceneActions>()((set) => ({
   setQuality: (quality) => set({ quality }),
   setTouch: (touch) => set({ touch }),
   setOverrides: ({ quality, fxOff }) => set({ qualityOverride: quality, fxOff }),
+  setSimple: (simpleReason) => set({ status: "unsupported", simpleReason }),
+  leaveSimple: () =>
+    set({ status: "unloaded", progress: 0, hasEnteredSquare: false, simpleReason: null }),
   reset: () => set(INITIAL_STATE),
 }));
 

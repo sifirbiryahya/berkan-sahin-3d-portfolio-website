@@ -1,4 +1,4 @@
-import type { ComponentPropsWithoutRef, ElementType } from "react";
+import type { ComponentPropsWithRef, ElementType } from "react";
 
 import { cx } from "@/lib/cx";
 
@@ -11,7 +11,7 @@ const PADDING: Record<GlassPanelPadding, string> = {
   lg: "p-6 sm:p-8",
 };
 
-export interface GlassPanelProps extends ComponentPropsWithoutRef<"div"> {
+export interface GlassPanelProps extends ComponentPropsWithRef<"div"> {
   /** Landmark or grouping element to render. Defaults to a plain div. */
   as?: GlassPanelElement;
   padding?: GlassPanelPadding;

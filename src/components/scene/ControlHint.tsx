@@ -7,6 +7,7 @@ import { INTERACTION, INTERACTION_TEXT } from "@/config/interaction";
 import { cx } from "@/lib/cx";
 import { useInteractionStore } from "@/store/interaction";
 import { useSceneStore } from "@/store/scene";
+import { useSettingsStore } from "@/store/settings";
 
 function subscribePointer(onChange: () => void): () => void {
   const query = window.matchMedia(INTERACTION.hint.coarsePointerQuery);
@@ -25,6 +26,8 @@ const NEVER_COARSE_ON_SERVER = (): boolean => false;
 export function ControlHint() {
   const ready = useSceneStore((state) => state.status === "ready");
   const dismissed = useInteractionStore((state) => state.hintDismissed);
+  // "Kontrol ipuçları" in the settings: switched off, the hint never shows.
+  const hintsOn = useSettingsStore((state) => state.hints);
   const coarse = useSyncExternalStore(subscribePointer, isCoarsePointer, NEVER_COARSE_ON_SERVER);
   const [expired, setExpired] = useState(false);
 
@@ -34,10 +37,10 @@ export function ControlHint() {
     return () => clearTimeout(timer);
   }, [ready]);
 
-  if (!ready) return null;
+  if (!ready || !hintsOn) return null;
   const visible = !dismissed && !expired;
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-32 z-(--z-raised) flex justify-center px-4 sm:bottom-28">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--square-bar-offset)+0.5rem)] z-(--z-raised) flex justify-center px-4">
       <GlassPanel
         padding="none"
         data-testid="control-hint"

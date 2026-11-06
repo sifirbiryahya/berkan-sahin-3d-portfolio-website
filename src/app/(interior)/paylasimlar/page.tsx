@@ -34,7 +34,7 @@ export default async function PostsPage() {
             focusable, so the scroll area is reachable by keyboard. */}
         <div
           style={scrollAreaStyle}
-          className="-m-2 mt-4 p-2 lg:-mr-4 lg:max-h-(--post-grid-max-height) lg:overflow-y-auto lg:pr-4"
+          className="-m-2 mt-4 p-2 lg:-mr-4 lg:max-h-(--post-grid-max-height) lg:overflow-y-auto lg:overscroll-contain lg:pr-4"
         >
           <PostGrid posts={posts} />
         </div>

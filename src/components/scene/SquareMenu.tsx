@@ -10,6 +10,7 @@ import { House as HomeIcon, type LucideIcon } from "@/components/ui/icons";
 import { HOME_LINK_LABEL, INTERACTION_TEXT, houseLinkLabel } from "@/config/interaction";
 import { HOUSES, ROUTES, type HouseId } from "@/config/routes";
 import { SCENE_ROUTE } from "@/config/scene";
+import { SQUARE_MENU_ID } from "@/config/settings";
 import { useSceneStore } from "@/store/scene";
 import { cx } from "@/lib/cx";
 
@@ -63,8 +64,11 @@ export function SquareMenu() {
   const pathname = usePathname();
   return (
     <nav
+      id={SQUARE_MENU_ID}
+      // The second skip link ("3D meydanı atla") lands here; focus moves to the bar, not to a link.
+      tabIndex={-1}
       aria-label={INTERACTION_TEXT.navLabel}
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-(--z-sticky) flex justify-center p-3 sm:p-4"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-(--z-sticky) flex justify-center px-[max(0.75rem,var(--safe-left))] pt-3 pb-[max(0.75rem,var(--safe-bottom))] outline-none sm:px-[max(1rem,var(--safe-left))] sm:pt-4 sm:pb-[max(1rem,var(--safe-bottom))]"
     >
       <GlassPanel
         padding="none"

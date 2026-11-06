@@ -28,7 +28,7 @@ export default function CvPage() {
           <p className="mt-1 text-foreground">{cv.subtitle}</p>
         </header>
 
-        <div className="mt-8 grid gap-10 lg:grid-cols-2 lg:gap-12">
+        <div className="mt-8 grid gap-10 md:grid-cols-2 md:gap-8 lg:gap-12">
           <div className="space-y-10">
             <section aria-labelledby="cv-education">
               <SectionHeading

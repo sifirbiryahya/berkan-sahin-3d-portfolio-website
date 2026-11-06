@@ -1,11 +1,11 @@
 "use client";
 
-import { useReducedMotion } from "motion/react";
 import { useEffect } from "react";
 
 import { PROGRESS_MAX_PERCENT, SCENE_TEXT } from "@/config/scene";
 import { cx } from "@/lib/cx";
 import { loadingStageLabel } from "@/lib/loadingDisplay";
+import { useMotionPreference } from "@/lib/useMotionPreference";
 import { useNavigationStore } from "@/store/navigation";
 import { useSceneStore } from "@/store/scene";
 
@@ -30,11 +30,14 @@ const INERT_HOLDER = "loading";
  *
  * While it shows, the page behind it is inert: the overlay is opaque and takes the pointer, and
  * the keyboard must not reach the skip link or the house links under it (Enter would start a walk
- * the visitor cannot see).
+ * the visitor cannot see). The overlay is part of the server HTML on "/" (SceneHost), so the first
+ * paint is already the loading screen; `inert` can only be set once JavaScript runs, so until then
+ * a CSS rule (globals.css) keyed on `data-shown` hides the page content from the keyboard and from
+ * assistive technology too. Without JavaScript the rule is switched off (<noscript> in the layout).
  */
 export function LoadingOverlay({ visible }: { visible: boolean }) {
   const progress = useSceneStore((state) => state.progress);
-  const reduceMotion = useReducedMotion() ?? false;
+  const reduceMotion = useMotionPreference();
   const displayed = useDisplayedProgress(progress, reduceMotion);
   // After an exit from an interior page the warm light of the door transition is on screen: the
   // loading screen then lets it show through (dark compass on the light), instead of swinging the
@@ -62,6 +65,8 @@ export function LoadingOverlay({ visible }: { visible: boolean }) {
       <div
         aria-hidden
         data-testid="loading-overlay"
+        data-loading-overlay
+        data-shown={shown}
         className={cx(
           "fixed inset-0 z-(--z-modal) flex flex-col items-center justify-center gap-5 transition-[opacity,visibility] duration-(--duration-slow) ease-out-soft",
           overLight ? "bg-transparent text-background" : "bg-background text-secondary",

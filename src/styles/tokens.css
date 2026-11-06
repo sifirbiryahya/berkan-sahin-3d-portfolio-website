@@ -70,6 +70,8 @@
 
   /* Height reserved for the fixed bottom tab bar of interior pages (below the `lg` breakpoint). */
   --interior-bar-height: 5rem;
+  /* Height of the bar at the bottom of the square (docs/design/01), without the safe area. */
+  --square-bar-height: 6.5rem;
 
   /* Parchment (contact form): light paper with dark "ink". Text on it never uses the dark-theme
      foreground colours; see the parchment pairs in config/contrast-pairs.ts. */
@@ -172,7 +174,33 @@
   --z-skip-link: 100;
 }
 
-/* 7. Motion (use as `duration-(--duration-base)`). */
+/*
+ * 7. Breakpoints. Mobile (< md): bottom tab bar, one column. Tablet (md to < lg): bottom tab bar,
+ * two-column panels. Desktop (>= lg): sidebar. `lg` must stay equal to INTERIOR_SIDEBAR_QUERY
+ * (config/ui.ts); tokens.layout.test.ts checks it.
+ */
+@theme static {
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+}
+
+/*
+ * 8. Safe areas and the offsets derived from them. `viewport-fit=cover` (app/layout.tsx) lets the
+ * page draw under the notch and the home indicator; env() is 0 where there is none. Fixed bars add
+ * the inset to their padding, and everything that must stay clear of a bar adds it to its offset.
+ */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  /* Space the bottom tab bar of the interior pages takes, below `lg`. */
+  --interior-bar-offset: calc(var(--interior-bar-height) + var(--safe-bottom));
+  /* Space the bar at the bottom of the square takes: the control hint and notices sit above it. */
+  --square-bar-offset: calc(var(--square-bar-height) + var(--safe-bottom));
+}
+
+/* 9. Motion (use as `duration-(--duration-base)`). */
 @theme static {
   --duration-fast: 120ms;
   --duration-base: 200ms;

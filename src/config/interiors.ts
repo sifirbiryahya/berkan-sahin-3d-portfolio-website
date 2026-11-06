@@ -21,5 +21,21 @@ export const INTERIOR_BACKDROPS: Record<HouseId, StaticImageData> = {
   contact: contactBackdrop,
 };
 
+/**
+ * Where the lit window is in each room image, as a share of its width (percent). On a portrait
+ * screen the 16:9 image is cropped to a narrow slice (object-fit: cover): the slice is centred on
+ * this point, so the window (the light of the room) stays in view instead of the dark left wall.
+ * The values were read off the four renders; update them with a new image.
+ */
+export const INTERIOR_BACKDROP_FOCUS_PERCENT: Record<HouseId, number> = {
+  about: 70,
+  cv: 78,
+  posts: 88,
+  contact: 80,
+};
+
+/** `sizes` of the backdrop: on a portrait screen the image is as wide as the screen is tall (16:9 cover). */
+export const INTERIOR_BACKDROP_SIZES = "(orientation: portrait) 178vh, 100vw";
+
 /** Photo in the polaroid on /hakkimda (public/images/about/portrait.jpg, 4:5). */
 export const ABOUT_PORTRAIT: StaticImageData = aboutPortrait;

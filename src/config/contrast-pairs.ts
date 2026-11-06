@@ -129,6 +129,32 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
     "--color-surface-raised",
   ),
 
+  // Settings dialog and simple mode (stage 9): choice buttons and switches on the glass panel.
+  ui(
+    "choice-border-surface",
+    "Ayar seçeneği kenarlığı / yüzey",
+    "--color-control-border",
+    "--color-surface",
+  ),
+  ui(
+    "switch-thumb-on",
+    "Anahtar açık: yuvarlak (koyu) / iz (amber)",
+    "--color-background",
+    "--color-secondary",
+  ),
+  ui(
+    "switch-thumb-off",
+    "Anahtar kapalı: yuvarlak (soluk) / iz (yükseltilmiş yüzey)",
+    "--color-foreground-muted",
+    "--color-surface-raised",
+  ),
+  ui(
+    "switch-track-off",
+    "Anahtar kapalı: iz kenarlığı / yükseltilmiş yüzey",
+    "--color-control-border",
+    "--color-surface-raised",
+  ),
+
   // Parchment (light paper, dark ink): labels, hints, errors and controls of the contact form.
   text("ink-parchment", "Parşömen: yazı / kâğıt", "--color-ink", "--color-parchment"),
   text("ink-field", "Parşömen: yazı / form alanı", "--color-ink", "--color-parchment-field"),

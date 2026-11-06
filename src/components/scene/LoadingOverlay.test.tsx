@@ -8,9 +8,9 @@ import { useSceneStore } from "@/store/scene";
 import { LoadingOverlay } from "./LoadingOverlay";
 import { holdPageInert } from "./pageInert";
 
-// motion reads the media query once and keeps the answer, so the tests choose it here instead.
+// The tests choose the motion preference here instead of through matchMedia and the settings.
 const motion = vi.hoisted(() => ({ reduced: false }));
-vi.mock("motion/react", () => ({ useReducedMotion: () => motion.reduced }));
+vi.mock("@/lib/useMotionPreference", () => ({ useMotionPreference: () => motion.reduced }));
 
 describe("LoadingOverlay", () => {
   it("announces the title and the stage while loading, in a region that stays mounted", () => {
@@ -18,6 +18,16 @@ describe("LoadingOverlay", () => {
     const status = screen.getByRole("status");
     expect(status).toHaveTextContent("Meydan yükleniyor");
     expect(screen.getByTestId("loading-overlay").className).toContain("opacity-100");
+  });
+
+  it("tells the stylesheet whether it shows (the page behind it is hidden until JavaScript sets inert)", () => {
+    const { rerender } = render(<LoadingOverlay visible />);
+    const overlay = screen.getByTestId("loading-overlay");
+    expect(overlay).toHaveAttribute("data-loading-overlay");
+    expect(overlay).toHaveAttribute("data-shown", "true");
+
+    rerender(<LoadingOverlay visible={false} />);
+    expect(screen.getByTestId("loading-overlay")).toHaveAttribute("data-shown", "false");
   });
 
   it("keeps the visual overlay out of the accessibility tree", () => {

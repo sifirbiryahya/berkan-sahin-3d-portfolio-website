@@ -25,5 +25,6 @@ export {
   TrendingUp,
   TriangleAlert,
   User,
+  X,
 } from "lucide-react";
 export type { LucideIcon } from "lucide-react";

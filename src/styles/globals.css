@@ -17,13 +17,23 @@
    * browser scrolls focused elements clear of it. From `lg` the menu is a sidebar instead.
    */
   html {
-    scroll-padding-bottom: calc(var(--interior-bar-height) + 1rem);
-  }
+    scroll-padding-bottom: calc(var(--interior-bar-offset) + 1rem);
+    /* The gear button is fixed at the top right: a focused control scrolls clear of it too. */
+    scroll-padding-top: calc(var(--safe-top) + 4.5rem);
 
-  @media (min-width: 64rem) {
-    html {
+    /* The breakpoint comes from the --breakpoint-lg token (the sidebar layout: no bottom bar). */
+    @variant lg {
       scroll-padding-bottom: 0;
     }
+  }
+
+  /*
+   * The loading screen is part of the server HTML on "/", before any JavaScript can set `inert` on
+   * the page behind it: until then this keeps that page out of the tab order and away from assistive
+   * technology. (LoadingOverlay sets data-shown; the <noscript> style in the layout turns this off.)
+   */
+  body:has([data-loading-overlay][data-shown="true"]) [data-page-content] {
+    visibility: hidden;
   }
 
   /* Amber ring on every keyboard-focused element; components may refine it, never remove it. */
@@ -38,6 +48,8 @@
     opacity: 0.8;
   }
 
+  /* Reduced motion: the operating system asks for it, or the "Hareketi azalt" setting is on
+     (it puts data-motion="reduce" on <html>). Keep both blocks identical. */
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -47,6 +59,15 @@
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
     }
+  }
+
+  html[data-motion="reduce"] *,
+  html[data-motion="reduce"] *::before,
+  html[data-motion="reduce"] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
