@@ -37,6 +37,14 @@ async function tabTo(page: Page, name: RegExp, maxStops = MAX_TAB_STOPS): Promis
   throw new Error(`Tab never reached ${String(name)}`);
 }
 
+async function shiftTabTo(page: Page, name: RegExp, maxStops = MAX_TAB_STOPS): Promise<void> {
+  for (let stop = 0; stop < maxStops; stop += 1) {
+    await page.keyboard.press("Shift+Tab");
+    if (name.test(await focusedName(page))) return;
+  }
+  throw new Error(`Shift+Tab never reached ${String(name)}`);
+}
+
 test("the square: two skip links, then the menu, all by keyboard", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("button", { name: "3D'yi aç" })).toBeVisible();
@@ -107,8 +115,10 @@ test("Enter on a card opens the page, the interior menu and the way back work by
   await expect(page).toHaveURL(/\/hakkimda$/);
   await expect(page.getByRole("heading", { level: 1, name: "Hakkımda" })).toBeVisible();
 
-  // On an interior page: the skip link first, and it lands on main.
-  await page.keyboard.press("Tab");
+  // After a client-side navigation the browser keeps its place in the old page (the link that was
+  // pressed is gone), so the next Tab continues inside the content. The skip link is a Shift+Tab
+  // away; from there it lands on main.
+  await shiftTabTo(page, /^İçeriğe geç$/);
   await expect(page.getByRole("link", { name: "İçeriğe geç" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.locator("#icerik")).toBeFocused();
