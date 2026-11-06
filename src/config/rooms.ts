@@ -497,7 +497,10 @@ export const ROOM_RENDER = {
     levels: 6,
   },
   vignette: { offset: 0.35, darkness: 0.5 },
-  /** The glowing glass is brightened (like PostFX does) so only lanterns and the window bloom. */
+  /**
+   * Extra multiplier on the glowing glass colour (on top of the room's exposure). 1 adds no boost
+   * beyond the exposure, unlike the live PostFX gain; raise it to make the window bloom more.
+   */
   glassGain: 1,
   /** Film grain (an overlay of noise): breaks up banding in the dark half. */
   grain: 0.05,

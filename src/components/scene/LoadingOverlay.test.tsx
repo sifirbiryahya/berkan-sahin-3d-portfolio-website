@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { LOADING_STAGES } from "@/config/scene";
+import { LOADING_DISPLAY, LOADING_STAGES } from "@/config/scene";
 import { PAGE_CONTENT_ID } from "@/config/site";
 import { useSceneStore } from "@/store/scene";
 
@@ -13,20 +13,24 @@ const motion = vi.hoisted(() => ({ reduced: false }));
 vi.mock("motion/react", () => ({ useReducedMotion: () => motion.reduced }));
 
 describe("LoadingOverlay", () => {
-  it("is an announcement region while loading", () => {
+  it("announces the title and the stage while loading, in a region that stays mounted", () => {
     render(<LoadingOverlay visible />);
     const status = screen.getByRole("status");
     expect(status).toHaveTextContent("Meydan yükleniyor");
-    expect(status.className).toContain("opacity-100");
+    expect(screen.getByTestId("loading-overlay").className).toContain("opacity-100");
   });
 
-  it("fades out instead of vanishing, and leaves the accessibility tree and the announcements", () => {
-    const { container } = render(<LoadingOverlay visible={false} />);
+  it("keeps the visual overlay out of the accessibility tree", () => {
+    render(<LoadingOverlay visible />);
+    expect(screen.getByTestId("loading-overlay")).toHaveAttribute("aria-hidden", "true");
+  });
 
-    expect(screen.queryByRole("status")).toBeNull();
-    const overlay = container.firstElementChild as HTMLElement;
-    expect(overlay).toHaveAttribute("aria-hidden", "true");
-    expect(overlay).not.toHaveAttribute("aria-live");
+  it("fades out instead of vanishing, and empties the announcement", () => {
+    render(<LoadingOverlay visible={false} />);
+
+    // The region stays in the page (a region that appears already filled may not be read out).
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    const overlay = screen.getByTestId("loading-overlay");
     expect(overlay.className).toContain("opacity-0");
     expect(overlay.className).toContain("invisible");
     expect(overlay.className).toContain("pointer-events-none");
@@ -109,6 +113,26 @@ describe("LoadingOverlay: progress", () => {
     expect(screen.getByTestId("compass-needle").style.transform).toBe("rotate(0deg)");
   });
 
+  it("lets the dial finish after the load is over, but not under reduced motion", () => {
+    motion.reduced = false;
+    act(() => useSceneStore.getState().setProgress(100));
+    const { unmount } = render(<LoadingOverlay visible={false} />);
+    // The dial starts at 0 and has not caught up yet: the overlay stays for now.
+    expect(screen.getByTestId("loading-overlay").className).toContain("opacity-100");
+    unmount();
+
+    motion.reduced = true;
+    render(<LoadingOverlay visible={false} />);
+    expect(screen.getByTestId("loading-overlay").className).toContain("opacity-0");
+  });
+
+  it("does not hold on when the load never reached the end", () => {
+    motion.reduced = false;
+    act(() => useSceneStore.getState().setProgress(40));
+    render(<LoadingOverlay visible={false} />);
+    expect(screen.getByTestId("loading-overlay").className).toContain("opacity-0");
+  });
+
   it("shows an ellipsis before the first report", () => {
     render(<LoadingOverlay visible />);
     expect(screen.getByText("…")).toBeInTheDocument();
@@ -117,6 +141,8 @@ describe("LoadingOverlay: progress", () => {
   it("holds the needle off north at the start while motion is allowed", () => {
     motion.reduced = false;
     render(<LoadingOverlay visible />);
-    expect(screen.getByTestId("compass-needle").style.transform).not.toBe("rotate(0deg)");
+    expect(screen.getByTestId("compass-needle").style.transform).toBe(
+      `rotate(${-LOADING_DISPLAY.needleStartOffsetDeg}deg)`,
+    );
   });
 });

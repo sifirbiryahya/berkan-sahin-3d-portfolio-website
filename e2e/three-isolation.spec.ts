@@ -226,7 +226,8 @@ test.describe("the persistent canvas on '/'", () => {
     expect(await frames(page)).toBeGreaterThan(first);
     expect(await page.evaluate(() => window.__scene?.frameloop)).toBe("always");
     for (const file of threeFiles) expect(seen.scripts.has(file)).toBe(true);
-    await expect(page.getByRole("status")).toHaveCount(0);
+    // The loading announcement is emptied once the scene is ready (the region itself stays mounted).
+    await expect(page.getByRole("status")).toHaveText(/^\s*$/);
     expect(problems.filter(isRealProblem)).toEqual([]);
   });
 

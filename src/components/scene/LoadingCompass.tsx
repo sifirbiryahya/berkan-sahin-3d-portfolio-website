@@ -6,13 +6,15 @@ export interface LoadingCompassProps {
   percent: number;
   /** Reduced motion: the needle rests on north whatever the percentage. */
   still: boolean;
+  /** On the warm door light the needle tip must be dark to show. */
+  overLight?: boolean;
 }
 
 /**
  * The brand compass as a dial with a needle on top that swings to north while the scene loads.
  * Decorative: the progress is announced as text next to it.
  */
-export function LoadingCompass({ percent, still }: LoadingCompassProps) {
+export function LoadingCompass({ percent, still, overLight = false }: LoadingCompassProps) {
   const angle = still ? 0 : needleAngleDeg(percent);
   return (
     <div aria-hidden className="relative size-28 sm:size-32">
@@ -22,7 +24,10 @@ export function LoadingCompass({ percent, still }: LoadingCompassProps) {
           style={{ transform: `rotate(${angle}deg)`, transformOrigin: "32px 32px" }}
           data-testid="compass-needle"
         >
-          <path d="M32 8 36 32 32 36 28 32Z" className="fill-foreground" />
+          <path
+            d="M32 8 36 32 32 36 28 32Z"
+            className={overLight ? "fill-background" : "fill-foreground"}
+          />
           <path d="M32 56 36 32 32 28 28 32Z" className="fill-current opacity-70" />
           <circle
             cx="32"

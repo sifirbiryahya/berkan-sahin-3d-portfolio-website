@@ -11,7 +11,7 @@ import {
   type Wall,
   type WallPlace,
 } from "@/config/rooms";
-import { degToRad, type Vec3 } from "@/lib/geometry";
+import { degToRad, radToDeg, type Vec3 } from "@/lib/geometry";
 
 import { contactAo } from "@/three/geometry/ao";
 import { smoothstep } from "@/three/geometry/math";
@@ -32,7 +32,6 @@ export interface RoomSize {
 
 const EPSILON = 1e-6;
 const HALF = 2;
-const QUARTER_TURN_DEG = 90;
 const FLAT_ITEM_HEIGHT = 0.05;
 /** A prop counts as standing on the floor when it is raised less than this. */
 const FLOOR_LEVEL = 0.02;
@@ -116,7 +115,7 @@ export function wallPoint(room: RoomSize, wall: Wall, u: number, v: number, out 
 /** Yaw (degrees) of something that stands against `wall` and faces into the room. */
 export function wallYawDeg(wall: Wall): number {
   const { normal } = wallFrame({ width: 0, depth: 0, height: 0 }, wall);
-  return (Math.atan2(normal.x, normal.z) / Math.PI) * (HALF * QUARTER_TURN_DEG);
+  return radToDeg(Math.atan2(normal.x, normal.z));
 }
 
 /** A hole in a wall: `u` is its centre along the wall; `sill` the height of its lower edge. */
@@ -434,8 +433,8 @@ export function footprintsOverlap(a: Footprint, b: Footprint, gap = 0): boolean 
   const cornersA = footprintCorners(a);
   const cornersB = footprintCorners(b);
   for (const axis of [...axesOf(a), ...axesOf(b)]) {
-    const rangeA = projectedRange(cornersA, axis as [number, number]);
-    const rangeB = projectedRange(cornersB, axis as [number, number]);
+    const rangeA = projectedRange(cornersA, axis);
+    const rangeB = projectedRange(cornersB, axis);
     if (rangeA.max + gap <= rangeB.min || rangeB.max + gap <= rangeA.min) return false;
   }
   return true;
@@ -570,6 +569,10 @@ export function layoutBooks(
   limit: number,
   rules: BookRules,
 ): BookSpec[] {
+  // Every book advances x by at least its width, so a positive minimum width ends the loop.
+  if (!(rules.minWidth > 0) || !Number.isFinite(length)) {
+    throw new Error("layoutBooks needs a positive minimum book width and a finite shelf length");
+  }
   const books: BookSpec[] = [];
   let x = 0;
   let afterGap = false;
@@ -741,8 +744,9 @@ export function checkRoomLayout(preset: RoomPreset, room: RoomSize = ROOM_SHELL)
         problems.push("a bookcase stands in front of a window");
       }
     }
-    if (window.sill < ROOM_SHELL.wainscot.height)
+    if (window.sill < ROOM_SHELL.wainscot.height) {
       problems.push("a window sill is below the panelling");
+    }
     if (window.sill + window.height > room.height - ROOM_SHELL.topRail.height) {
       problems.push("a window reaches into the top rail");
     }

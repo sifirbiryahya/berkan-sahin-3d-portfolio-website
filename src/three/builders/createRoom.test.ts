@@ -1,12 +1,13 @@
-import { Box3, Vector3, type Mesh, type Object3D } from "three";
+import { Box3, Mesh, Vector3, type Object3D } from "three";
 import { describe, expect, it } from "vitest";
 
-import { ROOM_IDS, ROOM_PRESETS, ROOM_SHELL } from "@/config/rooms";
+import { ROOM_IDS, ROOM_PRESETS, ROOM_SHELL, type RoomItem } from "@/config/rooms";
 import { PART_ATTRIBUTES } from "@/three/geometry/attributes";
 import { createFlatMaterialSet } from "@/three/materials/createMaterialSet";
 
 import { createRoom } from "./createRoom";
 import { ROOM_ANCHORS } from "./parts/room/kit";
+import { windowPlantSpots } from "./parts/room/window";
 import { countStats } from "./stats";
 import { meshesOf, positionHash } from "./testing";
 
@@ -76,6 +77,7 @@ describe.each(ROOM_IDS)("room %s", (id) => {
   it("keeps everything inside the room box (plus the window's painted view behind the wall)", () => {
     const box = new Box3();
     const halfW = ROOM_SHELL.width / 2 + ROOM_SHELL.wallThickness + 0.5;
+    const halfD = ROOM_SHELL.depth / 2 + ROOM_SHELL.wallThickness + 0.5;
     for (const mesh of meshesOf(room)) {
       if (mesh.name === "glass") continue;
       box.setFromObject(mesh);
@@ -83,6 +85,8 @@ describe.each(ROOM_IDS)("room %s", (id) => {
       expect(box.max.y, mesh.name).toBeLessThanOrEqual(ROOM_SHELL.height + FIT);
       expect(box.min.x, mesh.name).toBeGreaterThanOrEqual(-halfW);
       expect(box.max.x, mesh.name).toBeLessThanOrEqual(halfW);
+      expect(box.min.z, mesh.name).toBeGreaterThanOrEqual(-halfD);
+      expect(box.max.z, mesh.name).toBeLessThanOrEqual(halfD);
     }
   });
 
@@ -101,17 +105,56 @@ describe.each(ROOM_IDS)("room %s", (id) => {
   });
 
   it("casts shadows from solid meshes but not from the glowing glass", () => {
-    const glass = room.getObjectByName("glass") as Mesh | undefined;
-    expect(glass?.castShadow ?? false).toBe(false);
-    const timber = room.getObjectByName("timber") as Mesh;
+    const glass = room.getObjectByName("glass");
+    if (glass !== undefined) {
+      expect(glass).toBeInstanceOf(Mesh);
+      if (glass instanceof Mesh) expect(glass.castShadow).toBe(false);
+    }
+    const timber = room.getObjectByName("timber");
+    expect(timber).toBeInstanceOf(Mesh);
+    if (!(timber instanceof Mesh)) return;
     expect(timber.castShadow).toBe(true);
     expect(timber.receiveShadow).toBe(true);
+  });
+
+  it("has one bloom colour for every window plant spot", () => {
+    for (const item of preset.items) {
+      if (item.kind !== "window") continue;
+      expect(windowPlantSpots(item)).toHaveLength(item.plants.length);
+    }
   });
 
   it("is deterministic and the seed changes the books", () => {
     expect(positionHash(createRoom({ preset }, mats))).toBe(positionHash(room));
     const other = createRoom({ preset: { ...preset, seed: preset.seed + 1 } }, mats);
     expect(positionHash(other)).not.toBe(positionHash(room));
+  });
+});
+
+describe("clutter in a room", () => {
+  const base = ROOM_PRESETS.about;
+  const roomWith = (items: readonly RoomItem[]) => createRoom({ preset: { ...base, items } }, mats);
+  const sack: RoomItem = { kind: "sack", place: { x: 3, z: -2, yawDeg: 0 }, scale: 1 };
+  const barrel: RoomItem = { kind: "barrel", place: { x: 3, z: -2, yawDeg: 0 }, scale: 1 };
+
+  it("keeps the sacks of a room that has nothing else of the clutter", () => {
+    const clutter = roomWith([sack]).getObjectByName("clutter");
+    expect(clutter).toBeDefined();
+    const names = clutter ? meshesOf(clutter).map((mesh) => mesh.name) : [];
+    expect(names).toEqual(["cloth"]);
+  });
+
+  it("builds a wood batch when there are barrels", () => {
+    const clutter = roomWith([barrel]).getObjectByName("clutter");
+    expect(clutter).toBeDefined();
+    const names = clutter ? meshesOf(clutter).map((mesh) => mesh.name) : [];
+    expect(names).toContain("wood");
+  });
+
+  it("adds no clutter group when the preset has none", () => {
+    const room = roomWith([]);
+    expect(room.getObjectByName("clutter")).toBeUndefined();
+    expect(roomWith([sack]).children.length).toBeGreaterThan(room.children.length);
   });
 });
 

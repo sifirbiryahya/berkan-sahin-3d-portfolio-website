@@ -18,9 +18,12 @@ export function stepDisplayedProgress(
 ): number {
   if (!Number.isFinite(displayed) || !Number.isFinite(target)) return 0;
   if (target <= displayed) return target;
-  const { easeRate, minSpeedPerSecond, snapDistance } = LOADING_DISPLAY;
+  const { easeRate, minSpeedPerSecond, snapDistance, finishSeconds } = LOADING_DISPLAY;
+  // A finished load must not leave the dial behind: it catches up fast.
+  const floorSpeed =
+    target >= PROGRESS_MAX_PERCENT ? PROGRESS_MAX_PERCENT / finishSeconds : minSpeedPerSecond;
   const eased = (target - displayed) * (1 - Math.exp(-easeRate * Math.max(0, dtSeconds)));
-  const advance = Math.max(eased, minSpeedPerSecond * Math.max(0, dtSeconds));
+  const advance = Math.max(eased, floorSpeed * Math.max(0, dtSeconds));
   const next = Math.min(target, displayed + advance);
   return target - next < snapDistance ? target : next;
 }

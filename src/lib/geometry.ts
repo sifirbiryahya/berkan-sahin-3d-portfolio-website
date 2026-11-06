@@ -6,12 +6,17 @@ export interface Vec3 {
 }
 
 const DEGREES_TO_RADIANS = Math.PI / 180;
+const RADIANS_TO_DEGREES = 180 / Math.PI;
 
 /** One full turn in radians. */
 export const FULL_TURN = Math.PI * 2;
 
 export function degToRad(degrees: number): number {
   return degrees * DEGREES_TO_RADIANS;
+}
+
+export function radToDeg(radians: number): number {
+  return radians * RADIANS_TO_DEGREES;
 }
 
 /**
@@ -35,5 +40,5 @@ export function groundDistance(a: Vec3, b: Vec3): number {
 
 /** Yaw (degrees) that makes an object at `from` face `to`, using the same convention as above. */
 export function yawFacing(from: Vec3, to: Vec3): number {
-  return (Math.atan2(to.x - from.x, to.z - from.z) / Math.PI) * 180;
+  return radToDeg(Math.atan2(to.x - from.x, to.z - from.z));
 }

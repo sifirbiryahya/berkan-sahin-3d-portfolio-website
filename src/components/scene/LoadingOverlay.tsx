@@ -19,12 +19,14 @@ const INERT_HOLDER = "loading";
  * Shown on "/" while the 3D chunk and its assets load: the brand compass whose needle swings to
  * north as loading completes, the name of the running stage and a percentage that eases up (it
  * never jumps). Under reduced motion the needle rests and the number is the real one. When loading
- * ends it fades out instead of being cut away (and, after an exit from an interior page, the warm
- * light behind it lifts at the same time, so the screen never jumps from dark to bright). Hidden,
- * it is invisible and out of the accessibility tree.
+ * ends it first lets the dial finish (a fraction of a second), then fades out instead of being cut
+ * away (and, after an exit from an interior page, the warm light behind it lifts at the same time,
+ * so the screen never jumps from dark to bright).
  *
- * The announcement region holds the title and the stage name, so a screen reader hears a few
- * changes, not every percent step; the percentage is visual only.
+ * Screen readers: the visual overlay is hidden from them. A separate, always mounted polite status
+ * region (visually hidden) is filled with the title and the stage name while loading and emptied
+ * afterwards, so a reader that ignores regions that appear already filled still hears the changes;
+ * it hears a few stage changes, never every percent step.
  *
  * While it shows, the page behind it is inert: the overlay is opaque and takes the pointer, and
  * the keyboard must not reach the skip link or the house links under it (Enter would start a walk
@@ -38,49 +40,61 @@ export function LoadingOverlay({ visible }: { visible: boolean }) {
   // loading screen then lets it show through (dark compass on the light), instead of swinging the
   // whole screen to navy and back.
   const overLight = useNavigationStore((state) => state.phase === "exiting");
+  // The load is over but the dial has not reached the end yet: stay a moment longer.
+  const finishing =
+    !visible &&
+    !reduceMotion &&
+    progress >= PROGRESS_MAX_PERCENT &&
+    displayed < PROGRESS_MAX_PERCENT;
+  const shown = visible || finishing;
   const shownPercent = Math.round(displayed);
 
   useEffect(() => {
-    holdPageInert(INERT_HOLDER, visible);
+    holdPageInert(INERT_HOLDER, shown);
     return () => holdPageInert(INERT_HOLDER, false);
-  }, [visible]);
+  }, [shown]);
 
   return (
-    <div
-      role={visible ? "status" : undefined}
-      aria-live={visible ? "polite" : undefined}
-      aria-hidden={visible ? undefined : true}
-      className={cx(
-        "fixed inset-0 z-(--z-modal) flex flex-col items-center justify-center gap-5 transition-[opacity,visibility] duration-(--duration-slow) ease-out-soft",
-        overLight ? "bg-transparent text-background" : "bg-background text-secondary",
-        // While it shows it also takes the clicks: nothing on the page behind it may be pressed.
-        visible
-          ? "pointer-events-auto visible opacity-100"
-          : "pointer-events-none invisible opacity-0",
-      )}
-    >
-      <LoadingCompass percent={displayed} still={reduceMotion} />
-      <div className={cx("text-center", overLight ? "text-background" : "text-foreground")}>
-        <p className="text-base font-medium">{SCENE_TEXT.loading}</p>
-        <p className="mt-1 text-sm opacity-80">{loadingStageLabel(progress)}</p>
-      </div>
-      {/* The percentage and the bar are visual only: announcing every step would flood a screen reader. */}
-      <div aria-hidden className="flex w-56 flex-col items-center gap-2">
-        <div className="h-1 w-full overflow-hidden rounded-full bg-current/20">
-          <div
-            className="h-full origin-left rounded-full bg-current"
-            style={{ transform: `scaleX(${displayed / PROGRESS_MAX_PERCENT})` }}
-          />
+    <>
+      <p role="status" className="sr-only">
+        {visible ? `${SCENE_TEXT.loading}. ${loadingStageLabel(progress)}` : ""}
+      </p>
+      <div
+        aria-hidden
+        data-testid="loading-overlay"
+        className={cx(
+          "fixed inset-0 z-(--z-modal) flex flex-col items-center justify-center gap-5 transition-[opacity,visibility] duration-(--duration-slow) ease-out-soft",
+          overLight ? "bg-transparent text-background" : "bg-background text-secondary",
+          // While it shows it also takes the clicks: nothing on the page behind it may be pressed.
+          shown
+            ? "pointer-events-auto visible opacity-100"
+            : "pointer-events-none invisible opacity-0",
+        )}
+      >
+        <LoadingCompass percent={displayed} still={reduceMotion} overLight={overLight} />
+        <div className={cx("text-center", overLight ? "text-background" : "text-foreground")}>
+          <p className="text-base font-medium">{SCENE_TEXT.loading}</p>
+          <p className={cx("mt-1 text-sm", overLight ? "" : "opacity-80")}>
+            {loadingStageLabel(progress)}
+          </p>
         </div>
-        <span
-          className={cx(
-            "text-sm tabular-nums",
-            overLight ? "text-background" : "text-foreground-muted",
-          )}
-        >
-          {progress > 0 ? `%${shownPercent}` : "…"}
-        </span>
+        <div className="flex w-64 flex-col items-center gap-2">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-current/20">
+            <div
+              className="h-full origin-left rounded-full bg-current"
+              style={{ transform: `scaleX(${displayed / PROGRESS_MAX_PERCENT})` }}
+            />
+          </div>
+          <span
+            className={cx(
+              "text-base font-medium tabular-nums",
+              overLight ? "text-background" : "text-foreground",
+            )}
+          >
+            {progress > 0 ? `%${shownPercent}` : "…"}
+          </span>
+        </div>
       </div>
-    </div>
+    </>
   );
 }

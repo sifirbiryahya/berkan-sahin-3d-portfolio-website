@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { degToRad, groundDistance, pointAhead, yawFacing } from "./geometry";
+import { degToRad, groundDistance, pointAhead, radToDeg, yawFacing } from "./geometry";
 
 const origin = { x: 2, y: 1, z: -3 };
 
@@ -39,5 +39,15 @@ describe("yawFacing", () => {
 describe("degToRad", () => {
   it("converts", () => {
     expect(degToRad(180)).toBeCloseTo(Math.PI);
+  });
+});
+
+describe("radToDeg", () => {
+  it("converts and is the inverse of degToRad", () => {
+    expect(radToDeg(Math.PI)).toBeCloseTo(180);
+    expect(radToDeg(-Math.PI / 2)).toBeCloseTo(-90);
+    for (const degrees of [-170, -45, 0, 12.5, 90, 179]) {
+      expect(radToDeg(degToRad(degrees))).toBeCloseTo(degrees, 9);
+    }
   });
 });

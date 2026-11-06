@@ -4,6 +4,8 @@
 
 Bu görseller **koddan üretilir**: odalar `src/three/builders/createRoom.ts` ile prosedürel olarak kurulur, ön ayarları `src/config/rooms.ts` içindedir (yerleşim, kamera, ışık). Yeniden üretmek için:
 
+Chromium'un makinede bir kez kurulması gerekir: `npx playwright install chromium`.
+
 ```bash
 npm run images:interiors                 # dört oda
 node scripts/render-interiors.mjs --room cv   # tek oda

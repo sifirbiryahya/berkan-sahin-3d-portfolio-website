@@ -35,14 +35,26 @@ describe("stepDisplayedProgress", () => {
 
   it("never moves slower than the minimum speed", () => {
     const dt = 0.5;
-    const next = stepDisplayedProgress(50, 50.4 + LOADING_DISPLAY.snapDistance + 100, dt);
+    const farTarget = 90;
+    const next = stepDisplayedProgress(50, farTarget, dt);
     expect(next - 50).toBeGreaterThanOrEqual(LOADING_DISPLAY.minSpeedPerSecond * dt - 1e-9);
   });
 
+  it("catches up fast once the real percentage is complete", () => {
+    let value = 10;
+    let frames = 0;
+    while (value < PROGRESS_MAX_PERCENT && frames < 1000) {
+      value = stepDisplayedProgress(value, PROGRESS_MAX_PERCENT, 1 / 60);
+      frames += 1;
+    }
+    // About finishSeconds at 60 Hz (the easing only makes it faster).
+    expect(frames / 60).toBeLessThanOrEqual(LOADING_DISPLAY.finishSeconds + 0.1);
+  });
+
   it("eases: a long gap closes faster than a short one", () => {
-    const far = stepDisplayedProgress(0, 100, 0.1);
-    const near = stepDisplayedProgress(90, 100, 0.1);
-    expect(far).toBeGreaterThan(near - 90);
+    const farAdvance = stepDisplayedProgress(0, 100, 0.1) - 0;
+    const nearAdvance = stepDisplayedProgress(90, 100, 0.1) - 90;
+    expect(farAdvance).toBeGreaterThan(nearAdvance);
   });
 
   it("lands exactly on the target and then stays", () => {

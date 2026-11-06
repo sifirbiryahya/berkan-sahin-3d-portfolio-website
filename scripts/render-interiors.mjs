@@ -10,6 +10,12 @@
  * on Windows and macOS (CLAUDE.md rule 12); `vite`, `sharp` and Playwright are existing dev
  * dependencies. Nothing here is part of the Next build.
  *
+ * Prerequisite (once per machine): Playwright's Chromium must be installed with
+ *
+ *   npx playwright install chromium
+ *
+ * The page may only load from the local Vite server; any other request is aborted.
+ *
  *   node scripts/render-interiors.mjs [--room about|cv|posts|contact] [--gpu] [--png <dir>]
  *       [--max-kb 300]
  *
@@ -26,6 +32,10 @@ import { chromium } from "@playwright/test";
 import sharp from "sharp";
 import { createServer } from "vite";
 
+function toPosix(file) {
+  return file.split(path.sep).join("/");
+}
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUTPUT_DIR = path.join(ROOT, "public", "images", "interiors");
 const ROOMS = ["about", "cv", "posts", "contact"];
@@ -36,6 +46,11 @@ const PAGE_PATH = "tools/interiors/index.html";
 const READY_TIMEOUT_MS = 240_000;
 const POLL_MS = 250;
 const HTTP_ERROR = 400;
+/** Size of the pictures: must equal ROOM_RENDER.width/height in src/config/rooms.ts. */
+const EXPECTED_SIZE = { width: 2400, height: 1350 };
+const SIGNAL_EXIT_CODES = { SIGHUP: 129, SIGINT: 130, SIGTERM: 143, SIGBREAK: 149 };
+/** Files the page may never read through the dev server (secrets, VCS data, the docs). */
+const FS_DENY = [".env", ".env.*", "*.{crt,pem}", "**/.git/**", `${toPosix(ROOT)}/docs/**`];
 const KB = 1024;
 const DEFAULT_MAX_KB = 300;
 /** Qualities tried from the best down; the first one that fits the size target wins. */
@@ -57,7 +72,12 @@ const option = (name, fallback) => {
 const only = option("room", "");
 const useGpu = args.includes("--gpu");
 const pngDir = option("png", "");
-const maxBytes = Number(option("max-kb", String(DEFAULT_MAX_KB))) * KB;
+const maxKb = Number(option("max-kb", String(DEFAULT_MAX_KB)));
+if (!Number.isFinite(maxKb) || maxKb <= 0) {
+  process.stderr.write("--max-kb must be a finite number greater than 0\n");
+  process.exit(1);
+}
+const maxBytes = maxKb * KB;
 
 if (only && !ROOMS.includes(only)) {
   process.stderr.write(`Unknown room "${only}". Use one of: ${ROOMS.join(", ")}\n`);
@@ -82,6 +102,16 @@ async function encodeWebp(png, limit) {
 async function renderRoom(browser, baseUrl, id) {
   const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 1 });
   try {
+    // Offline render: nothing but the local server (and inline data:/blob: URLs) may load.
+    const origin = new URL(baseUrl).origin;
+    await context.route("**/*", (route) => {
+      const url = route.request().url();
+      if (url.startsWith(`${origin}/`) || url.startsWith("data:") || url.startsWith("blob:")) {
+        return route.continue();
+      }
+      process.stderr.write(`[${id}] blocked request to ${url}\n`);
+      return route.abort("blockedbyclient");
+    });
     const page = await context.newPage();
     // A failed request or a script error means the frame will never come: fail at once.
     let abort = () => {};
@@ -110,11 +140,19 @@ async function renderRoom(browser, baseUrl, id) {
     if (failure) throw new Error(`${id}: ${failure}`);
     const stats = await page.evaluate(() => window.__renderStats);
     const png = await page.locator("canvas").screenshot({ type: "png" });
+    const { width, height } = await sharp(png).metadata();
+    if (width !== EXPECTED_SIZE.width || height !== EXPECTED_SIZE.height) {
+      throw new Error(
+        `${id}: screenshot is ${width}x${height}, expected ${EXPECTED_SIZE.width}x${EXPECTED_SIZE.height}`,
+      );
+    }
     return { png, stats };
   } finally {
     await context.close();
   }
 }
+
+const FS_ALLOW = ["src", "tools", "public", "node_modules"].map((dir) => path.join(ROOT, dir));
 
 const server = await createServer({
   configFile: false,
@@ -129,7 +167,16 @@ const server = await createServer({
     include: ["three", "three/addons/utils/BufferGeometryUtils.js", "postprocessing"],
   },
   // No file watching: this server lives for a few minutes and nothing reloads.
-  server: { host: "127.0.0.1", watch: null, fs: { allow: [ROOT] } },
+  server: {
+    host: "127.0.0.1",
+    strictPort: true,
+    watch: null,
+    // Only what the harness reads: the page and its sources, the textures, and the dependencies.
+    fs: {
+      allow: FS_ALLOW,
+      deny: FS_DENY,
+    },
+  },
 });
 
 let browser = null;
@@ -137,9 +184,15 @@ const shutdown = async () => {
   await browser?.close().catch(() => {});
   await server.close().catch(() => {});
 };
-process.on("SIGINT", () => {
-  shutdown().finally(() => process.exit(130));
-});
+let closing = false;
+for (const [signal, code] of Object.entries(SIGNAL_EXIT_CODES)) {
+  if (signal === "SIGBREAK" && process.platform !== "win32") continue;
+  process.on(signal, () => {
+    if (closing) return;
+    closing = true;
+    shutdown().finally(() => process.exit(code));
+  });
+}
 
 const rows = [];
 try {

@@ -122,6 +122,8 @@ export const LOADING_DISPLAY = {
   easeRate: 5,
   /** The displayed percentage never moves slower than this (percent per second) while behind. */
   minSpeedPerSecond: 8,
+  /** Once the real percentage is complete the display catches up within about this long (s). */
+  finishSeconds: 0.35,
   /** Closer than this to the real percentage the displayed one lands on it. */
   snapDistance: 0.05,
   /** The needle starts this far (degrees) off north, against the clock. */

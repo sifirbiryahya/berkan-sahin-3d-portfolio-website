@@ -105,8 +105,7 @@ export function createRoom(options: RoomOptions, mats: MaterialSet): Group {
 
   const group = kit.toGroup(mats);
   group.name = `room:${preset.id}`;
-  // The clutter's wooden batch is its anchor: a room with only sacks has none to build.
-  if (clutter.barrels.length + clutter.crates.length + clutter.stacks.length > 0) {
+  if (Object.values(clutter).some((list) => list.length > 0)) {
     group.add(
       createClutter(
         {
@@ -145,12 +144,11 @@ function buildItem(
     case "window":
       buildWindow(kit, item, preset);
       windowPlantSpots(item).forEach((at, index) => {
-        plants.push({
-          frame,
-          at,
-          scale: WINDOW_PLANT_SCALE,
-          bloom: item.plants[index] ?? "#fff",
-        });
+        const bloom = item.plants[index];
+        if (bloom === undefined) {
+          throw new Error(`Window plant spot ${index} has no bloom colour in the preset`);
+        }
+        plants.push({ frame, at, scale: WINDOW_PLANT_SCALE, bloom });
       });
       break;
     case "desk":

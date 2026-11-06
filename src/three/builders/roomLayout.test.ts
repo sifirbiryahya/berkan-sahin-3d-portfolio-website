@@ -339,6 +339,16 @@ describe("books", () => {
     expect(books.slice(1).every((book) => book.tiltDeg > 0)).toBe(true);
     expect(layoutBooks(mulberry32(1), 0.01, 0.3, rules)).toEqual([]);
   });
+
+  it("refuses rules that could never end the row, and the real rules are valid", () => {
+    expect(ROOM_PROPS.bookcase.books.minWidth).toBeGreaterThan(0);
+    expect(ROOM_PROPS.bookcase.books.maxWidth).toBeGreaterThanOrEqual(
+      ROOM_PROPS.bookcase.books.minWidth,
+    );
+    expect(() => layoutBooks(mulberry32(1), 2, 0.3, { ...rules, minWidth: 0 })).toThrow();
+    expect(() => layoutBooks(mulberry32(1), 2, 0.3, { ...rules, minWidth: Number.NaN })).toThrow();
+    expect(() => layoutBooks(mulberry32(1), Infinity, 0.3, rules)).toThrow();
+  });
 });
 
 describe("photos", () => {

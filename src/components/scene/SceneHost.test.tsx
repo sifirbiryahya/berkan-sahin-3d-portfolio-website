@@ -49,7 +49,8 @@ describe("SceneHost", () => {
 
     act(() => useSceneStore.getState().setStatus("ready"));
 
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    // The announcement is emptied (the region stays mounted), and the overlay fades out.
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
 
   it("keeps the same scene mounted on interior pages, hidden, inert and paused", () => {

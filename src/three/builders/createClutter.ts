@@ -236,7 +236,9 @@ export function createClutter(spots: ClutterSpots, mats: MaterialSet): Group {
 
   const group = new Group();
   group.name = "clutter";
-  group.add(batches.wood.toMesh("wood", mats.timber, { cast: true, receive: true }));
+  if (!batches.wood.isEmpty) {
+    group.add(batches.wood.toMesh("wood", mats.timber, { cast: true, receive: true }));
+  }
   if (!batches.cloth.isEmpty) {
     group.add(batches.cloth.toMesh("cloth", mats.flat, { cast: true, receive: true }));
   }

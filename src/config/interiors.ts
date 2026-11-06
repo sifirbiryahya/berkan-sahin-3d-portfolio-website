@@ -10,8 +10,9 @@ import type { HouseId } from "./routes";
 
 /**
  * Full-screen background of each interior page (rendered from code by `npm run images:interiors`;
- * to use real artwork, copy a .webp over the file in public/images/interiors/ with the same name): width, height and the blur preview are derived
- * from the file at build time (see public/images/interiors/README.md).
+ * to use real artwork, copy a .webp over the file in public/images/interiors/ with the same name).
+ * Width, height and the blur preview are derived from the file at build time (see
+ * public/images/interiors/README.md).
  */
 export const INTERIOR_BACKDROPS: Record<HouseId, StaticImageData> = {
   about: aboutBackdrop,

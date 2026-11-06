@@ -13,7 +13,8 @@ export function useDisplayedProgress(target: number, reduceMotion: boolean): num
   const current = useRef(0);
 
   useEffect(() => {
-    if (reduceMotion) return undefined;
+    // A target that is not a number would never be reached: leave the dial where it is.
+    if (reduceMotion || !Number.isFinite(target)) return undefined;
     let frame = 0;
     let last: number | null = null;
     const tick = (now: number) => {
