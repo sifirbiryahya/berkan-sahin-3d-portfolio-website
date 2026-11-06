@@ -17,14 +17,14 @@ export interface LanternBatches {
 }
 
 /** The pointed cap, its foot at height `y` (in the lantern's own frame). */
-function addCap(batches: LanternBatches, y: number, matrix?: Matrix4): void {
+export function addCap(batches: LanternBatches, y: number, matrix?: Matrix4): void {
   const { radius, height, segments } = LANTERN.cap;
   const cone = place(coneGeometry(radius, height, segments), { position: { x: 0, y, z: 0 } });
   batches.timber.add(styled(prepare(cone), "timber", BUILDER_COLORS.lanternMetal), matrix);
 }
 
 /** The glowing lamp, its foot at height `y`. */
-function addLamp(batches: LanternBatches, y: number, matrix?: Matrix4): void {
+export function addLamp(batches: LanternBatches, y: number, matrix?: Matrix4): void {
   const { size, height } = LANTERN.lamp;
   batches.glass.add(
     block({

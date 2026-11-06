@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Interior render harness</title>
+    <link rel="icon" href="data:," />
+    <!--
+      Offline render page of scripts/render-interiors.mjs: it builds one room (?room=about, cv,
+      posts or contact) with plain three.js and sets window.__renderReady when the frame is drawn.
+      It is not part of the Next app.
+    -->
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #000;
+        overflow: hidden;
+      }
+      canvas {
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <script type="module" src="/src/three/rooms/preview/main.ts"></script>
+  </body>
+</html>
