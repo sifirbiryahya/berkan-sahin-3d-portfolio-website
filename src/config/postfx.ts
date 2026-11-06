@@ -20,20 +20,20 @@ export const POSTFX = {
   multisampling: 2,
 
   bloom: {
-    intensity: 0.8,
-    luminanceThreshold: 0.95,
-    luminanceSmoothing: 0.25,
+    intensity: 1.35,
+    luminanceThreshold: 0.9,
+    luminanceSmoothing: 0.3,
     /** Mip-blur spread, 0..1 (small: a halo around the light, not a veil over the picture). */
-    radius: 0.5,
+    radius: 0.65,
     /** Levels of the mip chain; fewer levels = less memory and a tighter glow. */
     levels: 5,
   },
 
   /** `offset` is where the darkening starts (0 centre .. 1 corner), `darkness` how strong it gets. */
-  vignette: { offset: 0.3, darkness: 0.4 },
+  vignette: { offset: 0.22, darkness: 0.62 },
 
   /** Brightness multiplier of the window / lantern glass while the composer runs. */
-  glassGain: 2.0,
+  glassGain: 2.6,
 
   /** Memory model (see `estimatePostFxMegabytes`): bytes per pixel of the half-float targets. */
   memory: {

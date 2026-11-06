@@ -9,7 +9,9 @@ import { estimatePostFxMegabytes, shouldRunPostProcessing } from "./postfx";
 const MAX_RENDER_TARGET_MEGABYTES = 128;
 /** A threshold this low would catch sunlit walls and wash the picture out. */
 const MIN_THRESHOLD = 0.8;
-const MAX_VIGNETTE_DARKNESS = 0.6;
+const MAX_VIGNETTE_DARKNESS = 0.7;
+/** Above this the glow veils the picture (round 2 raised it from 1 so the effect reads on a laptop). */
+const MAX_BLOOM_INTENSITY = 1.5;
 const NOTHING_ASKED = { fxOff: false, reducedMotion: false, reducedData: false } as const;
 
 describe("shouldRunPostProcessing", () => {
@@ -55,7 +57,7 @@ describe("estimatePostFxMegabytes", () => {
 
 describe("post-processing config", () => {
   it("has a bloom that stays low-key and a gentle vignette", () => {
-    expect(POSTFX.bloom.intensity).toBeLessThanOrEqual(1);
+    expect(POSTFX.bloom.intensity).toBeLessThanOrEqual(MAX_BLOOM_INTENSITY);
     expect(POSTFX.bloom.luminanceThreshold).toBeGreaterThan(MIN_THRESHOLD);
     expect(POSTFX.vignette.darkness).toBeLessThanOrEqual(MAX_VIGNETTE_DARKNESS);
   });

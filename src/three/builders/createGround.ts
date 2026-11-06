@@ -23,6 +23,7 @@ import { applyWorldUV } from "@/three/geometry/uv";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
 import { surfaceUV } from "@/three/materials/surfaces";
 
+import { plazaInlayGeometry } from "./createInlay";
 import { block } from "./parts/style";
 import { farLandGeometry, landColor } from "./terrain";
 
@@ -213,6 +214,11 @@ export function plazaDiscGeometry(): BufferGeometry {
   return cobbleGeometry(ringTriangles(discRadii, segments));
 }
 
+/** The tinted cobble inlay (a ring and the door paths) lying just above the disc. */
+export function plazaInlay(): BufferGeometry {
+  return plazaInlayGeometry(memoByPosition(groundAo));
+}
+
 /** The lawn around the disc, out to `LAND_RADIUS`, in a few coarse rings. */
 export function landRingGeometry(): BufferGeometry {
   return cobbleGeometry(ringTriangles([PLAZA.radius, ...GROUND.land.radii], GROUND.plaza.segments));
@@ -221,6 +227,7 @@ export function landRingGeometry(): BufferGeometry {
 /** The geometry pieces of the ground, built one after the other by the staged world build. */
 export interface GroundParts {
   disc: BufferGeometry;
+  inlay: BufferGeometry;
   land: BufferGeometry;
   far: BufferGeometry;
 }
@@ -257,7 +264,11 @@ export function assembleGround(parts: GroundParts, mats: MaterialSet): Group {
   const group = new Group();
   group.name = "ground";
   group.add(
-    new MeshBatch().add(parts.disc).add(parts.land).toMesh("plaza", mats.paving, { receive: true }),
+    new MeshBatch()
+      .add(parts.disc)
+      .add(parts.inlay)
+      .add(parts.land)
+      .toMesh("plaza", mats.paving, { receive: true }),
     quayBatch.toMesh("quay", mats.rock, { receive: true }),
     new MeshBatch().add(parts.far).toMesh("land-far", mats.flat, { receive: true }),
     picker,
@@ -268,7 +279,12 @@ export function assembleGround(parts: GroundParts, mats: MaterialSet): Group {
 /** The whole ground in one call (see `assembleGround`). */
 export function createGround(mats: MaterialSet): Group {
   return assembleGround(
-    { disc: plazaDiscGeometry(), land: landRingGeometry(), far: farLandGeometry() },
+    {
+      disc: plazaDiscGeometry(),
+      inlay: plazaInlay(),
+      land: landRingGeometry(),
+      far: farLandGeometry(),
+    },
     mats,
   );
 }

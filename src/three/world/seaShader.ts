@@ -25,6 +25,8 @@ export const SEA_FRAGMENT = /* glsl */ `
   uniform vec3 uDeep;
   uniform vec3 uShallow;
   uniform vec3 uSky;
+  uniform vec3 uHorizonColor;
+  uniform vec3 uHorizon; // camera distances where the water starts to darken and is darkest; the strength
   uniform vec3 uSunDirection;
   uniform vec3 uSunColor;
   uniform vec4 uWaves[4]; // heading x, heading z, frequency, slope (= amplitude in metres)
@@ -46,7 +48,7 @@ export const SEA_FRAGMENT = /* glsl */ `
   uniform vec4 uShoreWash;  // spatial phase per metre, least reach, lace tear, distance where no quay
   uniform vec4 uCrestNoise; // patch drift x and z, grain scale, grain drift
   uniform float uCrestGrainFloor; // share of the foam the grain never removes
-  uniform vec4 uSpots[${FOAM_SPOTS.length}]; // rocks in the sea: x, z, radius at the water line
+  uniform vec4 uSpots[${FOAM_SPOTS.length}]; // rocks in the sea: x, z, radius at the water line, surf reach (x quay)
   varying vec3 vWorld;
 
   float hash21(vec2 p) {
@@ -72,7 +74,8 @@ export const SEA_FRAGMENT = /* glsl */ `
     float nearest = vWorld.x >= uCoastX ? vWorld.x - uCoastX : uShoreWash.w;
     for (int i = 0; i < ${FOAM_SPOTS.length}; i++) {
       vec4 spot = uSpots[i];
-      nearest = min(nearest, max(length(vWorld.xz - spot.xy) - spot.z, 0.0));
+      // A wider band is the same as a shorter distance in units of the quay's reach.
+      nearest = min(nearest, max(length(vWorld.xz - spot.xy) - spot.z, 0.0) / spot.w);
     }
     return nearest;
   }
@@ -98,6 +101,8 @@ export const SEA_FRAGMENT = /* glsl */ `
     float shore = 1.0 - smoothstep(0.0, uShallowRange, vWorld.x - uCoastX);
     vec3 water = mix(uDeep, uShallow, shore);
     vec3 color = mix(water, uSky, fresnel);
+    // Far water is darker than near water (deep sea under a bright sky, not a pale band at the horizon).
+    color = mix(color, uHorizonColor, smoothstep(uHorizon.x, uHorizon.y, distanceToCamera) * uHorizon.z);
 
     vec3 mirrored = reflect(-uSunDirection, normal);
     color += uSunColor * (pow(max(dot(mirrored, view), 0.0), uGlintPower) * uGlintStrength);

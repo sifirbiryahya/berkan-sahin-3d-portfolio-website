@@ -4,11 +4,14 @@ import { BUILDER_COLORS } from "@/config/builders";
 import { LIGHTHOUSE } from "@/config/scenery";
 
 import { MeshBatch } from "@/three/geometry/batch";
-import { mulberry32 } from "@/three/geometry/rng";
-import { cylinderGeometry, jitterVertices, place } from "@/three/geometry/shapes";
+import { cylinderGeometry, place } from "@/three/geometry/shapes";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
 
+import { boulderGeometries, paintRock, rockMassGeometry } from "./parts/rockMass";
 import { styled } from "./parts/style";
+
+/** Seed of the boulders round the mole (any fixed number). */
+const ROCKS_SEED = 41;
 
 /**
  * A white stone lighthouse with a red band on a rocky mole, origin at the middle of the mole, the
@@ -18,15 +21,12 @@ import { styled } from "./parts/style";
 export function createLighthouse(mats: MaterialSet): Group {
   const { mole, tower, band, gallery, lantern, cap } = LIGHTHOUSE;
 
-  const rock = cylinderGeometry(
-    mole.radiusTop,
-    mole.radiusBottom,
-    mole.top - mole.bottom,
-    mole.segments,
-  );
-  place(rock, { position: { x: 0, y: mole.bottom, z: 0 } });
-  jitterVertices(rock, mole.jitter, mulberry32(mole.seed), true);
-  const moleBatch = new MeshBatch().add(styled(rock, "rock", mole.color));
+  const colors = { light: mole.color, dark: mole.colorDark };
+  const extent = { bottom: mole.bottom, top: mole.top };
+  const moleBatch = new MeshBatch().add(paintRock(rockMassGeometry(mole), colors, extent));
+  for (const boulder of boulderGeometries(LIGHTHOUSE.rocks, ROCKS_SEED, colors, extent)) {
+    moleBatch.add(boulder);
+  }
 
   const radiusAt = (y: number) =>
     tower.radiusBottom + ((tower.radiusTop - tower.radiusBottom) * y) / tower.height;

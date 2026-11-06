@@ -1,3 +1,5 @@
+import { degToRad } from "@/lib/geometry";
+
 import { COAST_X, PLAZA, SEA_LEVEL } from "./world";
 
 /**
@@ -21,6 +23,32 @@ export const GROUND = {
       { radius: 11.6, width: 2, factor: 1.15 },
       { radius: 15.4, width: 2.4, factor: 0.84 },
     ],
+    /**
+     * Cobble inlay laid on the disc (same paving texture, tinted stones): a ring of alternating
+     * stones round the fountain and a lighter path of rows from each door to the fountain.
+     */
+    inlay: {
+      /** Height over the disc of the ring and of the paths (the paths lie over the ring). */
+      ringLift: 0.012,
+      pathLift: 0.02,
+      /** Seed of the per-stone brightness. */
+      seed: 31,
+      /** Stone size: along the row and across it, and the +-share it varies by. */
+      stone: { length: 0.9, width: 0.55, jitter: 0.12, gap: 0.04 },
+      /** One list of stone colours per row (a border of terracotta round a cream centre). */
+      rings: [
+        {
+          radius: 9.2,
+          rows: [["#f7ebcf"], ["#c68a5e", "#bb7e52"], ["#c68a5e", "#bb7e52"], ["#f7ebcf"]],
+        },
+        { radius: 14.6, rows: [["#f7ebcf"], ["#c68a5e", "#bb7e52"], ["#f7ebcf"]] },
+      ],
+      path: {
+        rows: [["#c68a5e"], ["#f6e9c9", "#ecdcb4"], ["#f6e9c9", "#ecdcb4"], ["#c68a5e"]],
+        /** The path starts this far in front of the door approach point (towards the door). */
+        extend: 1.4,
+      },
+    },
   },
   /** The land around the plaza: ring radii and colours (the first colour is the plaza rim). */
   land: {
@@ -62,11 +90,24 @@ export const LIGHTHOUSE = {
     radiusBottom: 7.5,
     bottom: SEA_LEVEL - 1.7,
     top: 0.8,
-    segments: 8,
-    jitter: 0.5,
+    segments: 11,
+    rings: 4,
+    /** Radial bumps as a share of the radius (at the foot, at the top), ledge steps and ring height jitter. */
+    relief: { bottom: 0.14, top: 0.08 },
+    ledge: 0.04,
+    vertical: 0.12,
     seed: 3,
-    color: "#a8a08e",
+    color: "#e4dac2",
+    colorDark: "#b4aa90",
   },
+  /** Rocks standing round the mole: direction (degrees, 0 = east, 90 = south), distance, radius. */
+  rocks: [
+    { angleDeg: 120, distance: 8.6, radius: 1.9 },
+    { angleDeg: 175, distance: 9.4, radius: 2.4 },
+    { angleDeg: 215, distance: 8.4, radius: 1.6 },
+    { angleDeg: 60, distance: 9.2, radius: 1.5 },
+    { angleDeg: 300, distance: 8.8, radius: 1.7 },
+  ],
   tower: { radiusBottom: 1.7, radiusTop: 1.15, height: 9.5, segments: 10, color: "#f1ece0" },
   band: { y: 4, height: 1.4, grow: 0.03, color: "#c8452f" },
   gallery: { radius: 1.65, height: 0.25, color: "#8a7a66" },
@@ -146,22 +187,31 @@ export const CASTLE = {
     radiusTop: 21,
     bottom: SEA_LEVEL - 4,
     top: 9,
-    segments: 16,
+    segments: 22,
+    rings: 6,
+    /** Radial bumps as a share of the radius (at the foot, at the top), ledge steps and ring height jitter. */
+    relief: { bottom: 0.1, top: 0.12 },
+    ledge: 0.03,
+    vertical: 0.1,
+    /** The meadow on top is this much narrower than the top ring (the relief must stay under it). */
     jitter: 4,
     grassLift: 0.02,
     seed: 9,
-    rock: "#a89e88",
+    rock: "#e0d6bd",
     /** The rock is darker at the water line (the colour changes with the height). */
-    rockDark: "#7a705e",
+    rockDark: "#b0a68c",
     grass: "#78a84a",
-    /** Boulders at the water line: count, radius range, distance from the middle, height, seed. */
-    boulders: {
-      count: 10,
-      radius: { min: 2.5, max: 5.5 },
-      ring: { min: 26, max: 33 },
-      y: -1.2,
-      seed: 19,
-    },
+    /** Boulders at the foot, most of them on the side facing the camera. */
+    boulders: [
+      { angleDeg: 105, distance: 31, radius: 4.6 },
+      { angleDeg: 135, distance: 33, radius: 3.4 },
+      { angleDeg: 160, distance: 31, radius: 5.2 },
+      { angleDeg: 190, distance: 33, radius: 3.8 },
+      { angleDeg: 220, distance: 31, radius: 4.4 },
+      { angleDeg: 75, distance: 32, radius: 3.6 },
+      { angleDeg: 40, distance: 33, radius: 4.2 },
+      { angleDeg: 255, distance: 33, radius: 3.2 },
+    ],
     /** A second, smaller rock terrace the keep stands on: radius, extra height, colour. */
     terrace: {
       radius: 16,
@@ -230,26 +280,86 @@ export const CASTLE = {
   },
 } as const;
 
-/** Radius of a cone-shaped rock (lighthouse mole, castle island) at the water line, minus its jitter. */
-function waterLineRadius(shape: {
+/** What the rock-mass builder (`parts/rockMass.ts`) needs: a tapering mass with bumpy rings. */
+interface RockMassShape {
   radiusBottom: number;
   radiusTop: number;
   bottom: number;
   top: number;
-  jitter: number;
-}): number {
+  relief: { bottom: number; top: number };
+  ledge: number;
+}
+
+/**
+ * Mean radius of the rock mass at the water line, where the surf foam ring starts. The rock is
+ * wider than this in some places (the foam hides under it) and narrower in others (the foam fills
+ * the gap), so the white water always hugs the rock; `relief` and `ledge` keep the swing small
+ * enough for the foam band to show beyond the widest part.
+ */
+export function rockFoamRadius(shape: RockMassShape): number {
   const t = (SEA_LEVEL - shape.bottom) / (shape.top - shape.bottom);
-  return shape.radiusBottom + (shape.radiusTop - shape.radiusBottom) * t - shape.jitter;
+  const base = shape.radiusBottom + (shape.radiusTop - shape.radiusBottom) * t;
+  const relief = shape.relief.bottom + (shape.relief.top - shape.relief.bottom) * t;
+  return base * (1 - (relief + shape.ledge) / 2);
+}
+
+/** Rock styling shared by the mole, the island and the boulders. */
+export const ROCK = {
+  /** The rock texture is dark: the vertex colours are lifted by this factor (they may pass 1). */
+  gain: 1.35,
+  /** The stone near the water is wet: darker and greener, up to this height above the sea. */
+  wet: { height: 1.0, color: "#6a7a62", amount: 0.4 },
+  /** Brightness variation per face (share) and how much faces turned up are lighter (per normal.y). */
+  tone: 0.2,
+  slope: 0.3,
+  /** A boulder: icosphere detail, vertex jitter (share of the radius), height squash and how high it sits. */
+  boulder: { detail: 1, jitter: 0.3, squash: 0.75, lift: 0.3, foamShare: 0.85 },
+  /** Surf reach around a rock as a multiple of the quay's (small far rocks need a wide band to read). */
+  reach: { mass: 2.4, boulder: 1.8 },
+  /** The foam ring starts this many metres inside the mean radius (so the rock never floats above it). */
+  foamInset: 0.4,
+} as const;
+
+/** A boulder's waterline circle (for the surf foam). */
+function boulderSpot(
+  centre: { x: number; z: number },
+  rock: { angleDeg: number; distance: number; radius: number },
+): FoamSpot {
+  const angle = degToRad(rock.angleDeg);
+  return {
+    x: centre.x + Math.cos(angle) * rock.distance,
+    z: centre.z + Math.sin(angle) * rock.distance,
+    radius: rock.radius * ROCK.boulder.foamShare,
+    reach: ROCK.reach.boulder,
+  };
+}
+
+/** A rock in the sea with a ring of surf: its centre, the radius where the foam starts and how wide the band is (x quay). */
+export interface FoamSpot {
+  x: number;
+  z: number;
+  radius: number;
+  reach: number;
 }
 
 /** Rocks standing in the sea that get a ring of surf foam (the quay's foam runs along COAST_X). */
-export const FOAM_SPOTS: readonly { x: number; z: number; radius: number }[] = [
-  { ...LIGHTHOUSE.position, radius: waterLineRadius(LIGHTHOUSE.mole) },
-  { ...CASTLE.position, radius: waterLineRadius(CASTLE.island) },
+export const FOAM_SPOTS: readonly FoamSpot[] = [
+  {
+    ...LIGHTHOUSE.position,
+    radius: rockFoamRadius(LIGHTHOUSE.mole) - ROCK.foamInset,
+    reach: ROCK.reach.mass,
+  },
+  {
+    ...CASTLE.position,
+    radius: rockFoamRadius(CASTLE.island) - ROCK.foamInset,
+    reach: ROCK.reach.mass,
+  },
+  ...LIGHTHOUSE.rocks.map((rock) => boulderSpot(LIGHTHOUSE.position, rock)),
+  ...CASTLE.island.boulders.map((rock) => boulderSpot(CASTLE.position, rock)),
 ];
 
 /**
- * The far mountains: five hazy layers on an arc around the world (a seeded fractal ridgeline per
+ * The far mountains: seven hazy layers on an arc around the world (a seeded fractal ridgeline per
  * layer, one merged unlit mesh). Near layers are low and dark, far layers high, pale and snowy.
  * Heights in metres, angles in degrees (0 = east, 90 = north), colours as sRGB hex strings.
  */
@@ -267,53 +377,71 @@ export const MOUNTAINS = {
   noise: { octaves: 5, persistence: 0.52, ridge: 0.6, low: 0.25, high: 0.8, sharpness: 1.3 },
   ridges: [
     {
-      radius: 370,
-      minHeight: 20,
-      maxHeight: 42,
-      frequency: 6,
+      radius: 350,
+      minHeight: 14,
+      maxHeight: 30,
+      frequency: 5,
       snowLine: 2,
-      color: "#2e6a76",
-      haze: 0.05,
+      color: "#3f7f98",
+      haze: 0.08,
     },
     {
-      radius: 420,
-      minHeight: 28,
+      radius: 380,
+      minHeight: 22,
+      maxHeight: 44,
+      frequency: 6.5,
+      snowLine: 2,
+      color: "#4585a8",
+      haze: 0.1,
+    },
+    {
+      radius: 410,
+      minHeight: 30,
       maxHeight: 56,
       frequency: 7,
-      snowLine: 0.96,
-      color: "#3b78a2",
-      haze: 0.09,
+      snowLine: 0.97,
+      color: "#4c86b4",
+      haze: 0.13,
+    },
+    {
+      radius: 440,
+      minHeight: 36,
+      maxHeight: 64,
+      frequency: 8,
+      snowLine: 0.93,
+      color: "#5a8ebc",
+      haze: 0.17,
     },
     {
       radius: 470,
-      minHeight: 38,
-      maxHeight: 70,
-      frequency: 8,
+      minHeight: 40,
+      maxHeight: 74,
+      frequency: 8.5,
       snowLine: 0.9,
-      color: "#5282b4",
-      haze: 0.14,
+      color: "#6893c0",
+      haze: 0.21,
     },
     {
       radius: 520,
       minHeight: 46,
-      maxHeight: 84,
+      maxHeight: 86,
       frequency: 9,
       snowLine: 0.86,
-      color: "#6f98c6",
-      haze: 0.2,
+      color: "#7ba0cb",
+      haze: 0.26,
     },
     {
       radius: 570,
       minHeight: 52,
-      maxHeight: 96,
+      maxHeight: 98,
       frequency: 10,
       snowLine: 0.84,
-      color: "#8eb0d6",
-      haze: 0.26,
+      color: "#93b3d8",
+      haze: 0.32,
     },
   ],
   /** The valleys at the foot of a layer fade towards this colour (greener, darker). */
-  foot: { color: "#3f7a58", height: 0.45 },
+  foot: { color: "#6a9a9c", height: 0.4 },
   /** Snow: colour, how softly it starts, and how much flat ground holds more of it. */
   snow: { color: "#f6f2ff", soft: 0.1, slopeBias: 0.22, shade: 0.88 },
   /** Alternating bands of rock: how many over the layer height, and how much they darken. */
@@ -323,6 +451,6 @@ export const MOUNTAINS = {
   /** Baked light: the faces turned towards the sun are brighter by this much around `ambient`. */
   light: { ambient: 1, amount: 0.2, shadowTint: "#5a6f9a", tintAmount: 0.22 },
   /** Atmospheric haze: far layers fade towards this colour; low parts of a layer are hazier. */
-  haze: "#bfd6f2",
-  footHaze: 0.1,
+  haze: "#c9d9ef",
+  footHaze: 0.45,
 } as const;

@@ -32,5 +32,12 @@ export const CAMERA = {
    * the distance grows by `referenceAspect / aspect`, at most `portraitScaleMax` times.
    */
   referenceAspect: 16 / 9,
-  portraitScaleMax: 1.8,
+  portraitScaleMax: 3.1,
+  /**
+   * A narrow screen also looks down more steeply and less far ahead, so the plaza fills the tall
+   * frame instead of leaving half of it to the sky. The blend grows from 0 at `referenceAspect`
+   * to 1 at `fullAspect` (a 9:19 phone); at 1 the elevation is raised by `elevationBoostDeg` and
+   * the look-ahead shrinks to `lookAheadShare` of `lookAtOffset.z`.
+   */
+  portrait: { fullAspect: 0.46, elevationBoostDeg: 9, lookAheadShare: 0.55 },
 } as const;

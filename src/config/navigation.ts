@@ -8,14 +8,18 @@ import {
   BARRELS,
   BENCHES,
   BUSHES,
+  CRATE_STACKS,
   CRATES,
+  FLOWER_BEDS,
   FLOWER_BUSHES,
   LANTERN,
   PLANTER,
   PROP_SOLID_RADIUS,
+  SACKS,
   STALLS,
   TREE,
   TREES,
+  WELLS,
   type PropSpot,
 } from "./props";
 import { PIER } from "./scenery";
@@ -133,6 +137,10 @@ export const NAV_SOURCE: NavSource = {
     { kind: "crate", spots: CRATES, radiusM: PROP_SOLID_RADIUS.crate, scaled: true },
     { kind: "bench", spots: BENCHES, radiusM: PROP_SOLID_RADIUS.bench, scaled: false },
     { kind: "stall", spots: STALLS, radiusM: PROP_SOLID_RADIUS.stall, scaled: false },
+    { kind: "crate-stack", spots: CRATE_STACKS, radiusM: PROP_SOLID_RADIUS.stack, scaled: true },
+    { kind: "well", spots: WELLS, radiusM: PROP_SOLID_RADIUS.well, scaled: true },
+    { kind: "flower-bed", spots: FLOWER_BEDS, radiusM: PROP_SOLID_RADIUS.bed, scaled: true },
+    { kind: "sack", spots: SACKS, radiusM: PROP_SOLID_RADIUS.sack, scaled: true },
     { kind: "planter", spots: ALL_PLANTERS, radiusM: PLANTER.bush.radius, scaled: false },
     // The base is a square: its half diagonal reaches every corner.
     {

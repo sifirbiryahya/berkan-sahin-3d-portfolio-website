@@ -9,12 +9,16 @@ import {
   BARRELS,
   BENCHES,
   BUSHES,
+  CRATE_STACKS,
   CRATES,
   DOOR_LANES,
+  FLOWER_BEDS,
   FLOWER_BUSHES,
   PROP_CLEARANCE,
+  SACKS,
   STALLS,
   TREES,
+  WELLS,
   distanceToSegment,
   type PropSpot,
 } from "./props";
@@ -27,7 +31,14 @@ const DRESSING: Record<string, readonly PropSpot[]> = {
   stalls: STALLS,
   crates: CRATES,
   barrels: BARRELS,
+  "crate stacks": CRATE_STACKS,
+  wells: WELLS,
+  "flower beds": FLOWER_BEDS,
+  sacks: SACKS,
 };
+/** The foreground (between the camera and the fountain): z south of the fountain, inside the plaza. */
+const FOREGROUND = { minZ: 6, maxRadius: 18 };
+const MIN_FOREGROUND_PROPS = 15;
 const MIN_TREES = 25;
 
 describe("the dressing of the square", () => {
@@ -44,6 +55,21 @@ describe("the dressing of the square", () => {
     expect(BENCHES.length).toBeGreaterThan(0);
     expect(CRATES.length).toBeGreaterThan(0);
     expect(BARRELS.length).toBeGreaterThan(0);
+  });
+
+  it("fills the foreground with props (stalls, well, beds, stacks, sacks, barrels)", () => {
+    const inForeground = Object.values(DRESSING)
+      .flat()
+      .filter(
+        (spot) => spot.z > FOREGROUND.minZ && Math.hypot(spot.x, spot.z) < FOREGROUND.maxRadius,
+      );
+    // The ones that stand there on purpose (the rim dressing adds more on top of these).
+    const authored = [...WELLS, ...FLOWER_BEDS, ...SACKS, ...CRATE_STACKS, ...STALLS, ...BARRELS];
+    expect(authored.filter((spot) => inForeground.includes(spot)).length).toBeGreaterThanOrEqual(
+      MIN_FOREGROUND_PROPS,
+    );
+    expect(WELLS).toHaveLength(1);
+    expect(FLOWER_BEDS.length).toBeGreaterThanOrEqual(4);
   });
 
   it("is repeatable: no randomness at run time", async () => {

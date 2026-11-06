@@ -7,6 +7,7 @@ import { instanceMatrix } from "@/three/geometry/instantiate";
 import { boxGeometry, cylinderGeometry, icosphereGeometry, place } from "@/three/geometry/shapes";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
 
+import { crateStackParts, flowerBedParts, sackParts, wellParts } from "./parts/plazaProps";
 import { block, styled } from "./parts/style";
 
 const GOODS_DETAIL = 0;
@@ -18,11 +19,17 @@ export interface ClutterSpots {
   crates: readonly PropSpot[];
   benches: readonly PropSpot[];
   stalls: readonly PropSpot[];
+  /** Piles of three crates, wells, flower beds and sacks (the foreground dressing). */
+  stacks?: readonly PropSpot[];
+  wells?: readonly PropSpot[];
+  beds?: readonly PropSpot[];
+  sacks?: readonly PropSpot[];
 }
 
 interface ClutterBatches {
   wood: MeshBatch;
   cloth: MeshBatch;
+  stone: MeshBatch;
 }
 
 /** A barrel standing on y = 0: staves and two iron hoops. */
@@ -183,21 +190,46 @@ function styledGoods(x: number, y: number, z: number, index: number): BufferGeom
 }
 
 /**
- * The small clutter of the square as two merged static meshes (one draw call each): "wood" holds
- * the barrels, crates, benches and the stall frames, "cloth" the awnings and the goods. There are
- * few of them, so merging beats instancing (no per-instance matrices, a single draw per material).
+ * The small clutter of the square as three merged static meshes (one draw call each): "wood" holds
+ * the barrels, crates, benches and the stall and well frames, "cloth" the awnings, goods, soil and
+ * blossoms, "stone" the well rings and flower-bed kerbs. There are few of them, so merging beats
+ * instancing (no per-instance matrices, a single draw per material).
  */
 export function createClutter(spots: ClutterSpots, mats: MaterialSet): Group {
-  const batches: ClutterBatches = { wood: new MeshBatch(), cloth: new MeshBatch() };
-  const addAll = (list: readonly PropSpot[], parts: () => BufferGeometry[]) => {
-    for (const spot of list) {
-      const matrix = instanceMatrix({ x: spot.x, y: 0, z: spot.z }, spot.yawDeg, spot.scale);
-      for (const part of parts()) batches.wood.add(part, matrix);
-    }
+  const batches: ClutterBatches = {
+    wood: new MeshBatch(),
+    cloth: new MeshBatch(),
+    stone: new MeshBatch(),
+  };
+  const matrixOf = (spot: PropSpot) =>
+    instanceMatrix({ x: spot.x, y: 0, z: spot.z }, spot.yawDeg, spot.scale);
+  const addAll = (list: readonly PropSpot[], parts: (index: number) => BufferGeometry[]) => {
+    list.forEach((spot, index) => {
+      const matrix = matrixOf(spot);
+      for (const part of parts(index)) batches.wood.add(part, matrix);
+    });
   };
   addAll(spots.barrels, barrelParts);
   addAll(spots.crates, crateParts);
   addAll(spots.benches, benchParts);
+  addAll(spots.stacks ?? [], () => crateStackParts(crateParts));
+  spots.sacks?.forEach((spot, index) => {
+    const matrix = matrixOf(spot);
+    for (const part of sackParts(index)) batches.cloth.add(part, matrix);
+  });
+  spots.wells?.forEach((spot) => {
+    const matrix = matrixOf(spot);
+    const parts = wellParts();
+    for (const part of parts.wood) batches.wood.add(part, matrix);
+    for (const part of parts.cloth) batches.cloth.add(part, matrix);
+    for (const part of parts.stone) batches.stone.add(part, matrix);
+  });
+  spots.beds?.forEach((spot, index) => {
+    const matrix = matrixOf(spot);
+    const parts = flowerBedParts(index);
+    for (const part of parts.cloth) batches.cloth.add(part, matrix);
+    for (const part of parts.stone) batches.stone.add(part, matrix);
+  });
   for (const spot of spots.stalls) {
     addStall(batches, instanceMatrix({ x: spot.x, y: 0, z: spot.z }, spot.yawDeg, spot.scale));
   }
@@ -206,7 +238,10 @@ export function createClutter(spots: ClutterSpots, mats: MaterialSet): Group {
   group.name = "clutter";
   group.add(batches.wood.toMesh("wood", mats.timber, { cast: true, receive: true }));
   if (!batches.cloth.isEmpty) {
-    group.add(batches.cloth.toMesh("cloth", mats.flat, { cast: true }));
+    group.add(batches.cloth.toMesh("cloth", mats.flat, { cast: true, receive: true }));
+  }
+  if (!batches.stone.isEmpty) {
+    group.add(batches.stone.toMesh("stone", mats.stone, { cast: true, receive: true }));
   }
   return group;
 }

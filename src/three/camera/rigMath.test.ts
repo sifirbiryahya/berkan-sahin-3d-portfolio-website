@@ -12,7 +12,9 @@ import {
   distanceForAspect,
   dollyGoal,
   elevationForDistance,
+  lookAheadZ,
   lookAtShiftX,
+  portraitBlend,
   wheelPixels,
   rigPose,
   type RigPose,
@@ -263,5 +265,26 @@ describe("the dolly towards a door", () => {
     // Still on the door's side: x grows towards +x (the way the door faces) while z is near the door's.
     expect(near.position.x).toBeGreaterThan(doorPoint.x);
     expect(Math.abs(near.position.z - doorPoint.z)).toBeLessThan(2);
+  });
+});
+
+describe("the portrait view", () => {
+  it("has no blend on a landscape screen and a full one on a phone held upright", () => {
+    expect(portraitBlend(16 / 9)).toBe(0);
+    expect(portraitBlend(21 / 9)).toBe(0);
+    expect(portraitBlend(CAMERA.portrait.fullAspect)).toBe(1);
+    expect(portraitBlend(0.3)).toBe(1);
+    expect(portraitBlend(1)).toBeGreaterThan(0);
+    expect(portraitBlend(1)).toBeLessThan(1);
+  });
+
+  it("looks down more steeply and less far ahead as the screen gets narrower", () => {
+    const landscape = elevationForDistance(CAMERA.distance.default, 16 / 9);
+    const phone = elevationForDistance(CAMERA.distance.default, CAMERA.portrait.fullAspect);
+    expect(phone - landscape).toBeCloseTo(CAMERA.portrait.elevationBoostDeg);
+    expect(lookAheadZ(16 / 9)).toBe(CAMERA.lookAtOffset.z);
+    expect(lookAheadZ(CAMERA.portrait.fullAspect)).toBeCloseTo(
+      CAMERA.lookAtOffset.z * CAMERA.portrait.lookAheadShare,
+    );
   });
 });

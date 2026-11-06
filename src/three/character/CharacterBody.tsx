@@ -45,7 +45,7 @@ export interface CharacterBodyProps {
  * geometry and skeleton (freed on unmount); the material belongs to the shared set.
  */
 export function CharacterBody({ sim, materials }: CharacterBodyProps) {
-  const { animation, shadow, decal } = CHARACTER;
+  const { animation, shadow, decal, scale } = CHARACTER;
   const reducedMotion = useReducedMotion();
   const adventurer = useMemo(() => createAdventurer(materials), [materials]);
   const rig = useMemo(() => findRig(adventurer), [adventurer]);
@@ -73,8 +73,9 @@ export function CharacterBody({ sim, materials }: CharacterBodyProps) {
       dt,
       reducedMotion ? 0 : animation.crossfadeS,
     );
-    input.walkPhase = advanceWalkPhase(input.walkPhase, speed * dt, speed);
-    input.speedMps = speed;
+    // The walk runs in model space: a larger character covers the same ground with a longer stride.
+    input.walkPhase = advanceWalkPhase(input.walkPhase, (speed * dt) / scale, speed / scale);
+    input.speedMps = speed / scale;
     input.timeS = time.current;
     input.gesture = sim.gesture.kind;
     input.gestureProgress = gestureProgress(sim.gesture, performance.now());
@@ -84,7 +85,7 @@ export function CharacterBody({ sim, materials }: CharacterBodyProps) {
   }, FRAME_PRIORITY.body);
 
   return (
-    <group>
+    <group scale={scale}>
       <primitive object={adventurer} dispose={null} />
       <mesh position={[0, shadow.y, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
         <circleGeometry ref={applyBlobAlpha} args={[shadow.radiusM, shadow.segments]} />

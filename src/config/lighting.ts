@@ -46,16 +46,16 @@ export const LIGHTING = {
       elevationDeg: 12,
       color: "#fff4d8",
       /** Radius of the bright disc and the width of its soft edge, in degrees. */
-      discSizeDeg: 1.8,
-      discFeatherDeg: 0.9,
+      discSizeDeg: 2.2,
+      discFeatherDeg: 1.1,
       /** Close halo: colour, exponent of the falloff and strength. */
       haloColor: "#ffd9a2",
-      haloPower: 40,
-      haloStrength: 0.8,
+      haloPower: 26,
+      haloStrength: 1.1,
       /** Wide golden glow over the horizon on the sun's side. */
       glowColor: "#ffc690",
-      glowPower: 3.5,
-      glowStrength: 0.22,
+      glowPower: 2.8,
+      glowStrength: 0.38,
     },
   },
 
@@ -64,6 +64,11 @@ export const LIGHTING = {
     shallow: "#4cc9c0",
     /** Colour of the sky as the water mirrors it. */
     reflect: "#4f9bdc",
+    /**
+     * The water darkens towards the horizon: between these camera distances (metres) it mixes
+     * towards `color` by up to `strength`.
+     */
+    horizon: { color: "#06406a", start: 60, end: 620, strength: 0.75 },
     /** How far the sea plane reaches in every direction. */
     extent: 2000,
     /** Wave speed (units of the sea shader's phase per second); 0 when reduced motion is on. */

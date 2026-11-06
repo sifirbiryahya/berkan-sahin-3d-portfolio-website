@@ -9,14 +9,18 @@ import {
   BENCHES,
   BUSH,
   BUSHES,
+  CRATE_STACKS,
   CRATES,
   FENCE,
   FENCE_RUNS,
+  FLOWER_BEDS,
   FLOWER_BUSHES,
   PLANTER,
+  SACKS,
   STALLS,
   TREE,
   TREES,
+  WELLS,
   type PropSpot,
 } from "@/config/props";
 import { BUILD_STAGE_WEIGHTS } from "@/config/scene";
@@ -33,7 +37,7 @@ import { createCastleIsland } from "./createCastleIsland";
 import { createClutter } from "./createClutter";
 import { createFence } from "./createFence";
 import { createFountain } from "./createFountain";
-import { assembleGround, landRingGeometry, plazaDiscGeometry } from "./createGround";
+import { assembleGround, landRingGeometry, plazaDiscGeometry, plazaInlay } from "./createGround";
 import { createTuft, createWildflower } from "./createGroundCover";
 import { startHouse } from "./createHouse";
 import { createLantern } from "./createLantern";
@@ -130,14 +134,17 @@ export function worldBuildStages(
   });
   add("ground:land", weights.groundLand, () => {
     ground.land = landRingGeometry();
+    ground.inlay = plazaInlay();
   });
   add("ground:far", weights.groundFar, () => {
     ground.far = farLandGeometry();
   });
   add("ground", weights.groundAssemble, (world) => {
-    const { disc, land, far } = ground;
-    if (!disc || !land || !far) throw new Error("The ground pieces are built before the ground");
-    world.add(assembleGround({ disc, land, far }, mats));
+    const { disc, inlay, land, far } = ground;
+    if (!disc || !inlay || !land || !far) {
+      throw new Error("The ground pieces are built before the ground");
+    }
+    world.add(assembleGround({ disc, inlay, land, far }, mats));
   });
 
   for (const house of WORLD_HOUSE_LIST) {
@@ -205,7 +212,19 @@ export function worldBuildStages(
 
   add("clutter", weights.clutter, (world) => {
     world.add(
-      createClutter({ barrels: BARRELS, crates: CRATES, benches: BENCHES, stalls: STALLS }, mats),
+      createClutter(
+        {
+          barrels: BARRELS,
+          crates: CRATES,
+          benches: BENCHES,
+          stalls: STALLS,
+          stacks: CRATE_STACKS,
+          wells: WELLS,
+          beds: FLOWER_BEDS,
+          sacks: SACKS,
+        },
+        mats,
+      ),
     );
   });
 

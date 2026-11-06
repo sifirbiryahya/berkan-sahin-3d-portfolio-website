@@ -3,7 +3,16 @@ import { describe, expect, it } from "vitest";
 
 import { HOUSE, HOUSE_VARIANTS } from "@/config/builders";
 import { BUDGET } from "@/config/budget";
-import { BARRELS, BENCHES, CRATES, STALLS } from "@/config/props";
+import {
+  BARRELS,
+  BENCHES,
+  CRATE_STACKS,
+  CRATES,
+  FLOWER_BEDS,
+  SACKS,
+  STALLS,
+  WELLS,
+} from "@/config/props";
 import { BOATS, PIER } from "@/config/scenery";
 import { DOOR_FRONT_DISTANCE, WORLD_HOUSE_LIST, type WorldHouse } from "@/config/world";
 import { PART_ATTRIBUTES } from "@/three/geometry/attributes";
@@ -57,7 +66,19 @@ const BUILDERS: Record<string, () => Group> = {
   tuft: () => createTuft(mats),
   wildflower: () => createWildflower(mats),
   clutter: () =>
-    createClutter({ barrels: BARRELS, crates: CRATES, benches: BENCHES, stalls: STALLS }, mats),
+    createClutter(
+      {
+        barrels: BARRELS,
+        crates: CRATES,
+        benches: BENCHES,
+        stalls: STALLS,
+        stacks: CRATE_STACKS,
+        wells: WELLS,
+        beds: FLOWER_BEDS,
+        sacks: SACKS,
+      },
+      mats,
+    ),
   fence: () => createFence({ segments: 3 }, mats),
   planter: () => createPlanter(1, mats),
   lantern: () => createLantern(mats),
@@ -82,14 +103,14 @@ const BUILDER_TRIANGLE_CAP: Record<string, number> = {
   "flower-bush": 400,
   tuft: 30,
   wildflower: 60,
-  clutter: 2500,
+  clutter: 6500,
   fence: 400,
   planter: 400,
   lantern: 200,
   pier: 500,
   sailboat: 400,
   "sailboat:2": 400,
-  lighthouse: 500,
+  lighthouse: 900,
   "castle-island": 3000,
   mountains: 6000,
   ground: 9000,

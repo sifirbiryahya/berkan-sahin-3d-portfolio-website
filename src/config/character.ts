@@ -128,6 +128,14 @@ export const CHARACTER = {
     },
   },
 
+  /**
+   * How much larger the adventurer is drawn than the model (about 2.3 m with the hat, still under
+   * the 2.4 m door): from the follow camera it is small, and the concept art shows it prominently.
+   * The walk cycle runs in model space (distance and speed divided by this), so the feet still do
+   * not slide; the navigation clearance (`NAV.agent`: radius + skin, 0.5 m) still exceeds the wider body (shoulders and arms about 0.46 m).
+   */
+  scale: 1.3,
+
   /** The static shadow map does not follow a moving object, so the character gets a blob. */
   shadow: { radiusM: 0.55, opacity: 0.35, y: 0.02, segments: 24, color: "#000000" },
 

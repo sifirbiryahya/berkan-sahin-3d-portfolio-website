@@ -28,12 +28,31 @@ export function zoomDistance(current: number, wheelNotches: number): number {
   return clamp(current + wheelNotches * CAMERA.wheelZoomStep, min, max);
 }
 
-/** Elevation angle for a distance: `atMinDistance` when zoomed in, `atMaxDistance` when out. */
-export function elevationForDistance(distance: number): number {
+/** 0 on a landscape screen, growing to 1 on a phone held upright (`CAMERA.portrait.fullAspect`). */
+export function portraitBlend(aspect: number): number {
+  const { fullAspect } = CAMERA.portrait;
+  return clamp((CAMERA.referenceAspect - aspect) / (CAMERA.referenceAspect - fullAspect), 0, 1);
+}
+
+/**
+ * Elevation angle for a distance: `atMinDistance` when zoomed in, `atMaxDistance` when out, plus
+ * the portrait boost on a narrow screen (`aspect` defaults to the reference: no boost).
+ */
+export function elevationForDistance(distance: number, aspect = CAMERA.referenceAspect): number {
   const { min, max } = CAMERA.distance;
   const { atMinDistance, atMaxDistance } = CAMERA.elevationDeg;
   const t = clamp((distance - min) / (max - min), 0, 1);
-  return atMinDistance + (atMaxDistance - atMinDistance) * t;
+  return (
+    atMinDistance +
+    (atMaxDistance - atMinDistance) * t +
+    CAMERA.portrait.elevationBoostDeg * portraitBlend(aspect)
+  );
+}
+
+/** How far ahead of the target the camera looks (metres, negative = north): shorter on a narrow screen. */
+export function lookAheadZ(aspect: number): number {
+  const share = 1 + (CAMERA.portrait.lookAheadShare - 1) * portraitBlend(aspect);
+  return CAMERA.lookAtOffset.z * share;
 }
 
 /**
@@ -100,13 +119,13 @@ export interface RigPose {
 /** The camera pose for a target point, a (smoothed) zoom distance and the screen aspect. */
 export function rigPose(target: Vec3, zoom: number, aspect: number): RigPose {
   const distance = distanceForAspect(zoom, aspect);
-  const offset = cameraOffset(distance, elevationForDistance(zoom), CAMERA.azimuthDeg);
+  const offset = cameraOffset(distance, elevationForDistance(zoom, aspect), CAMERA.azimuthDeg);
   return {
     position: { x: target.x + offset.x, y: target.y + offset.y, z: target.z + offset.z },
     lookAt: {
       x: target.x + lookAtShiftX(aspect),
       y: target.y + CAMERA.lookAtOffset.y,
-      z: target.z + CAMERA.lookAtOffset.z,
+      z: target.z + lookAheadZ(aspect),
     },
   };
 }
@@ -117,7 +136,7 @@ export function rigPose(target: Vec3, zoom: number, aspect: number): RigPose {
  */
 export function writeRigPose(target: Vec3, zoom: number, aspect: number, out: RigPose): RigPose {
   const distance = distanceForAspect(zoom, aspect);
-  const elevation = degToRad(elevationForDistance(zoom));
+  const elevation = degToRad(elevationForDistance(zoom, aspect));
   const azimuth = degToRad(CAMERA.azimuthDeg);
   const horizontal = Math.cos(elevation) * distance;
   out.position.x = target.x + Math.sin(azimuth) * horizontal;
@@ -125,7 +144,7 @@ export function writeRigPose(target: Vec3, zoom: number, aspect: number, out: Ri
   out.position.z = target.z + Math.cos(azimuth) * horizontal;
   out.lookAt.x = target.x + lookAtShiftX(aspect);
   out.lookAt.y = target.y + CAMERA.lookAtOffset.y;
-  out.lookAt.z = target.z + CAMERA.lookAtOffset.z;
+  out.lookAt.z = target.z + lookAheadZ(aspect);
   return out;
 }
 

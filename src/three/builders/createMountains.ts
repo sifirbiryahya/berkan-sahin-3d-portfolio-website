@@ -147,7 +147,7 @@ export function assembleMountains(layers: readonly BufferGeometry[], mats: Mater
 }
 
 /**
- * Five layered mountain ranges on an arc far behind the town, merged into one vertex-coloured mesh
+ * Seven layered mountain ranges on an arc far behind the town, merged into one vertex-coloured mesh
  * ("mountains", unlit material, one draw call): fractal ridgelines (`ridgeHeight`), craggy faces,
  * snow on the highest peaks and haze growing with distance. Fog does the rest.
  */

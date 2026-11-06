@@ -1,10 +1,10 @@
-import { CircleGeometry, Color, Group, type BufferGeometry } from "three";
+import { CircleGeometry, Group, type BufferGeometry } from "three";
 
 import { BUILDER_COLORS } from "@/config/builders";
 import { FLAG_WAVE } from "@/config/flora";
 import { CASTLE } from "@/config/scenery";
 
-import { paint, paintBy, prepare } from "@/three/geometry/attributes";
+import { paint, prepare } from "@/three/geometry/attributes";
 import { MeshBatch } from "@/three/geometry/batch";
 import { between, mulberry32 } from "@/three/geometry/rng";
 import {
@@ -17,6 +17,7 @@ import {
 } from "@/three/geometry/shapes";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
 
+import { boulderGeometries, paintRock, rockMassGeometry } from "./parts/rockMass";
 import { block, styled } from "./parts/style";
 import { flagClothParts, prepareFlagWave } from "./parts/waveFlag";
 
@@ -30,9 +31,8 @@ const KEEP_FACES = [
   { x: -1, z: 0, yaw: -QUARTER_TURN },
 ] as const;
 const TREE_DETAIL = 0;
-const BOULDER_DETAIL = 1;
-/** Random push of a boulder's vertices, as a share of its radius. */
-const BOULDER_JITTER = 0.18;
+/** Seed of the boulders at the foot of the island (any fixed number). */
+const BOULDERS_SEED = 19;
 const POLE_COLOR = "#5b4a3a";
 /** Corner turrets on the keep: size relative to the keep tower. */
 const TURRET = { radius: 0.4, height: 0.55, roofRadius: 0.55, roofHeight: 0.7 } as const;
@@ -86,36 +86,11 @@ export function createCastleIsland(mats: MaterialSet): Group {
   const { terrace } = island;
   const keepBase = top + terrace.height;
 
-  const rock = cylinderGeometry(
-    island.radiusTop,
-    island.radiusBottom,
-    top - island.bottom,
-    island.segments,
-  );
-  place(rock, { position: { x: 0, y: island.bottom, z: 0 } });
-  jitterVertices(rock, island.jitter, mulberry32(island.seed), true);
-  const rockLow = new Color(island.rockDark);
-  const rockHigh = new Color(island.rock);
-  const islandBatch = new MeshBatch().add(
-    paintBy(styled(rock, "rock", island.rock), (position, out) =>
-      out.lerpColors(
-        rockLow,
-        rockHigh,
-        Math.min(1, Math.max(0, (position.y - island.bottom) / (top - island.bottom))),
-      ),
-    ),
-  );
-  const { boulders } = island;
-  const boulderRandom = mulberry32(boulders.seed);
-  for (let i = 0; i < boulders.count; i += 1) {
-    const angle = between(boulderRandom, 0, Math.PI * 2);
-    const distance = between(boulderRandom, boulders.ring.min, boulders.ring.max);
-    const size = between(boulderRandom, boulders.radius.min, boulders.radius.max);
-    const stone = place(
-      jitterVertices(icosphereGeometry(size, BOULDER_DETAIL), BOULDER_JITTER * size, boulderRandom),
-      { position: { x: Math.cos(angle) * distance, y: boulders.y, z: Math.sin(angle) * distance } },
-    );
-    islandBatch.add(styled(stone, "rock", island.rock));
+  const colors = { light: island.rock, dark: island.rockDark };
+  const extent = { bottom: island.bottom, top };
+  const islandBatch = new MeshBatch().add(paintRock(rockMassGeometry(island), colors, extent));
+  for (const boulder of boulderGeometries(island.boulders, BOULDERS_SEED, colors, extent)) {
+    islandBatch.add(boulder);
   }
   const mound = place(
     cylinderGeometry(

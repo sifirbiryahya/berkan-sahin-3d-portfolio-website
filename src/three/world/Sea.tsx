@@ -43,6 +43,10 @@ export function Sea() {
         uDeep: { value: new Color(sea.deep) },
         uShallow: { value: new Color(sea.shallow) },
         uSky: { value: new Color(sea.reflect) },
+        uHorizonColor: { value: new Color(sea.horizon.color) },
+        uHorizon: {
+          value: new Vector3(sea.horizon.start, sea.horizon.end, sea.horizon.strength),
+        },
         uSunDirection: { value: skySunDirection() },
         uSunColor: { value: new Color(LIGHTING.sky.sun.color) },
         uWaves: {
@@ -109,7 +113,9 @@ export function Sea() {
           ),
         },
         uCrestGrainFloor: { value: foam.crest.grain.floor },
-        uSpots: { value: FOAM_SPOTS.map((spot) => new Vector4(spot.x, spot.z, spot.radius, 0)) },
+        uSpots: {
+          value: FOAM_SPOTS.map((spot) => new Vector4(spot.x, spot.z, spot.radius, spot.reach)),
+        },
       },
     ]);
   }, []);

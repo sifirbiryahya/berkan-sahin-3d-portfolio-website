@@ -50,7 +50,8 @@ describe("the grid of the real world", () => {
     for (const house of WORLD_HOUSE_LIST) expect(isWalkable(grid, house.position)).toBe(false);
     expect(isWalkable(grid, { x: (PIER.startX + PIER.endX) / 2, z: PIER.z })).toBe(false);
     expect(isWalkable(grid, SPAWN_POINT)).toBe(true);
-    expect(isWalkable(grid, { x: 10, z: 12 })).toBe(true);
+    // Open plaza between the spawn point and the flower beds of the foreground.
+    expect(isWalkable(grid, { x: 1, z: 9 })).toBe(true);
   });
 
   it("keeps the character off the quay and out of the water", () => {

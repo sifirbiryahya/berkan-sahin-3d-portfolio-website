@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { BUILD_STAGE_WEIGHTS } from "@/config/scene";
+import { MOUNTAINS } from "@/config/scenery";
 import { WORLD_HOUSE_LIST } from "@/config/world";
 import { createFlatMaterialSet } from "@/three/materials/createMaterialSet";
 import { runStagedBuild, totalWeight } from "@/three/world/stagedBuild";
@@ -63,7 +64,9 @@ describe("worldBuildStages", () => {
       expect(own.length).toBeGreaterThan(2);
       expect(own.at(-1)).toBe(`house:${house.id}`);
     }
-    expect(names.filter((name) => name.startsWith("mountains:"))).toHaveLength(5);
+    expect(names.filter((name) => name.startsWith("mountains:"))).toHaveLength(
+      MOUNTAINS.ridges.length,
+    );
     expect(totalWeight(stages)).toBeGreaterThan(0);
   });
 

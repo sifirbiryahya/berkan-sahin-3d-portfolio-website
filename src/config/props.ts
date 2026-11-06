@@ -121,6 +121,48 @@ export const CLUTTER = {
     /** Goods on the counter: little coloured lumps. */
     goods: { count: 5, radius: 0.13, colors: ["#e8527a", "#f6c445", "#ff8a3d", "#7fb04a"] },
   },
+  /** Two crates side by side with a third on top, turned a little. */
+  stack: { topTurnDeg: 18, sideOffset: 0.46 },
+  /** A stone well: a ring, a dark water disc, two posts under a small pitched roof and a bucket. */
+  well: {
+    radius: 0.9,
+    height: 0.75,
+    segments: 10,
+    stone: "#d8c9a8",
+    water: "#2c4a5a",
+    waterDrop: 0.12,
+    /** The water disc covers this share of the ring radius and sits a little under the top. */
+    waterShare: 0.78,
+    waterLift: 0.03,
+    post: { size: 0.13, height: 2.1, spread: 0.78, wood: "#7a5230" },
+    beam: { radius: 0.06, y: 1.8, wood: "#6b4a30" },
+    roof: { width: 2.0, depth: 1.9, rise: 0.55, thickness: 0.07, color: "#b8553a", lift: 2.15 },
+    bucket: { radiusTop: 0.17, radiusBottom: 0.13, height: 0.24, y: 1.2, wood: "#8a5a34" },
+  },
+  /** A round raised flower bed: a stone kerb, dark soil and a cushion of blossoms and leaves. */
+  bed: {
+    radius: 0.95,
+    height: 0.34,
+    segments: 10,
+    stone: "#d3c19c",
+    soil: { radius: 0.82, lift: 0.04, color: "#5a4030" },
+    leaf: { radius: 0.3, count: 5, spread: 0.5, y: 0.42, color: "#5f9a3a" },
+    bloom: { radius: 0.17, count: 9, spread: 0.68, y: 0.58 },
+    palettes: [
+      ["#e8527a", "#ff8fa8", "#f4ede0"],
+      ["#f6c445", "#ff8a3d", "#f4ede0"],
+      ["#a58be0", "#d6c4ff", "#f4ede0"],
+      ["#ff6f91", "#f6c445", "#ff8a3d"],
+    ],
+  },
+  /** A grain sack: a squashed lump with a tied neck. */
+  sack: {
+    radius: 0.36,
+    squash: { x: 1.1, y: 1.05, z: 0.8 },
+    neck: { radius: 0.14, y: 0.66 },
+    colors: ["#b9976a", "#a98a5e", "#c4a374"],
+    tie: "#5e4128",
+  },
 } as const;
 
 export const LANTERN = {
@@ -233,6 +275,9 @@ export const PROP_CLEARANCE = {
   crate: 0.55,
   bench: 0.9,
   stall: 1.5,
+  well: 1.3,
+  bed: 1.1,
+  sack: 0.4,
   lantern: 0.3,
   fence: 0.3,
   /** Distance a prop must keep from a door approach point. */
@@ -254,6 +299,10 @@ export const PROP_SOLID_RADIUS = {
   crate: 0.5,
   bench: 0.95,
   stall: 1.4,
+  well: 0.95,
+  bed: 0.95,
+  sack: 0.3,
+  stack: 0.85,
 } as const;
 
 /** Distance from the fountain centre under which nothing may stand. */
@@ -299,6 +348,9 @@ const SPACING = {
   crate: 0.6,
   bench: 1.1,
   stall: 1.8,
+  well: 2.2,
+  bed: 1.9,
+  sack: 0.6,
   lantern: 0.5,
 } as const;
 
@@ -432,6 +484,76 @@ reserve("planter", PORCH_PLANTERS);
 reserve("lantern", PORCH_LANTERNS);
 reserve("lantern", QUAY_LANTERNS);
 
+/* ------------------------------------------------------------------------------------------ */
+/* The foreground of the square: what the camera sees between itself and the fountain.        */
+/* ------------------------------------------------------------------------------------------ */
+
+/** A spot beside `origin` in its own frame: `lateral` across its front, `ahead` in front of it. */
+function beside(
+  origin: PropSpot,
+  lateral: number,
+  ahead: number,
+  own: { yawDeg: number; scale: number },
+): PropSpot {
+  const yaw = degToRad(origin.yawDeg ?? 0);
+  return {
+    x: origin.x + Math.cos(yaw) * lateral + Math.sin(yaw) * ahead,
+    z: origin.z - Math.sin(yaw) * lateral + Math.cos(yaw) * ahead,
+    ...own,
+  };
+}
+
+/** Two market stalls in the front corners, turned towards the camera and the middle of the plaza. */
+const FOREGROUND_STALL_SPOTS: readonly PropSpot[] = [
+  { x: -12.6, z: 11.2, yawDeg: 35 },
+  { x: 7.4, z: 14.2, yawDeg: -15 },
+];
+/** The stalls and the well are laid out first: the rim dressing then keeps clear of them. */
+const FOREGROUND_STALLS = claim("stall", PROP_CLEARANCE.stall, FOREGROUND_STALL_SPOTS);
+
+/** The well in the front-left, a little in from the rim. */
+export const WELLS: readonly PropSpot[] = claim("well", PROP_CLEARANCE.well, [
+  { x: -7.4, z: 10.4, yawDeg: 20 },
+]);
+
+/** Round flower beds scattered over the front half of the plaza, clear of the walking lanes. */
+export const FLOWER_BEDS: readonly PropSpot[] = claim("bed", PROP_CLEARANCE.bed, [
+  { x: -3.6, z: 11.6, scale: 1.1 },
+  { x: 3.0, z: 12.0, scale: 1 },
+  { x: -11.6, z: 6.4, scale: 1.05 },
+  { x: 7.2, z: 9.4, scale: 0.95 },
+  { x: -0.4, z: 15.6, scale: 0.9 },
+]);
+
+/** Grain sacks leaning on the stalls and the well. */
+export const SACKS: readonly PropSpot[] = claim("sack", PROP_CLEARANCE.sack, [
+  ...FOREGROUND_STALL_SPOTS.flatMap((stall, i) => [
+    beside(stall, -2.0, 0.5, { yawDeg: 30 + i * 40, scale: 1 }),
+    beside(stall, -2.5, 1.1, { yawDeg: 110 + i * 25, scale: 0.9 }),
+  ]),
+  { x: -5.9, z: 9.2, yawDeg: 70, scale: 1 },
+  { x: -5.5, z: 10.0, yawDeg: 10, scale: 0.85 },
+]);
+
+/** Piles of crates (two below, one on top) near the stalls. */
+export const CRATE_STACKS: readonly PropSpot[] = claim("crate", PROP_CLEARANCE.crate, [
+  ...FOREGROUND_STALL_SPOTS.map((stall, i) =>
+    beside(stall, 2.4, 0.3, { yawDeg: 10 + i * 35, scale: 1 }),
+  ),
+  { x: 10.6, z: 11.0, yawDeg: 60, scale: 0.95 },
+]);
+
+const FOREGROUND_BARRELS = claim("barrel", PROP_CLEARANCE.barrel, [
+  ...FOREGROUND_STALL_SPOTS.flatMap((stall) => [
+    beside(stall, -1.5, -1.5, { yawDeg: 0, scale: 1 }),
+    beside(stall, -0.8, -1.7, { yawDeg: 40, scale: 0.9 }),
+  ]),
+  { x: -9.4, z: 8.9, yawDeg: 0, scale: 1 },
+  { x: -9.9, z: 9.7, yawDeg: 40, scale: 0.9 },
+  { x: 6.0, z: 8.2, yawDeg: 80, scale: 1.05 },
+  { x: 6.7, z: 8.9, yawDeg: 10, scale: 0.9 },
+]);
+
 /** Salts of the layout jitter (any distinct numbers). */
 const SALT = { round: 11, cypress: 23, pine: 37, bush: 41, flowerBush: 59, planter: 67, crate: 71 };
 
@@ -444,15 +566,18 @@ function facingCentre(spots: readonly PropSpot[]): PropSpot[] {
 }
 
 /** Market stalls near the quay (the front faces west, towards the plaza). */
-export const STALLS: readonly PropSpot[] = claim("stall", PROP_CLEARANCE.stall, [
+const QUAY_STALLS: readonly PropSpot[] = claim("stall", PROP_CLEARANCE.stall, [
   { x: COAST_X - 4.2, z: -14.2, yawDeg: -90 },
   { x: COAST_X - 4.2, z: 14, yawDeg: -90 },
   { x: COAST_X - 4.2, z: -1.2, yawDeg: -90 },
 ]);
 
+/** The foreground stalls first, then the ones on the quay. */
+export const STALLS: readonly PropSpot[] = [...FOREGROUND_STALLS, ...QUAY_STALLS];
+
 /** Crates and barrels piled around the stalls, along the quay and between the houses. */
 export const CRATES: readonly PropSpot[] = claim("crate", PROP_CLEARANCE.crate, [
-  ...STALLS.flatMap((stall) => [
+  ...QUAY_STALLS.flatMap((stall) => [
     { x: stall.x + 0.2, z: stall.z - 2.1, yawDeg: 15, scale: 1 },
     { x: stall.x + 0.3, z: stall.z - 2.1, yawDeg: 40, scale: 0.8 },
     { x: stall.x - 0.4, z: stall.z + 2.2, yawDeg: 70, scale: 0.9 },
@@ -463,17 +588,20 @@ export const CRATES: readonly PropSpot[] = claim("crate", PROP_CLEARANCE.crate, 
   ),
 ]);
 
-export const BARRELS: readonly PropSpot[] = claim("barrel", PROP_CLEARANCE.barrel, [
-  ...STALLS.flatMap((stall) => [
-    { x: stall.x + 0.1, z: stall.z + 2.2, yawDeg: 0, scale: 1 },
-    { x: stall.x - 0.6, z: stall.z + 2.5, yawDeg: 40, scale: 0.9 },
-    { x: stall.x + 0.7, z: stall.z - 2.2, yawDeg: 80, scale: 1.05 },
+export const BARRELS: readonly PropSpot[] = [
+  ...FOREGROUND_BARRELS,
+  ...claim("barrel", PROP_CLEARANCE.barrel, [
+    ...QUAY_STALLS.flatMap((stall) => [
+      { x: stall.x + 0.1, z: stall.z + 2.2, yawDeg: 0, scale: 1 },
+      { x: stall.x - 0.6, z: stall.z + 2.5, yawDeg: 40, scale: 0.9 },
+      { x: stall.x + 0.7, z: stall.z - 2.2, yawDeg: 80, scale: 1.05 },
+    ]),
+    ...arcSpots(
+      { radius: 21.2, fromDeg: 110, toDeg: 345, count: 12, angleJitter: 12 },
+      SALT.crate + 9,
+    ),
   ]),
-  ...arcSpots(
-    { radius: 21.2, fromDeg: 110, toDeg: 345, count: 12, angleJitter: 12 },
-    SALT.crate + 9,
-  ),
-]);
+];
 
 export const TREES: Record<TreeKind, readonly PropSpot[]> = {
   round: [
