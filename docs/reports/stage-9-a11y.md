@@ -19,9 +19,18 @@ Kapsam: `stage-9` branch'i (commit'ler `81f47bd`..`64dabf4`). Ölçümler üreti
 | İç sayfalar                                                                                        | three chunk'ı 0 KB; LCP/CLS Aşama 8 raporunda                                                                                                                                            |
 | `npm audit --omit=dev`                                                                             | 0 zafiyet (tam denetimde 8 orta, hepsi dev araç zincirinde, ADR-0001'de bilinen)                                                                                                         |
 
-## Açık bulgular (düzeltme turuna kalanlar)
+## Bulgular ve durumları
 
-Kritik veya güvenlik bulgusu yok. Aşağıdakiler denetimlerden çıktı ve henüz düzeltilmedi.
+Kritik veya güvenlik bulgusu yok. Aşağıdaki 22 madde dört denetimden çıktı; düzeltme turu sonunda durumları şöyle:
+
+| Durum                | Maddeler                                                                                                                    |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Düzeltildi           | 1, 2, 3, 4, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17                                                                          |
+| Bilinçli olarak açık | 5 (kuyruktaki ev/ana sayfa isteği için görsel onay), 11 (test probu, ucuz), 18, 19, 20 (kadraj ve tasarım ödünleri), 21, 22 |
+
+Açık kalanlar için karar kullanıcıya aittir: 18–20 tasarım ödünleridir (dört evi kadrajda tutmak karakteri küçültüyor), 21 yeniden üretilemedi, 22 görsel cilaya girer. Aşağıdaki metin denetim anındaki bulguları olduğu gibi korur.
+
+### Denetim anındaki bulgular
 
 **Erişilebilirlik ve performans denetimi**
 

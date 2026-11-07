@@ -30,6 +30,13 @@ npx playwright install chromium   # yalnızca E2E testleri için, bir kez
 | `npm run format`    | Prettier ile biçimlendirir (`format:check` yalnızca denetler)         |
 | `npm run check`     | `lint && typecheck && test && build` (aşama sonu protokolü)           |
 
+## Ayarlar ve basit mod
+
+- Sağ üstteki ⚙ düğmesi Ayarlar'ı açar: kalite (Otomatik, Düşük, Orta, Yüksek), hareketi azalt, **Basit mod** ve kontrol ipuçları. Tercihler yalnızca tarayıcıda (`localStorage`) saklanır; kişisel veri tutulmaz. Panel açıkken 3D sahne durur.
+- **Basit mod** 3D meydan yerine sayfaların kart listesini gösterir ve 3D dosyalarını hiç indirmez. Zayıf cihazda (bellek ≤ 2 GB, veri tasarrufu) ya da WebGL2 yoksa kendiliğinden açılır. Çalışan sahnede açılırsa tuval silinmez, durdurulup gizlenir (WebGL bağlamı sızmasın); kapatınca aynı tuval devam eder.
+- Dokunmatik ekran: dokun (ya da uzun bas) = hedef seç, iki parmak = yakınlaştır/uzaklaştır, sayfa yakınlaştırması engellenmez. Klavye: etiketler arasında ←/→ (batıdan doğuya), Home/End, Enter yürür, Esc yürüyüşü iptal eder.
+- Ayrıntılar: [ADR-0012](docs/adr/0012-settings-simple-mode-and-touch.md).
+
 ## Windows notları
 
 - Satır sonları LF'e sabitlenmiştir (`.gitattributes`, `.editorconfig`); Git'te `core.autocrlf` ayarından bağımsız çalışır.

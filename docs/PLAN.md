@@ -6,22 +6,22 @@ Bu dosya, Aşama 0 sırasında onaylanan planın Aşama 0C ve Aşama 1–11 böl
 
 ## 1. Aşama haritası
 
-| Aşama  | İçerik                                                       | Durum                                                                                       |
-| ------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| **0**  | İskelet, araç zinciri, CLAUDE.md, `docs/PLAN.md`, ilk commit | Tamamlandı                                                                                  |
-| **0B** | 5 sub-agent, `.claude/settings.json`, `docs/AGENTS.md`       | Kullanıcı ayrı bir prompt ile verecek (bu planın kapsamı değil)                             |
-| **0C** | R3F ↔ Next 16 teknik spike, ADR'ler, ölçüm raporu            | Tamamlandı (Aşama 4 içinde: ADR-0002/0003/0005, `docs/spikes/0001`)                         |
-| **1**  | Tasarım sistemi                                              | Tamamlandı                                                                                  |
-| **2**  | 2D sayfalar                                                  | Tamamlandı (Hakkımda + CV; Paylaşımlar/İletişim "Yakında" iskeleti)                         |
-| **3**  | İçerik / iletişim                                            | Tamamlandı (MDX yazılar + `/api/contact`; ADR-0007)                                         |
-| **4**  | 3D sahne (blockout; ızgara+A\* Aşama 5'e kaydı)              | Tamamlandı (prosedürel meydan, CC0 dokular, kalıcı Canvas)                                  |
-| **5**  | Hareket (+ ızgara/A* test-first, `@vitest/coverage-v8`)      | Tamamlandı (ızgara + A* + yumuşatma, sağ tık yürüme; ADR-0008)                              |
-| **6**  | Etkileşim (durum makinesi test-first)                        | Tamamlandı (ADR-0009; klavyeyle serbest yürüme ve Ayarlar ⚙ kapsam dışı)                    |
-| **7**  | Geçişler                                                     | Tamamlandı (ADR-0010; kapıyı karakter kapatır)                                              |
-| **8**  | Görsel cila (+ iç mekân `.webp` üretimi)                     | Tamamlandı (8A sahne/ışık/karakter, 8B iç mekân `.webp` + yükleme ekranı + bütçe; ADR-0011) |
-| **9**  | Mobil / erişilebilirlik                                      |                                                                                             |
-| **10** | Performans / SEO                                             |                                                                                             |
-| **11** | Test / yayın                                                 |                                                                                             |
+| Aşama  | İçerik                                                       | Durum                                                                                                     |
+| ------ | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| **0**  | İskelet, araç zinciri, CLAUDE.md, `docs/PLAN.md`, ilk commit | Tamamlandı                                                                                                |
+| **0B** | 5 sub-agent, `.claude/settings.json`, `docs/AGENTS.md`       | Kullanıcı ayrı bir prompt ile verecek (bu planın kapsamı değil)                                           |
+| **0C** | R3F ↔ Next 16 teknik spike, ADR'ler, ölçüm raporu            | Tamamlandı (Aşama 4 içinde: ADR-0002/0003/0005, `docs/spikes/0001`)                                       |
+| **1**  | Tasarım sistemi                                              | Tamamlandı                                                                                                |
+| **2**  | 2D sayfalar                                                  | Tamamlandı (Hakkımda + CV; Paylaşımlar/İletişim "Yakında" iskeleti)                                       |
+| **3**  | İçerik / iletişim                                            | Tamamlandı (MDX yazılar + `/api/contact`; ADR-0007)                                                       |
+| **4**  | 3D sahne (blockout; ızgara+A\* Aşama 5'e kaydı)              | Tamamlandı (prosedürel meydan, CC0 dokular, kalıcı Canvas)                                                |
+| **5**  | Hareket (+ ızgara/A* test-first, `@vitest/coverage-v8`)      | Tamamlandı (ızgara + A* + yumuşatma, sağ tık yürüme; ADR-0008)                                            |
+| **6**  | Etkileşim (durum makinesi test-first)                        | Tamamlandı (ADR-0009; klavyeyle serbest yürüme ve Ayarlar ⚙ kapsam dışı)                                  |
+| **7**  | Geçişler                                                     | Tamamlandı (ADR-0010; kapıyı karakter kapatır)                                                            |
+| **8**  | Görsel cila (+ iç mekân `.webp` üretimi)                     | Tamamlandı (8A sahne/ışık/karakter, 8B iç mekân `.webp` + yükleme ekranı + bütçe; ADR-0011)               |
+| **9**  | Mobil / erişilebilirlik                                      | Tamamlandı (ayarlar, basit mod, dokunma, çıkış kuyruğu, kadraj; ADR-0012, `docs/reports/stage-9-a11y.md`) |
+| **10** | Performans / SEO                                             |                                                                                                           |
+| **11** | Test / yayın                                                 |                                                                                                           |
 
 ## 2. Aşama 0 sonrası mevcut durum (sonraki aşamalara girdi)
 
