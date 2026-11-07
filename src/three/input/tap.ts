@@ -67,7 +67,13 @@ export class TapTracker {
   private start: Start | null = null;
   private spoiled = false;
 
-  down(id: number, x: number, y: number, timeMs: number): void {
+  /**
+   * A pointer went down. A primary pointer (the mouse, or the first finger of a gesture) starts a
+   * fresh contact: whatever the tracker still held was lost (a `pointerup` that never arrived, a
+   * stale touch id) and must not spoil this tap for good.
+   */
+  down(id: number, x: number, y: number, timeMs: number, isPrimary = false): void {
+    if (isPrimary) this.reset();
     this.active.add(id);
     if (this.active.size > 1) {
       this.spoiled = true;

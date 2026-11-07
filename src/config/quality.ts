@@ -217,10 +217,5 @@ export function settingChange(input: {
   return { quality: plan.locked && plan.start !== current ? plan.start : null, dropOverride };
 }
 
-/**
- * Turkish note the settings panel can show under the "Kalite" choice: the one part of a tier that
- * cannot change on a running scene is antialiasing (it belongs to the WebGL context, docs/adr/0011
- * addendum). Everything else applies at once.
- */
-export const QUALITY_NEXT_LOAD_NOTE =
-  "Kenar yumuşatma bir sonraki yüklemede uygulanır; diğer her şey hemen değişir.";
+/** The Turkish note under the "Kalite" choice lives with the other panel texts (`settings.ts`); re-exported for the tests. */
+export { QUALITY_NEXT_LOAD_NOTE } from "./settings";

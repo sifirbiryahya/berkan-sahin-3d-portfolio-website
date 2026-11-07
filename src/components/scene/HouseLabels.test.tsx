@@ -60,9 +60,10 @@ describe("HouseLabels", () => {
     render(<HouseLabels />);
 
     const links = screen.getAllByRole("link", { hidden: true });
+    // West to east, so the Tab order is the order of the picture (and of the arrow keys).
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
-      "/hakkimda",
       "/cv",
+      "/hakkimda",
       "/paylasimlar",
       "/iletisim",
     ]);
@@ -293,6 +294,35 @@ describe("HouseLabels", () => {
         expect(insidePanel).toBe(false);
       } finally {
         document.querySelector("main")?.remove();
+      }
+    });
+
+    it("keeps a plaque off the Vazgeç button, which appears only once a walk has started", () => {
+      useSceneStore.getState().setStatus("ready");
+      render(<HouseLabels />);
+      publish({ about: [100, 70], cv: [500, 300], posts: [100, 600], contact: [900, 600] });
+      expect(spot("about")).toEqual({ x: 100, y: 70 });
+
+      document.body.insertAdjacentHTML(
+        "beforeend",
+        '<div data-walk-cancel><div id="cancel"></div></div>',
+      );
+      try {
+        const cancel = document.getElementById("cancel");
+        if (!cancel) throw new Error("no cancel button");
+        setBox(cancel, { left: 40, top: 40, width: 120, height: 60 });
+        // The walk starts: the phase changes and the page is measured again.
+        act(() =>
+          useNavigationStore.getState().dispatch({ type: "NAV_CLICKED", houseId: "posts" }),
+        );
+        publish({ about: [100, 70], cv: [500, 300], posts: [100, 600], contact: [900, 600] });
+
+        const moved = spot("about");
+        const insideButton =
+          moved.x > 40 - 8 && moved.x < 160 + 8 && moved.y > 40 - 8 && moved.y < 100 + 8;
+        expect(insideButton).toBe(false);
+      } finally {
+        document.querySelector("[data-walk-cancel]")?.remove();
       }
     });
   });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 import { PROGRESS_MAX_PERCENT, SCENE_TEXT } from "@/config/scene";
 import { cx } from "@/lib/cx";
@@ -14,6 +14,16 @@ import { holdPageInert } from "./pageInert";
 import { useDisplayedProgress } from "./useDisplayedProgress";
 
 const INERT_HOLDER = "loading";
+
+const subscribeNever = (): (() => void) => () => undefined;
+/** False in the server HTML and while hydrating, true as soon as the scripts run. */
+function useHydrated(): boolean {
+  return useSyncExternalStore(
+    subscribeNever,
+    () => true,
+    () => false,
+  );
+}
 
 /**
  * Shown on "/" while the 3D chunk and its assets load: the brand compass whose needle swings to
@@ -51,6 +61,7 @@ export function LoadingOverlay({ visible }: { visible: boolean }) {
     displayed < PROGRESS_MAX_PERCENT;
   const shown = visible || finishing;
   const shownPercent = Math.round(displayed);
+  const hydrated = useHydrated();
 
   useEffect(() => {
     holdPageInert(INERT_HOLDER, shown);
@@ -67,6 +78,8 @@ export function LoadingOverlay({ visible }: { visible: boolean }) {
         data-testid="loading-overlay"
         data-loading-overlay
         data-shown={shown}
+        // Cancels the CSS-only give-up timer of the server HTML (globals.css).
+        data-js={hydrated ? "true" : undefined}
         className={cx(
           "fixed inset-0 z-(--z-modal) flex flex-col items-center justify-center gap-5 transition-[opacity,visibility] duration-(--duration-slow) ease-out-soft",
           overLight ? "bg-transparent text-background" : "bg-background text-secondary",

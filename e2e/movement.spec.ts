@@ -85,8 +85,10 @@ test.describe("walking with the right mouse button", () => {
     const plaza = await clickPoints.plaza(page);
     await page.mouse.click(plaza.x, plaza.y, { button: "left" });
     await page.mouse.click(plaza.x, plaza.y, { button: "middle" });
-    await page.waitForTimeout(500);
-    expect(await player(page)).toMatchObject({ moves: 0, moving: false });
+    // A right click behind them is the sentinel: commands are handled in order, so if the two
+    // clicks above had moved the character the count would be above 1 by now.
+    await page.mouse.click(plaza.x, plaza.y, { button: "right" });
+    await expect.poll(() => page.evaluate(() => window.__scene?.player.moves)).toBe(1);
   });
 
   test("the browser menu is blocked on the canvas only", async ({ page }) => {
@@ -110,8 +112,10 @@ test.describe("walking with the right mouse button", () => {
     await openSquare(page);
     const menu = await clickPoints.nav(page);
     await page.mouse.click(menu.x, menu.y, { button: "right" });
-    await page.waitForTimeout(300);
-    expect((await player(page))?.moves).toBe(0);
+    // The sentinel: a right click on the plaza counts as the first (and only) walk.
+    const plaza = await clickPoints.plaza(page);
+    await page.mouse.click(plaza.x, plaza.y, { button: "right" });
+    await expect.poll(() => page.evaluate(() => window.__scene?.player.moves)).toBe(1);
   });
 
   test("a click on a house walks to the front of its door, never into the house", async ({

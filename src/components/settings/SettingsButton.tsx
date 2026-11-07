@@ -18,7 +18,8 @@ export function SettingsButton({ className }: Readonly<{ className?: string }>) 
   const close = useCallback(() => setOpen(false), []);
 
   return (
-    <div className={className}>
+    // data-js-only: a dead control without scripts, so globals.css and the <noscript> style hide it there.
+    <div className={className} data-js-only>
       <div className="pointer-events-auto rounded-full glass-surface p-0.5">
         <IconButton
           ref={buttonRef}

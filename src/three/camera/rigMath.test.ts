@@ -5,6 +5,7 @@ import { SPAWN_POINT } from "@/config/world";
 
 import {
   applyDolly,
+  aspectOrPrevious,
   cameraOffset,
   clamp,
   clampFollowTarget,
@@ -266,5 +267,26 @@ describe("the portrait view", () => {
     expect(lookAheadZ(CAMERA.portrait.fullAspect)).toBeCloseTo(
       CAMERA.lookAtOffset.z * CAMERA.portrait.lookAheadShare,
     );
+  });
+});
+
+describe("aspectOrPrevious", () => {
+  it("is the width over the height of a real canvas", () => {
+    expect(aspectOrPrevious(800, 400, 1)).toBe(2);
+  });
+
+  it("keeps the previous aspect for a collapsed or broken size", () => {
+    for (const [width, height] of [
+      [0, 0],
+      [800, 0],
+      [0, 600],
+      [Number.NaN, 600],
+      [800, Number.NaN],
+      [-5, 600],
+      [800, -5],
+      [Infinity, 600],
+    ] as const) {
+      expect(aspectOrPrevious(width, height, 1.25)).toBe(1.25);
+    }
   });
 });

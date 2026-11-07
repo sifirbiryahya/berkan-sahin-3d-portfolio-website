@@ -108,7 +108,7 @@ async function sceneClosure(browser: Browser, baseURL: string): Promise<Set<stri
   const without = recordRequests(withoutWebGL.page);
   await withoutWebGL.page.goto(`${baseURL}/`);
   await expect(
-    withoutWebGL.page.getByRole("heading", { name: "3D meydan bu tarayıcıda açılamadı" }),
+    withoutWebGL.page.getByRole("region", { name: "3D meydan bu tarayıcıda açılamadı" }),
   ).toBeVisible();
   await withoutWebGL.page.waitForLoadState("networkidle");
   await withoutWebGL.context.close();
@@ -351,7 +351,7 @@ test.describe("the persistent canvas on '/'", () => {
     await page.waitForTimeout(CONTEXT_GIVE_UP_WAIT_MS);
 
     await expect(
-      page.getByRole("heading", { name: "3D meydan bu tarayıcıda açılamadı" }),
+      page.getByRole("region", { name: "3D meydan bu tarayıcıda açılamadı" }),
     ).toBeVisible();
     await expect(page.locator("canvas")).toHaveCount(0);
     await expect(page.getByRole("navigation", { name: "Sayfalar" }).getByRole("link")).toHaveCount(
@@ -368,7 +368,7 @@ test.describe("the persistent canvas on '/'", () => {
 
     await page.goto(`${baseURL}/`);
     await expect(
-      page.getByRole("heading", { name: "3D meydan bu tarayıcıda açılamadı" }),
+      page.getByRole("region", { name: "3D meydan bu tarayıcıda açılamadı" }),
     ).toBeVisible();
     await page.waitForLoadState("networkidle");
 

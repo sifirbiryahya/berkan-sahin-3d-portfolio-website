@@ -18,6 +18,7 @@ import {
   scene,
   veilOpacity,
 } from "./helpers";
+import { gearButton, openSettings } from "./settingsHelpers";
 
 /** The title panel of the square (top left): the first block of the page header. */
 const TITLE_PANEL = "main > header > *";
@@ -143,6 +144,26 @@ test.describe("cancelling before the sequence and the way back", () => {
     await expect(page.getByRole("button", { name: /Vazgeç/ })).toHaveCount(0);
   });
 
+  test("Escape with the settings dialog open closes the dialog and leaves the walk going", async ({
+    page,
+  }) => {
+    await openSquare(page);
+    await page.locator('nav[aria-label="Sayfalar"] a[data-target="cv"]').click();
+    await expect.poll(() => scene(page, (probe) => probe.phase)).toBe("moving");
+
+    const dialog = await openSettings(page);
+    await page.keyboard.press("Escape");
+
+    await expect(dialog).toBeHidden();
+    await expect(gearButton(page)).toBeFocused();
+    // Still walking (or already at the door): the Escape was the dialog's, not the walk's.
+    expect(await scene(page, (probe) => probe.phase)).toMatch(/^(moving|approachingDoor)$/);
+    await expect(page.getByRole("button", { name: /Vazgeç/ })).toBeVisible();
+    // A second Escape, with the dialog gone, does stop it.
+    await page.keyboard.press("Escape");
+    await expect.poll(() => scene(page, (probe) => probe.phase)).toBe("idle");
+  });
+
   test("Escape stops the walk too, and the door that opened closes again", async ({ page }) => {
     await openSquare(page);
     await page.locator('nav[aria-label="Sayfalar"] a[data-target="cv"]').click();
@@ -226,9 +247,8 @@ test.describe("stage 5 follow-ups", () => {
     await openSquare(page);
     const panel = await centerOf(page.locator(TITLE_PANEL));
     await page.mouse.click(panel.x, panel.y, { button: "right" });
-    await page.waitForTimeout(400);
-    expect(await scene(page, (probe) => probe.player.moves)).toBe(0);
-    // The ground away from the panel still works.
+    // The ground away from the panel still works. Commands are handled in order, so a count of
+    // exactly 1 after it proves the click on the panel walked nowhere.
     const ground = await groundPoint(page, "plazaEast");
     await page.mouse.click(ground.x, ground.y, { button: "right" });
     await expect.poll(() => scene(page, (probe) => probe.player.moves)).toBe(1);

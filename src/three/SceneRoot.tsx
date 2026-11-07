@@ -21,7 +21,7 @@ import { getProbe } from "./core/probe";
 import { useDocumentVisible } from "./core/useDocumentVisible";
 
 export interface SceneRootProps {
-  /** True on "/": the scene renders. On every other route the canvas stays but is paused. */
+  /** True on "/" with the 3D scene wanted: the scene renders. Otherwise the canvas stays but is paused. */
   active: boolean;
 }
 
@@ -36,7 +36,8 @@ const START_POSE = rigPose(SPAWN_POINT, CAMERA.distance.default, CAMERA.referenc
 /**
  * Entry point of the 3D chunk (the only module `components/scene/SceneLoader.tsx` imports). It owns
  * the persistent <Canvas>. The canvas is never unmounted on navigation; the frameloop decides
- * whether it draws: always on "/", never elsewhere, while the tab is hidden or the context is lost.
+ * whether it draws: always on "/", never elsewhere (nor while simple mode is on, which keeps the
+ * canvas for a way back, nor while a modal is open), while the tab is hidden or the context is lost.
  */
 export function SceneRoot({ active }: SceneRootProps) {
   const visible = useDocumentVisible();
@@ -52,7 +53,9 @@ export function SceneRoot({ active }: SceneRootProps) {
     toneMapping: TONE_MAPPING[LIGHTING.toneMapping],
     toneMappingExposure: LIGHTING.exposure,
   }));
-  const running = active && visible && !contextLost;
+  // A modal on top (the settings dialog) rests the loop too: nothing behind it can be used or seen well.
+  const paused = useSceneStore((state) => state.paused);
+  const running = active && visible && !contextLost && !paused;
 
   useEffect(() => {
     getProbe().frameloop = running ? "always" : "never";

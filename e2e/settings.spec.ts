@@ -214,10 +214,16 @@ test.describe("simple mode", () => {
   }) => {
     await seedSettings(page, { mode: "simple" });
     const scripts = recordScripts(page);
+    const textures: string[] = [];
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname.startsWith("/textures/")) textures.push(request.url());
+    });
 
     await page.goto("/");
     await expect(page.getByRole("button", { name: "3D'yi aç" })).toBeVisible();
     await page.waitForLoadState("networkidle");
+    // No scene texture is fetched for nothing either (they are preloaded only once the decision is 3D).
+    expect(textures).toEqual([]);
 
     const menu = page.getByRole("navigation", { name: "Sayfalar" });
     await expect(menu.getByRole("link")).toHaveCount(5);
@@ -286,6 +292,27 @@ test.describe("simple mode", () => {
     });
     // The choice stuck: this time the scene starts without being asked.
     await expect(page.getByRole("button", { name: "3D'yi aç" })).toHaveCount(0);
+  });
+
+  test("switching 'Basit mod' off and closing the dialog under the loading screen keeps the focus on the gear", async ({
+    page,
+  }) => {
+    test.setTimeout(SCENE_TIMEOUT_MS * 2);
+    await seedSettings(page, { mode: "simple" });
+    await page.goto("/");
+    await expect(page.getByRole("button", { name: "3D'yi aç" })).toBeVisible();
+
+    const dialog = await openSettings(page);
+    await labelOf(dialog, "Basit mod").click();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+
+    // The scene loads (the loading screen holds the page), then the focus is where it was.
+    await page.waitForSelector('[data-scene-status="ready"]', {
+      state: "attached",
+      timeout: SCENE_TIMEOUT_MS,
+    });
+    await expect(gearButton(page)).toBeFocused();
   });
 
   test("the gear is on the square in simple mode and opens the same dialog", async ({ page }) => {

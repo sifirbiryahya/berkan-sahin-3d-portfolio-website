@@ -36,6 +36,34 @@
     visibility: hidden;
   }
 
+  /*
+   * Failure path of that first paint: if the scripts never arrive (blocked or failed chunks) nothing
+   * can lift the loading screen. LoadingOverlay sets data-js once it has hydrated; until then, a
+   * CSS-only timer (--loading-give-up, from config/scene.ts, set on <html>) hides the screen and
+   * shows the page content, whose links work without scripts. Hydrating cancels the timer (the
+   * rules only match without data-js). The gear is a script-only control: hidden until hydrated.
+   */
+  @keyframes loading-give-up-overlay {
+    to {
+      visibility: hidden;
+      opacity: 0;
+    }
+  }
+  @keyframes loading-give-up-content {
+    to {
+      visibility: visible;
+    }
+  }
+  [data-loading-overlay]:not([data-js]) {
+    animation: loading-give-up-overlay 0s linear var(--loading-give-up, 30s) forwards;
+  }
+  body:has([data-loading-overlay]:not([data-js])) [data-page-content] {
+    animation: loading-give-up-content 0s linear var(--loading-give-up, 30s) forwards;
+  }
+  body:has([data-loading-overlay]:not([data-js])) [data-js-only] {
+    display: none;
+  }
+
   /* Amber ring on every keyboard-focused element; components may refine it, never remove it. */
   :focus-visible {
     outline: 2px solid var(--color-ring);

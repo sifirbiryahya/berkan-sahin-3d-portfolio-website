@@ -31,6 +31,9 @@ export function SceneFallback({ inline = false }: SceneFallbackProps) {
       ? SIMPLE_TEXT.bodyDevice
       : SIMPLE_TEXT.bodySetting;
 
+  // The failure notice stands before the page in the document (the root layout), so a heading there
+  // would come ahead of the h1 of the page: it is a plain labelled line. Inline (after the h1) it is an h2.
+  const Title = inline ? "h2" : "p";
   const panel = (
     <GlassPanel
       as="section"
@@ -40,9 +43,9 @@ export function SceneFallback({ inline = false }: SceneFallbackProps) {
       padding="lg"
       className={cx("pointer-events-auto max-w-xl", inline && "w-full")}
     >
-      <h2 id="scene-fallback-title" className="font-serif text-xl font-semibold">
+      <Title id="scene-fallback-title" className="font-serif text-xl font-semibold">
         {title}
-      </h2>
+      </Title>
       <p className="mt-1 text-foreground-muted">{body}</p>
     </GlassPanel>
   );

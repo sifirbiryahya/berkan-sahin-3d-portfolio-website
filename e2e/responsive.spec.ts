@@ -130,6 +130,14 @@ for (const viewport of VIEWPORTS) {
         expect(gear.y).toBeGreaterThanOrEqual(0);
         expect(gear.y).toBeLessThan(80);
 
+        // Below lg the gear floats over the top of the page: the content starts under it, never behind it.
+        if (viewport.width < SIDEBAR_MIN_WIDTH_PX) {
+          const firstPanel = await box(page.locator("main > div > div.relative > *").first());
+          expect(firstPanel.y, "the first block starts below the gear").toBeGreaterThanOrEqual(
+            gear.y + gear.height,
+          );
+        }
+
         // Below lg the menu is a bar along the bottom edge, from lg a sidebar on the left.
         const bar = await box(barOf(page));
         if (viewport.width >= SIDEBAR_MIN_WIDTH_PX) {

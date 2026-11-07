@@ -6,6 +6,7 @@ import { resetWebgl2Cache } from "@/lib/webgl";
 import { holdPageInert } from "@/components/scene/pageInert";
 import { SETTINGS_STORAGE } from "@/config/settings";
 import { PAGE_CONTENT_ID } from "@/config/site";
+import { useSceneStore } from "@/store/scene";
 import { resetSettingsStoreForTests, useSettingsStore } from "@/store/settings";
 
 import { SettingsButton } from "./SettingsButton";
@@ -24,6 +25,8 @@ beforeEach(() => {
 afterEach(() => {
   page.remove();
   holdPageInert("settings", false);
+  holdPageInert("loading", false);
+  useSceneStore.getState().reset();
   window.localStorage.clear();
   resetSettingsStoreForTests();
   vi.unstubAllGlobals();
@@ -172,6 +175,37 @@ describe("SettingsButton and SettingsPanel", () => {
     } finally {
       document.removeEventListener("keydown", other);
     }
+  });
+
+  it("rests the 3D scene while it is open and wakes it when it closes", async () => {
+    const user = userEvent.setup();
+    renderInPage();
+    expect(useSceneStore.getState().paused).toBe(false);
+
+    await user.click(gear());
+    expect(useSceneStore.getState().paused).toBe(true);
+
+    await user.keyboard("{Escape}");
+    expect(useSceneStore.getState().paused).toBe(false);
+  });
+
+  it("gets the focus back to the gear once the loading screen lets the page go", async () => {
+    const user = userEvent.setup();
+    renderInPage();
+    await user.click(gear());
+    // Simple mode was just switched off: the scene loads and its screen holds the page.
+    holdPageInert("loading", true);
+    // jsdom does not keep the focus off an inert page: the focus call does nothing, as it would there.
+    const button = gear();
+    const realFocus = button.focus.bind(button);
+    button.focus = () => undefined;
+
+    await user.keyboard("{Escape}");
+    expect(button).not.toHaveFocus();
+
+    button.focus = realFocus;
+    holdPageInert("loading", false);
+    expect(button).toHaveFocus();
   });
 
   it("closes with the Kapat button and returns the focus", async () => {

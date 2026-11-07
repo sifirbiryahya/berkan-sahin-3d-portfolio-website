@@ -14,10 +14,19 @@ const READY = '[data-scene-status="ready"]';
 /** Long enough for the monitor to have armed itself and stepped a tier (it arms a few seconds after "ready"). */
 const LOCK_HOLD_MS = 10_000;
 const GL_ERROR = /GL_INVALID|WebGL:|GL ERROR/i;
+/** Frames the scene must draw before a "nothing changed" check means anything. */
+const SETTLE_FRAMES = 30;
 
 const quality = (page: Page) => page.evaluate(() => window.__scene?.quality);
 const postfx = (page: Page) => page.evaluate(() => window.__scene?.postfx);
 const triangles = (page: Page) => page.evaluate(() => window.__scene?.render.triangles ?? 0);
+const frames = (page: Page) => page.evaluate(() => window.__scene?.frames ?? 0);
+
+/** The dialog rests the frame loop while it is open: close it so the scene draws (and counts) again. */
+async function closeSettings(page: Page): Promise<void> {
+  await page.keyboard.press("Escape");
+  await expect(settingsDialog(page)).toBeHidden();
+}
 
 async function openReady(page: Page, search = "") {
   await page.goto(`/${search}`);
@@ -96,32 +105,34 @@ test.describe("changing the setting while the scene runs", () => {
     const glErrors = watchGl(page);
     await seedSettings(page, { quality: "medium" });
     await openReady(page);
-    await page.waitForTimeout(1500);
+    await expect.poll(() => triangles(page), { timeout: SCENE_TIMEOUT_MS }).toBeGreaterThan(0);
     const medium = await triangles(page);
-    expect(medium).toBeGreaterThan(0);
 
-    const dialog = await openSettings(page);
+    // Counters are read per frame and the dialog rests the loop: change, close, then look.
+    let dialog = await openSettings(page);
     await labelOf(dialog, "Düşük").click();
     await expect.poll(() => quality(page)).toBe("low");
+    await closeSettings(page);
     // Half the optional vegetation: the rebuilt world has fewer triangles once it has been swapped in.
     await expect.poll(() => triangles(page), { timeout: SCENE_TIMEOUT_MS }).toBeLessThan(medium);
     const low = await triangles(page);
 
+    dialog = await openSettings(page);
     await labelOf(dialog, "Yüksek").click();
     await expect.poll(() => quality(page)).toBe("high");
     await expect.poll(() => postfx(page), { timeout: SCENE_TIMEOUT_MS }).toBe(true);
+    await closeSettings(page);
     await expect.poll(() => triangles(page), { timeout: SCENE_TIMEOUT_MS }).toBeGreaterThan(low);
 
+    dialog = await openSettings(page);
     await labelOf(dialog, "Orta").click();
     await expect.poll(() => quality(page)).toBe("medium");
     await expect.poll(() => postfx(page)).toBe(false);
+    await closeSettings(page);
 
-    await page.keyboard.press("Escape");
-    await expect(settingsDialog(page)).toBeHidden();
     // The scene keeps drawing through all of it.
-    const frames = await page.evaluate(() => window.__scene?.frames ?? 0);
-    await page.waitForTimeout(600);
-    expect(await page.evaluate(() => window.__scene?.frames ?? 0)).toBeGreaterThan(frames);
+    const drawn = await frames(page);
+    await expect.poll(() => frames(page)).toBeGreaterThan(drawn);
     expect(glErrors).toEqual([]);
   });
 
@@ -132,6 +143,8 @@ test.describe("changing the setting while the scene runs", () => {
     const dialog = await openSettings(page);
     await labelOf(dialog, "Düşük").click();
     await expect.poll(() => quality(page)).toBe("low");
+    // With the dialog shut the loop runs again and the guard could move the tier: it must not.
+    await closeSettings(page);
     await page.waitForTimeout(LOCK_HOLD_MS);
     expect(await quality(page)).toBe("low");
   });
@@ -143,7 +156,10 @@ test.describe("the Hareketi azalt setting reaches the scene", () => {
   test("the saved setting keeps the composer out even on the high tier", async ({ page }) => {
     await seedSettings(page, { quality: "high", motion: "reduce" });
     await openReady(page);
-    await page.waitForTimeout(2000);
+    const start = await frames(page);
+    await expect
+      .poll(() => frames(page), { timeout: SCENE_TIMEOUT_MS })
+      .toBeGreaterThan(start + SETTLE_FRAMES);
     expect(await quality(page)).toBe("high");
     expect(await postfx(page)).toBe(false);
   });

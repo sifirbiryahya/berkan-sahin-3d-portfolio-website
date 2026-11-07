@@ -12,7 +12,14 @@ import { useReducedMotion } from "../core/useReducedMotion";
 import { isTouchLike } from "../input/tap";
 import { DOLLY_GOALS, type TransitionState } from "../transition/state";
 import { fitScaleForAspect } from "./framing";
-import { applyDolly, clampFollowTarget, damp, writeRigPose, type RigPose } from "./rigMath";
+import {
+  applyDolly,
+  aspectOrPrevious,
+  clampFollowTarget,
+  damp,
+  writeRigPose,
+  type RigPose,
+} from "./rigMath";
 import { ZoomControl } from "./zoomControl";
 
 // Module-level temporaries: nothing is allocated per frame.
@@ -70,7 +77,7 @@ export function CameraRig({ sim, transition }: { sim: PlayerSim; transition: Tra
       "pointerdown",
       (event: PointerEvent) => {
         if (isTouchLike(event.pointerType))
-          control.pointerDown(event.pointerId, event.clientX, event.clientY);
+          control.pointerDown(event.pointerId, event.clientX, event.clientY, event.isPrimary);
       },
       { signal },
     );
@@ -85,6 +92,10 @@ export function CameraRig({ sim, transition }: { sim: PlayerSim; transition: Tra
     const lift = (event: PointerEvent) => control.pointerUp(event.pointerId);
     canvas.addEventListener("pointerup", lift, { signal });
     canvas.addEventListener("pointercancel", lift, { signal });
+    // The window lost the fingers (a tab switch, a system gesture): no pinch survives that.
+    const forgetFingers = () => control.reset();
+    window.addEventListener("blur", forgetFingers, { signal });
+    document.addEventListener("visibilitychange", forgetFingers, { signal });
     return () => {
       controller.abort();
       control.reset();
@@ -101,7 +112,8 @@ export function CameraRig({ sim, transition }: { sim: PlayerSim; transition: Tra
     zoom.current = snap
       ? control.goal
       : damp(zoom.current, control.goal, CAMERA.smoothing.zoom, dt);
-    const screenAspect = size.width / size.height;
+    // A collapsed canvas (0 x 0) keeps the last good aspect: dividing by it would poison the rig.
+    const screenAspect = aspectOrPrevious(size.width, size.height, aspect.current);
     aspect.current = snap
       ? screenAspect
       : damp(aspect.current, screenAspect, CAMERA.smoothing.aspect, dt);

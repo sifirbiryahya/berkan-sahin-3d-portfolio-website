@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Playfair_Display } from "next/font/google";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import "@/styles/globals.css";
 
@@ -10,6 +10,7 @@ import { SceneHost } from "@/components/scene/SceneHost";
 import { TransitionDirector } from "@/components/scene/TransitionDirector";
 import { SettingsProvider } from "@/components/settings/SettingsProvider";
 import { env } from "@/config/env";
+import { LOADING_GIVE_UP_S } from "@/config/scene";
 import { PAGE_CONTENT_ID, SITE } from "@/config/site";
 
 // next/font options must be inline literals (statically analysed by the compiler).
@@ -50,14 +51,19 @@ export const viewport: Viewport = {
 
 /**
  * Without JavaScript nothing can lift the loading screen, so the rules that depend on it are
- * switched off: the screen stays hidden and the page content visible (globals.css).
+ * switched off: the screen stays hidden and the page content visible (globals.css); the gear, a
+ * script-only control, is hidden.
  */
 const NO_SCRIPT_CSS =
-  "[data-loading-overlay]{display:none!important}body:has([data-loading-overlay]) [data-page-content]{visibility:visible!important}";
+  "[data-loading-overlay]{display:none!important}body:has([data-loading-overlay]) [data-page-content]{visibility:visible!important}[data-js-only]{display:none!important}";
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang={SITE.lang} className={`${inter.variable} ${playfair.variable}`}>
+    <html
+      lang={SITE.lang}
+      className={`${inter.variable} ${playfair.variable}`}
+      style={{ "--loading-give-up": `${LOADING_GIVE_UP_S}s` } as CSSProperties}
+    >
       <head>
         <noscript>
           <style>{NO_SCRIPT_CSS}</style>

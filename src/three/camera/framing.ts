@@ -66,6 +66,11 @@ function buildFramePoints(): Float64Array {
   return points;
 }
 
+/** A width-to-height ratio that can be framed: finite and above zero. */
+export function isUsableAspect(aspect: number): boolean {
+  return Number.isFinite(aspect) && aspect > 0;
+}
+
 /** The pose of the check; reused, so the solver allocates nothing. */
 const scratchPose: RigPose = {
   position: { x: 0, y: 0, z: 0 },
@@ -77,6 +82,8 @@ const scratchPose: RigPose = {
  * the world's up as its up, as `camera.lookAt` does)?
  */
 export function framesHouses(pose: RigPose, aspect: number): boolean {
+  // No picture at all (a zero-sized canvas, NaN): nothing is framed.
+  if (!isUsableAspect(aspect)) return false;
   const { position, lookAt } = pose;
   let fx = lookAt.x - position.x;
   let fy = lookAt.y - position.y;
@@ -121,8 +128,11 @@ function fitsAt(zoom: number, scale: number, aspect: number): boolean {
  * the camera is). Between `CAMERA.fit.minScale` (a very wide screen) and `maxScale`.
  */
 export function solveFitScale(aspect: number): number {
-  const zoom = CAMERA.distance.default;
   const { minScale, maxScale } = CAMERA.fit;
+  // Nothing to look at through a zero-wide picture: the farthest view. An infinitely wide one needs no more than the nearest.
+  if (Number.isNaN(aspect) || aspect <= 0) return maxScale;
+  if (aspect === Infinity) return minScale;
+  const zoom = CAMERA.distance.default;
   if (fitsAt(zoom, minScale, aspect)) return minScale;
   let low: number = minScale;
   let high: number = maxScale;
@@ -143,14 +153,11 @@ let cachedScale = 1;
  * settled screen costs nothing and a resize or a turn of the phone solves once per frame.
  */
 export function fitScaleForAspect(aspect: number): number {
+  // A broken aspect (a zero-sized canvas) keeps the last answer instead of poisoning the cache.
+  if (!isUsableAspect(aspect)) return cachedScale;
   if (!(Math.abs(aspect - cachedAspect) <= CAMERA.fit.aspectEpsilon)) {
     cachedAspect = aspect;
     cachedScale = solveFitScale(aspect);
   }
   return cachedScale;
-}
-
-/** The orbit distance for a zoom on this screen: the zoom grown by the fit scale. */
-export function distanceForAspect(zoom: number, aspect: number): number {
-  return zoom * fitScaleForAspect(aspect);
 }

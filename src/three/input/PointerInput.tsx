@@ -129,9 +129,9 @@ export function PointerInput({ sim }: { sim: PlayerSim }) {
       "pointerdown",
       (event: PointerEvent) => {
         lastType = event.pointerType;
-        // A mouse button released outside the window never reports: start fresh with every click.
-        if (!isTouchLike(event.pointerType)) taps.reset();
-        taps.down(event.pointerId, event.clientX, event.clientY, event.timeStamp);
+        // A primary pointer starts fresh: a lost pointerup (a mouse button released outside the
+        // window, a touch id that never ended) must not spoil the next contact, whatever its type.
+        taps.down(event.pointerId, event.clientX, event.clientY, event.timeStamp, event.isPrimary);
       },
       { signal },
     );
@@ -161,6 +161,11 @@ export function PointerInput({ sim }: { sim: PlayerSim }) {
       (event: PointerEvent) => taps.cancel(event.pointerId),
       { signal },
     );
+
+    // The window lost the pointers (a tab switch, an alert, a system gesture): no contact survives that.
+    const forgetContacts = () => taps.reset();
+    window.addEventListener("blur", forgetContacts, { signal });
+    document.addEventListener("visibilitychange", forgetContacts, { signal });
 
     // Hover: at most one pick per frame, for the mouse only (a finger does not hover).
     const queued = { x: 0, y: 0 };

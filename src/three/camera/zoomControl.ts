@@ -75,8 +75,13 @@ export class ZoomControl {
     if (notches !== 0) this.goal = zoomDistance(this.goal, notches);
   }
 
-  /** A finger (or pen) went down. The second one starts a pinch; a third is ignored. */
-  pointerDown(id: number, x: number, y: number): void {
+  /**
+   * A finger (or pen) went down. The second one starts a pinch; a third is ignored. A primary
+   * pointer is the first finger of a new gesture: fingers still held from a lost `pointerup` are
+   * forgotten, so a stale id cannot block the pinch for good.
+   */
+  pointerDown(id: number, x: number, y: number, isPrimary = false): void {
+    if (isPrimary) this.reset();
     if (this.touching === 0) {
       this.set(this.first, id, x, y);
       this.touching = 1;

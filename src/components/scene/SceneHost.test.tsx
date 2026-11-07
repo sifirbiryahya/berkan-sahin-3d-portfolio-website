@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LOADING_STAGES, SCENE_LOAD_TIMEOUT_MS } from "@/config/scene";
 import { SETTINGS_STORAGE } from "@/config/settings";
+import { useNavigationStore } from "@/store/navigation";
 import { useSceneStore } from "@/store/scene";
 import { resetSettingsStoreForTests, useSettingsStore } from "@/store/settings";
 
@@ -18,6 +19,8 @@ vi.mock("@/lib/webgl", () => ({
   canCreateWebGL2: () => webgl2,
   webgl2Supported: () => webgl2,
 }));
+const preloadSceneTextures = vi.hoisted(() => vi.fn());
+vi.mock("./preloadTextures", () => ({ preloadSceneTextures }));
 // The real loader would import the 3D chunk; here it is a marker.
 vi.mock("./SceneLoader", () => ({
   SceneLoader: ({ active }: { active: boolean }) => (
@@ -26,6 +29,8 @@ vi.mock("./SceneLoader", () => ({
 }));
 
 beforeEach(() => {
+  preloadSceneTextures.mockClear();
+  useNavigationStore.getState().reset();
   pathname = "/";
   webgl2 = true;
   window.localStorage.clear();
@@ -106,9 +111,7 @@ describe("SceneHost", () => {
 
     expect(screen.queryByTestId("scene-root")).not.toBeInTheDocument();
     expect(useSceneStore.getState().status).toBe("unsupported");
-    expect(
-      screen.getByRole("heading", { name: "3D meydan bu tarayıcıda açılamadı" }),
-    ).toBeVisible();
+    expect(screen.getByRole("region", { name: "3D meydan bu tarayıcıda açılamadı" })).toBeVisible();
     // The links are the always-present SquareMenu of the page, not part of the fallback.
     expect(screen.queryAllByRole("link")).toHaveLength(0);
   });
@@ -121,9 +124,7 @@ describe("SceneHost", () => {
     rerender(<SceneHost />);
 
     expect(screen.queryByTestId("scene-root")).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: "3D meydan bu tarayıcıda açılamadı" }),
-    ).toBeVisible();
+    expect(screen.getByRole("region", { name: "3D meydan bu tarayıcıda açılamadı" })).toBeVisible();
   });
 
   it("shows the fallback only on '/'", () => {
@@ -147,7 +148,7 @@ describe("SceneHost", () => {
 
       expect(useSceneStore.getState().status).toBe("failed");
       expect(
-        screen.getByRole("heading", { name: "3D meydan bu tarayıcıda açılamadı" }),
+        screen.getByRole("region", { name: "3D meydan bu tarayıcıda açılamadı" }),
       ).toBeVisible();
     } finally {
       vi.useRealTimers();
@@ -230,6 +231,15 @@ describe("SceneHost: simple mode", () => {
     expect(screen.queryByTestId("scene-fallback")).not.toBeInTheDocument();
   });
 
+  it("downloads no scene textures in simple mode, and starts them when the decision is 3D", () => {
+    saveMode("simple");
+    const { unmount } = render(<SceneHost />);
+    expect(preloadSceneTextures).not.toHaveBeenCalled();
+    act(() => useSettingsStore.getState().setMode("3d"));
+    expect(preloadSceneTextures).toHaveBeenCalledTimes(1);
+    unmount();
+  });
+
   it("starts simple by itself on a low-memory device", () => {
     vi.stubGlobal("navigator", { ...navigator, deviceMemory: 2 });
 
@@ -266,15 +276,66 @@ describe("SceneHost: simple mode", () => {
     expect(screen.getByTestId("scene-fallback")).toHaveAttribute("data-variant", "failed");
   });
 
-  it("turning simple mode on removes a running scene", () => {
+  it("turning simple mode on keeps the running scene mounted, paused and hidden (no leaked context)", () => {
     render(<SceneHost />);
     act(() => useSceneStore.getState().setStatus("ready"));
-    expect(screen.getByTestId("scene-root")).toBeInTheDocument();
+    const root = screen.getByTestId("scene-root");
 
     act(() => useSettingsStore.getState().setMode("simple"));
 
-    expect(screen.queryByTestId("scene-root")).not.toBeInTheDocument();
-    expect(useSceneStore.getState().simpleReason).toBe("setting");
+    // The very same element, not a new one: a canvas that is unmounted leaks its WebGL context.
+    expect(screen.getByTestId("scene-root")).toBe(root);
+    expect(root).toHaveAttribute("data-active", "false");
+    const container = root.parentElement;
+    expect(container).toHaveAttribute("aria-hidden", "true");
+    expect(container).toHaveAttribute("inert");
+    expect(container?.className).toContain("invisible");
+    expect(useSceneStore.getState()).toMatchObject({
+      simpleReason: "setting",
+      status: "unsupported",
+      retained: true,
+    });
+  });
+
+  it("cancels a walk in progress when simple mode is switched on", () => {
+    render(<SceneHost />);
+    act(() => useSceneStore.getState().setStatus("ready"));
+    act(() => useNavigationStore.getState().dispatch({ type: "NAV_CLICKED", houseId: "cv" }));
+    expect(useNavigationStore.getState().phase).toBe("moving");
+
+    act(() => useSettingsStore.getState().setMode("simple"));
+
+    expect(useNavigationStore.getState().phase).toBe("idle");
+  });
+
+  it("switching simple mode off again resumes the same scene without loading it anew", () => {
+    render(<SceneHost />);
+    act(() => useSceneStore.getState().setStatus("ready"));
+    const root = screen.getByTestId("scene-root");
+    act(() => useSettingsStore.getState().setMode("simple"));
+
+    for (let round = 0; round < 3; round += 1) {
+      act(() => useSettingsStore.getState().setMode("3d"));
+      expect(screen.getByTestId("scene-root")).toBe(root);
+      expect(root).toHaveAttribute("data-active", "true");
+      expect(useSceneStore.getState()).toMatchObject({ status: "ready", simpleReason: null });
+      act(() => useSettingsStore.getState().setMode("simple"));
+      expect(screen.getByTestId("scene-root")).toBe(root);
+      expect(root).toHaveAttribute("data-active", "false");
+    }
+  });
+
+  it("makes the scene inert while a modal is open (the frame loop rests too)", () => {
+    render(<SceneHost />);
+    act(() => useSceneStore.getState().setStatus("ready"));
+    const container = screen.getByTestId("scene-root").parentElement;
+    expect(container).not.toHaveAttribute("inert");
+
+    act(() => useSceneStore.getState().setPaused(true));
+    expect(container).toHaveAttribute("inert");
+
+    act(() => useSceneStore.getState().setPaused(false));
+    expect(container).not.toHaveAttribute("inert");
   });
 
   it("turning it off again ('3D'yi aç') loads the scene", () => {

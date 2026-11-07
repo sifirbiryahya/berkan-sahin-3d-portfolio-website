@@ -1,4 +1,5 @@
 import { act, render, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LOADING_DISPLAY, LOADING_STAGES } from "@/config/scene";
@@ -28,6 +29,13 @@ describe("LoadingOverlay", () => {
 
     rerender(<LoadingOverlay visible={false} />);
     expect(screen.getByTestId("loading-overlay")).toHaveAttribute("data-shown", "false");
+  });
+
+  it("marks itself as hydrated only once the scripts run (that cancels the CSS give-up timer)", () => {
+    expect(renderToString(<LoadingOverlay visible />)).not.toContain("data-js");
+
+    render(<LoadingOverlay visible />);
+    expect(screen.getByTestId("loading-overlay")).toHaveAttribute("data-js", "true");
   });
 
   it("keeps the visual overlay out of the accessibility tree", () => {

@@ -119,8 +119,9 @@ test.describe("text alternatives and landmarks of the square", () => {
     await expect(page.getByRole("button", { name: "3D'yi aç" })).toBeVisible();
 
     const region = page.getByRole("region", { name: "Meydan" });
-    await expect(region).toContainText("Dört evin çevrelediği meydan");
-    await expect(region).toContainText("menüden ulaşabilirsiniz");
+    // Simple mode: the text does not talk about a 3D scene that is not there.
+    await expect(region).toContainText("sayfalarına bu bölümdeki menüden ulaşabilirsiniz");
+    await expect(region).not.toContainText("3D");
     await expect(page.locator("canvas")).toHaveCount(0);
   });
 

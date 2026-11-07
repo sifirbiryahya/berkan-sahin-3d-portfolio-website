@@ -7,6 +7,7 @@ import { qualityPlan } from "@/config/quality";
 import { SCENE_LOAD_TIMEOUT_MS, SCENE_ROUTE } from "@/config/scene";
 import { cx } from "@/lib/cx";
 import { parseFxOff, parseQualityOverride } from "@/lib/sceneParams";
+import { useNavigationStore } from "@/store/navigation";
 import { useSceneStore } from "@/store/scene";
 import { currentSettings, useSettingsStore } from "@/store/settings";
 
@@ -14,6 +15,7 @@ import { LoadingOverlay } from "./LoadingOverlay";
 import { SceneErrorBoundary } from "./SceneErrorBoundary";
 import { SceneFallback } from "./SceneFallback";
 import { SceneLoader } from "./SceneLoader";
+import { preloadSceneTextures } from "./preloadTextures";
 import { currentSimpleReason, isSimpleModeReason } from "./simpleDecision";
 
 const TOUCH_QUERY = "(pointer: coarse)";
@@ -29,7 +31,9 @@ const TOUCH_QUERY = "(pointer: coarse)";
  * - After that the scene stays mounted. Off "/" it is hidden (`visibility`, not
  *   `display:none`, so the canvas keeps its size) and its frameloop is "never".
  * - Simple mode (the "Basit mod" setting, or a weak device: docs/adr/0012) takes the same path as
- *   a browser without WebGL2: status "unsupported", no canvas. The 2D menu does everything.
+ *   a browser without WebGL2: status "unsupported", no canvas. The 2D menu does everything. When
+ *   it is switched on while the scene runs, the canvas is kept paused and hidden instead (store
+ *   `retained`), and switching it off resumes the same canvas.
  */
 export function SceneHost() {
   const pathname = usePathname();
@@ -37,6 +41,8 @@ export function SceneHost() {
   const status = useSceneStore((state) => state.status);
   const hasEnteredSquare = useSceneStore((state) => state.hasEnteredSquare);
   const simple = useSceneStore((state) => isSimpleModeReason(state.simpleReason));
+  const retained = useSceneStore((state) => state.retained);
+  const paused = useSceneStore((state) => state.paused);
   // Both are read only to run the decision again when the visitor changes the mode (or when the
   // saved settings arrive); the decision itself reads the settings through currentSimpleReason.
   const mode = useSettingsStore((state) => state.mode);
@@ -50,6 +56,9 @@ export function SceneHost() {
     if (simpleReason !== null) {
       // From a running scene too: the visitor turned simple mode on, the canvas goes away.
       if (store.simpleReason !== simpleReason || store.status !== "unsupported") {
+        // A walk in progress ends with the 3D view: nobody sees the character any more.
+        const { phase, dispatch } = useNavigationStore.getState();
+        if (phase === "moving" || phase === "approachingDoor") dispatch({ type: "CANCEL" });
         store.setSimple(simpleReason);
       }
       return;
@@ -70,6 +79,8 @@ export function SceneHost() {
       qualityPlan({ setting: currentSettings().quality, override: qualityOverride, touch: coarse })
         .start,
     );
+    // The decision is 3D: the textures can start downloading next to the chunk.
+    preloadSceneTextures();
     store.enterSquare();
   }, [active, hasEnteredSquare, status, mode, settingsHydrated]);
 
@@ -86,7 +97,12 @@ export function SceneHost() {
     return () => clearTimeout(timer);
   }, [status, active]);
 
-  const showScene = hasEnteredSquare && status !== "failed" && status !== "unsupported";
+  // A scene that ran when simple mode was switched on stays mounted (paused and hidden, like on an
+  // interior page): unmounting its canvas would leak a WebGL context every time (docs/adr/0012).
+  const showScene =
+    hasEnteredSquare && status !== "failed" && (status !== "unsupported" || retained);
+  // What the visitor sees and can use: the square, with the 3D scene wanted.
+  const sceneActive = active && !simple;
   const showFallback = active && (status === "failed" || status === "unsupported");
   // The server HTML and the first client render of "/" have not decided anything yet: the loading
   // screen is already up, so the first paint is the loading screen and not the page behind it.
@@ -99,19 +115,20 @@ export function SceneHost() {
       {showScene ? (
         <div
           data-scene-status={status}
-          data-scene-active={active}
+          data-scene-active={sceneActive}
           // Decorative: the pages and the 2D menu carry all the content.
           aria-hidden="true"
-          inert={!active}
+          // A dialog on top (settings) keeps the scene out of reach as well as out of the loop.
+          inert={!sceneActive || paused}
           className={cx(
             // The canvas area only: no page scroll, pull-to-refresh, double-tap zoom, text selection,
             // tap flash or touch callout on a finger (the pinch is the camera zoom, docs/adr/0012).
             "fixed inset-0 z-(--z-base) touch-none overscroll-none select-none [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none]",
-            !active && "pointer-events-none invisible",
+            !sceneActive && "pointer-events-none invisible",
           )}
         >
           <SceneErrorBoundary onError={() => useSceneStore.getState().setStatus("failed")}>
-            <SceneLoader active={active} />
+            <SceneLoader active={sceneActive} />
           </SceneErrorBoundary>
         </div>
       ) : null}

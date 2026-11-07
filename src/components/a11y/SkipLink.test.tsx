@@ -1,11 +1,14 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { SKIP_LINKS, SQUARE_MENU_ID } from "@/config/settings";
 import { MAIN_CONTENT_ID } from "@/config/site";
 
-import { MenuSkipLink, SkipLink } from "./SkipLink";
+import { useSceneStore } from "@/store/scene";
+
+import { MenuSkipLink } from "./MenuSkipLink";
+import { SkipLink } from "./SkipLink";
 
 describe("SkipLink", () => {
   it("renders a Turkish link that targets the main landmark", () => {
@@ -30,7 +33,22 @@ describe("SkipLink", () => {
   });
 });
 
+afterEach(() => useSceneStore.getState().reset());
+
 describe("MenuSkipLink", () => {
+  it("does not mention 3D when simple mode or a failure means there is no scene", () => {
+    render(<MenuSkipLink />);
+    expect(screen.getByRole("link")).toHaveTextContent(SKIP_LINKS.toMenu);
+
+    act(() => useSceneStore.getState().setSimple("setting"));
+    expect(screen.getByRole("link")).toHaveTextContent(SKIP_LINKS.toMenuSimple);
+    expect(screen.getByRole("link").textContent).not.toMatch(/3D/);
+
+    act(() => useSceneStore.getState().reset());
+    act(() => useSceneStore.getState().setStatus("failed"));
+    expect(screen.getByRole("link")).toHaveTextContent(SKIP_LINKS.toMenuSimple);
+  });
+
   it("is the second skip link, in Turkish, and targets the menu of the square", async () => {
     const user = userEvent.setup();
     render(

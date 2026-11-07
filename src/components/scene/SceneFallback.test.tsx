@@ -12,9 +12,7 @@ describe("SceneFallback", () => {
   it("says the scene could not be opened when there is no reason (a failure)", () => {
     render(<SceneFallback />);
 
-    expect(
-      screen.getByRole("heading", { name: "3D meydan bu tarayıcıda açılamadı" }),
-    ).toBeVisible();
+    expect(screen.getByText("3D meydan bu tarayıcıda açılamadı")).toBeVisible();
     expect(screen.getByTestId("scene-fallback")).toHaveAttribute("data-variant", "failed");
   });
 
@@ -29,9 +27,9 @@ describe("SceneFallback", () => {
   it("is neutral when simple mode was chosen", () => {
     useSceneStore.getState().setSimple("setting");
 
-    render(<SceneFallback />);
+    render(<SceneFallback inline />);
 
-    expect(screen.getByRole("heading", { name: "Basit mod" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Basit mod", level: 2 })).toBeVisible();
     expect(screen.queryByText(/açılamadı/)).not.toBeInTheDocument();
     expect(screen.getByTestId("scene-fallback")).toHaveAttribute("data-variant", "simple");
   });
@@ -43,6 +41,13 @@ describe("SceneFallback", () => {
 
     expect(screen.getByText(/cihazınıza ve bağlantınıza uygun/i)).toBeVisible();
     expect(screen.queryByText(/açılamadı/)).not.toBeInTheDocument();
+  });
+
+  it("is no heading when it stands before the page (the failure notice): heading order stays valid", () => {
+    render(<SceneFallback />);
+
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "3D meydan bu tarayıcıda açılamadı" })).toBeVisible();
   });
 
   it("is a fixed panel above the bar by default and in the page flow when inline", () => {

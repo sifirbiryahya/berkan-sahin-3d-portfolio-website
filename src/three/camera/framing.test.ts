@@ -8,7 +8,7 @@ import { HOUSES } from "@/config/routes";
 import { HOUSE_PLACEMENTS, SPAWN_POINT } from "@/config/world";
 import { degToRad } from "@/lib/geometry";
 
-import { fitScaleForAspect, framesHouses, solveFitScale } from "./framing";
+import { fitScaleForAspect, framesHouses, isUsableAspect, solveFitScale } from "./framing";
 import { rigPose } from "./rigMath";
 
 /** The phone and laptop screens of the brief. */
@@ -127,6 +127,36 @@ describe("fitScaleForAspect", () => {
     expect(first).toBeCloseTo(solveFitScale(0.7));
     expect(fitScaleForAspect(0.7 + CAMERA.fit.aspectEpsilon / 10)).toBe(first);
     expect(fitScaleForAspect(1.4)).not.toBe(first);
+  });
+});
+
+describe("a broken aspect ratio (a zero-sized canvas)", () => {
+  it("is not usable, and frames nothing", () => {
+    for (const aspect of [Number.NaN, 0, -1, Infinity, -Infinity]) {
+      expect(isUsableAspect(aspect)).toBe(false);
+      expect(framesHouses(rigPose(SPAWN_POINT, CAMERA.distance.default, 1.5, 1), aspect)).toBe(
+        false,
+      );
+    }
+    expect(isUsableAspect(0.46)).toBe(true);
+  });
+
+  it("solves to a finite scale inside the limits", () => {
+    for (const aspect of [Number.NaN, 0, -3, Infinity]) {
+      const scale = solveFitScale(aspect);
+      expect(Number.isFinite(scale)).toBe(true);
+      expect(scale).toBeGreaterThanOrEqual(CAMERA.fit.minScale);
+      expect(scale).toBeLessThanOrEqual(CAMERA.fit.maxScale);
+    }
+    expect(solveFitScale(Number.NaN)).toBe(CAMERA.fit.maxScale);
+    expect(solveFitScale(Infinity)).toBe(CAMERA.fit.minScale);
+  });
+
+  it("fitScaleForAspect keeps the last answer and does not poison the cache", () => {
+    const good = fitScaleForAspect(0.6);
+    for (const aspect of [Number.NaN, 0, Infinity]) expect(fitScaleForAspect(aspect)).toBe(good);
+    // The next real aspect still solves.
+    expect(fitScaleForAspect(1.6)).toBeCloseTo(solveFitScale(1.6));
   });
 });
 

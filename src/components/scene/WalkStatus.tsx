@@ -60,6 +60,8 @@ export function WalkStatus() {
     if (!cancellable) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
+      // A dialog (the settings panel) already used this Escape to close itself: it does not also stop the walk.
+      if (event.defaultPrevented) return;
       // Focus on the button goes away with it: keep it on the page.
       const onButton = document.activeElement?.closest("[data-walk-cancel]") != null;
       if (onButton) cancelAndRefocus();

@@ -56,6 +56,18 @@ describe("WalkStatus", () => {
     expect(screen.getByTestId("walk-status")).toHaveTextContent("");
   });
 
+  it("leaves the walk alone when something else already used the Escape (a dialog closing)", () => {
+    useSceneStore.getState().setStatus("ready");
+    render(<WalkStatus />);
+    act(() => useNavigationStore.getState().dispatch({ type: "NAV_CLICKED", houseId: "cv" }));
+
+    const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    event.preventDefault();
+    document.dispatchEvent(event);
+
+    expect(useNavigationStore.getState().phase).toBe("moving");
+  });
+
   it("offers a Vazgeç button for a walk to a house, which does the same as Escape", () => {
     useSceneStore.getState().setStatus("ready");
     render(<WalkStatus />);

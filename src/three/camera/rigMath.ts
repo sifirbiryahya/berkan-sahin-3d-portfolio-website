@@ -11,6 +11,15 @@ export function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
 
+/**
+ * The aspect ratio of a canvas, or `previous` while its size is unusable (zero or not a number:
+ * a hidden or collapsed canvas). Dividing by zero would put NaN into every smoothed value after it.
+ */
+export function aspectOrPrevious(width: number, height: number, previous: number): number {
+  const aspect = width / height;
+  return Number.isFinite(aspect) && aspect > 0 ? aspect : previous;
+}
+
 /** 0 on a landscape screen, growing to 1 on a phone held upright (`CAMERA.portrait.fullAspect`). */
 export function portraitBlend(aspect: number): number {
   const { fullAspect } = CAMERA.portrait;

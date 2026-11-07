@@ -15,6 +15,8 @@ import type { PlayerSim } from "./playerSim";
 const HALF = 1 / 2;
 const DOWN_ANGLE = -Math.PI / 2;
 const TRIANGLE_SEGMENTS = 3;
+/** An equilateral triangle's inradius is half its circumradius: growing its edges by w grows the radius by 2w. */
+const TRIANGLE_INRADIUS_RATIO = HALF;
 
 // Module-level temporaries: nothing is allocated per frame.
 const toCharacter = new Vector3();
@@ -39,6 +41,8 @@ export function CharacterBeacon({ sim }: { sim: PlayerSim }) {
   // The ring and the chevron each have a material (R3F owns and disposes them); both are faded here.
   const ringPaint = useRef<MeshBasicMaterial>(null);
   const chevronPaint = useRef<MeshBasicMaterial>(null);
+  const ringOutlinePaint = useRef<MeshBasicMaterial>(null);
+  const chevronOutlinePaint = useRef<MeshBasicMaterial>(null);
 
   useEffect(() => {
     probe.current = getProbe();
@@ -51,7 +55,9 @@ export function CharacterBeacon({ sim }: { sim: PlayerSim }) {
     const node = group.current;
     const ring = ringPaint.current;
     const chevron = chevronPaint.current;
-    if (!node || !ring || !chevron) return;
+    const ringOutline = ringOutlinePaint.current;
+    const chevronOutline = chevronOutlinePaint.current;
+    if (!node || !ring || !chevron || !ringOutline || !chevronOutline) return;
 
     camera.updateMatrixWorld();
     middle.set(sim.follower.x, GROUND_Y + characterHeightM * HALF, sim.follower.z);
@@ -75,6 +81,8 @@ export function CharacterBeacon({ sim }: { sim: PlayerSim }) {
 
     ring.opacity = beacon.opacity * share;
     chevron.opacity = ring.opacity;
+    ringOutline.opacity = beacon.outline.opacity * share;
+    chevronOutline.opacity = ringOutline.opacity;
     node.position.set(sim.follower.x, GROUND_Y + characterHeightM * HALF, sim.follower.z);
     node.quaternion.copy(camera.quaternion);
     node.scale.setScalar(
@@ -86,8 +94,42 @@ export function CharacterBeacon({ sim }: { sim: PlayerSim }) {
   const inner = beacon.ringRadiusPx - beacon.ringWidthPx * HALF;
   const outer = beacon.ringRadiusPx + beacon.ringWidthPx * HALF;
   const chevronY = outer + beacon.chevronGapPx + beacon.chevronRadiusPx;
+  const { outline } = beacon;
   return (
     <group ref={group} visible={false} renderOrder={beacon.renderOrder}>
+      {/* The dark outlines come first and sit just below the amber shapes (contrast over pale paving). */}
+      <mesh renderOrder={outline.renderOrder}>
+        <ringGeometry
+          args={[inner - outline.widthPx, outer + outline.widthPx, beacon.ringSegments]}
+        />
+        <meshBasicMaterial
+          ref={ringOutlinePaint}
+          color={outline.color}
+          transparent
+          opacity={outline.opacity}
+          depthTest={false}
+          depthWrite={false}
+          toneMapped={false}
+        />
+      </mesh>
+      <mesh position={[0, chevronY, 0]} renderOrder={outline.renderOrder}>
+        <circleGeometry
+          args={[
+            beacon.chevronRadiusPx + outline.widthPx / TRIANGLE_INRADIUS_RATIO,
+            TRIANGLE_SEGMENTS,
+            DOWN_ANGLE,
+          ]}
+        />
+        <meshBasicMaterial
+          ref={chevronOutlinePaint}
+          color={outline.color}
+          transparent
+          opacity={outline.opacity}
+          depthTest={false}
+          depthWrite={false}
+          toneMapped={false}
+        />
+      </mesh>
       <mesh renderOrder={beacon.renderOrder}>
         <ringGeometry args={[inner, outer, beacon.ringSegments]} />
         <meshBasicMaterial

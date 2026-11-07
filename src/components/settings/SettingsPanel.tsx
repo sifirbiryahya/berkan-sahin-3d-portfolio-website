@@ -3,12 +3,13 @@
 import { useEffect, useId, useRef, type KeyboardEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
-import { holdPageInert } from "@/components/scene/pageInert";
+import { focusWhenPageFree, holdPageInert } from "@/components/scene/pageInert";
 import { isSimpleModeReason, simpleReasonForMode } from "@/components/scene/simpleDecision";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { X } from "@/components/ui/icons";
 import { SETTINGS_TEXT } from "@/config/settings";
 import { trapTab } from "@/lib/focusTrap";
+import { useSceneStore } from "@/store/scene";
 import { useSettingsStore } from "@/store/settings";
 
 import { ChoiceGroup } from "./ChoiceGroup";
@@ -45,6 +46,8 @@ export function SettingsPanel({ open, onClose, returnFocusRef }: SettingsPanelPr
     useSettingsStore.getState().hydrate();
     const returnTo = returnFocusRef.current;
     holdPageInert(INERT_HOLDER, true);
+    // The scene behind the dialog rests (no frames, out of reach) until it closes.
+    useSceneStore.getState().setPaused(true);
     dialogRef.current?.focus();
 
     // A press that starts and ends outside the panel (the backdrop) closes it. It closes on the
@@ -67,7 +70,15 @@ export function SettingsPanel({ open, onClose, returnFocusRef }: SettingsPanelPr
       document.removeEventListener("click", onClick);
       // The page must be free again before the focus goes back to a control inside it.
       holdPageInert(INERT_HOLDER, false);
-      returnTo?.focus();
+      useSceneStore.getState().setPaused(false);
+      if (returnTo) {
+        returnTo.focus();
+        // The loading screen may hold the page (simple mode was just switched off): then the button
+        // cannot take the focus yet, and gets it when the page is free.
+        if (document.activeElement === null || document.activeElement === document.body) {
+          focusWhenPageFree(returnTo);
+        }
+      }
     };
   }, [open, onClose, returnFocusRef]);
 

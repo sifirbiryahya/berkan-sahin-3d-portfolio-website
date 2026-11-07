@@ -63,8 +63,12 @@ export const INTERACTION = {
     obstacleSelectors: [
       "main > header > *",
       'button[aria-haspopup="dialog"]',
+      // The "Vazgeç" button of a walk (it appears and goes away with the walk).
+      "[data-walk-cancel] > *",
       `#${SQUARE_MENU_ID} > *`,
     ] as readonly string[],
+    /** At most this many covered boxes are taken into account (the plaques are placed around them). */
+    maxObstacles: 8,
   },
   /**
    * The ring on the ground for a walk that waits for the exit to end (docs/adr/0010): the same ring
@@ -75,6 +79,8 @@ export const INTERACTION = {
     /** Opacity swings by this much either way while it breathes. */
     pulseAmplitude: 0.15,
     pulsePeriodS: 1.6,
+    /** Drawn with the target marker (`CHARACTER.marker.renderOrder`), above the ground decals. */
+    renderOrder: 2,
   },
   hint: {
     /** The control hint is shown for this long after the scene is ready, in milliseconds. */

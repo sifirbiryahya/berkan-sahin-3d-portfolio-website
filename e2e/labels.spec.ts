@@ -40,6 +40,20 @@ test.describe("the arrow keys move between the house labels", () => {
     await expect(page).toHaveURL(/\/$/);
   });
 
+  test("Tab goes through the plaques in the order of the picture, west to east", async ({
+    page,
+  }) => {
+    await openSquare(page);
+    const label = (id: string) => page.locator(`a[data-house-label="${id}"]`);
+    await label("cv").focus();
+    for (const id of ["about", "posts", "contact"]) {
+      await page.keyboard.press("Tab");
+      await expect(label(id)).toBeFocused();
+    }
+    await page.keyboard.press("Shift+Tab");
+    await expect(label("posts")).toBeFocused();
+  });
+
   test("the region tells a screen reader how the keys work", async ({ page }) => {
     await openSquare(page);
     const region = page.getByRole("navigation", { name: "Meydandaki evler" });

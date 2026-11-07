@@ -137,7 +137,14 @@ export const CHARACTER = {
   scale: 1.3,
 
   /** The static shadow map does not follow a moving object, so the character gets a blob. */
-  shadow: { radiusM: 0.55, opacity: 0.35, y: 0.02, segments: 24, color: "#000000" },
+  shadow: {
+    radiusM: 0.55,
+    opacity: 0.35,
+    y: 0.02,
+    segments: 24,
+    color: "#000000",
+    renderOrder: 1,
+  },
 
   /** Flat discs on the ground (shadow, marker) are pulled towards the camera by this offset. */
   decal: { polygonOffset: -1 },
@@ -159,6 +166,12 @@ export const CHARACTER = {
     color: "#f2c14e",
     opacity: 0.92,
     renderOrder: 10,
+    /**
+     * A dark outline behind the ring and the chevron (the page background colour, translucent) so
+     * the amber keeps a 3:1 contrast over the pale paving (WCAG 1.4.11). It is drawn `widthPx`
+     * wider than the shapes on every side, just below them (`renderOrder`), and fades with them.
+     */
+    outline: { color: "#0b1220", opacity: 0.85, widthPx: 3, renderOrder: 9 },
     /** The ring breathes by this share of its size, once per period. */
     pulseAmplitude: 0.07,
     pulsePeriodS: 1.6,
@@ -171,6 +184,8 @@ export const CHARACTER = {
     segments: 40,
     y: 0.04,
     color: "#f2c14e",
+    /** Sort order of the ring (the character's blob shadow, `shadow.renderOrder`, is below it). */
+    renderOrder: 2,
     durationS: 1.1,
     /** The ring grows to this multiple of its size while it fades (not under reduced motion). */
     endScale: 2.2,

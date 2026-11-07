@@ -69,7 +69,7 @@ export function nextLabelIndex(key: string, current: number, count: number): num
   return null;
 }
 
-const MAX_OBSTACLES = 8;
+const MAX_OBSTACLES = INTERACTION.labels.maxObstacles;
 const OBSTACLE_SLOTS = MAX_OBSTACLES + HOUSES.length;
 const AREA_SLOT = 0;
 
@@ -174,14 +174,14 @@ function place(
 export function HouseLabels() {
   const ready = useSceneStore((state) => state.status === "ready");
   // The plaques give way to the door transition (the camera is at the door, they would only slide about).
-  const covered = useNavigationStore(
-    (state) => state.phase === "entering" || state.phase === "exiting",
-  );
+  const phase = useNavigationStore((state) => state.phase);
+  const covered = phase === "entering" || phase === "exiting";
   const elements = useRef(new Map<string, HTMLAnchorElement>());
   const sizes = useRef(new Map<string, { width: number; height: number }>());
   const geometry = useRef<PageGeometry>(createGeometry());
   const safeArea = useRef<HTMLDivElement>(null);
   const region = useRef<HTMLElement>(null);
+  const remeasureRef = useRef<(() => void) | null>(null);
   const keysId = useId();
   const shown = ready && !covered;
 
@@ -190,7 +190,8 @@ export function HouseLabels() {
     const current = elements.current;
     const measured = sizes.current;
     const page = geometry.current;
-    const remeasure = () => measure(page, safeArea.current);
+    // Declared below, once the observer exists.
+    let remeasure = () => {};
     // A plaque's size only changes with its text or the font: measure it when it does, not per frame.
     const observer =
       typeof ResizeObserver === "undefined"
@@ -210,6 +211,28 @@ export function HouseLabels() {
               });
             }
           });
+    // Covered boxes come and go (the Vazgeç button lives only as long as a walk): every measure looks
+    // them up again, and a new one is watched for size changes from then on.
+    const watched = new Set<Element>();
+    const watchObstacles = () => {
+      for (const selector of INTERACTION.labels.obstacleSelectors) {
+        for (const box of document.querySelectorAll(selector)) {
+          if (watched.has(box)) continue;
+          watched.add(box);
+          observer?.observe(box);
+        }
+      }
+      for (const box of watched) {
+        if (box.isConnected) continue;
+        watched.delete(box);
+        observer?.unobserve(box);
+      }
+    };
+    remeasure = () => {
+      watchObstacles();
+      measure(page, safeArea.current);
+    };
+    remeasureRef.current = remeasure;
     for (const element of current.values()) {
       measured.set(element.dataset.houseLabel ?? "", {
         width: element.offsetWidth,
@@ -218,11 +241,7 @@ export function HouseLabels() {
       observer?.observe(element);
     }
     // The covered parts and the safe area change with the window, the font and the keyboard.
-    const obstacleBoxes = INTERACTION.labels.obstacleSelectors.flatMap((selector) => [
-      ...document.querySelectorAll(selector),
-    ]);
     if (safeArea.current) observer?.observe(safeArea.current);
-    for (const box of obstacleBoxes) observer?.observe(box);
     const controller = new AbortController();
     window.addEventListener("resize", remeasure, { signal: controller.signal });
     window.addEventListener("orientationchange", remeasure, { signal: controller.signal });
@@ -249,8 +268,14 @@ export function HouseLabels() {
       stop();
       controller.abort();
       observer?.disconnect();
+      remeasureRef.current = null;
     };
   }, [shown]);
+
+  // The Vazgeç button appears with a walk and goes away with it: measure again when the phase changes.
+  useEffect(() => {
+    remeasureRef.current?.();
+  }, [phase]);
 
   if (!shown) return null;
   return (
@@ -271,7 +296,8 @@ export function HouseLabels() {
         style={{ inset: "var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left)" }}
       />
       <ul>
-        {HOUSES.map((house) => (
+        {/* West to east, like the arrow keys and the picture: Tab follows what the eye sees. */}
+        {HOUSES_WEST_TO_EAST.map((house) => (
           <HouseLabel
             key={house.id}
             house={house}

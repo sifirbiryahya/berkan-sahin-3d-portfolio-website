@@ -1,15 +1,12 @@
-import { preload } from "react-dom";
-
-import { MenuSkipLink } from "@/components/a11y/SkipLink";
+import { MenuSkipLink } from "@/components/a11y/MenuSkipLink";
 import { CompassLogo } from "@/components/brand/CompassLogo";
 import { ControlHint } from "@/components/scene/ControlHint";
 import { HouseLabels } from "@/components/scene/HouseLabels";
 import { HomeMenu } from "@/components/scene/HomeMenu";
+import { SquareRegion } from "@/components/scene/SquareRegion";
 import { WalkStatus } from "@/components/scene/WalkStatus";
 import { SettingsButton } from "@/components/settings/SettingsButton";
 import { GlassPanel } from "@/components/ui/GlassPanel";
-import { TEXTURES } from "@/config/materials";
-import { SQUARE_REGION_ID, SQUARE_REGION_TEXT } from "@/config/settings";
 import { MAIN_CONTENT_ID, SITE } from "@/config/site";
 
 /**
@@ -20,14 +17,6 @@ import { MAIN_CONTENT_ID, SITE } from "@/config/site";
  * canvas; the menu opts back in.
  */
 export default function SquarePage() {
-  // Start fetching the textures while the 3D chunk downloads. Only this page does it, so interior
-  // pages keep downloading nothing 3D. (Colour maps only: touch devices skip the normal maps.)
-  // `crossOrigin: "anonymous"` matches three's TextureLoader; without it the browser ignores the
-  // preload and downloads every texture twice.
-  for (const texture of Object.values(TEXTURES)) {
-    preload(texture.color, { as: "image", crossOrigin: "anonymous" });
-  }
-
   return (
     <>
       <MenuSkipLink />
@@ -54,9 +43,7 @@ export default function SquarePage() {
           </GlassPanel>
         </header>
         {/* The canvas is decorative (aria-hidden); this is its text alternative. */}
-        <section id={SQUARE_REGION_ID} aria-label={SQUARE_REGION_TEXT.label} className="sr-only">
-          <p>{SQUARE_REGION_TEXT.body}</p>
-        </section>
+        <SquareRegion />
         {/*
           Top right. While a walk to a house is under way WalkStatus shows its "Vazgeç" button in the
           same corner: it sits below this one (see WalkStatus).

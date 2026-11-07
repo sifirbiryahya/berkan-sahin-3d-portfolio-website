@@ -87,7 +87,11 @@ export function CharacterBody({ sim, materials }: CharacterBodyProps) {
   return (
     <group scale={scale}>
       <primitive object={adventurer} dispose={null} />
-      <mesh position={[0, shadow.y, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
+      <mesh
+        position={[0, shadow.y, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        renderOrder={shadow.renderOrder}
+      >
         <circleGeometry ref={applyBlobAlpha} args={[shadow.radiusM, shadow.segments]} />
         <meshBasicMaterial
           color={shadow.color}

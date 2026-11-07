@@ -75,7 +75,8 @@ test.describe("the town square scene", () => {
     await expect(page.getByRole("link", { name: "3D meydanı atla → menüye geç" })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: "Ayarlar" })).toBeFocused();
-    for (const name of ["Hakkımda", "CV", "Paylaşımlar", "İletişim"]) {
+    // The plaques are in the order of the picture, west to east.
+    for (const name of ["CV", "Hakkımda", "Paylaşımlar", "İletişim"]) {
       await page.keyboard.press("Tab");
       await expect(page.locator(`a[data-house-label][aria-label^="${name}"]`)).toBeFocused();
     }

@@ -37,6 +37,15 @@ export interface SceneState {
    * itself. Null while the scene runs or has not been decided yet.
    */
   simpleReason: SimpleReason | null;
+  /**
+   * Simple mode was switched on while the scene ran: the canvas stays mounted, paused and hidden
+   * (like on an interior page) instead of being unmounted, because a renderer that is disposed
+   * cannot be freed completely (three keeps its context alive through a shared texture) and every
+   * round trip would leak a WebGL context. Switching simple mode off resumes the same canvas.
+   */
+  retained: boolean;
+  /** A modal (the settings dialog) is open: the scene is not drawn meanwhile, and not reachable. */
+  paused: boolean;
 }
 
 export interface SceneActions {
@@ -51,8 +60,12 @@ export interface SceneActions {
   setOverrides: (overrides: { quality: QualityTier | null; fxOff: boolean }) => void;
   /** The square will not run the 3D scene (status "unsupported"); the reason picks the wording. */
   setSimple: (reason: SimpleReason) => void;
-  /** Simple mode was left for 3D: back to "nothing decided yet" so the square starts the scene. */
+  /**
+   * Simple mode was left for 3D. A kept canvas simply resumes ("ready" again); otherwise back to
+   * "nothing decided yet" so the square starts the scene.
+   */
   leaveSimple: () => void;
+  setPaused: (paused: boolean) => void;
   reset: () => void;
 }
 
@@ -66,6 +79,8 @@ const INITIAL_STATE: SceneState = {
   qualityOverride: null,
   fxOff: false,
   simpleReason: null,
+  retained: false,
+  paused: false,
 };
 
 export const useSceneStore = create<SceneState & SceneActions>()((set) => ({
@@ -77,9 +92,20 @@ export const useSceneStore = create<SceneState & SceneActions>()((set) => ({
   setQuality: (quality) => set({ quality }),
   setTouch: (touch) => set({ touch }),
   setOverrides: ({ quality, fxOff }) => set({ qualityOverride: quality, fxOff }),
-  setSimple: (simpleReason) => set({ status: "unsupported", simpleReason }),
+  setSimple: (simpleReason) =>
+    set((state) => ({
+      status: "unsupported",
+      simpleReason,
+      // Only a scene that is up is worth keeping; one still loading is dropped as before.
+      retained: state.retained || state.status === "ready",
+    })),
   leaveSimple: () =>
-    set({ status: "unloaded", progress: 0, hasEnteredSquare: false, simpleReason: null }),
+    set((state) =>
+      state.retained
+        ? { status: "ready", simpleReason: null, retained: false }
+        : { status: "unloaded", progress: 0, hasEnteredSquare: false, simpleReason: null },
+    ),
+  setPaused: (paused) => set({ paused }),
   reset: () => set(INITIAL_STATE),
 }));
 

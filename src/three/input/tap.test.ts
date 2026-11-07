@@ -142,4 +142,22 @@ describe("TapTracker", () => {
     taps.down(1, 0, 0, 0);
     expect(taps.up(1, 30, 0, 100, click)).toBeNull();
   });
+
+  it("a primary pointer down forgets a stale touch id (a pointerup that never came)", () => {
+    const taps = new TapTracker();
+    taps.down(1, 0, 0, 0, true);
+    taps.down(2, 5, 5, 10);
+    // Neither finger ever reported its lift; the next gesture starts with a primary pointer.
+    taps.down(9, 70, 70, 1000, true);
+    expect(taps.up(9, 70, 70, 1100, limits)).toBe("tap");
+    // The stale ids are gone: their late lifts are ignored.
+    expect(taps.up(1, 0, 0, 1200, limits)).toBeNull();
+  });
+
+  it("without the primary flag a second pointer still spoils the contact", () => {
+    const taps = new TapTracker();
+    taps.down(1, 0, 0, 0, true);
+    taps.down(2, 5, 5, 10, false);
+    expect(taps.up(1, 0, 0, 50, limits)).toBeNull();
+  });
 });

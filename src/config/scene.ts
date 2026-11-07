@@ -11,6 +11,13 @@ export const MAX_FRAME_DT_S = 0.1;
 /** Loading the scene (chunk + textures) may take this long before the 2D menu takes over. */
 export const SCENE_LOAD_TIMEOUT_MS = 45_000;
 
+/**
+ * Before the scripts have run (or when they never do) a CSS-only timer lifts the server-rendered
+ * loading screen after this many seconds so the page behind it becomes usable (globals.css,
+ * `--loading-give-up`). Hydration cancels it; the load timeout above takes over from there.
+ */
+export const LOADING_GIVE_UP_S = 30;
+
 /** After a lost WebGL context: wait this long for a restore before giving up (2D fallback). */
 export const CONTEXT_RESTORE_TIMEOUT_MS = 4000;
 

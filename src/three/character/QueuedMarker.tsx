@@ -48,7 +48,12 @@ export function QueuedMarker() {
   }, FRAME_PRIORITY.body);
 
   return (
-    <mesh ref={mesh} visible={false} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
+    <mesh
+      ref={mesh}
+      visible={false}
+      rotation={[-Math.PI / 2, 0, 0]}
+      renderOrder={INTERACTION.queuedMarker.renderOrder}
+    >
       <ringGeometry args={[marker.innerRadiusM, marker.outerRadiusM, marker.segments]} />
       <meshBasicMaterial
         ref={material}

@@ -118,4 +118,23 @@ describe("ZoomControl", () => {
     control.reset();
     expect(control.pinching).toBe(false);
   });
+
+  it("a primary pointer down forgets a stale finger (a lost pointerup), so the next pinch works", () => {
+    const control = new ZoomControl(30);
+    control.pointerDown(1, 100, 100, true);
+    // The pointerup of finger 1 never arrived. A new gesture starts with another primary pointer.
+    control.pointerDown(7, 100, 100, true);
+    expect(control.pinching).toBe(false);
+    control.pointerDown(8, 200, 100);
+    expect(control.pinching).toBe(true);
+    control.pointerMove(8, 300, 100);
+    expect(control.goal).toBeCloseTo(15);
+  });
+
+  it("without the primary flag a second down is the second finger of a pinch", () => {
+    const control = new ZoomControl(30);
+    control.pointerDown(1, 100, 100, true);
+    control.pointerDown(2, 200, 100, false);
+    expect(control.pinching).toBe(true);
+  });
 });

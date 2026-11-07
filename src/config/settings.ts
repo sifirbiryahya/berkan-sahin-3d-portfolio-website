@@ -1,4 +1,3 @@
-import { QUALITY_NEXT_LOAD_NOTE } from "./quality";
 import type { HouseId } from "./routes";
 
 /**
@@ -32,8 +31,9 @@ export const DEFAULT_SETTINGS: SettingsValues = {
 };
 
 /**
- * localStorage entry. The version is part of the key and of the payload: a format change bumps it
- * and old data is then ignored (the defaults apply) instead of being misread.
+ * localStorage entry. The key is fixed; the version lives in the stored payload only
+ * (`{ version, settings }`): a format change bumps it and a payload of another version is then
+ * ignored (the defaults apply) instead of being misread.
  */
 export const SETTINGS_STORAGE = {
   key: "berkan-portfolio:settings",
@@ -61,6 +61,14 @@ export interface Choice<T extends string> {
   readonly value: T;
   readonly label: string;
 }
+
+/**
+ * Note the settings panel shows under the "Kalite" choice: the one part of a tier that cannot
+ * change on a running scene is antialiasing (it belongs to the WebGL context, docs/adr/0011
+ * addendum). Everything else applies at once.
+ */
+export const QUALITY_NEXT_LOAD_NOTE =
+  "Kenar yumuşatma bir sonraki yüklemede uygulanır; diğer her şey hemen değişir.";
 
 export const SETTINGS_TEXT = {
   openLabel: "Ayarlar",
@@ -98,12 +106,17 @@ export const SETTINGS_TEXT = {
 export const SKIP_LINKS = {
   toContent: "İçeriğe geç",
   toMenu: "3D meydanı atla → menüye geç",
+  /** Same link while there is no 3D scene (simple mode, no WebGL2, a failed load). */
+  toMenuSimple: "Menüye geç",
 } as const;
 
 /** Text alternative of the square (the canvas itself is hidden from assistive technology). */
 export const SQUARE_REGION_TEXT = {
   label: "Meydan",
   body: "Dört evin çevrelediği meydan: Hakkımda, CV, Paylaşımlar ve İletişim evleri. 3D sahne yalnızca görseldir; tüm sayfalara menüden ulaşabilirsiniz.",
+  /** Without a 3D scene: no mention of it. */
+  bodySimple:
+    "Hakkımda, CV, Paylaşımlar ve İletişim sayfalarına bu bölümdeki menüden ulaşabilirsiniz.",
 } as const;
 
 export const SIMPLE_TEXT = {

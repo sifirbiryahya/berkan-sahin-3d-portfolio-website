@@ -49,11 +49,11 @@ test("the square: two skip links, then the menu, all by keyboard", async ({ page
   await page.goto("/");
   await expect(page.getByRole("button", { name: "3D'yi aç" })).toBeVisible();
 
-  // First Tab stop: skip to the content. Second: skip the 3D square, go to the menu.
+  // First Tab stop: skip to the content. Second: go to the menu ("Menüye geç": simple mode names no 3D).
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "İçeriğe geç" })).toBeFocused();
   await page.keyboard.press("Tab");
-  const menuSkip = page.getByRole("link", { name: "3D meydanı atla → menüye geç" });
+  const menuSkip = page.getByRole("link", { name: "Menüye geç", exact: true });
   await expect(menuSkip).toBeFocused();
   // Visible while focused (not clipped to a pixel).
   expect((await menuSkip.boundingBox())?.width ?? 0).toBeGreaterThan(20);

@@ -57,4 +57,65 @@ describe("scene store", () => {
     expect(useSceneStore.getState().hasEnteredSquare).toBe(false);
     expect(useSceneStore.getState().progress).toBe(0);
   });
+
+  describe("simple mode", () => {
+    it("keeps a running scene (retained) when simple mode is switched on, and resumes it", () => {
+      const store = useSceneStore.getState();
+      store.enterSquare();
+      store.setStatus("ready");
+
+      store.setSimple("setting");
+      expect(useSceneStore.getState()).toMatchObject({
+        status: "unsupported",
+        simpleReason: "setting",
+        retained: true,
+        hasEnteredSquare: true,
+      });
+
+      // The same scene comes back as it was: no new load.
+      store.leaveSimple();
+      expect(useSceneStore.getState()).toMatchObject({
+        status: "ready",
+        simpleReason: null,
+        retained: false,
+        hasEnteredSquare: true,
+      });
+    });
+
+    it("keeps the scene across repeated toggles", () => {
+      const store = useSceneStore.getState();
+      store.enterSquare();
+      store.setStatus("ready");
+      for (let round = 0; round < 3; round += 1) {
+        store.setSimple("setting");
+        store.setSimple("setting");
+        store.leaveSimple();
+        expect(useSceneStore.getState()).toMatchObject({ status: "ready", hasEnteredSquare: true });
+      }
+    });
+
+    it("keeps nothing when the session started in simple mode or the scene was still loading", () => {
+      const store = useSceneStore.getState();
+      store.setSimple("device");
+      expect(useSceneStore.getState().retained).toBe(false);
+      store.leaveSimple();
+      expect(useSceneStore.getState()).toMatchObject({
+        status: "unloaded",
+        hasEnteredSquare: false,
+        simpleReason: null,
+      });
+
+      store.enterSquare();
+      store.setSimple("setting");
+      expect(useSceneStore.getState().retained).toBe(false);
+    });
+  });
+
+  it("pauses and resumes the scene for a modal", () => {
+    expect(useSceneStore.getState().paused).toBe(false);
+    useSceneStore.getState().setPaused(true);
+    expect(useSceneStore.getState().paused).toBe(true);
+    useSceneStore.getState().reset();
+    expect(useSceneStore.getState().paused).toBe(false);
+  });
 });
