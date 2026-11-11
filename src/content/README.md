@@ -3,6 +3,7 @@
 Site içeriği (CV, hakkımda, iletişim metinleri, yazılar). Her içerik türü Zod şemasıyla doğrulanır; dosyalar (`about.ts`, `cv.ts`, `contact.ts`) `schema.parse(...)` sonucunu dışa aktarır, yani geçersiz içerik derlemeyi/testi kırar.
 
 - Bölümlerde `placeholder: true` olan içerik sayfada görünür "Yer tutucu" rozetiyle işaretlenir. Gerçek içeriği yazınca `false` yapın.
+- `cv.ts` gerçek CV verisidir (yer tutucu değil). CV'de olmayan bilgi yazılmaz: tarihi bilinmeyen eğitimde `period` boş bırakılır, yeteneklerde yüzde yoktur. Her yetenek grubunun **ilk** öğesi CV odasındaki perdede o grubu temsil eder (`src/lib/screenSummary.ts`). E-posta ve telefon bilinçli olarak yayımlanır ve yalnızca CV sayfasında gösterilir.
 - CV PDF'i `public/cv/` altındadır; dosyayı aynı adla kopyalayarak değiştirin (`CV_DOWNLOAD`, `src/config/site.ts`).
 
 ## Yazılar (`posts/*.mdx`)

@@ -17,6 +17,13 @@ export function ExperienceTimeline({ items }: ExperienceTimelineProps) {
           <p className="font-semibold text-foreground">{item.role}</p>
           <p className="text-sm text-foreground">{item.company}</p>
           <p className="text-sm text-foreground-muted">{item.period}</p>
+          {item.highlights && item.highlights.length > 0 ? (
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-foreground marker:text-secondary">
+              {item.highlights.map((highlight) => (
+                <li key={highlight}>{highlight}</li>
+              ))}
+            </ul>
+          ) : null}
         </li>
       ))}
     </ol>

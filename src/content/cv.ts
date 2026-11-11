@@ -1,41 +1,126 @@
 import { cvSchema } from "./schema";
 
 /**
- * Text of /cv. Every section is sample content (`placeholder: true`): the page labels it as
- * such until real data replaces it. Skill levels are sample values from the design concept.
+ * Text of /cv, taken from the owner's CV. Nothing here is a guess: where the CV gives no date (the
+ * degree) the period is left out, and skills carry no percentages because the CV has none.
+ *
+ * The phone number and the e-mail address are published on purpose. They are shown on the CV page
+ * only: not on the 3D screen of the CV room, not in metadata.
+ *
+ * The first skill of each group is the one named on the screen of the CV room (`screenSummary`),
+ * so put the most telling one first.
  */
 export const cv = cvSchema.parse({
   heading: "CV",
   subtitle: "Eğitim, deneyim ve yeteneklerim",
+  profile: {
+    name: "Berkan Şahin",
+    title: "Bilgisayar Mühendisi",
+    location: "Çarşamba, Samsun",
+    goal: "Yüksek motivasyona sahip ve öğrenmeye istekli bir bilgisayar mühendisliği mezunuyum. Yazılım geliştirme alanında kendimi geliştirmeyi ve yenilikçi projelerde yer almayı hedefliyorum.",
+    contact: {
+      email: "berkan.sahin.iletisim1@gmail.com",
+      phone: "+90 541 821 3640",
+    },
+  },
   education: {
-    placeholder: true,
+    placeholder: false,
     items: [
       {
         id: "bachelor",
-        degree: "Lisans",
-        institution: "Üniversite Adı, Bölüm",
-        period: "2020 – 2024",
+        degree: "Bilgisayar Mühendisliği",
+        institution: "Yalova Üniversitesi, Mühendislik Fakültesi",
       },
-      { id: "high-school", degree: "Lise", institution: "Lise Adı", period: "2016 – 2020" },
+      {
+        id: "english-prep",
+        degree: "İngilizce Programı",
+        institution: "Yalova Üniversitesi, Yabancı Diller Yüksekokulu",
+        period: "2021",
+      },
     ],
   },
   experience: {
-    placeholder: true,
+    placeholder: false,
     items: [
-      { id: "company-a", role: "Pozisyon", company: "Şirket Adı", period: "2024 – Devam Ediyor" },
-      { id: "company-b", role: "Pozisyon", company: "Şirket Adı", period: "2023 – 2024" },
+      {
+        id: "tersan",
+        role: "Stajyer",
+        company: "Tersan Shipyard",
+        period: "2024",
+        highlights: [
+          "Kullanıcı ihtiyaçlarını analiz etmek ve değerlendirmek",
+          "Kod yazmak ve test etmek; gerektiğinde iyileştirmek ve yeniden düzenlemek",
+          "Projedeki diğer geliştiricilerle etkili iletişim kurmak",
+          "Yeni yazılımları araştırmak, tasarlamak ve geliştirmek",
+        ],
+      },
     ],
   },
   skills: {
-    placeholder: true,
+    placeholder: false,
     items: [
-      { id: "javascript", name: "JavaScript", level: 90 },
-      { id: "typescript", name: "TypeScript", level: 85 },
-      { id: "react", name: "React", level: 80 },
-      { id: "nextjs", name: "Next.js", level: 75 },
-      { id: "ui-ux", name: "UI/UX", level: 70 },
-      { id: "problem-solving", name: "Problem Çözme", level: 85 },
-      { id: "teamwork", name: "Takım Çalışması", level: 90 },
+      {
+        id: "languages",
+        name: "Programlama dilleri",
+        items: [
+          { id: "java", name: "Java", detail: "OOP, Exception Handling, Collections Framework" },
+          { id: "csharp", name: "C#" },
+        ],
+      },
+      {
+        id: "frameworks",
+        name: "Framework ve kütüphaneler",
+        items: [
+          { id: "spring", name: "Spring Framework" },
+          { id: "hibernate", name: "Hibernate" },
+          { id: "swing", name: "Java Swing" },
+        ],
+      },
+      {
+        id: "databases",
+        name: "Veritabanları",
+        items: [
+          { id: "postgresql", name: "PostgreSQL" },
+          { id: "mssql", name: "MS SQL Server" },
+          { id: "mysql", name: "MySQL" },
+        ],
+      },
+      {
+        id: "web",
+        name: "Web",
+        items: [
+          { id: "nextjs", name: "Next.js" },
+          { id: "javascript", name: "JavaScript" },
+          { id: "html", name: "HTML" },
+          { id: "css", name: "CSS" },
+        ],
+      },
+      {
+        id: "cloud",
+        name: "Bulut ve DevOps",
+        items: [
+          { id: "docker", name: "Docker" },
+          { id: "kubernetes", name: "Kubernetes" },
+          { id: "azure", name: "Microsoft Azure" },
+        ],
+      },
+      {
+        id: "spoken",
+        name: "Yabancı dil",
+        items: [{ id: "english", name: "İngilizce", detail: "B2" }],
+      },
+    ],
+  },
+  hobbies: {
+    placeholder: false,
+    items: [
+      { id: "news", label: "Dünya ve Türkiye gündemini takip etmek" },
+      {
+        id: "social",
+        label: "Sosyal medyada içerik trendlerini ve algoritmaları yakından izlemek",
+      },
+      { id: "cinema-games", label: "Sinema ve oyun endüstrileri" },
+      { id: "history", label: "Tarihî olayları ve kişileri araştırmak" },
     ],
   },
 });

@@ -1,7 +1,5 @@
 import { z } from "zod";
 
-import { PERCENT_MAX } from "@/config/ui";
-
 const text = z.string().trim().min(1);
 
 /**
@@ -40,7 +38,8 @@ export const educationItemSchema = z.object({
   id: text,
   degree: text,
   institution: text,
-  period: text,
+  /** Left out when the dates are not known: nothing is shown instead of a guess. */
+  period: text.optional(),
 });
 
 export const experienceItemSchema = z.object({
@@ -48,21 +47,50 @@ export const experienceItemSchema = z.object({
   role: text,
   company: text,
   period: text,
+  /** What the work consisted of, one short line each. */
+  highlights: z.array(text).optional(),
 });
 
 export const skillItemSchema = z.object({
   id: text,
   name: text,
-  /** Proficiency as a whole percentage. */
-  level: z.number().int().min(0).max(PERCENT_MAX),
+  /** A short qualifier shown after the name ("B2", "OOP, Collections Framework"). */
+  detail: text.optional(),
+});
+
+/** Skills are grouped by kind; the first skill of a group stands for it on the room's screen. */
+export const skillGroupSchema = z.object({
+  id: text,
+  name: text,
+  items: z.array(skillItemSchema).min(1),
+});
+
+export const hobbyItemSchema = z.object({ id: text, label: text });
+
+/** International form with the digits in groups: "+90 541 821 3640". */
+const PHONE_PATTERN = /^\+\d{1,3}(?: \d{2,4}){2,4}$/;
+
+export const profileSchema = z.object({
+  name: text,
+  title: text,
+  location: text,
+  /** The career goal: one short paragraph. */
+  goal: text,
+  /** Published on purpose (the owner's own data); shown on the CV page only. */
+  contact: z.object({
+    email: z.email(),
+    phone: z.string().regex(PHONE_PATTERN),
+  }),
 });
 
 export const cvSchema = z.object({
   heading: text,
   subtitle: text,
+  profile: profileSchema,
   education: section(educationItemSchema),
   experience: section(experienceItemSchema),
-  skills: section(skillItemSchema),
+  skills: section(skillGroupSchema),
+  hobbies: section(hobbyItemSchema),
 });
 
 const fieldTexts = z.object({ label: text, placeholder: text });
@@ -95,3 +123,6 @@ export type Cv = z.infer<typeof cvSchema>;
 export type EducationItem = z.infer<typeof educationItemSchema>;
 export type ExperienceItem = z.infer<typeof experienceItemSchema>;
 export type SkillItem = z.infer<typeof skillItemSchema>;
+export type SkillGroup = z.infer<typeof skillGroupSchema>;
+export type HobbyItem = z.infer<typeof hobbyItemSchema>;
+export type Profile = z.infer<typeof profileSchema>;

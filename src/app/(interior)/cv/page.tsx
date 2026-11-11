@@ -1,5 +1,8 @@
+import { ContactBlock } from "@/components/cv/ContactBlock";
 import { EducationList } from "@/components/cv/EducationList";
 import { ExperienceTimeline } from "@/components/cv/ExperienceTimeline";
+import { HobbyList } from "@/components/cv/HobbyList";
+import { ProfileSummary } from "@/components/cv/ProfileSummary";
 import { SkillList } from "@/components/cv/SkillList";
 import { InteriorPage } from "@/components/interior/InteriorPage";
 import { buttonStyles } from "@/components/ui/buttonStyles";
@@ -15,7 +18,7 @@ import { createPageMetadata } from "@/lib/metadata";
 export const metadata = createPageMetadata({
   title: cv.heading,
   description:
-    "Berkan Şahin'in özgeçmişi: eğitim, iş deneyimi ve yetenekleri. CV'yi PDF olarak indirebilirsiniz.",
+    "Berkan Şahin'in özgeçmişi: eğitim, staj deneyimi ve yetenekleri. CV'yi PDF olarak indirebilirsiniz.",
   path: ROUTES.cv,
 });
 
@@ -29,6 +32,16 @@ export default function CvPage() {
         </header>
 
         <div className="mt-8 grid gap-10 md:grid-cols-2 md:gap-8 lg:gap-12">
+          <ProfileSummary profile={cv.profile} />
+          <section aria-labelledby="cv-contact">
+            <SectionHeading id="cv-contact">İletişim</SectionHeading>
+            <div className="mt-4">
+              <ContactBlock profile={cv.profile} />
+            </div>
+          </section>
+        </div>
+
+        <div className="mt-10 grid gap-10 md:grid-cols-2 md:gap-8 lg:gap-12">
           <div className="space-y-10">
             <section aria-labelledby="cv-education">
               <SectionHeading
@@ -53,6 +66,18 @@ export default function CvPage() {
                 <ExperienceTimeline items={cv.experience.items} />
               </div>
             </section>
+
+            <section aria-labelledby="cv-hobbies">
+              <SectionHeading
+                id="cv-hobbies"
+                badge={cv.hobbies.placeholder ? <PlaceholderBadge /> : null}
+              >
+                İlgi Alanları
+              </SectionHeading>
+              <div className="mt-4">
+                <HobbyList items={cv.hobbies.items} />
+              </div>
+            </section>
           </div>
 
           <section aria-labelledby="cv-skills">
@@ -63,7 +88,7 @@ export default function CvPage() {
               Yetenekler
             </SectionHeading>
             <div className="mt-4">
-              <SkillList items={cv.skills.items} />
+              <SkillList groups={cv.skills.items} />
             </div>
           </section>
         </div>

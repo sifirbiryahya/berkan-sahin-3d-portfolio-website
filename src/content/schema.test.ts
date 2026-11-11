@@ -7,7 +7,7 @@ import { CV_DOWNLOAD } from "@/config/site";
 
 import { about } from "./about";
 import { cv } from "./cv";
-import { aboutSchema, cvSchema, skillItemSchema } from "./schema";
+import { aboutSchema, cvSchema, profileSchema, skillItemSchema } from "./schema";
 
 const PUBLIC_DIR = path.join(process.cwd(), "public");
 
@@ -20,10 +20,17 @@ describe("content", () => {
     expect(cvSchema.safeParse(cv).success).toBe(true);
   });
 
-  it("flags the sample CV sections as placeholders", () => {
-    expect(cv.education.placeholder).toBe(true);
-    expect(cv.experience.placeholder).toBe(true);
-    expect(cv.skills.placeholder).toBe(true);
+  it("holds the real CV: no section is a placeholder any more", () => {
+    expect(cv.education.placeholder).toBe(false);
+    expect(cv.experience.placeholder).toBe(false);
+    expect(cv.skills.placeholder).toBe(false);
+    expect(cv.hobbies.placeholder).toBe(false);
+  });
+
+  it("gives every skill, across the groups, an id of its own", () => {
+    const ids = cv.skills.items.flatMap((group) => group.items.map((skill) => skill.id));
+
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it("points the CV download at a file that exists in public/", () => {
@@ -32,18 +39,38 @@ describe("content", () => {
 });
 
 describe("skillItemSchema", () => {
-  const valid = { id: "ts", name: "TypeScript", level: 85 };
+  const valid = { id: "ts", name: "TypeScript" };
 
-  it("accepts a whole percentage", () => {
+  it("accepts a skill with or without a qualifier", () => {
     expect(skillItemSchema.safeParse(valid).success).toBe(true);
+    expect(skillItemSchema.safeParse({ ...valid, detail: "B2" }).success).toBe(true);
   });
 
-  it.each([-1, 101, 85.5, Number.NaN])("rejects level %s", (level) => {
-    expect(skillItemSchema.safeParse({ ...valid, level }).success).toBe(false);
+  it("rejects a blank qualifier", () => {
+    expect(skillItemSchema.safeParse({ ...valid, detail: " " }).success).toBe(false);
   });
 
   it("rejects a blank name", () => {
     expect(skillItemSchema.safeParse({ ...valid, name: "   " }).success).toBe(false);
+  });
+});
+
+describe("profileSchema", () => {
+  const { profile } = cv;
+
+  it.each(["0541 821 3640", "+905418213640", "+90 541 821 36 40 99 1", "telefon"])(
+    "rejects the phone number %s",
+    (phone) => {
+      const bad = { ...profile, contact: { ...profile.contact, phone } };
+
+      expect(profileSchema.safeParse(bad).success).toBe(false);
+    },
+  );
+
+  it("rejects something that is not an e-mail address", () => {
+    const bad = { ...profile, contact: { ...profile.contact, email: "berkan at example" } };
+
+    expect(profileSchema.safeParse(bad).success).toBe(false);
   });
 });
 

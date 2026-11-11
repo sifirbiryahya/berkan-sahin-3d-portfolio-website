@@ -16,7 +16,8 @@ export function EducationList({ items }: EducationListProps) {
           <div>
             <p className="font-semibold text-foreground">{item.degree}</p>
             <p className="text-sm text-foreground">{item.institution}</p>
-            <p className="text-sm text-foreground-muted">{item.period}</p>
+            {/* No period when the dates are not known: nothing is better than a guess. */}
+            {item.period ? <p className="text-sm text-foreground-muted">{item.period}</p> : null}
           </div>
         </li>
       ))}

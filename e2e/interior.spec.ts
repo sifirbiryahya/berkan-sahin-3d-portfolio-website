@@ -93,13 +93,14 @@ test("'Daha Fazla' opens with the keyboard", async ({ page }) => {
   await expect(page.getByText("Bu bölümün metni henüz yazılmadı.")).toBeVisible();
 });
 
-test("the CV page marks sample content and offers a working PDF download", async ({
+test("the CV page holds real content and offers a working PDF download", async ({
   page,
   request,
 }) => {
   await page.goto("/cv");
 
-  await expect(page.getByText("Yer tutucu")).toHaveCount(3);
+  await expect(page.getByText("Yer tutucu")).toHaveCount(0);
+  await expect(page.getByText("Tersan Shipyard")).toBeVisible();
   const download = page.getByRole("link", { name: "CV'yi İndir" });
   const href = await download.getAttribute("href");
   expect(href).toBeTruthy();
@@ -109,8 +110,17 @@ test("the CV page marks sample content and offers a working PDF download", async
   expect(response.headers()["content-type"]).toContain("application/pdf");
 });
 
-test("CV skills are exposed as meters", async ({ page }) => {
+test("CV skills are grouped under headings and the contact details are links", async ({ page }) => {
   await page.goto("/cv");
 
-  await expect(page.getByRole("meter")).toHaveCount(7);
+  const skills = page.getByRole("region", { name: "Yetenekler" });
+  await expect(skills.getByRole("heading", { level: 3 })).toHaveCount(6);
+  await expect(skills.getByText("Docker", { exact: true })).toBeVisible();
+
+  const contact = page.getByRole("region", { name: "İletişim" });
+  await expect(contact.getByRole("link", { name: /@/ })).toHaveAttribute("href", /^mailto:/);
+  await expect(contact.getByRole("link", { name: /^\+90/ })).toHaveAttribute(
+    "href",
+    "tel:+905418213640",
+  );
 });

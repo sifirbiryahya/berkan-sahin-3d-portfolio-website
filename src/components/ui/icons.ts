@@ -20,6 +20,7 @@ export {
   Mail,
   MapPin,
   MessageCircle,
+  Phone,
   Settings,
   Sprout,
   TrendingUp,
