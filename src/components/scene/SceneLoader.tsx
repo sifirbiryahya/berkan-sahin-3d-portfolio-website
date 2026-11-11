@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 
+import type { SceneView } from "@/config/scene";
 import { useSceneStore } from "@/store/scene";
 
 import { currentSimpleReason } from "./simpleDecision";
@@ -17,11 +18,12 @@ const SceneRoot = dynamic(() => import("@/three/SceneRoot").then((module) => mod
 });
 
 export interface SceneLoaderProps {
-  active: boolean;
+  /** What the canvas shows: the square, a walkable room, or nothing (paused). */
+  view: SceneView;
 }
 
-export function SceneLoader({ active }: SceneLoaderProps) {
-  return <SceneRoot active={active} />;
+export function SceneLoader({ view }: SceneLoaderProps) {
+  return <SceneRoot view={view} />;
 }
 
 /**

@@ -32,11 +32,15 @@ docs/                        BRIEF.md, PLAN.md, ARCHITECTURE.md, adr/, design/
 - `three`, `three/*`, `@react-three/*` yalnızca `src/three` içinde.
 - `src/components` ↔ `src/three` birbirini import etmez; tek köprü: `components/scene/SceneLoader.tsx` (`next/dynamic`, `ssr:false` → `@/three/SceneRoot`).
 - `config`, `store`, `content`, `lib` paylaşılan katmanlardır; `components`, `three`, `app` import etmez.
-- İç sayfalar three yüklemez; 3D yalnızca `/` ilk ziyaret edilince lazy yüklenir, sonra kalıcıdır (ADR-0002). Kanıt: `scripts/find-three-chunks.mjs` (CI) ve `e2e/three-isolation.spec.ts`; ölçümler `docs/spikes/0001-r3f-next.md`.
+- Bir iç sayfa kendi başına three yüklemez; 3D yalnızca `/` ilk ziyaret edilince ya da ziyaretçi bir iç sayfada "Odayı gez" deyince lazy yüklenir, sonra kalıcıdır (ADR-0002, ADR-0013). Kanıt: `scripts/find-three-chunks.mjs` (CI) ve `e2e/three-isolation.spec.ts`; ölçümler `docs/spikes/0001-r3f-next.md`.
 
 ## 3D sahne (Aşama 0C/4)
 
 `components/scene/SceneHost.tsx` kök layout'ta kalıcı Canvas'ı sahiplenir (görünürlük: `visibility:hidden` + `inert`; `/` dışında `frameloop="never"`). three ↔ DOM iletişimi `store/scene.ts` ile; gezinme durumu iskeleti `store/navigation.ts` (ADR-0003). `/` sayfası (`(square)/page.tsx`) Canvas'ın üstünde erişilebilir içeriği tutar.
+
+## Gezilebilir ev içi (Aşama 10)
+
+Odası olan bir evin iç sayfası (şimdilik `/cv`) aynı adreste iki biçimde gösterilir: sayfa ve oda (ADR-0013). Kararı `components/scene/sceneView.ts` verir; `store/room.ts` odanın durum makinesidir (gezinme makinesi değişmedi). Oda aynı kalıcı tuvalde çizilir: meydan gizlenir ama sökülmez (`three/Experience.tsx`), oda `three/rooms/RoomScene.tsx`'tir. DOM tarafı `components/interior/InteriorStage.tsx`: araç çubuğu (`RoomHud`, klavye ve ekran okuyucu yolu), panel (aynı sayfa içeriği, modal diyalog) ve duyurular. Oda verisi `config/interiorRooms.ts`; yeni oda eklemek veri eklemektir.
 
 ## Rotalar
 

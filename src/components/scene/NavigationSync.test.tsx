@@ -2,6 +2,7 @@ import { render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useNavigationStore } from "@/store/navigation";
+import { useRoomStore } from "@/store/room";
 import { useSceneStore } from "@/store/scene";
 
 import { NavigationSync } from "./NavigationSync";
@@ -11,12 +12,88 @@ vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
 
 function resetAll() {
   useNavigationStore.getState().reset();
+  useRoomStore.getState().reset();
   useSceneStore.getState().reset();
   pathname = "/";
 }
 
 beforeEach(resetAll);
 afterEach(resetAll);
+
+/** The door sequence up to the pushed route, for the house `houseId`. */
+function throughTheDoor(houseId: "cv" | "about") {
+  const { dispatch } = useNavigationStore.getState();
+  dispatch({ type: "NAV_CLICKED", houseId });
+  dispatch({ type: "ARRIVED" });
+  dispatch({ type: "DOOR_OPENED", atMs: 1000, reduced: false });
+  dispatch({ type: "SEQUENCE_COMMIT", seqId: 1, atMs: 2000 });
+}
+
+describe("NavigationSync and the walkable room", () => {
+  it("opens the room of a house entered through its door, and leaves the first paint to the room", () => {
+    const request = vi.fn(() => 1);
+    vi.stubGlobal("requestAnimationFrame", request);
+    useSceneStore.getState().enterSquare();
+    useSceneStore.getState().setStatus("ready");
+    throughTheDoor("cv");
+    pathname = "/cv";
+
+    render(<NavigationSync />);
+
+    expect(useRoomStore.getState()).toMatchObject({ view: "room", houseId: "cv", ready: false });
+    expect(request).not.toHaveBeenCalled();
+    expect(useNavigationStore.getState().sequence).toMatchObject({
+      stage: "reveal",
+      revealAtMs: null,
+    });
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps the page for a house without a room", () => {
+    const request = vi.fn(() => 1);
+    vi.stubGlobal("requestAnimationFrame", request);
+    useSceneStore.getState().enterSquare();
+    useSceneStore.getState().setStatus("ready");
+    throughTheDoor("about");
+    pathname = "/hakkimda";
+
+    render(<NavigationSync />);
+
+    expect(useRoomStore.getState().view).toBe("page");
+    expect(request).toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps the page when the page was not reached through the door", () => {
+    useSceneStore.getState().enterSquare();
+    useSceneStore.getState().setStatus("ready");
+    pathname = "/cv";
+
+    render(<NavigationSync />);
+
+    expect(useRoomStore.getState().view).toBe("page");
+  });
+
+  it("closes the room when the visitor goes to another page or back to the square", () => {
+    useSceneStore.getState().enterSquare();
+    useSceneStore.getState().setStatus("ready");
+    pathname = "/cv";
+    const { rerender } = render(<NavigationSync />);
+    useRoomStore.getState().dispatch({ type: "ROOM_OPENED", houseId: "cv" });
+
+    rerender(<NavigationSync />);
+    expect(useRoomStore.getState().view).toBe("room");
+
+    pathname = "/hakkimda";
+    rerender(<NavigationSync />);
+    expect(useRoomStore.getState().view).toBe("page");
+
+    useRoomStore.getState().dispatch({ type: "ROOM_OPENED", houseId: "cv" });
+    pathname = "/";
+    rerender(<NavigationSync />);
+    expect(useRoomStore.getState().view).toBe("page");
+  });
+});
 
 describe("NavigationSync", () => {
   it("tells the machine a visit straight to an interior page is 'inside'", () => {

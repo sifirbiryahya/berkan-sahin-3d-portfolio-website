@@ -7,7 +7,8 @@ import { qualityPlan } from "@/config/quality";
 import { SCENE_LOAD_TIMEOUT_MS, SCENE_ROUTE } from "@/config/scene";
 import { cx } from "@/lib/cx";
 import { parseFxOff, parseQualityOverride } from "@/lib/sceneParams";
-import { useNavigationStore } from "@/store/navigation";
+import { houseForPath, useNavigationStore } from "@/store/navigation";
+import { useRoomStore } from "@/store/room";
 import { useSceneStore } from "@/store/scene";
 import { currentSettings, useSettingsStore } from "@/store/settings";
 
@@ -16,6 +17,7 @@ import { SceneErrorBoundary } from "./SceneErrorBoundary";
 import { SceneFallback } from "./SceneFallback";
 import { SceneLoader } from "./SceneLoader";
 import { preloadSceneTextures } from "./preloadTextures";
+import { sceneView } from "./sceneView";
 import { currentSimpleReason, isSimpleModeReason } from "./simpleDecision";
 
 const TOUCH_QUERY = "(pointer: coarse)";
@@ -29,7 +31,9 @@ const TOUCH_QUERY = "(pointer: coarse)";
  * - The 3D chunk is requested only after the visitor has been on "/" (and WebGL2 exists, and simple
  *   mode is off): opening /cv directly never downloads three.js, and neither does simple mode.
  * - After that the scene stays mounted. Off "/" it is hidden (`visibility`, not
- *   `display:none`, so the canvas keeps its size) and its frameloop is "never".
+ *   `display:none`, so the canvas keeps its size) and its frameloop is "never", except on an
+ *   interior page whose walkable room is open: there the same canvas shows that room
+ *   (`sceneView`, docs/adr/0013).
  * - Simple mode (the "Basit mod" setting, or a weak device: docs/adr/0012) takes the same path as
  *   a browser without WebGL2: status "unsupported", no canvas. The 2D menu does everything. When
  *   it is switched on while the scene runs, the canvas is kept paused and hidden instead (store
@@ -43,16 +47,29 @@ export function SceneHost() {
   const simple = useSceneStore((state) => isSimpleModeReason(state.simpleReason));
   const retained = useSceneStore((state) => state.retained);
   const paused = useSceneStore((state) => state.paused);
+  const roomView = useRoomStore((state) => state.view);
+  const roomHouse = useRoomStore((state) => state.houseId);
   // Both are read only to run the decision again when the visitor changes the mode (or when the
   // saved settings arrive); the decision itself reads the settings through currentSimpleReason.
   const mode = useSettingsStore((state) => state.mode);
   const settingsHydrated = useSettingsStore((state) => state.hydrated);
 
+  // The visitor asked to walk the room of the interior page they are on (docs/adr/0013). The scene
+  // is then wanted here as well: if it was never loaded (the page was opened directly), it loads now.
+  const roomWanted =
+    !active && roomView === "room" && roomHouse !== null && houseForPath(pathname) === roomHouse;
+  const wanted = active || roomWanted;
+
   useEffect(() => {
-    if (!active) return;
+    if (!wanted) return;
 
     const store = useSceneStore.getState();
     const simpleReason = currentSimpleReason();
+    if (simpleReason !== null && roomWanted) {
+      // No 3D in simple mode or without WebGL2: the page stays the page.
+      useRoomStore.getState().dispatch({ type: "ROOM_CLOSED" });
+      return;
+    }
     if (simpleReason !== null) {
       // From a running scene too: the visitor turned simple mode on, the canvas goes away.
       if (store.simpleReason !== simpleReason || store.status !== "unsupported") {
@@ -82,27 +99,30 @@ export function SceneHost() {
     // The decision is 3D: the textures can start downloading next to the chunk.
     preloadSceneTextures();
     store.enterSquare();
-  }, [active, hasEnteredSquare, status, mode, settingsHydrated]);
+  }, [wanted, roomWanted, hasEnteredSquare, status, mode, settingsHydrated]);
 
   // A chunk or texture that hangs (no error, no progress) must not trap the visitor behind the
   // loading overlay: after a while the 2D menu takes over.
   useEffect(() => {
-    // Only while the visitor is on the square: a load that is waiting behind an interior page
-    // (they left "/" meanwhile) has not hung, it is just not being looked at.
-    if (status !== "loading" || !active) return undefined;
+    // Only while the visitor is waiting for it (on the square, or for a room): a load that is
+    // waiting behind an interior page (they left "/" meanwhile) has not hung, it is just not being
+    // looked at.
+    if (status !== "loading" || !wanted) return undefined;
     const timer = setTimeout(
       () => useSceneStore.getState().setStatus("failed"),
       SCENE_LOAD_TIMEOUT_MS,
     );
     return () => clearTimeout(timer);
-  }, [status, active]);
+  }, [status, wanted]);
 
   // A scene that ran when simple mode was switched on stays mounted (paused and hidden, like on an
   // interior page): unmounting its canvas would leak a WebGL context every time (docs/adr/0012).
   const showScene =
     hasEnteredSquare && status !== "failed" && (status !== "unsupported" || retained);
-  // What the visitor sees and can use: the square, with the 3D scene wanted.
-  const sceneActive = active && !simple;
+  // What the visitor sees and can use: the square with the 3D scene wanted, or the walkable room
+  // of the interior page they are on (docs/adr/0013).
+  const view = sceneView({ pathname, simple, roomView, roomHouse });
+  const sceneActive = view !== "hidden";
   const showFallback = active && (status === "failed" || status === "unsupported");
   // The server HTML and the first client render of "/" have not decided anything yet: the loading
   // screen is already up, so the first paint is the loading screen and not the page behind it.
@@ -116,6 +136,7 @@ export function SceneHost() {
         <div
           data-scene-status={status}
           data-scene-active={sceneActive}
+          data-scene-view={view}
           // Decorative: the pages and the 2D menu carry all the content.
           aria-hidden="true"
           // A dialog on top (settings) keeps the scene out of reach as well as out of the loop.
@@ -128,12 +149,15 @@ export function SceneHost() {
           )}
         >
           <SceneErrorBoundary onError={() => useSceneStore.getState().setStatus("failed")}>
-            <SceneLoader active={sceneActive} />
+            <SceneLoader view={view} />
           </SceneErrorBoundary>
         </div>
       ) : null}
       {showOverlay ? (
-        <LoadingOverlay visible={active && (status === "loading" || awaitingDecision)} />
+        <LoadingOverlay
+          // Also while the scene loads for a room that was asked for on a page opened directly.
+          visible={(wanted && status === "loading") || awaitingDecision}
+        />
       ) : null}
       {/* Simple mode explains itself inside its own menu (SimpleMenu). */}
       {showFallback && !simple ? <SceneFallback /> : null}

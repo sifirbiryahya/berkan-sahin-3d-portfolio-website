@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { roomFor } from "@/config/interiorRooms";
 import { HOUSES, type HouseId } from "@/config/routes";
 import { TRANSITION } from "@/config/transition";
 import { WORLD_HOUSES } from "@/config/world";
@@ -81,8 +82,11 @@ test.describe("every house, in and out", () => {
       // The light rises, and after the page arrived it falls: never the other way round.
       expect(isRising(veilDuring(entry.samples, "enter/run"))).toBe(true);
       expect(isFalling(veilDuring(entry.samples, "enter/reveal"))).toBe(true);
-      // The canvas stopped once the page was there, and draws nothing more.
-      expect(await scene(page, (probe) => probe.frameloop)).toBe("never");
+      // The canvas stopped once the page was there, and draws nothing more; unless the house has a
+      // walkable room (docs/adr/0013): then the same canvas goes on, drawing that room.
+      const walkable = roomFor(house.id) !== null;
+      expect(await scene(page, (probe) => probe.frameloop)).toBe(walkable ? "always" : "never");
+      expect(await scene(page, (probe) => probe.view)).toBe(walkable ? "room" : "hidden");
 
       await startSampler(page);
       await page.getByRole("link", { name: "Meydana Dön" }).click();

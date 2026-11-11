@@ -4,8 +4,11 @@ import { usePathname } from "next/navigation";
 import { useLayoutEffect } from "react";
 
 import { prefersReducedMotion } from "@/lib/reducedMotion";
-import { useNavigationStore } from "@/store/navigation";
+import { houseForPath, useNavigationStore } from "@/store/navigation";
+import { useRoomStore } from "@/store/room";
+
 import { currentSceneLife } from "./currentSceneLife";
+import { canShowRoom } from "./sceneView";
 
 /**
  * Tells the navigation machine where the visitor is: "inside" a house on an interior page, back on
@@ -19,6 +22,10 @@ export function NavigationSync() {
 
   useLayoutEffect(() => {
     const { dispatch } = useNavigationStore.getState();
+    // A walkable room belongs to its house's page: on any other page it is closed (docs/adr/0013).
+    const house = houseForPath(pathname);
+    const room = useRoomStore.getState();
+    if (room.houseId !== null && room.houseId !== house) room.dispatch({ type: "ROOM_CLOSED" });
     dispatch({
       type: "ROUTE_CHANGED",
       pathname,
@@ -32,6 +39,12 @@ export function NavigationSync() {
     // a few hundred milliseconds; the light must not start to lift inside that stall.)
     const { sequence } = useNavigationStore.getState();
     if (sequence?.kind !== "enter" || sequence.stage !== "reveal" || sequence.revealAtMs !== null) {
+      return undefined;
+    }
+    // The visitor came in through the door of a house with a walkable room, and the scene is up:
+    // the room is shown instead of the page, and reports its own first frames (RoomReadySignal).
+    if (house !== null && canShowRoom(house)) {
+      room.dispatch({ type: "ROOM_OPENED", houseId: house });
       return undefined;
     }
     const { seqId } = sequence;

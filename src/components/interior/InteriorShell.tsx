@@ -15,7 +15,11 @@ import { InteriorNav } from "./InteriorNav";
 export function InteriorShell({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <>
-      <header className="fixed inset-x-0 bottom-0 z-(--z-sticky) rounded-none border-x-0 border-b-0 glass-surface px-[max(0.5rem,var(--safe-left))] pt-2 pb-[max(0.5rem,var(--safe-bottom))] lg:inset-y-0 lg:right-auto lg:flex lg:w-72 lg:flex-col lg:gap-8 lg:border-y-0 lg:border-r lg:border-l-0 lg:p-6">
+      <header
+        // Out of reach (inert) behind the walkable room's panel, which is a modal dialog.
+        data-modal-inert
+        className="fixed inset-x-0 bottom-0 z-(--z-sticky) rounded-none border-x-0 border-b-0 glass-surface px-[max(0.5rem,var(--safe-left))] pt-2 pb-[max(0.5rem,var(--safe-bottom))] lg:inset-y-0 lg:right-auto lg:flex lg:w-72 lg:flex-col lg:gap-8 lg:border-y-0 lg:border-r lg:border-l-0 lg:p-6"
+      >
         <div className="hidden lg:block">
           <BrandLockup />
         </div>

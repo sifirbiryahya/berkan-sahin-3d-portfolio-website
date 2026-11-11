@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LOADING_STAGES, SCENE_LOAD_TIMEOUT_MS } from "@/config/scene";
 import { SETTINGS_STORAGE } from "@/config/settings";
 import { useNavigationStore } from "@/store/navigation";
+import { useRoomStore } from "@/store/room";
 import { useSceneStore } from "@/store/scene";
 import { resetSettingsStoreForTests, useSettingsStore } from "@/store/settings";
 
@@ -23,14 +24,15 @@ const preloadSceneTextures = vi.hoisted(() => vi.fn());
 vi.mock("./preloadTextures", () => ({ preloadSceneTextures }));
 // The real loader would import the 3D chunk; here it is a marker.
 vi.mock("./SceneLoader", () => ({
-  SceneLoader: ({ active }: { active: boolean }) => (
-    <div data-testid="scene-root" data-active={String(active)} />
+  SceneLoader: ({ view }: { view: string }) => (
+    <div data-testid="scene-root" data-active={String(view !== "hidden")} data-view={view} />
   ),
 }));
 
 beforeEach(() => {
   preloadSceneTextures.mockClear();
   useNavigationStore.getState().reset();
+  useRoomStore.getState().reset();
   pathname = "/";
   webgl2 = true;
   window.localStorage.clear();
@@ -96,6 +98,82 @@ describe("SceneHost", () => {
     // visibility, not display:none, so the canvas keeps its size
     expect(container).toHaveClass("invisible", "pointer-events-none");
     expect(container).not.toHaveClass("hidden");
+  });
+
+  it("shows the same canvas as the room on the interior page whose room is open", () => {
+    const { rerender } = render(<SceneHost />);
+    act(() => useSceneStore.getState().setStatus("ready"));
+    const root = screen.getByTestId("scene-root");
+    const container = root.parentElement;
+    expect(root).toHaveAttribute("data-view", "square");
+
+    pathname = "/cv";
+    rerender(<SceneHost />);
+    expect(root).toHaveAttribute("data-view", "hidden");
+
+    act(() => useRoomStore.getState().dispatch({ type: "ROOM_OPENED", houseId: "cv" }));
+
+    expect(screen.getByTestId("scene-root")).toBe(root);
+    expect(root).toHaveAttribute("data-view", "room");
+    expect(container).toHaveAttribute("data-scene-view", "room");
+    expect(container).toHaveAttribute("data-scene-active", "true");
+    expect(container).not.toHaveAttribute("inert");
+    expect(container).not.toHaveClass("invisible");
+    // Still decorative: the room's toolbar and the page carry everything.
+    expect(container).toHaveAttribute("aria-hidden", "true");
+    // Nothing is loading: the loading screen's region stays empty.
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+
+    act(() => useSceneStore.getState().setPaused(true));
+    expect(container).toHaveAttribute("inert");
+    act(() => useSceneStore.getState().setPaused(false));
+
+    // The room of another house's page is not shown.
+    pathname = "/hakkimda";
+    rerender(<SceneHost />);
+    expect(root).toHaveAttribute("data-view", "hidden");
+    expect(container).toHaveClass("invisible");
+  });
+
+  it("loads the scene for a room that is asked for on a page opened directly", () => {
+    pathname = "/cv";
+    render(<SceneHost />);
+    expect(screen.queryByTestId("scene-root")).not.toBeInTheDocument();
+
+    act(() => useRoomStore.getState().dispatch({ type: "ROOM_OPENED", houseId: "cv" }));
+
+    // The same decision as on the square: the scene starts loading, behind the loading screen.
+    expect(useSceneStore.getState()).toMatchObject({ hasEnteredSquare: true, status: "loading" });
+    expect(preloadSceneTextures).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("scene-root")).toHaveAttribute("data-view", "room");
+    expect(screen.getByRole("status")).toHaveTextContent("Meydan yükleniyor");
+
+    act(() => useSceneStore.getState().setStatus("ready"));
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("gives up on a room load that hangs, like on the square", () => {
+    vi.useFakeTimers();
+    pathname = "/cv";
+    render(<SceneHost />);
+    act(() => useRoomStore.getState().dispatch({ type: "ROOM_OPENED", houseId: "cv" }));
+
+    act(() => vi.advanceTimersByTime(SCENE_LOAD_TIMEOUT_MS));
+
+    expect(useSceneStore.getState().status).toBe("failed");
+    vi.useRealTimers();
+  });
+
+  it("does not load the scene for a room without WebGL2: the room is closed again", () => {
+    webgl2 = false;
+    pathname = "/cv";
+    render(<SceneHost />);
+
+    act(() => useRoomStore.getState().dispatch({ type: "ROOM_OPENED", houseId: "cv" }));
+
+    expect(useRoomStore.getState().view).toBe("page");
+    expect(useSceneStore.getState().hasEnteredSquare).toBe(false);
+    expect(screen.queryByTestId("scene-root")).not.toBeInTheDocument();
   });
 
   it("is hidden from assistive technology even on '/'", () => {
