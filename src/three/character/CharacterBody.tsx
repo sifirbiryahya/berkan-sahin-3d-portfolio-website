@@ -35,6 +35,8 @@ export interface CharacterBodyProps {
   sim: PlayerSim;
   /** The shared material set: the adventurer uses its `flat` material (not disposed here). */
   materials: MaterialSet;
+  /** How much larger than the model it is drawn (`CHARACTER.scale` on the square, less in a room). */
+  scale?: number;
 }
 
 /**
@@ -44,8 +46,8 @@ export interface CharacterBodyProps {
  * advances with the distance walked, so the feet do not slide. The component owns the adventurer's
  * geometry and skeleton (freed on unmount); the material belongs to the shared set.
  */
-export function CharacterBody({ sim, materials }: CharacterBodyProps) {
-  const { animation, shadow, decal, scale } = CHARACTER;
+export function CharacterBody({ sim, materials, scale = CHARACTER.scale }: CharacterBodyProps) {
+  const { animation, shadow, decal } = CHARACTER;
   const reducedMotion = useReducedMotion();
   const adventurer = useMemo(() => createAdventurer(materials), [materials]);
   const rig = useMemo(() => findRig(adventurer), [adventurer]);

@@ -7,6 +7,7 @@ import { ACESFilmicToneMapping, NeutralToneMapping } from "three";
 import { CAMERA } from "@/config/camera";
 import { LIGHTING } from "@/config/lighting";
 import { QUALITY } from "@/config/quality";
+import type { SceneView } from "@/config/scene";
 import { SPAWN_POINT } from "@/config/world";
 import { useSceneStore } from "@/store/scene";
 
@@ -21,8 +22,11 @@ import { getProbe } from "./core/probe";
 import { useDocumentVisible } from "./core/useDocumentVisible";
 
 export interface SceneRootProps {
-  /** True on "/" with the 3D scene wanted: the scene renders. Otherwise the canvas stays but is paused. */
-  active: boolean;
+  /**
+   * What the canvas shows: the square (on "/" with the 3D scene wanted), the walkable room of the
+   * interior page the visitor is on (docs/adr/0013), or nothing: the canvas stays but is paused.
+   */
+  view: SceneView;
 }
 
 const TONE_MAPPING = {
@@ -36,10 +40,12 @@ const START_POSE = rigPose(SPAWN_POINT, CAMERA.distance.default, CAMERA.referenc
 /**
  * Entry point of the 3D chunk (the only module `components/scene/SceneLoader.tsx` imports). It owns
  * the persistent <Canvas>. The canvas is never unmounted on navigation; the frameloop decides
- * whether it draws: always on "/", never elsewhere (nor while simple mode is on, which keeps the
- * canvas for a way back, nor while a modal is open), while the tab is hidden or the context is lost.
+ * whether it draws: always on "/" and in a walkable room, never elsewhere (nor while simple mode is
+ * on, which keeps the canvas for a way back, nor while a modal is open), while the tab is hidden or
+ * the context is lost.
  */
-export function SceneRoot({ active }: SceneRootProps) {
+export function SceneRoot({ view }: SceneRootProps) {
+  const active = view !== "hidden";
   const visible = useDocumentVisible();
   const contextLost = useSceneStore((state) => state.contextLost);
   const quality = useSceneStore((state) => state.quality);
@@ -63,6 +69,9 @@ export function SceneRoot({ active }: SceneRootProps) {
   useEffect(() => {
     getProbe().quality = quality;
   }, [quality]);
+  useEffect(() => {
+    getProbe().view = view;
+  }, [view]);
 
   return (
     <Canvas
@@ -82,7 +91,7 @@ export function SceneRoot({ active }: SceneRootProps) {
       <ContextLossGuard />
       <QualityController />
       <Suspense fallback={null}>
-        <Experience tier={quality} active={active} />
+        <Experience tier={quality} view={view} />
         <ReadySignal />
       </Suspense>
       {running ? <QualityGuard /> : null}

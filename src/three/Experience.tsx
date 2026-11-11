@@ -1,8 +1,11 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
 import { useThree } from "@react-three/fiber";
 
+import { roomFor } from "@/config/interiorRooms";
 import type { QualityTier } from "@/config/quality";
+import type { SceneView } from "@/config/scene";
 import { useNavigationStore } from "@/store/navigation";
+import { useRoomStore } from "@/store/room";
 
 import { CameraRig } from "./camera/CameraRig";
 import { Character } from "./character/Character";
@@ -16,6 +19,8 @@ import { NavigationBridge } from "./interaction/NavigationBridge";
 import { createInitialPlayerSim } from "./interaction/spawn";
 import { useQualityPlan } from "./core/useQualityPlan";
 import { LabelProjector } from "./labels/LabelProjector";
+import { RoomPrefetcher } from "./rooms/RoomPrefetcher";
+import { RoomScene } from "./rooms/RoomScene";
 import { TransitionDriver } from "./transition/TransitionDriver";
 import { createTransitionState } from "./transition/state";
 import { Atmosphere } from "./world/Atmosphere";
@@ -39,24 +44,38 @@ const PostFX = lazy(() => import("./world/PostFX"));
 export interface ExperienceProps {
   tier: QualityTier;
   /**
-   * The visitor is on the square. Off the square the canvas is only paused, so the composer's
-   * render targets (~100 MB at a laptop size, docs/adr/0011) are released and built again on return.
+   * What the canvas shows. Only on the square does the composer run: elsewhere the canvas is paused
+   * or shows a room, so the composer's render targets (~100 MB at a laptop size, docs/adr/0011) are
+   * released and built again on return.
    */
-  active: boolean;
+  view: SceneView;
 }
 
-/** The town square: atmosphere, lights, sky, sea, the built world, the player and the camera. */
-export function Experience({ tier, active }: ExperienceProps) {
+/**
+ * Everything on the canvas: the town square (atmosphere, lights, sky, sea, the built world, the
+ * player and the camera) and, while the visitor walks a house interior, that room (docs/adr/0013).
+ *
+ * The square is never unmounted for a room. It is hidden (one group, so nothing of it is drawn and
+ * its lights do not shine into the room) and its camera steps aside; its world, its player and the
+ * bridge to the navigation machine stay as they are, so the way back out of the house is exactly
+ * the exit it always was and nothing has to be built again.
+ */
+export function Experience({ tier, view }: ExperienceProps) {
   // The world is built for `buildTier`: the first tier, or the visitor's locked tier once they chose one
   // (then a change rebuilds it in the background and swaps it in; docs/adr/0011, addendum).
   const { locked } = useQualityPlan();
   const buildTier = useResourceTier(tier, locked);
   const { world, materials } = useWorldResources(buildTier, tier);
   const getState = useThree((state) => state.get);
-  // The shadow map is drawn once: a new world (other foliage) needs a new one.
+  // The room on the screen, if any (the page decides: `view`; the room machine says which house).
+  const roomHouse = useRoomStore((state) => state.houseId);
+  const room = view === "room" ? roomFor(roomHouse) : null;
+  const squareShown = room === null;
+  // The shadow map is drawn once: a new world (other foliage) needs a new one, and so does the
+  // square when it is shown again (a room drew its own shadow meanwhile).
   useEffect(() => {
-    getState().gl.shadowMap.needsUpdate = true;
-  }, [world, getState]);
+    if (squareShown) getState().gl.shadowMap.needsUpdate = true;
+  }, [world, getState, squareShown]);
   // The player lives as long as this component: one plain object, stepped by the frame loop. It
   // starts in the middle of the plaza, or at the door of the house the visitor came back from.
   const [sim] = useState(() => {
@@ -65,30 +84,37 @@ export function Experience({ tier, active }: ExperienceProps) {
   });
   const [transition] = useState(createTransitionState);
   const [openings] = useState(createDoorOpenings);
-  const postFx = usePostProcessingEnabled(tier) && active;
+  const postFx = usePostProcessingEnabled(tier) && view === "square";
 
   return (
     <>
       <TransitionDriver state={transition} />
-      <CameraRig sim={sim} transition={transition} />
-      <PointerInput sim={sim} />
-      <NavigationBridge sim={sim} />
-      <Atmosphere />
-      <Lighting tier={tier} />
-      <Sky />
-      <Sea tier={tier} />
-      <Clouds tier={buildTier} materials={materials} />
-      {/* The shared geometry and materials belong to useWorldResources, not to this element. */}
-      <primitive object={world} dispose={null} />
-      <HouseHighlight world={world} />
-      <DoorController world={world} sim={sim} openings={openings} />
-      <DoorLight openings={openings} />
-      <LabelProjector world={world} />
-      <Boats world={world} />
-      <WorldMotion world={world} />
-      <Character sim={sim} materials={materials} />
-      <TargetMarker sim={sim} />
-      <QueuedMarker />
+      <CameraRig sim={sim} transition={transition} enabled={squareShown} />
+      <PointerInput sim={sim} enabled={squareShown} />
+      <NavigationBridge sim={sim} squareShown={squareShown} />
+      <Atmosphere mode={squareShown ? "square" : "room"} />
+      <group visible={squareShown}>
+        <Lighting tier={tier} />
+        <Sky />
+        <Sea tier={tier} />
+        <Clouds tier={buildTier} materials={materials} />
+        {/* The shared geometry and materials belong to useWorldResources, not to this element. */}
+        <primitive object={world} dispose={null} />
+        <HouseHighlight world={world} />
+        <DoorController world={world} sim={sim} openings={openings} />
+        <DoorLight openings={openings} />
+        <LabelProjector world={world} enabled={squareShown} />
+        <Boats world={world} />
+        <WorldMotion world={world} />
+        <Character sim={sim} materials={materials} current={squareShown} />
+        <TargetMarker sim={sim} />
+        <QueuedMarker />
+      </group>
+      {room !== null ? (
+        // A new visit of a room is a new scene: the character appears on the threshold again.
+        <RoomScene key={room.id} room={room} tier={tier} materials={materials} />
+      ) : null}
+      <RoomPrefetcher materials={materials} />
       {postFx ? (
         <Suspense fallback={null}>
           <PostFX materials={materials} />

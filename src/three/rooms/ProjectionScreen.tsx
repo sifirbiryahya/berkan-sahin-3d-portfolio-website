@@ -1,0 +1,124 @@
+import { useFrame } from "@react-three/fiber";
+import { useEffect, useMemo, useRef } from "react";
+import {
+  AdditiveBlending,
+  BufferGeometry,
+  DoubleSide,
+  Float32BufferAttribute,
+  type MeshBasicMaterial,
+} from "three";
+
+import type { ProjectionScreen as ScreenSpec } from "@/config/interiorRooms";
+import type { QualityTier } from "@/config/quality";
+import { ROOM_SCREEN } from "@/config/roomScreen";
+import { ROOM_SHELL } from "@/config/rooms";
+import { degToRad, FULL_TURN, type Vec3 } from "@/lib/geometry";
+import type { ScreenSummary } from "@/lib/screenSummary";
+
+import { wallFrame, wallPoint, wallU, wallYawDeg } from "../builders/roomLayout";
+import { useReducedMotion } from "../core/useReducedMotion";
+import { useScreenTexture } from "./useScreenTexture";
+
+const VERTEX_SIZE = 3;
+
+/** The four corners of the picture on its wall, counter-clockwise seen from inside the room. */
+export function screenCorners(screen: ScreenSpec, out: number): Vec3[] {
+  const frame = wallFrame(ROOM_SHELL, screen.wall);
+  const centre = wallPoint(
+    ROOM_SHELL,
+    screen.wall,
+    wallU(ROOM_SHELL, screen.wall, screen.at),
+    screen.y,
+    out,
+  );
+  const corner = (side: number, up: number): Vec3 => ({
+    x: centre.x + (frame.uDir.x * side * screen.width) / 2,
+    y: centre.y + (up * screen.height) / 2,
+    z: centre.z + (frame.uDir.z * side * screen.width) / 2,
+  });
+  return [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
+}
+
+/** The four sides of the cone of light from the lens to the picture's corners. */
+function beamGeometry(lens: Vec3, corners: readonly Vec3[]): BufferGeometry {
+  const positions: number[] = [];
+  corners.forEach((corner, index) => {
+    const next = corners[(index + 1) % corners.length] ?? corner;
+    positions.push(lens.x, lens.y, lens.z, corner.x, corner.y, corner.z, next.x, next.y, next.z);
+  });
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, VERTEX_SIZE));
+  return geometry;
+}
+
+export interface ProjectionScreenProps {
+  screen: ScreenSpec;
+  summary: ScreenSummary;
+  tier: QualityTier;
+  /** Where the projector's lens is, in the room; null leaves the beam out. */
+  lens: Vec3 | null;
+}
+
+/**
+ * The lit picture of a room's projection screen (docs/adr/0013) and the beam that throws it. The
+ * picture is an unlit plane just in front of the screen's casing (which is part of the room's own
+ * geometry): it shows the summary at full brightness whatever the room's light, like a projected
+ * image. It breathes a little; under reduced motion it is still. The beam is a faint cone, drawn
+ * additively and without depth writes, so it never hides anything.
+ */
+export function ProjectionScreen({ screen, summary, tier, lens }: ProjectionScreenProps) {
+  const reducedMotion = useReducedMotion();
+  const texture = useScreenTexture(summary, tier);
+  const material = useRef<MeshBasicMaterial>(null);
+  const centre = useMemo(
+    () =>
+      wallPoint(
+        ROOM_SHELL,
+        screen.wall,
+        wallU(ROOM_SHELL, screen.wall, screen.at),
+        screen.y,
+        ROOM_SCREEN.surfaceOutM,
+      ),
+    [screen],
+  );
+  const beam = useMemo(
+    () =>
+      lens === null ? null : beamGeometry(lens, screenCorners(screen, ROOM_SCREEN.surfaceOutM)),
+    [lens, screen],
+  );
+  // The beam's geometry is made here, so it is freed here.
+  useEffect(() => () => beam?.dispose(), [beam]);
+
+  useFrame(({ clock }) => {
+    const paint = material.current;
+    if (paint === null) return;
+    const { low, periodS } = ROOM_SCREEN.pulse;
+    const wave = (1 + Math.sin((clock.elapsedTime / periodS) * FULL_TURN)) / 2;
+    paint.color.setScalar(reducedMotion ? 1 : low + (1 - low) * wave);
+  });
+
+  return (
+    <>
+      <mesh
+        position={[centre.x, centre.y, centre.z]}
+        rotation={[0, degToRad(wallYawDeg(screen.wall)), 0]}
+      >
+        <planeGeometry args={[screen.width, screen.height]} />
+        <meshBasicMaterial ref={material} map={texture} toneMapped={false} />
+      </mesh>
+      {beam !== null ? (
+        <mesh geometry={beam} dispose={null}>
+          <meshBasicMaterial
+            color={ROOM_SCREEN.beam.color}
+            transparent
+            opacity={ROOM_SCREEN.beam.opacity}
+            blending={AdditiveBlending}
+            depthWrite={false}
+            side={DoubleSide}
+            toneMapped={false}
+          />
+        </mesh>
+      ) : null}
+    </>
+  );
+}

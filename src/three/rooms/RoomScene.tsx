@@ -1,0 +1,93 @@
+import { useEffect, useMemo, useState } from "react";
+import { Vector3 } from "three";
+
+import { ROOM_CHARACTER, type WalkableRoom } from "@/config/interiorRooms";
+import type { QualityTier } from "@/config/quality";
+import { pointAhead, type Vec3 } from "@/lib/geometry";
+
+import { projectorLens } from "../builders/parts/room/cvProps";
+import { ROOM_ANCHORS } from "../builders/parts/room/kit";
+import { RoomCameraRig } from "../camera/RoomCameraRig";
+import { Character } from "../character/Character";
+import { createPlayerSim } from "../character/playerSim";
+import { TargetMarker } from "../character/TargetMarker";
+import { RoomPointerInput } from "../input/RoomPointerInput";
+import type { MaterialSet } from "../materials/createMaterialSet";
+import { ProjectionScreen } from "./ProjectionScreen";
+import { RoomBridge } from "./RoomBridge";
+import { acquireRoomBuild } from "./roomBuildCache";
+import { getRoomGrid } from "./roomGrid";
+import { RoomLighting } from "./RoomLighting";
+import { RoomReadySignal } from "./RoomReadySignal";
+import { screenSummaryFor } from "./screenContent";
+import { walkPreset } from "./walkPreset";
+
+export interface RoomSceneProps {
+  room: WalkableRoom;
+  tier: QualityTier;
+  /** The shared material set of the scene: the room and its character draw with it. */
+  materials: MaterialSet;
+}
+
+/**
+ * A house interior the visitor walks in (docs/adr/0013): the room built from its preset (the same
+ * builder that makes the page backdrops, without the ceiling), its light, the same character as on
+ * the square with a camera and an input of its own. It is mounted while the room is on the screen
+ * and owns nothing but the character: the room's geometry belongs to `roomBuildCache`, the materials
+ * to the world resources.
+ */
+export function RoomScene({ room, tier, materials }: RoomSceneProps) {
+  const build = useMemo(() => acquireRoomBuild(room, materials), [room, materials]);
+  // Frees the build one tick after the last release (cancelled when it is retained again).
+  useEffect(() => build.retain(), [build]);
+  const preset = useMemo(() => walkPreset(room), [room]);
+  const grid = useMemo(() => getRoomGrid(room), [room]);
+  // The lanterns and candles of the room, the ones nearest the middle first.
+  const lamps = useMemo((): Vec3[] => {
+    const found: Vec3[] = [];
+    const at = new Vector3();
+    build.group.updateMatrixWorld(true);
+    build.group.traverse((object) => {
+      if (object.name !== ROOM_ANCHORS.lamp) return;
+      object.getWorldPosition(at);
+      found.push({ x: at.x, y: at.y, z: at.z });
+    });
+    return found.sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
+  }, [build]);
+  // The projection screen: what it shows, and where the projector that throws it has its lens.
+  const summary = useMemo(() => screenSummaryFor(room.id), [room]);
+  const lens = useMemo((): Vec3 | null => {
+    const projector = preset.items.find((item) => item.kind === "projector");
+    if (projector?.kind !== "projector") return null;
+    const local = projectorLens(projector);
+    const { x, z, yawDeg } = projector.place;
+    return pointAhead({ x, y: local.y, z }, yawDeg, local.z);
+  }, [preset]);
+  // The visitor's character for this visit of the room: it appears on the threshold.
+  const [sim] = useState(() =>
+    createPlayerSim({ x: room.entry.x, y: 0, z: room.entry.z }, room.entry.yawDeg),
+  );
+
+  return (
+    <>
+      {/* The geometry belongs to the room build cache, not to this element. */}
+      <primitive object={build.group} dispose={null} />
+      <RoomLighting preset={preset} tier={tier} lamps={lamps} />
+      {room.screen !== null && summary !== null ? (
+        <ProjectionScreen screen={room.screen} summary={summary} tier={tier} lens={lens} />
+      ) : null}
+      <Character
+        sim={sim}
+        materials={materials}
+        scale={ROOM_CHARACTER.scale}
+        motion={ROOM_CHARACTER.motion}
+        beacon={false}
+      />
+      <TargetMarker sim={sim} />
+      <RoomCameraRig sim={sim} room={room} />
+      <RoomPointerInput sim={sim} room={room} grid={grid} />
+      <RoomBridge sim={sim} room={room} grid={grid} />
+      <RoomReadySignal />
+    </>
+  );
+}

@@ -77,7 +77,14 @@ function writeBounds(
  * published to the test probe, with the named ground sample points, so a test can click a house or
  * the ground without guessing coordinates.
  */
-export function LabelProjector({ world }: { world: Group }) {
+export function LabelProjector({
+  world,
+  enabled = true,
+}: {
+  world: Group;
+  /** False while a walkable room is shown: the plaques belong to the square (docs/adr/0013). */
+  enabled?: boolean;
+}) {
   const anchors = useMemo(() => {
     world.updateMatrixWorld(true);
     const found: HouseAnchors[] = [];
@@ -109,8 +116,13 @@ export function LabelProjector({ world }: { world: Group }) {
 
   // If this component goes away the labels must not stay frozen where they were.
   useEffect(() => hideLabels, []);
+  // The plaques go when the square is hidden, and come back with the next frame of the square.
+  useEffect(() => {
+    if (!enabled) hideLabels();
+  }, [enabled]);
 
   useFrame(({ camera, size }) => {
+    if (!enabled) return;
     camera.updateMatrixWorld();
     const frame = getLabelFrame();
     const probe = getProbe();

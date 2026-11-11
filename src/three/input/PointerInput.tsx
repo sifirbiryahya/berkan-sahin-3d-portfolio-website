@@ -12,21 +12,12 @@ import { useInteractionStore } from "@/store/interaction";
 import { useNavigationStore } from "@/store/navigation";
 
 import { moveOrPlace, type PlayerSim } from "../character/playerSim";
+import { whenIdle } from "../core/whenIdle";
 import { getWorldGrid } from "../navigation/worldGrid";
 import { pointerToNdc } from "./groundPick";
 import { pickTarget, type PickResult } from "./pickVolumes";
 import { decideCommand, hoverTarget, isPlainLeftClick } from "./command";
 import { TapTracker, isTouchLike } from "./tap";
-
-/** Runs `task` when the browser is idle (soon after, where `requestIdleCallback` is missing). */
-function whenIdle(task: () => void): () => void {
-  if (typeof window.requestIdleCallback === "function") {
-    const handle = window.requestIdleCallback(task);
-    return () => window.cancelIdleCallback(handle);
-  }
-  const timer = setTimeout(task, CHARACTER.input.idleFallbackMs);
-  return () => clearTimeout(timer);
-}
 
 // Reused by every event: nothing is created per pointer move or click.
 const raycaster = new Raycaster();
@@ -60,7 +51,14 @@ const CURSOR_DEFAULT = "";
  * element's CSS box is used for the coordinates, so the result is right at any device pixel ratio
  * or page zoom.
  */
-export function PointerInput({ sim }: { sim: PlayerSim }) {
+export function PointerInput({
+  sim,
+  enabled = true,
+}: {
+  sim: PlayerSim;
+  /** False while a walkable room is shown: the room has its own input (docs/adr/0013). */
+  enabled?: boolean;
+}) {
   const gl = useThree((state) => state.gl);
   const getState = useThree((state) => state.get);
 
@@ -71,6 +69,7 @@ export function PointerInput({ sim }: { sim: PlayerSim }) {
   }, []);
 
   useEffect(() => {
+    if (!enabled) return undefined;
     const canvas = gl.domElement;
     const controller = new AbortController();
     const { signal } = controller;
@@ -207,7 +206,7 @@ export function PointerInput({ sim }: { sim: PlayerSim }) {
       canvas.style.cursor = CURSOR_DEFAULT;
       useInteractionStore.getState().setHovered(null);
     };
-  }, [gl, getState, sim]);
+  }, [gl, getState, sim, enabled]);
 
   return null;
 }

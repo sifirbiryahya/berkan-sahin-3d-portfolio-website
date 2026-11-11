@@ -2,15 +2,34 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import type { Group } from "three";
 
+import { CHARACTER } from "@/config/character";
 import { FRAME_PRIORITY, MAX_FRAME_DT_S } from "@/config/scene";
 import { GROUND_Y } from "@/config/world";
 
 import { getProbe, publishPlayer, type SceneProbe } from "../core/probe";
 import type { MaterialSet } from "../materials/createMaterialSet";
 import { stepFollower } from "../movement/follower";
+import type { MotionConfig } from "../movement/steering";
 import { CharacterBeacon } from "./CharacterBeacon";
 import { CharacterBody } from "./CharacterBody";
 import { stepTurn, type PlayerSim } from "./playerSim";
+
+export interface CharacterProps {
+  sim: PlayerSim;
+  materials: MaterialSet;
+  /** How much larger than the model it is drawn (the square's far camera needs more than a room). */
+  scale?: number;
+  /** How it walks; a room is paced slower than the square. */
+  motion?: MotionConfig;
+  /**
+   * Whether this character is the one on the screen: it then reports its position to the test
+   * probe and gets the beacon that marks it from afar. The square's character stays mounted while
+   * the visitor is in a room (docs/adr/0013) and is not the one then.
+   */
+  current?: boolean;
+  /** The far-camera beacon (the square only: a room's camera is always close). */
+  beacon?: boolean;
+}
 
 /**
  * The player's character. Its frame callback runs before everything else that reads the position
@@ -19,7 +38,14 @@ import { stepTurn, type PlayerSim } from "./playerSim";
  * allocated per frame and no React state changes; the probe (read by end-to-end tests) is updated
  * by writing numbers into an existing object.
  */
-export function Character({ sim, materials }: { sim: PlayerSim; materials: MaterialSet }) {
+export function Character({
+  sim,
+  materials,
+  scale = CHARACTER.scale,
+  motion = CHARACTER.motion,
+  current = true,
+  beacon = true,
+}: CharacterProps) {
   const group = useRef<Group>(null);
   const probe = useRef<SceneProbe | null>(null);
 
@@ -33,7 +59,7 @@ export function Character({ sim, materials }: { sim: PlayerSim; materials: Mater
   useFrame((_, delta) => {
     const follower = sim.follower;
     const dt = Math.min(delta, MAX_FRAME_DT_S);
-    stepFollower(follower, dt);
+    stepFollower(follower, dt, motion);
     stepTurn(sim, dt);
 
     const node = group.current;
@@ -43,7 +69,7 @@ export function Character({ sim, materials }: { sim: PlayerSim; materials: Mater
       // Inside a house (the door transition) the character is out of sight.
       node.visible = !sim.hidden;
     }
-    if (probe.current) publishPlayer(probe.current, sim);
+    if (current && probe.current) publishPlayer(probe.current, sim);
   }, FRAME_PRIORITY.character);
 
   return (
@@ -53,9 +79,9 @@ export function Character({ sim, materials }: { sim: PlayerSim; materials: Mater
         position={[sim.follower.x, GROUND_Y, sim.follower.z]}
         rotation={[0, sim.follower.yaw, 0]}
       >
-        <CharacterBody sim={sim} materials={materials} />
+        <CharacterBody sim={sim} materials={materials} scale={scale} />
       </group>
-      <CharacterBeacon sim={sim} />
+      {beacon ? <CharacterBeacon sim={sim} /> : null}
     </>
   );
 }

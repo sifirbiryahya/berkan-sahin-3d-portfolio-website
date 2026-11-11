@@ -1,5 +1,6 @@
 import { DEFAULT_QUALITY, type QualityTier } from "@/config/quality";
 import type { HouseId } from "@/config/routes";
+import type { SceneView } from "@/config/scene";
 import type { GroundSampleName } from "@/config/world";
 import type { NavigationPhase } from "@/store/navigation";
 
@@ -67,7 +68,19 @@ export interface SceneProbe {
   /** The quality tier in force and whether the post-processing composer is rendering (stage 8). */
   quality: QualityTier;
   postfx: boolean;
+  /** What the canvas shows: the square, a walkable room, or nothing (docs/adr/0013). */
+  view: SceneView;
+  /**
+   * Screen positions (CSS pixels, canvas-relative) of places in the walkable room that is shown:
+   * click or tap targets for tests, independent of the camera framing. `visible` is false for all
+   * of them when no room is shown.
+   */
+  roomScreen: Record<RoomSampleName, { x: number; y: number; visible: boolean }>;
 }
+
+/** Places of a room the probe publishes: a free spot of the floor, the mat at the way out, the screen. */
+export const ROOM_SAMPLE_NAMES = ["floor", "exit", "screen"] as const;
+export type RoomSampleName = (typeof ROOM_SAMPLE_NAMES)[number];
 
 declare global {
   interface Window {
@@ -108,6 +121,12 @@ export function getProbe(): SceneProbe {
     timing: { buildMs: 0, compileMs: 0 },
     quality: DEFAULT_QUALITY,
     postfx: false,
+    view: "hidden",
+    roomScreen: {
+      floor: { x: 0, y: 0, visible: false },
+      exit: { x: 0, y: 0, visible: false },
+      screen: { x: 0, y: 0, visible: false },
+    },
   };
   return window.__scene;
 }

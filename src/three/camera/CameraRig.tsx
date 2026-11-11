@@ -1,4 +1,4 @@
-import { useFrame, useThree } from "@react-three/fiber";
+import { useFrame } from "@react-three/fiber";
 import { useEffect, useRef, useState } from "react";
 
 import { CAMERA } from "@/config/camera";
@@ -9,7 +9,6 @@ import type { Vec3 } from "@/lib/geometry";
 import { getProbe, publishFraming, publishZoom, type SceneProbe } from "../core/probe";
 import type { PlayerSim } from "../character/playerSim";
 import { useReducedMotion } from "../core/useReducedMotion";
-import { isTouchLike } from "../input/tap";
 import { DOLLY_GOALS, type TransitionState } from "../transition/state";
 import { fitScaleForAspect } from "./framing";
 import {
@@ -20,6 +19,7 @@ import {
   writeRigPose,
   type RigPose,
 } from "./rigMath";
+import { useZoomGestures } from "./useZoomGestures";
 import { ZoomControl } from "./zoomControl";
 
 // Module-level temporaries: nothing is allocated per frame.
@@ -44,8 +44,16 @@ const focus: Vec3 = { x: 0, y: 0, z: 0 };
  * It runs after the character's frame callback (`FRAME_PRIORITY`), so it always sees this frame's
  * position: without that the camera would trail by one frame and jitter while walking.
  */
-export function CameraRig({ sim, transition }: { sim: PlayerSim; transition: TransitionState }) {
-  const gl = useThree((state) => state.gl);
+export function CameraRig({
+  sim,
+  transition,
+  enabled = true,
+}: {
+  sim: PlayerSim;
+  transition: TransitionState;
+  /** False while a walkable room is shown: the rig then neither moves the camera nor listens. */
+  enabled?: boolean;
+}) {
   const reducedMotion = useReducedMotion();
   // The zoom goal lives here for the wheel and the pinch alike (one state, one set of limits).
   const [control] = useState(() => new ZoomControl());
@@ -57,53 +65,17 @@ export function CameraRig({ sim, transition }: { sim: PlayerSim; transition: Tra
   const placeVersion = useRef(sim.placeVersion);
   const probe = useRef<SceneProbe | null>(null);
 
+  useZoomGestures(control, enabled);
   useEffect(() => {
     probe.current = getProbe();
-    const canvas = gl.domElement;
-    const controller = new AbortController();
-    const { signal } = controller;
-    canvas.addEventListener(
-      "wheel",
-      (event: WheelEvent) => {
-        // Ctrl + wheel (and a trackpad pinch) is the browser's page zoom: leave it alone.
-        if (event.ctrlKey) return;
-        event.preventDefault();
-        control.wheel(event.deltaY, event.deltaMode);
-      },
-      { passive: false, signal },
-    );
-    // Two fingers pinch. (The mouse does not take part; PointerInput handles taps and clicks.)
-    canvas.addEventListener(
-      "pointerdown",
-      (event: PointerEvent) => {
-        if (isTouchLike(event.pointerType))
-          control.pointerDown(event.pointerId, event.clientX, event.clientY, event.isPrimary);
-      },
-      { signal },
-    );
-    canvas.addEventListener(
-      "pointermove",
-      (event: PointerEvent) => {
-        if (isTouchLike(event.pointerType))
-          control.pointerMove(event.pointerId, event.clientX, event.clientY);
-      },
-      { signal },
-    );
-    const lift = (event: PointerEvent) => control.pointerUp(event.pointerId);
-    canvas.addEventListener("pointerup", lift, { signal });
-    canvas.addEventListener("pointercancel", lift, { signal });
-    // The window lost the fingers (a tab switch, a system gesture): no pinch survives that.
-    const forgetFingers = () => control.reset();
-    window.addEventListener("blur", forgetFingers, { signal });
-    document.addEventListener("visibilitychange", forgetFingers, { signal });
     return () => {
-      controller.abort();
-      control.reset();
       probe.current = null;
     };
-  }, [gl, control]);
+  }, []);
 
   useFrame(({ camera, size }, delta) => {
+    // A room is on the screen: its own rig moves the camera (docs/adr/0013).
+    if (!enabled) return;
     const dt = Math.min(delta, MAX_FRAME_DT_S);
     // The character jumped (back at a door, or a skipped walk): the camera goes with it at once.
     const jumped = placeVersion.current !== sim.placeVersion;

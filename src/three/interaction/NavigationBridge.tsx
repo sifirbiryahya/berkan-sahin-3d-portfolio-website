@@ -56,8 +56,22 @@ interface Choreography {
  *
  * It also mirrors the phase and the lit house into the test probe.
  */
-export function NavigationBridge({ sim }: { sim: PlayerSim }) {
+export function NavigationBridge({
+  sim,
+  squareShown = true,
+}: {
+  sim: PlayerSim;
+  /**
+   * False while a walkable room is on the screen (docs/adr/0013): frames drawn then are not frames
+   * of the square, and must not count towards "the square is rendering again".
+   */
+  squareShown?: boolean;
+}) {
   const reducedMotion = useReducedMotion();
+  const shown = useRef(squareShown);
+  useEffect(() => {
+    shown.current = squareShown;
+  }, [squareShown]);
   const choreography = useRef<Choreography>({
     seqId: 0,
     flags: { ...FRESH_FLAGS },
@@ -186,7 +200,7 @@ export function NavigationBridge({ sim }: { sim: PlayerSim }) {
     }
 
     // Count the frames that really rendered while the exit waits for the scene.
-    state.framesWaited = sequence.stage === "waiting" ? state.framesWaited + 1 : 0;
+    state.framesWaited = sequence.stage === "waiting" && shown.current ? state.framesWaited + 1 : 0;
     if (sceneReadyForReveal(sequence, sceneLife(useSceneStore.getState()), state.framesWaited)) {
       dispatch({ type: "SCENE_READY", atMs: now });
     }
