@@ -1,4 +1,4 @@
-import type { NavObstacle, WalkArea } from "@/config/navigation";
+import { isRectArea, type AnyWalkArea, type NavObstacle } from "@/config/navigation";
 
 import { BLOCKED, cellCenterX, cellCenterZ, createGrid, type NavGrid } from "./grid";
 import { keepLargestRegion } from "./regions";
@@ -10,8 +10,11 @@ export interface RasterizeOptions {
   clearance: number;
 }
 
-/** Is a point outside the walkable region? (a disc cut off at `maxX`) */
-export function isOutsideArea(area: WalkArea, x: number, z: number): boolean {
+/** Is a point outside the walkable region? (a disc cut off at `maxX`, or the rectangle of a room) */
+export function isOutsideArea(area: AnyWalkArea, x: number, z: number): boolean {
+  if (isRectArea(area)) {
+    return x < area.minX || x > area.maxX || z < area.minZ || z > area.maxZ;
+  }
   return Math.hypot(x - area.center.x, z - area.center.z) > area.radius || x > area.maxX;
 }
 
@@ -34,7 +37,7 @@ function reach(obstacle: NavObstacle): number {
  * props in the square that is thousands of distance tests instead of millions.
  */
 export function rasterize(
-  area: WalkArea,
+  area: AnyWalkArea,
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number },
   obstacles: readonly NavObstacle[],
   options: RasterizeOptions,

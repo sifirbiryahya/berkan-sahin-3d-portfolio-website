@@ -24,6 +24,12 @@ export const BUDGET = {
   highTierMegabytes: 136,
   /** Dynamic lights in the scene. */
   lights: 2,
+  /**
+   * A walkable room (docs/adr/0013), drawn instead of the square, never with it: the room's own
+   * geometry (triangles, meshes), the draw calls of the whole room view (room, character, screen,
+   * beam, markers) and its lights (sky light, the window's sun, a few lamps without shadows).
+   */
+  room: { triangles: 40_000, meshes: 24, drawCalls: 40, lights: 4 },
   /** One house, merged: triangles, meshes (= draw calls) and materials. */
   house: { triangles: 3000, meshes: 6, materials: 6 },
   /** Largest total size of the files in public/textures, in kilobytes. */

@@ -12,6 +12,12 @@ import { createClutter } from "./createClutter";
 import { createPlanter } from "./createPlanter";
 import { resolvePlacement, wallOpenings, type Placement } from "./roomLayout";
 import { buildBookcase } from "./parts/room/bookcase";
+import {
+  buildProjector,
+  buildScreenCase,
+  buildShipModel,
+  buildShipWheel,
+} from "./parts/room/cvProps";
 import { buildGlobe, buildRug } from "./parts/room/decor";
 import { buildChair, buildChest, buildDesk } from "./parts/room/furniture";
 import { RoomKit } from "./parts/room/kit";
@@ -29,6 +35,11 @@ import { buildWindow, windowPlantSpots } from "./parts/room/window";
 
 export interface RoomOptions {
   preset: RoomPreset;
+  /**
+   * True builds the room the visitor walks in (docs/adr/0013): without the ceiling, because the
+   * camera looks in from above. The offline picture of the room keeps its ceiling.
+   */
+  walkable?: boolean;
 }
 
 /** A potted plant to add after the batches are merged (it is a prototype group of its own). */
@@ -83,10 +94,10 @@ function plantGroup(request: PlantRequest, index: number, mats: MaterialSet): Gr
  * offline: `scripts/render-interiors.mjs` photographs it for the page backgrounds.
  */
 export function createRoom(options: RoomOptions, mats: MaterialSet): Group {
-  const { preset } = options;
+  const { preset, walkable = false } = options;
   const kit = new RoomKit();
   const random = mulberry32(preset.seed);
-  buildShell(kit, ROOM_SHELL, wallOpenings(ROOM_SHELL, preset.items));
+  buildShell(kit, ROOM_SHELL, wallOpenings(ROOM_SHELL, preset.items), { ceiling: !walkable });
 
   const plants: PlantRequest[] = [];
   const clutter: Record<"barrels" | "crates" | "stacks" | "sacks", PropSpot[]> = {
@@ -99,7 +110,7 @@ export function createRoom(options: RoomOptions, mats: MaterialSet): Group {
   for (const item of preset.items) {
     const placement = resolvePlacement(ROOM_SHELL, item);
     kit.frame = instanceMatrix({ x: placement.x, y: 0, z: placement.z }, placement.yawDeg);
-    buildItem(kit, item, placement, preset, random, plants, clutter);
+    buildItem(kit, item, placement, preset, random, plants, clutter, walkable);
   }
   kit.frame = new Matrix4();
 
@@ -132,6 +143,7 @@ function buildItem(
   random: Random,
   plants: PlantRequest[],
   clutter: Record<"barrels" | "crates" | "stacks" | "sacks", PropSpot[]>,
+  walkable: boolean,
 ): void {
   const frame = kit.frame;
   const spot = (scale: number): PropSpot => ({
@@ -142,7 +154,7 @@ function buildItem(
   });
   switch (item.kind) {
     case "window":
-      buildWindow(kit, item, preset);
+      buildWindow(kit, item, preset, walkable);
       windowPlantSpots(item).forEach((at, index) => {
         const bloom = item.plants[index];
         if (bloom === undefined) {
@@ -212,6 +224,18 @@ function buildItem(
       break;
     case "sack":
       clutter.sacks.push(spot(item.scale));
+      break;
+    case "screenCase":
+      buildScreenCase(kit, item);
+      break;
+    case "projector":
+      buildProjector(kit, item);
+      break;
+    case "shipWheel":
+      buildShipWheel(kit, item);
+      break;
+    case "shipModel":
+      buildShipModel(kit, item);
       break;
   }
 }

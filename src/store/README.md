@@ -3,3 +3,7 @@
 İstemci durumu (Zustand) ve saf durum makineleri (ör. `navigation/`). React ve three'ye bağımlı olmayan mantık burada kalır; böylece Vitest ile doğrudan test edilir.
 
 `src/components`, `src/three` ve `src/app` import **edilemez** (ADR-0004).
+
+- `navigation.ts`: meydan ↔ ev akışı (ADR-0003, ADR-0010). `sequence.ts`: kapı geçişinin zaman çizelgesi.
+- `room.ts`: gezilebilir oda (ADR-0013). Gezinme makinesinin üstüne oturur: bir iç sayfanın sayfa olarak mı oda olarak mı gösterildiğini ve odada ne olduğunu tutar (`transitionRoom` saf; uymayan olay aynı nesneyi döndürür). `insets` makinenin parçası değildir: sayfanın ölçtüğü boş alan.
+- `scene.ts`: sahne yaşam döngüsü. `settings.ts`: kalıcı ayarlar. `interaction.ts`, `labelScreen.ts`: meydan etkileşimi.

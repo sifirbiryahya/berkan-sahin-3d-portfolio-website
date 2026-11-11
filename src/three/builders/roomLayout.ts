@@ -328,6 +328,14 @@ export function itemSize(item: RoomItem): Size2 {
       return { width: props.mailbox.width, depth: props.mailbox.depth };
     case "wallLantern":
       return { width: LANTERN_WIDTH, depth: props.wallLantern.depth };
+    case "screenCase":
+      return { width: item.width + props.screenCase.border * HALF, depth: props.screenCase.depth };
+    case "projector":
+      return { width: props.projector.footprint, depth: props.projector.footprint };
+    case "shipWheel":
+      return { width: item.radius * HALF, depth: props.shipWheel.depth };
+    case "shipModel":
+      return { width: item.length, depth: item.length * props.shipModel.beam };
     case "globe":
     case "plant":
     case "letterBasket":
@@ -356,9 +364,11 @@ export function isStanding(item: RoomItem): boolean {
     case "crate":
     case "stack":
     case "sack":
+    case "projector":
       return true;
     case "chest":
     case "plant":
+    case "shipModel":
       return item.y < FLOOR_LEVEL;
     default:
       return false;

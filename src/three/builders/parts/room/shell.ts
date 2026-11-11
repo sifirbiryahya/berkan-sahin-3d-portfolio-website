@@ -196,12 +196,22 @@ function buildWall(kit: RoomKit, room: RoomSize, wall: Wall, openings: readonly 
   }
 }
 
+export interface ShellOptions {
+  /**
+   * False leaves the ceiling and its beams out: a room the visitor walks in is looked into from
+   * above, through where the ceiling would be (docs/adr/0013).
+   */
+  ceiling?: boolean;
+}
+
 /** Floor, ceiling with beams, and the three walls with panelling, posts and rails. */
 export function buildShell(
   kit: RoomKit,
   room: RoomSize,
   openings: Record<Wall, readonly Opening[]>,
+  options: ShellOptions = {},
 ): void {
+  const withCeiling = options.ceiling ?? true;
   const halfW = room.width / HALF;
   const halfD = room.depth / HALF;
 
@@ -218,28 +228,30 @@ export function buildShell(
     (position) => floorAo(position.x, position.z, room),
   );
 
-  kit.grid(
-    "planks",
-    {
-      origin: { x: -halfW, y: room.height, z: -halfD },
-      uDir: X_AXIS,
-      vDir: Z_AXIS,
-      uStops: stopsBetween(0, room.width, endMarks(room.width, ao.ceiling.radius)),
-      vStops: stopsBetween(0, room.depth, endMarks(room.depth, ao.ceiling.radius)),
-    },
-    colors.ceiling,
-    (position) => ceilingAo(position.x, position.z, room),
-  );
+  if (withCeiling) {
+    kit.grid(
+      "planks",
+      {
+        origin: { x: -halfW, y: room.height, z: -halfD },
+        uDir: X_AXIS,
+        vDir: Z_AXIS,
+        uStops: stopsBetween(0, room.width, endMarks(room.width, ao.ceiling.radius)),
+        vStops: stopsBetween(0, room.depth, endMarks(room.depth, ao.ceiling.radius)),
+      },
+      colors.ceiling,
+      (position) => ceilingAo(position.x, position.z, room),
+    );
 
-  const { beamSpacing, beamWidth, beamHeight } = ROOM_SHELL.ceiling;
-  const beams = Math.max(1, Math.round(room.depth / beamSpacing));
-  for (let i = 0; i <= beams; i += 1) {
-    kit.box("timber", {
-      size: { x: room.width, y: beamHeight, z: beamWidth },
-      at: { x: 0, y: room.height - beamHeight / HALF, z: -halfD + (i * room.depth) / beams },
-      color: colors.beam,
-      omit: ["py"],
-    });
+    const { beamSpacing, beamWidth, beamHeight } = ROOM_SHELL.ceiling;
+    const beams = Math.max(1, Math.round(room.depth / beamSpacing));
+    for (let i = 0; i <= beams; i += 1) {
+      kit.box("timber", {
+        size: { x: room.width, y: beamHeight, z: beamWidth },
+        at: { x: 0, y: room.height - beamHeight / HALF, z: -halfD + (i * room.depth) / beams },
+        color: colors.beam,
+        omit: ["py"],
+      });
+    }
   }
 
   for (const wall of WALLS) buildWall(kit, room, wall, openings[wall]);

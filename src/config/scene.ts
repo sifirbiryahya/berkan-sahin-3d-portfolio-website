@@ -5,6 +5,12 @@ import { ROUTES } from "./routes";
 /** The scene runs (frameloop "always") only on this route; elsewhere it is hidden and paused. */
 export const SCENE_ROUTE = ROUTES.square;
 
+/**
+ * What the persistent canvas shows (docs/adr/0013): the square, the walkable room of the interior
+ * page the visitor is on, or nothing (hidden and paused: every other page, and simple mode).
+ */
+export type SceneView = "square" | "room" | "hidden";
+
 /** A frame longer than this is treated as this long, so a resume or hitch cannot make a huge step. */
 export const MAX_FRAME_DT_S = 0.1;
 

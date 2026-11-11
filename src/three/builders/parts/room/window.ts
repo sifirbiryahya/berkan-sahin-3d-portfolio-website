@@ -163,24 +163,31 @@ function cameraInFrame(frame: Matrix4, camera: RoomCamera): Vector3 {
 }
 
 /** The painted sea, sky, hills, cliff and boat behind the glass. All of it is unlit glass. */
-function buildView(kit: RoomKit, item: WindowItem, preset: RoomPreset): void {
+function buildView(kit: RoomKit, item: WindowItem, preset: RoomPreset, close: boolean): void {
   const { width, height, sill: sillY } = item;
   const zWall = -frameDepth / HALF;
-  const eye = cameraInFrame(kit.frame, preset.camera);
+  // A room the visitor walks in is looked at from above and from every side: a scene far behind
+  // the wall would stick out over it. There it hangs just outside the wall, sized to the window and
+  // centred on it (an eye straight in front of the window), instead of following the fixed camera.
+  const eye = close
+    ? new Vector3(0, sillY + height / HALF, zWall + 1)
+    : cameraInFrame(kit.frame, preset.camera);
+  const distance = close ? view.close.distance : view.distance;
+  const bleed = close ? view.close.bleed : view.bleed;
   const near = Math.max(eye.z - zWall, 1);
   // Seen from the camera, the plane that is `distance` further out is magnified by this much.
-  const magnify = (near + view.distance) / near;
-  const zView = zWall - view.distance;
+  const magnify = (near + distance) / near;
+  const zView = zWall - distance;
 
   const visibleWidth = width * magnify;
   const visibleHeight = height * magnify;
   const centerX = eye.x * (1 - magnify);
   const windowY = sillY + height * view.horizonShare;
   const horizon = eye.y + (windowY - eye.y) * magnify;
-  const bottom = eye.y + (sillY - eye.y) * magnify - view.bleed;
-  const top = eye.y + (sillY + height - eye.y) * magnify + view.bleed;
-  const left = centerX - visibleWidth / HALF - view.bleed;
-  const right = centerX + visibleWidth / HALF + view.bleed;
+  const bottom = eye.y + (sillY - eye.y) * magnify - bleed;
+  const top = eye.y + (sillY + height - eye.y) * magnify + bleed;
+  const left = centerX - visibleWidth / HALF - bleed;
+  const right = centerX + visibleWidth / HALF + bleed;
 
   const stops = (from: number, to: number, count: number) =>
     Array.from({ length: count + 1 }, (_, i) => from + ((to - from) * i) / count);
@@ -341,9 +348,17 @@ function buildView(kit: RoomKit, item: WindowItem, preset: RoomPreset): void {
   );
 }
 
-/** The window: frame, mullions, sill, curtains and the painted sea behind it. */
-export function buildWindow(kit: RoomKit, item: WindowItem, preset: RoomPreset): void {
+/**
+ * The window: frame, mullions, sill, curtains and the painted sea behind it. `closeView` hangs the
+ * sea right behind the wall (the walkable room, docs/adr/0013) instead of far behind it.
+ */
+export function buildWindow(
+  kit: RoomKit,
+  item: WindowItem,
+  preset: RoomPreset,
+  closeView = false,
+): void {
   buildFrame(kit, item);
   if (item.curtains) buildCurtains(kit, item);
-  buildView(kit, item, preset);
+  buildView(kit, item, preset, closeView);
 }

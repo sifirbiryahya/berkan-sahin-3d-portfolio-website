@@ -67,6 +67,25 @@ export interface WalkArea {
   maxX: number;
 }
 
+/**
+ * A rectangular walkable region: the floor of a room (docs/adr/0013). Its edges are walls or the
+ * open front, so the rectangle is already the region of the character's centre.
+ */
+export interface RectWalkArea {
+  kind: "rect";
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+/** Any region the grid can be built for. */
+export type AnyWalkArea = WalkArea | RectWalkArea;
+
+export function isRectArea(area: AnyWalkArea): area is RectWalkArea {
+  return "kind" in area;
+}
+
 export function deriveWalkArea(
   plaza: { center: Vec3; radius: number },
   coastX: number,

@@ -1,0 +1,270 @@
+import { CHARACTER } from "./character";
+import type { RectWalkArea } from "./navigation";
+import { ROOM_SHELL, type RoomId, type RoomItem, type RoomItemKind, type Wall } from "./rooms";
+import type { HouseId } from "./routes";
+
+/**
+ * The walkable interiors (docs/adr/0013): which houses have a room the character can walk in, where
+ * it appears, where the way out is and where the projection screen hangs. Plain data (metres,
+ * degrees) in the room's own frame (`config/rooms.ts`: x right, +z towards the open front, the
+ * floor at y = 0).
+ *
+ * A house without an entry here keeps its 2D page only. Adding a room is adding data: an entry in
+ * `INTERIOR_ROOMS` that names one of the `ROOM_PRESETS`.
+ */
+
+/** A rectangle on the floor. */
+export interface RoomZone {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+/** A place to stand: `yawDeg` 0 faces +z (the open front), 180 faces the back wall. */
+export interface RoomPose {
+  x: number;
+  z: number;
+  yawDeg: number;
+}
+
+/** The places in a room that offer something when the character stands there. */
+export type RoomZoneId = "screen" | "exit";
+
+/** The projection screen: a picture on a wall that sums up what the room is about. */
+export interface ProjectionScreen {
+  wall: Wall;
+  /** Along the wall (x on the back wall, z on the side walls) and the height of its centre. */
+  at: number;
+  y: number;
+  width: number;
+  height: number;
+  /** Standing here the visitor can open the room's panel. */
+  zone: RoomZone;
+  /** Where "go to the screen" walks to. */
+  approach: RoomPose;
+}
+
+/** A way into another room of the same house (none yet: every house has one room). */
+export interface RoomPortal {
+  id: string;
+  zone: RoomZone;
+  toRoom: RoomId;
+  arrive: RoomPose;
+}
+
+/**
+ * An item of the preset that the walkable room leaves out, matched by its kind and its place: on a
+ * wall (`wall`, `at`) or on the floor (`x`, `z`).
+ */
+export type RoomItemRef =
+  { kind: RoomItemKind; wall: Wall; at: number } | { kind: RoomItemKind; x: number; z: number };
+
+export interface WalkableRoom {
+  id: HouseId;
+  /** The look of the room: one of `ROOM_PRESETS`. */
+  presetId: RoomId;
+  /** Turkish name, read out and shown in the room's toolbar. */
+  label: string;
+  /** What opening the screen's panel is called ("CV'yi aç"). */
+  openPanelLabel: string;
+  /** Where the character appears (on the threshold) and where it then walks to. */
+  entry: RoomPose;
+  spawn: RoomPose;
+  /** The way out: the mat on the threshold. */
+  exit: { zone: RoomZone; approach: RoomPose };
+  screen: ProjectionScreen | null;
+  /** A free spot of the floor (end-to-end tests click it; nothing else reads it). */
+  sample: { x: number; z: number };
+  portals: readonly RoomPortal[];
+  /**
+   * What the walkable room changes in the preset. The offline picture of the room (the page
+   * backdrop) is built from the preset alone, so these never reach it.
+   */
+  removeItems: readonly RoomItemRef[];
+  extraItems: readonly RoomItem[];
+}
+
+const FACE_BACK_WALL = 180;
+const FACE_FRONT = 0;
+
+export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
+  cv: {
+    id: "cv",
+    presetId: "cv",
+    label: "CV Odası",
+    openPanelLabel: "CV'yi aç",
+    entry: { x: 0, z: 3.45, yawDeg: FACE_BACK_WALL },
+    spawn: { x: 0, z: 1.9, yawDeg: FACE_BACK_WALL },
+    exit: {
+      zone: { minX: -1, maxX: 1, minZ: 2.7, maxZ: 3.8 },
+      approach: { x: 0, z: 3.3, yawDeg: FACE_FRONT },
+    },
+    screen: {
+      wall: "back",
+      at: -2.2,
+      y: 1.95,
+      width: 2.8,
+      height: 1.575,
+      zone: { minX: -3.6, maxX: -0.8, minZ: -3.1, maxZ: -0.7 },
+      approach: { x: -2.2, z: -1.7, yawDeg: FACE_BACK_WALL },
+    },
+    sample: { x: -2, z: 1.2 },
+    portals: [],
+    // The two dim paintings make way for the screen; the desk is replaced by one with a laptop.
+    removeItems: [
+      { kind: "frame", wall: "back", at: -3.3 },
+      { kind: "frame", wall: "back", at: -1.15 },
+      { kind: "desk", x: 1.1, z: -3.0 },
+    ],
+    // What the room is about, from the owner's CV: the screen and its projector; a laptop for the
+    // software skills; a model ship and a ship's wheel for the shipyard internship; a globe and a
+    // banner for the interest in history.
+    extraItems: [
+      { kind: "screenCase", place: { wall: "back", at: -2.2 }, y: 1.95, width: 2.8, height: 1.575 },
+      // Low, like a projector on a side table: the camera that reads the screen looks over it.
+      { kind: "projector", place: { x: -2.2, z: -0.45, yawDeg: FACE_BACK_WALL }, height: 0.62 },
+      {
+        kind: "desk",
+        place: { x: 1.1, z: -3.0, yawDeg: 0 },
+        width: 1.6,
+        things: [
+          { thing: "lantern", u: -0.36, v: -0.2 },
+          { thing: "laptop", u: 0.02, v: -0.05, yawDeg: 0 },
+          { thing: "mug", u: 0.36, v: 0.12 },
+          { thing: "papers", u: -0.3, v: 0.22, yawDeg: 12 },
+        ],
+      },
+      { kind: "shipModel", place: { x: 3.4, z: -3.78, yawDeg: 0 }, y: 2.72, length: 0.75 },
+      { kind: "shipWheel", place: { wall: "right", at: 1.7 }, y: 1.95, radius: 0.42 },
+      { kind: "globe", place: { x: -3.45, z: 2.5, yawDeg: 0 } },
+      { kind: "banner", place: { wall: "left", at: 0.6 }, y: 1.8, width: 0.6, height: 1.6 },
+    ],
+  },
+};
+
+/** The walkable room of a house, or null when it has none (its page is 2D only). */
+export function roomFor(houseId: HouseId | null): WalkableRoom | null {
+  return houseId === null ? null : (INTERIOR_ROOMS[houseId] ?? null);
+}
+
+/** Navigation inside a room: a finer grid than the square's, for a smaller body. */
+export const ROOM_NAV = {
+  cellSizeM: 0.2,
+  agent: { radiusM: 0.27, skinM: 0.1 },
+  /** The panelling, the posts and the skirting stand this far proud of the walls. */
+  wallInsetM: 0.15,
+  /** The character stops this far before the open front edge of the floor. */
+  frontInsetM: 0.3,
+  /** A click this far outside the floor still walks to the nearest place; farther is ignored. */
+  clickMarginM: 2,
+} as const;
+
+/** Where the character's centre may be: the floor, less the walls, the body and the front edge. */
+export function roomWalkArea(
+  shell: { width: number; depth: number } = ROOM_SHELL,
+  nav: typeof ROOM_NAV = ROOM_NAV,
+): RectWalkArea {
+  const inset = nav.wallInsetM + nav.agent.radiusM + nav.agent.skinM;
+  return {
+    kind: "rect",
+    minX: -shell.width / 2 + inset,
+    maxX: shell.width / 2 - inset,
+    minZ: -shell.depth / 2 + inset,
+    maxZ: shell.depth / 2 - nav.frontInsetM,
+  };
+}
+
+/**
+ * The character indoors: drawn at its model size (the square enlarges it for the far camera, a
+ * 3.1 m room does not need that) and walking at a pace that fits a nine metre room.
+ */
+export const ROOM_CHARACTER = {
+  scale: 1,
+  motion: {
+    ...CHARACTER.motion,
+    maxSpeedMps: 2.6,
+    accelerationMps2: 9,
+    decelerationMps2: 9,
+  },
+} as const;
+
+/**
+ * The camera of a room: it looks in through the open front from above, like into a doll's house,
+ * from as far as it takes to fit the whole room on the screen. Zooming in comes closer and follows
+ * the character.
+ */
+export const ROOM_CAMERA = {
+  elevationDeg: 33,
+  /** The point the camera looks at when the whole room is in view. */
+  lookAt: { x: 0, y: 1.1, z: -0.4 },
+  /** The height the camera looks at on the character when zoomed in. */
+  followHeightM: 1,
+  /** The room's corners stay this far (share of the screen) from the edges. */
+  marginShare: 0.04,
+  distance: { min: 6, max: 60, steps: 22 },
+  /** Fully zoomed in the camera is at this share of the fitting distance. */
+  minZoomShare: 0.5,
+  smoothing: { follow: 6, zoom: 8 },
+  /** The part of the canvas the room is fitted to is never smaller than this share of it. */
+  minFrameShare: 0.3,
+  /**
+   * While the character stands in front of the projection screen the camera comes round to read
+   * it: the picture fills these shares of the frame, seen from a little above (over the
+   * character's head). `smoothing` eases the move there and back (it cuts under reduced motion).
+   */
+  screenFocus: { widthShare: 0.82, heightShare: 0.62, elevationDeg: 15, smoothing: 3.5 },
+} as const;
+
+/**
+ * The light of a room at run time (the offline picture has its own, with a light per lamp): the
+ * preset's sky light and sun, and a few of its lamps as point lights without shadows. The sun's
+ * shadow is drawn once (the furniture does not move).
+ */
+export const ROOM_LIGHT = {
+  hemisphereGain: 1.5,
+  sunGain: 1.3,
+  /** Lamps lit per quality tier (the nearest to the middle of the room first). */
+  lamps: { low: 0, medium: 2, high: 2 },
+  lamp: { intensity: 7, distance: 8, decay: 2 },
+  shadow: { mapSize: 1024, span: 7, distance: 14, depth: 40, bias: -0.0004, normalBias: 0.03 },
+  /** Behind the open walls: the dark of the house around the room. */
+  background: "#150d09",
+} as const;
+
+export const ROOM_INTERACTION = {
+  /** A zone is left this far outside its edge (so standing on the edge does not flicker). */
+  zoneHysteresisM: 0.2,
+  /** A requested walk that ends within this of its goal counts as having arrived (the character turns). */
+  arriveTurnM: 0.35,
+} as const;
+
+export const ROOM_TIMING = {
+  /** Frames that must have really rendered before the room is shown. */
+  readyFrames: 3,
+  /** A room that is not ready after this long gives way to the 2D page. */
+  readyTimeoutMs: 6000,
+} as const;
+
+/** Turkish strings of a walkable room (its toolbar and what is read out). */
+export const ROOM_TEXT = {
+  toolbarLabel: "Oda kontrolleri",
+  goToScreen: "Perdeye git",
+  stepBack: "Odaya dön",
+  escapeKey: "Esc",
+  leave: "Dışarı çık",
+  pageView: "Sayfa görünümü",
+  walkRoom: "Odayı gez",
+  hint: "Yürümek için zemine tıklayın veya dokunun.",
+  enterKey: "Enter",
+  closePanel: "Paneli kapat",
+  announce: {
+    entered:
+      "içindesiniz. Yürümek için zemine tıklayın; perdeye gitmek veya çıkmak için düğmeleri kullanın.",
+    atScreen: "Perdenin önündesiniz. Enter ile paneli açabilirsiniz.",
+    atExit: "Kapının önündesiniz. Enter ile dışarı çıkabilirsiniz.",
+    panelOpened: "Panel açıldı.",
+    panelClosed: "Panel kapandı.",
+    leaving: "Dışarı çıkılıyor.",
+  },
+} as const;

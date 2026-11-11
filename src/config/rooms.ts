@@ -39,7 +39,9 @@ export type DeskThing =
   | { thing: "papers"; u: number; v: number; yawDeg: number }
   | { thing: "letters"; u: number; v: number; yawDeg: number; count: number }
   | { thing: "plant"; u: number; v: number; bloom: string }
-  | { thing: "mug"; u: number; v: number };
+  | { thing: "mug"; u: number; v: number }
+  /** An open laptop; `yawDeg` 0 turns its screen towards the front of the desk. */
+  | { thing: "laptop"; u: number; v: number; yawDeg: number };
 
 export type RoomItem =
   | {
@@ -102,7 +104,18 @@ export type RoomItem =
   | { kind: "floorLantern"; place: Place }
   | { kind: "plant"; place: Place; y: number; scale: number; bloom: string }
   | { kind: "letterBasket"; place: FloorPlace }
-  | { kind: "barrel" | "crate" | "stack" | "sack"; place: FloorPlace; scale: number };
+  | { kind: "barrel" | "crate" | "stack" | "sack"; place: FloorPlace; scale: number }
+  /**
+   * The casing of a projection screen (roller, board, bottom bar) around a picture of `width` x
+   * `height` centred at `y`. The lit picture itself is drawn by the walkable room (docs/adr/0013).
+   */
+  | { kind: "screenCase"; place: WallPlace; y: number; width: number; height: number }
+  /** A projector on a stand; `height` is where its lens is. It throws towards its own +z. */
+  | { kind: "projector"; place: FloorPlace; height: number }
+  /** A ship's wheel hung on a wall. */
+  | { kind: "shipWheel"; place: WallPlace; y: number; radius: number }
+  /** A model sailing ship on a stand; `y` lifts it onto a piece of furniture. */
+  | { kind: "shipModel"; place: FloorPlace; y: number; length: number };
 
 export type RoomItemKind = RoomItem["kind"];
 
@@ -401,6 +414,86 @@ export const ROOM_PROPS = {
     papers: { width: 0.24, depth: 0.32, thickness: 0.012, color: "#f1e4c4" },
     mug: { radius: 0.045, height: 0.09, color: "#e8d3a6" },
   },
+  /** The casing of a projection screen: a dark board behind the picture, a roller above, a bar below. */
+  screenCase: {
+    depth: 0.16,
+    /** The board shows this much around the picture. */
+    border: 0.07,
+    rollerRadius: 0.07,
+    rollerOverhang: 0.12,
+    rollerSegments: 10,
+    barHeight: 0.05,
+    barOverhang: 0.04,
+    capLength: 0.05,
+    board: "#1c1410",
+    roller: "#3b2a1c",
+    cap: "#e3b04b",
+  },
+  /** A projector on a pole stand. */
+  projector: {
+    footprint: 0.5,
+    baseRadius: 0.22,
+    baseHeight: 0.04,
+    poleRadius: 0.028,
+    segments: 8,
+    body: { width: 0.36, height: 0.16, depth: 0.32 },
+    lens: { radius: 0.055, length: 0.07 },
+    trimHeight: 0.02,
+    stand: "#3b2a1c",
+    housing: "#2b2f36",
+    trim: "#e3b04b",
+    /** The lens glows (it is drawn with the unlit glass material). */
+    lensColor: "#cfeaff",
+  },
+  shipWheel: {
+    depth: 0.09,
+    rimWidth: 0.07,
+    rimSegments: 16,
+    /** Spokes through the hub (each one is two handles). */
+    bars: 4,
+    spokeWidth: 0.045,
+    /** How far the handles reach beyond the rim. */
+    handle: 0.14,
+    hubRadius: 0.09,
+    hubSegments: 10,
+    wood: "#8a5230",
+    woodDark: "#6a3d22",
+    brass: "#e3b04b",
+  },
+  /** A model ship: sizes are shares of its length. */
+  shipModel: {
+    hullLength: 0.78,
+    beam: 0.2,
+    hullHeight: 0.11,
+    bow: 0.14,
+    standLength: 0.45,
+    standHeight: 0.05,
+    mastRadius: 0.012,
+    mastSegments: 6,
+    masts: [
+      { x: 0.12, height: 0.62 },
+      { x: -0.2, height: 0.5 },
+    ],
+    /** A sail hangs from this share of its mast down to the other, this wide. */
+    sail: { top: 0.94, bottom: 0.2, width: 0.26 },
+    hull: "#5a3a28",
+    deck: "#b98a52",
+    sailColor: "#f4ead2",
+    stand: "#3b2a1c",
+  },
+  laptop: {
+    width: 0.36,
+    depth: 0.25,
+    thickness: 0.02,
+    /** The screen leans back by this much from upright. */
+    tiltDeg: 16,
+    bezel: 0.018,
+    keysShare: 0.55,
+    body: "#2b2f36",
+    keys: "#15181d",
+    /** The screen glows (it is drawn with the unlit glass material). */
+    glow: "#8fd0ff",
+  },
   /** Crates, barrels and sacks come from `createClutter`; this is only how far they stand apart. */
   clutterDepth: 1.1,
   /** Footprints that are only a sketch of the real shape (width x depth, metres). */
@@ -443,6 +536,11 @@ export const ROOM_WINDOW = {
     horizonShare: 0.34,
     /** Metres of painted scene around what is visible (the camera moves a little). */
     bleed: 1.5,
+    /**
+     * In a room the visitor walks in (seen from above) the scene hangs just outside the wall and
+     * hardly reaches beyond the window, so nothing of it shows over the wall.
+     */
+    close: { distance: 0.4, bleed: 0.1 },
     columns: 24,
     skyRows: 8,
     seaRows: 4,

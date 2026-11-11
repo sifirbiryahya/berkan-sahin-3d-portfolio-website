@@ -3,6 +3,7 @@ import { degToRad } from "@/lib/geometry";
 
 import type { Random } from "@/three/geometry/rng";
 
+import { addLaptop } from "./cvProps";
 import type { RoomKit } from "./kit";
 import {
   addBookStack,
@@ -155,6 +156,9 @@ function desktopThings(
         break;
       case "mug":
         addMug(kit, at);
+        break;
+      case "laptop":
+        addLaptop(kit, at, thing.yawDeg);
         break;
     }
   }

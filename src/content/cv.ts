@@ -4,8 +4,10 @@ import { cvSchema } from "./schema";
  * Text of /cv, taken from the owner's CV. Nothing here is a guess: where the CV gives no date (the
  * degree) the period is left out, and skills carry no percentages because the CV has none.
  *
- * The phone number and the e-mail address are published on purpose. They are shown on the CV page
- * only: not on the 3D screen of the CV room, not in metadata.
+ * The phone number and the e-mail address are published on purpose. They are drawn on the CV page
+ * only: not on the 3D screen of the CV room (its summary, `screenSummary`, never reads them), not in
+ * metadata. (The whole object is data in the scene's lazy chunk, which builds that summary; it is
+ * public on /cv anyway.)
  *
  * The first skill of each group is the one named on the screen of the CV room (`screenSummary`),
  * so put the most telling one first.
