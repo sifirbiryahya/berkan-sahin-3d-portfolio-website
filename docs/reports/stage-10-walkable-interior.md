@@ -83,3 +83,38 @@ Dört denetim yapıldı (kod, three/R3F, erişilebilirlik + performans, güvenli
 - **Yakınlaştırmanın tek işaretçili/klavye alternatifi** yok: oda ekrana sığıyor, perde yakın görünümü otomatik. Gerekçe ADR'de değil burada; istenirse araç çubuğuna +/− eklenir.
 - **`disabled` yerine `aria-disabled`**, uzun panelde yapışkan kapat düğmesi, `RoomHud`'ın `lg:left-72` sabiti, "Meydan yükleniyor" metni oda yüklenirken de görünür: küçük, ertelendi.
 - **`config/interiorRooms` iç sayfa paketine giriyor** (`InteriorStage` istemci bileşeni): ölçülmedi; Aşama 11'de paket bütçesiyle birlikte ele alınmalı.
+
+## 10D: Birinci şahıs oda ve duvara yansıyan tam CV (revizyon)
+
+Kararlar ADR-0014'tedir. Sahibin isteği: oda yukarıdan bakan bir oyuncak ev değil, birinci şahıs gezilen bir oda olsun; WASD ile yürünsün; CV tıklamadan, kaydırmadan, bütünüyle duvarda okunsun.
+
+### Ne yapıldı
+
+| Parça | Özet                                                                                                                                                                                                        |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Kabuk | Tavan ve kirişler, kapılı ön duvar, projeksiyonun altında lambrisiz ve dikmesiz sıva. Projektör tavana asıldı, perde kasası kalktı. Çevrimdışı oda görselleri değişmedi.                                    |
+| CV    | Tam CV ve iletişim bilgileri tek bir 2:1 dokuda. Sözcük kaydırma, üç sütun, sığdırma ölçeği (kesme yok), saydamlaşan kenarlar. Katman başına 1536, 2048 ve 2048 px.                                         |
+| FPS   | Göz kamerası; WASD ile ↑ ↓ yürüme, ← → dönüş; sürükleyerek bakma (fare ve parmak). Tıklayıp ya da dokunup yürüme sürer. Duvar ve eşya boyunca kayma. Girişte bakış projeksiyona döner. Probe'da `roomLook`. |
+| Sayfa | Panel kalktı. Araç çubuğunda "Projeksiyona git", "Dışarı çık" ve "Sayfa görünümü" var; Enter kapıda çıkarır. Ekran okuyucuya CV'nin metin hâlinin "Sayfa görünümü"nde olduğu söylenir.                      |
+
+### Ölçümler (oda görünümü, 1440×900, gerçek GPU, varsayılan katman)
+
+| Çizim çağrısı | Üçgen  | Geometri | Doku |
+| ------------- | ------ | -------- | ---- |
+| 8             | 12 378 | 8        | 12   |
+
+Bütçe (`BUDGET.room`): 40 çizim çağrısı, 40 000 üçgen. Projeksiyon dokusu orta ve yüksek katmanda yaklaşık 11 MB (2048×1024, mipmap dahil).
+
+### Doğrulama
+
+- `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` (ayrıntılar commit sırasında).
+- `npm run typecheck`, `npm run lint`, `npm test` (154 dosya, 1951 test) temiz.
+- `e2e/room.spec.ts` birinci şahıs davranışına göre yeniden yazıldı (15 test): girişte projeksiyon görünür, W/↓ ile yürüme ve duvarda durma, ← ile dönme, sürükleme bakışı döndürür (tık sayılmaz), projeksiyona tık ve "Projeksiyona git" okuma noktasına götürür, yalnız klavyeyle kapıya gidip Enter ile çıkış, Tab + Enter ile çıkış, Ctrl+W yürütmez, axe ihlalsiz, sayfa görünümü ↔ oda, geri tuşu, sızıntı yok, hareketi azalt, doğrudan ziyaret, odasız ev. Masaüstü projesinde 15/15 geçti.
+- Tüm masaüstü paketi: 292 geçti, 8 atlandı, 6 başarısız. Başarısızların ikisi bilinen kararsız testler (`interaction` "pointing at a house…", `scene` "heading stays readable…"); dördü meydan testleri ve tek işçiyle yeniden koşulunca geçti (yazılım GL altında iki işçinin yükü). Hiçbiri odaya dokunmuyor. `mobile-chrome` projesi koşulmadı; dokunarak zemine yürüme e2e'de yok (birinci şahısta zemin örnek noktası ekran dışında kalıyor).
+- Elle (Playwright, 1440×900): kapıdan giriş → CV ekranda; "Projeksiyona git" → CV bütünüyle okunuyor; W ile duvara kadar yürüme (z = -3,48'de duruyor); sürükleme bakışı döndürüyor; arkaya dönünce ön duvar ve kapı görünüyor.
+
+### Notlar
+
+- Kapı tarafı loş; bir lamba eklenebilir.
+- Telefonun dik ekranında CV yatay görüş alanına sığmıyor; ziyaretçi bakışını çevirerek okuyor. Tam metin "Sayfa görünümü"nde.
+- `floorAo` ve `ceilingAo` ön kenarı hâlâ açık sayıyor (ön duvarın dibinde gölge yok). Çevrimdışı görseller de bu fonksiyonları kullandığı için dokunulmadı.

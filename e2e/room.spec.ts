@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-import { INTERIOR_ROOMS, ROOM_TEXT } from "@/config/interiorRooms";
+import { INTERIOR_ROOMS, ROOM_FPS, ROOM_TEXT } from "@/config/interiorRooms";
 import { ROOM_SHELL } from "@/config/rooms";
 
 import {
@@ -18,10 +18,10 @@ import {
 } from "./helpers";
 
 /**
- * The walkable interior of the CV house (docs/adr/0013), against the production build: in through
- * the door, around the room by click and by keyboard, the panel in front of the projection screen,
- * and out again; plus what must not change (a direct visit is the 2D page, the other houses open
- * as pages).
+ * The walkable interior of the CV house (docs/adr/0013, 0014), against the production build: in
+ * through the door, around the room in first person (W A S D, dragging to look, a tap on the
+ * floor), the CV projected on the wall, and out again; plus what must not change (a direct visit
+ * is the 2D page, the other houses open as pages).
  */
 
 const room = INTERIOR_ROOMS.cv;
@@ -31,10 +31,26 @@ if (screenSpec === null) throw new Error("the CV room has a projection screen");
 
 /** How near a walk has to end to where it was sent. */
 const ARRIVE_TOLERANCE_M = 0.6;
+/** How far off the heading of a requested walk may end (degrees). */
+const HEADING_TOLERANCE_DEG = 15;
 const ROUND_TRIPS = 2;
-/** The camera counts as at rest when a sample point moved less than this between two looks. */
-const SETTLED_PX = 0.5;
-const SETTLE_POLL_MS = 600;
+/** Walking forward from the spawn has to cover at least this much before the test lets go. */
+const WALKED_M = 0.8;
+/** The back wall is at z = -depth / 2 (4 m); the walk area stops the visitor well short of it. */
+const BACK_WALL_Z = -3.6;
+/** Far enough along the way to the back wall to be sure the visitor met it. */
+const NEAR_BACK_WALL_Z = -3.3;
+/** The front wall's counterpart: the visitor walking backwards stops before this. */
+const FRONT_WALL_Z = 3.6;
+/** A drag across the canvas: long enough to turn the view clearly, short enough to stay inside. */
+const DRAG_PX = 220;
+const DRAG_STEPS = 12;
+/** The view has turned when its heading changed by more than this (degrees). */
+const TURNED_DEG = 10;
+const FULL_TURN_DEG = 360;
+const HALF_TURN_DEG = 180;
+/** Time to let a held key act for a few frames, even on a slow software renderer. */
+const KEY_HOLD_MS = 400;
 
 const toolbar = (page: Page) => page.getByTestId("room-toolbar");
 const sceneHost = (page: Page) => page.locator("[data-scene-status]");
@@ -57,34 +73,11 @@ async function enterRoom(page: Page): Promise<void> {
   await barEntry(page, "cv").click();
   await expectEntered(page, "cv");
   await expect(sceneHost(page)).toHaveAttribute("data-scene-view", "room");
-  // The character walks in from the threshold; then the room waits for commands.
+  // The visitor walks in from the threshold; then the room waits for commands.
   await expect
     .poll(() => scene(page, (probe) => probe.player.moving), { timeout: WALK_TIMEOUT_MS })
     .toBe(false);
   await expectRoomMode(page, "exploring");
-}
-
-/**
- * Where a sample point of the room is on the screen once the camera has come to rest (it moves in
- * to read the projection screen and back out again, so a point read too early is stale).
- */
-async function settledSample(
-  page: Page,
-  name: "floor" | "exit" | "screen",
-): Promise<{ x: number; y: number }> {
-  let last = await scene(page, (probe) => probe.roomScreen[name]);
-  await expect
-    .poll(
-      async () => {
-        const now = await scene(page, (probe) => probe.roomScreen[name]);
-        const still = now.visible && Math.hypot(now.x - last.x, now.y - last.y) < SETTLED_PX;
-        last = now;
-        return still;
-      },
-      { timeout: WALK_TIMEOUT_MS, intervals: [SETTLE_POLL_MS] },
-    )
-    .toBe(true);
-  return { x: last.x, y: last.y };
 }
 
 async function distanceTo(page: Page, point: { x: number; z: number }): Promise<number> {
@@ -92,10 +85,45 @@ async function distanceTo(page: Page, point: { x: number; z: number }): Promise<
   return Math.hypot(player.x - point.x, player.z - point.z);
 }
 
+/** The heading the view has, in degrees (see `roomLook`: 0 faces +z, rising turns left). */
+async function lookYaw(page: Page): Promise<number> {
+  return scene(page, (probe) => probe.roomLook.yawDeg);
+}
+
+/** The shortest angle from one heading to another, in (-180, 180]. */
+function angleBetween(fromDeg: number, toDeg: number): number {
+  let diff = (toDeg - fromDeg) % FULL_TURN_DEG;
+  if (diff > HALF_TURN_DEG) diff -= FULL_TURN_DEG;
+  if (diff <= -HALF_TURN_DEG) diff += FULL_TURN_DEG;
+  return diff;
+}
+
+/** Holds a key (by physical code, as the room reads them) while `action` runs, then lets go. */
+async function holdingKey(page: Page, code: string, action: () => Promise<void>): Promise<void> {
+  await page.keyboard.down(code);
+  try {
+    await action();
+  } finally {
+    await page.keyboard.up(code);
+  }
+}
+
+/** Drags across the middle of the canvas with the left button, by `dx` and `dy` pixels. */
+async function dragLook(page: Page, dx: number, dy: number): Promise<void> {
+  const box = await page.locator("canvas").boundingBox();
+  if (box === null) throw new Error("the canvas has no box");
+  const startX = box.x + box.width / 2;
+  const startY = box.y + box.height / 2;
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(startX + dx, startY + dy, { steps: DRAG_STEPS });
+  await page.mouse.up();
+}
+
 test.describe("the walkable CV room", () => {
   test.setTimeout(SCENE_TIMEOUT_MS + WALK_TIMEOUT_MS * 3);
 
-  test("the door leads into the room: the same canvas, the character inside, the page set aside", async ({
+  test("the door leads into the room: the same canvas, the CV on the wall, the page set aside", async ({
     page,
   }) => {
     const problems = collectProblems(page);
@@ -106,8 +134,14 @@ test.describe("the walkable CV room", () => {
     await expect(page.getByTestId("interior-content")).toBeHidden();
     await expect(toolbar(page)).toBeVisible();
     await expect(sceneHost(page)).toHaveAttribute("data-scene-active", "true");
+    await expect(page.getByTestId("room-announcer")).toHaveText(
+      `${room.label} ${ROOM_TEXT.announce.entered}`,
+    );
+    // There is no panel: the CV is on the wall, its text is the page view.
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByText(ROOM_TEXT.textAlternative)).toBeAttached();
 
-    // The scene really draws the room, and the character stands where it walked in to.
+    // The scene really draws the room, and the projection is in view on arrival.
     expect(await scene(page, (probe) => probe.view)).toBe("room");
     expect(await scene(page, (probe) => probe.frameloop)).toBe("always");
     const before = await scene(page, (probe) => probe.frames);
@@ -115,102 +149,187 @@ test.describe("the walkable CV room", () => {
       .poll(() => scene(page, (probe) => probe.frames), { timeout: SEQUENCE_TIMEOUT_MS })
       .toBeGreaterThan(before);
     expect(await distanceTo(page, room.spawn)).toBeLessThan(ARRIVE_TOLERANCE_M);
-    const player = await scene(page, (probe) => probe.player);
-    expect(Math.abs(player.x)).toBeLessThan(ROOM_SHELL.width / 2);
-    expect(Math.abs(player.z)).toBeLessThan(ROOM_SHELL.depth / 2);
+    await expect
+      .poll(() => scene(page, (probe) => probe.roomScreen.screen.visible), {
+        timeout: SEQUENCE_TIMEOUT_MS,
+      })
+      .toBe(true);
 
     expect(problems.filter(isRealProblem)).toEqual([]);
   });
 
-  test("a click on the floor walks there, and a click on the screen walks up to it", async ({
-    page,
-  }) => {
+  test("W walks forward and the wall stops the visitor", async ({ page }) => {
     await enterRoom(page);
 
-    const floor = await scene(page, (probe) => probe.roomScreen.floor);
-    expect(floor.visible).toBe(true);
-    await page.mouse.click(floor.x, floor.y);
+    const start = await scene(page, (probe) => probe.player);
+    await holdingKey(page, "KeyW", async () => {
+      await expect
+        .poll(() => scene(page, (probe) => probe.player.z), { timeout: WALK_TIMEOUT_MS })
+        .toBeLessThan(start.z - WALKED_M);
+      // On to the back wall: the walk area ends before the wall does.
+      await expect
+        .poll(() => scene(page, (probe) => probe.player.z), { timeout: WALK_TIMEOUT_MS })
+        .toBeLessThan(NEAR_BACK_WALL_Z);
+      await page.waitForTimeout(KEY_HOLD_MS);
+    });
+
     await expect
-      .poll(() => distanceTo(page, room.sample), { timeout: WALK_TIMEOUT_MS })
-      .toBeLessThan(ARRIVE_TOLERANCE_M);
-    expect(await scene(page, (probe) => probe.player.moves)).toBeGreaterThan(0);
-
-    const onWall = await scene(page, (probe) => probe.roomScreen.screen);
-    expect(onWall.visible).toBe(true);
-    await page.mouse.click(onWall.x, onWall.y);
-    await expectZone(page, "screen");
-    expect(await distanceTo(page, screenSpec.approach)).toBeLessThan(ARRIVE_TOLERANCE_M);
-    await expect(page.getByTestId("room-announcer")).toHaveText(ROOM_TEXT.announce.atScreen);
-
-    // In front of it the camera comes round to read the screen; another click on it opens the panel.
-    const upClose = await settledSample(page, "screen");
-    await page.mouse.click(upClose.x, upClose.y);
-    await expect(page.getByRole("dialog", { name: "CV" })).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-
-    // "Odaya dön" walks back into the room, and the camera lets go of the screen.
-    await page.getByRole("button", { name: ROOM_TEXT.stepBack }).click();
-    await expectZone(page, "");
-    await expect
-      .poll(() => distanceTo(page, room.spawn), { timeout: WALK_TIMEOUT_MS })
-      .toBeLessThan(ARRIVE_TOLERANCE_M);
-    await expect(page.getByRole("button", { name: ROOM_TEXT.goToScreen })).toBeVisible();
+      .poll(() => scene(page, (probe) => probe.player.moving), { timeout: SEQUENCE_TIMEOUT_MS })
+      .toBe(false);
+    const end = await scene(page, (probe) => probe.player);
+    expect(end.z).toBeGreaterThan(BACK_WALL_Z);
+    expect(Math.abs(end.x)).toBeLessThan(ROOM_SHELL.width / 2);
   });
 
-  test("with the keyboard alone: to the screen, the panel, back, and out to the square", async ({
+  test("S walks backwards and the front wall stops the visitor", async ({ page }) => {
+    await enterRoom(page);
+
+    const start = await scene(page, (probe) => probe.player);
+    await holdingKey(page, "ArrowDown", async () => {
+      await expect
+        .poll(() => scene(page, (probe) => probe.player.z), { timeout: WALK_TIMEOUT_MS })
+        .toBeGreaterThan(start.z + WALKED_M);
+      await page.waitForTimeout(KEY_HOLD_MS);
+    });
+
+    await expect
+      .poll(() => scene(page, (probe) => probe.player.moving), { timeout: SEQUENCE_TIMEOUT_MS })
+      .toBe(false);
+    expect(await scene(page, (probe) => probe.player.z)).toBeLessThan(FRONT_WALL_Z);
+  });
+
+  test("the arrow keys turn the view, dragging looks around and does not walk", async ({
     page,
   }) => {
     await enterRoom(page);
 
-    const screenButton = page.getByRole("button", { name: ROOM_TEXT.goToScreen });
-    await screenButton.focus();
-    await page.keyboard.press("Enter");
-    await expectZone(page, "screen");
+    // ArrowLeft turns left: the heading rises.
+    const first = await lookYaw(page);
+    await holdingKey(page, "ArrowLeft", async () => {
+      await expect
+        .poll(async () => angleBetween(first, await lookYaw(page)), {
+          timeout: WALK_TIMEOUT_MS,
+        })
+        .toBeGreaterThan(TURNED_DEG);
+    });
 
-    // The same button now opens the panel, and the focus never left it.
-    const openButton = page.getByRole("button", { name: room.openPanelLabel });
-    await expect(openButton).toBeFocused();
-    await page.keyboard.press("Enter");
-
-    const dialog = page.getByRole("dialog", { name: "CV" });
-    await expect(dialog).toBeVisible();
-    await expect(dialog).toBeFocused();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("CV");
-    await expect(dialog.getByText("Tersan Shipyard")).toBeVisible();
-    // The scene rests behind the dialog.
+    // A drag to the right lowers the heading, and its release is not a click: nobody walks.
+    const before = await lookYaw(page);
+    const moves = await scene(page, (probe) => probe.player.moves);
+    await dragLook(page, DRAG_PX, 0);
     await expect
-      .poll(() => scene(page, (probe) => probe.frameloop), { timeout: SEQUENCE_TIMEOUT_MS })
-      .toBe("never");
+      .poll(async () => angleBetween(before, await lookYaw(page)), { timeout: WALK_TIMEOUT_MS })
+      .toBeLessThan(-TURNED_DEG);
+    expect(await scene(page, (probe) => probe.player.moves)).toBe(moves);
+    expect(await scene(page, (probe) => probe.player.moving)).toBe(false);
+    expect(Math.abs(await scene(page, (probe) => probe.roomLook.pitchDeg))).toBeLessThanOrEqual(
+      ROOM_FPS.pitchLimitDeg,
+    );
+  });
 
-    // Tab stays inside the dialog: from its last control it comes round to its first.
-    await dialog.getByRole("link", { name: "CV'yi İndir" }).focus();
-    await page.keyboard.press("Tab");
-    await expect(page.getByRole("button", { name: ROOM_TEXT.closePanel })).toBeFocused();
+  test("a click on the projection walks up to it, and the toolbar button does the same", async ({
+    page,
+  }) => {
+    await enterRoom(page);
 
-    await page.keyboard.press("Escape");
-    await expect(dialog).toBeHidden();
-    await expect(openButton).toBeFocused();
+    // The projection is in view on arrival: a click on it walks to the reading spot.
+    const onWall = await scene(page, (probe) => probe.roomScreen.screen);
+    expect(onWall.visible).toBe(true);
+    const box = await page.locator("canvas").boundingBox();
+    if (box === null) throw new Error("the canvas has no box");
+    await page.mouse.click(box.x + onWall.x, box.y + onWall.y);
     await expect
-      .poll(() => scene(page, (probe) => probe.frameloop), { timeout: SEQUENCE_TIMEOUT_MS })
-      .toBe("always");
+      .poll(() => distanceTo(page, screenSpec.approach), { timeout: WALK_TIMEOUT_MS })
+      .toBeLessThan(ARRIVE_TOLERANCE_M);
+    await expectRoomMode(page, "exploring");
+    await expect
+      .poll(async () => Math.abs(angleBetween(screenSpec.approach.yawDeg, await lookYaw(page))), {
+        timeout: WALK_TIMEOUT_MS,
+      })
+      .toBeLessThan(HEADING_TOLERANCE_DEG);
+    expect(await scene(page, (probe) => probe.player.moves)).toBeGreaterThan(0);
 
-    await page.getByRole("button", { name: ROOM_TEXT.leave }).focus();
+    // Keys take the visitor away from it; the button brings them back.
+    await holdingKey(page, "KeyS", async () => {
+      await expect
+        .poll(() => distanceTo(page, screenSpec.approach), { timeout: WALK_TIMEOUT_MS })
+        .toBeGreaterThan(ARRIVE_TOLERANCE_M);
+    });
+    await page.getByRole("button", { name: ROOM_TEXT.goToScreen }).click();
+    await expect
+      .poll(() => distanceTo(page, screenSpec.approach), { timeout: WALK_TIMEOUT_MS })
+      .toBeLessThan(ARRIVE_TOLERANCE_M);
+    await expectRoomMode(page, "exploring");
+    await expect
+      .poll(async () => Math.abs(angleBetween(screenSpec.approach.yawDeg, await lookYaw(page))), {
+        timeout: WALK_TIMEOUT_MS,
+      })
+      .toBeLessThan(HEADING_TOLERANCE_DEG);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
+  test("with the keyboard alone: to the door by walking, and out to the square", async ({
+    page,
+  }) => {
+    await enterRoom(page);
+
+    // Backwards from the spawn leads to the door (the view looks away from it).
+    await holdingKey(page, "KeyS", async () => {
+      await expectZone(page, "exit");
+    });
+    await expect
+      .poll(() => scene(page, (probe) => probe.player.moving), { timeout: SEQUENCE_TIMEOUT_MS })
+      .toBe(false);
+    await expectZone(page, "exit");
+    await expect(page.getByTestId("room-prompt")).toContainText(
+      `${ROOM_TEXT.enterKey}: ${ROOM_TEXT.leave}`,
+    );
+    await expect(page.getByTestId("room-announcer")).toHaveText(ROOM_TEXT.announce.atExit);
+
     await page.keyboard.press("Enter");
     await expectBackOnSquare(page, "cv");
     expect(await scene(page, (probe) => probe.view)).toBe("square");
   });
 
-  test("has no axe violations, as the room and with the panel open", async ({ page }) => {
+  test("the toolbar is reachable by Tab, and its button leaves for the square", async ({
+    page,
+  }) => {
+    await enterRoom(page);
+
+    const goToScreen = page.getByRole("button", { name: ROOM_TEXT.goToScreen });
+    const leave = page.getByRole("button", { name: ROOM_TEXT.leave });
+    await goToScreen.focus();
+    await page.keyboard.press("Tab");
+    await expect(leave).toBeFocused();
+
+    // Enter on a focused button presses that button.
+    await page.keyboard.press("Enter");
+    await expectBackOnSquare(page, "cv");
+    expect(await scene(page, (probe) => probe.view)).toBe("square");
+  });
+
+  test("a key pressed with a modifier is not a step", async ({ page }) => {
+    await enterRoom(page);
+
+    const start = await scene(page, (probe) => probe.player);
+    await page.keyboard.down("Control");
+    try {
+      await holdingKey(page, "KeyW", () => page.waitForTimeout(KEY_HOLD_MS));
+    } finally {
+      await page.keyboard.up("Control");
+    }
+    const after = await scene(page, (probe) => probe.player);
+    expect(Math.hypot(after.x - start.x, after.z - start.z)).toBeLessThan(WALKED_M / 4);
+  });
+
+  test("has no axe violations in the room", async ({ page }) => {
     await enterRoom(page);
 
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
-    await page.getByRole("button", { name: ROOM_TEXT.goToScreen }).click();
-    await expectZone(page, "screen");
-    await page.getByRole("button", { name: room.openPanelLabel }).click();
-    await expect(page.getByRole("dialog", { name: "CV" })).toBeVisible();
-
+    await holdingKey(page, "KeyS", async () => {
+      await expectZone(page, "exit");
+    });
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   });
 
@@ -275,20 +394,35 @@ test.describe("the walkable CV room", () => {
 test.describe("the walkable room under reduced motion", () => {
   test.setTimeout(SCENE_TIMEOUT_MS + WALK_TIMEOUT_MS * 2);
 
-  test("the character is placed, not walked: on arrival and by the toolbar", async ({ page }) => {
+  test("the visitor is placed, not walked: on arrival and by the toolbar; keys still walk", async ({
+    page,
+  }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openSquare(page);
     await barEntry(page, "cv").click();
     await expectEntered(page, "cv");
     await expectRoomMode(page, "exploring");
 
-    // Placed on the spawn point: no walk in from the threshold.
+    // Placed on the spawn point: no walk in from the threshold, and the projection in view.
     expect(await distanceTo(page, room.spawn)).toBeLessThan(ARRIVE_TOLERANCE_M);
     expect(await scene(page, (probe) => probe.player.moving)).toBe(false);
+    expect(await scene(page, (probe) => probe.roomScreen.screen.visible)).toBe(true);
 
+    const moves = await scene(page, (probe) => probe.player.moves);
     await page.getByRole("button", { name: ROOM_TEXT.goToScreen }).click();
-    await expectZone(page, "screen");
+    await expect
+      .poll(() => scene(page, (probe) => probe.player.moves), { timeout: WALK_TIMEOUT_MS })
+      .toBeGreaterThan(moves);
     expect(await distanceTo(page, screenSpec.approach)).toBeLessThan(ARRIVE_TOLERANCE_M);
+    await expectRoomMode(page, "exploring");
+
+    // The keys are not an animation: they walk all the same.
+    const start = await scene(page, (probe) => probe.player.z);
+    await holdingKey(page, "KeyS", async () => {
+      await expect
+        .poll(() => scene(page, (probe) => probe.player.z), { timeout: WALK_TIMEOUT_MS })
+        .toBeGreaterThan(start + WALKED_M);
+    });
   });
 });
 

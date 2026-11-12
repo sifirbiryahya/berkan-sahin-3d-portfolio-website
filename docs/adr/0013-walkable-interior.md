@@ -1,6 +1,6 @@
 # ADR-0013: Gezilebilir ev içi
 
-- **Durum:** Kabul edildi (Aşama 10)
+- **Durum:** Kabul edildi (Aşama 10); kamera, girdi, perde, panel ve perdede iletişim kararları ADR-0014 ile değiştirildi (birinci şahıs oda, duvara yansıyan tam CV)
 
 > Aşama 10 kararları: bir evin iç sayfasının, aynı tuvalde gezilebilir bir 3D oda olarak da gösterilmesi. İlk oda CV evindedir; diğer üç ev bu aşamada 2D sayfa olarak kalır ve veriyle eklenebilir.
 
