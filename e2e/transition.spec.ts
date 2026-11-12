@@ -87,6 +87,9 @@ test.describe("every house, in and out", () => {
       const walkable = roomFor(house.id) !== null;
       expect(await scene(page, (probe) => probe.frameloop)).toBe(walkable ? "always" : "never");
       expect(await scene(page, (probe) => probe.view)).toBe(walkable ? "room" : "hidden");
+      // Every house has one now: the door leads into the room, not to the 2D page.
+      await expect(page.getByTestId("room-toolbar")).toHaveCount(walkable ? 1 : 0);
+      if (walkable) await expect(page.getByTestId("interior-content")).toBeHidden();
 
       await startSampler(page);
       await page.getByRole("link", { name: "Meydana Dön" }).click();

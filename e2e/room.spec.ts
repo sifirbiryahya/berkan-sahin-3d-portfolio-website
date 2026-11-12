@@ -21,7 +21,7 @@ import {
  * The walkable interior of the CV house (docs/adr/0013, 0014), against the production build: in
  * through the door, around the room in first person (W A S D, dragging to look, a tap on the
  * floor), the CV projected on the wall, and out again; plus what must not change (a direct visit
- * is the 2D page, the other houses open as pages).
+ * is the 2D page, the other houses have their rooms, see rooms.spec.ts).
  */
 
 const room = INTERIOR_ROOMS.cv;
@@ -142,11 +142,11 @@ test.describe("the walkable CV room", () => {
     await expect(toolbar(page)).toBeVisible();
     await expect(sceneHost(page)).toHaveAttribute("data-scene-active", "true");
     await expect(page.getByTestId("room-announcer")).toHaveText(
-      `${room.label} ${ROOM_TEXT.announce.entered}`,
+      `${room.label} ${room.text.entered}`,
     );
     // There is no panel: the CV is on the wall, its text is the page view.
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.getByText(ROOM_TEXT.textAlternative)).toBeAttached();
+    await expect(page.getByText(room.text.textAlternative)).toBeAttached();
 
     // The scene really draws the room, and the projection is in view on arrival.
     expect(await scene(page, (probe) => probe.view)).toBe("room");
@@ -263,7 +263,7 @@ test.describe("the walkable CV room", () => {
         .poll(() => distanceTo(page, screenSpec.approach), { timeout: WALK_TIMEOUT_MS })
         .toBeGreaterThan(ARRIVE_TOLERANCE_M);
     });
-    await page.getByRole("button", { name: ROOM_TEXT.goToScreen }).click();
+    await page.getByRole("button", { name: room.text.goToScreen }).click();
     await expect
       .poll(() => distanceTo(page, screenSpec.approach), { timeout: WALK_TIMEOUT_MS })
       .toBeLessThan(ARRIVE_TOLERANCE_M);
@@ -304,7 +304,7 @@ test.describe("the walkable CV room", () => {
   }) => {
     await enterRoom(page);
 
-    const goToScreen = page.getByRole("button", { name: ROOM_TEXT.goToScreen });
+    const goToScreen = page.getByRole("button", { name: room.text.goToScreen });
     const leave = page.getByRole("button", { name: ROOM_TEXT.leave });
     await goToScreen.focus();
     await page.keyboard.press("Tab");
@@ -335,7 +335,7 @@ test.describe("the walkable CV room", () => {
   }) => {
     await enterRoom(page);
 
-    await page.getByRole("button", { name: ROOM_TEXT.goToScreen }).focus();
+    await page.getByRole("button", { name: room.text.goToScreen }).focus();
     const start = await scene(page, (probe) => probe.player);
     await holdingKey(page, "KeyW", () => page.waitForTimeout(KEY_HOLD_MS));
     const idle = await scene(page, (probe) => probe.player);
@@ -435,7 +435,7 @@ test.describe("the walkable room under reduced motion", () => {
     expect(await scene(page, (probe) => probe.roomScreen.screen.visible)).toBe(true);
 
     const moves = await scene(page, (probe) => probe.player.moves);
-    await page.getByRole("button", { name: ROOM_TEXT.goToScreen }).click();
+    await page.getByRole("button", { name: room.text.goToScreen }).click();
     await expect
       .poll(() => scene(page, (probe) => probe.player.moves), { timeout: WALK_TIMEOUT_MS })
       .toBeGreaterThan(moves);
@@ -475,18 +475,5 @@ test.describe("what the walkable room does not change", () => {
     // And from there the way out leads to the square, at the door of this house.
     await page.getByRole("button", { name: ROOM_TEXT.leave }).click();
     await expectBackOnSquare(page, "cv");
-  });
-
-  test("a house without a room still opens as its page", async ({ page }) => {
-    test.setTimeout(SCENE_TIMEOUT_MS + WALK_TIMEOUT_MS * 2);
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await openSquare(page);
-    await barEntry(page, "about").click();
-    await expectEntered(page, "about");
-
-    await expect(page.getByRole("heading", { level: 1, name: "Hakkımda" })).toBeVisible();
-    await expect(toolbar(page)).toHaveCount(0);
-    await expect(sceneHost(page)).toHaveAttribute("data-scene-view", "hidden");
-    expect(await scene(page, (probe) => probe.frameloop)).toBe("never");
   });
 });

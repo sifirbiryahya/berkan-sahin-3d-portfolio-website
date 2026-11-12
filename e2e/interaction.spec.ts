@@ -79,6 +79,8 @@ test.describe("every house and every bar entry leads the character to the right 
 
 test.describe("hover and focus agree between the house, its label and the bar", () => {
   test.skip(({ isMobile }) => isMobile, "mouse only");
+  // The scene alone takes a good part of the default 30 s on a software renderer.
+  test.setTimeout(SCENE_TIMEOUT_MS + WALK_TIMEOUT_MS);
 
   test("pointing at a house lights it up everywhere and turns the cursor into a pointer", async ({
     page,
