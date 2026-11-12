@@ -1,7 +1,14 @@
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
+import { PerspectiveCamera } from "three";
 
-import { ROOM_INTERACTION, type RoomPose, type WalkableRoom } from "@/config/interiorRooms";
+import {
+  ROOM_FPS,
+  ROOM_INTERACTION,
+  roomWalkArea,
+  type RoomPose,
+  type WalkableRoom,
+} from "@/config/interiorRooms";
 import { FRAME_PRIORITY } from "@/config/scene";
 import type { RoomZoneId } from "@/config/interiorRooms";
 import { useRoomStore, type RoomWalkTarget } from "@/store/room";
@@ -16,12 +23,20 @@ import {
 } from "../character/playerSim";
 import { useReducedMotion } from "../core/useReducedMotion";
 import type { NavGrid } from "../navigation/grid";
+import { readingPose } from "./readingPose";
 import { zoneAt } from "./zone";
 
-function poseOf(room: WalkableRoom, target: RoomWalkTarget): RoomPose | null {
+/** The view a walk to the projection has to fit the CV into: the camera's aspect and lens. */
+interface View {
+  aspect: number;
+  fovDeg: number;
+}
+
+function poseOf(room: WalkableRoom, target: RoomWalkTarget, view: View): RoomPose | null {
   if (target === "exit") return room.exit.approach;
   if (target === "spawn") return room.spawn;
-  return room.screen?.approach ?? null;
+  if (room.screen === null) return null;
+  return readingPose(room.screen, view.aspect, view.fovDeg, ROOM_FPS.reading, roomWalkArea());
 }
 
 /**
@@ -46,6 +61,7 @@ export function RoomBridge({
   grid: NavGrid;
 }) {
   const reducedMotion = useReducedMotion();
+  const getState = useThree((state) => state.get);
   const walking = useRef(false);
   const zone = useRef<RoomZoneId | null>(null);
   /**
@@ -73,7 +89,13 @@ export function RoomBridge({
     return useRoomStore.subscribe((state, previous) => {
       const request = state.request;
       if (request !== null && request.id !== previous.request?.id) {
-        const pose = poseOf(room, request.target);
+        const { camera } = getState();
+        // The room camera's aspect is that of the part of the canvas the view fills.
+        const view =
+          camera instanceof PerspectiveCamera
+            ? { aspect: camera.aspect, fovDeg: camera.fov }
+            : { aspect: 1, fovDeg: ROOM_FPS.fovDeg };
+        const pose = poseOf(room, request.target, view);
         if (pose !== null && moveOrPlace(sim, grid, pose, reducedMotion)) {
           // A placed character (reduced motion) already faces the way it would have walked.
           faceAfter.current = pose;
@@ -84,7 +106,7 @@ export function RoomBridge({
         if (sim.follower.moving) stopPlayer(sim);
       }
     });
-  }, [sim, room, grid, reducedMotion]);
+  }, [sim, room, grid, reducedMotion, getState]);
 
   // The machine forgets the walk and the zone when the room closes: so does this side.
   useEffect(

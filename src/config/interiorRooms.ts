@@ -225,6 +225,11 @@ export const ROOM_FPS = {
   autoPitchRate: 4,
   /** The part of the canvas the view is centred in is never smaller than this share of it. */
   minFrameShare: 0.3,
+  /**
+   * "Go to the projection" stands back until the whole CV takes at most these shares of the view
+   * (`readingPose`): farther on a narrow screen than on a wide one.
+   */
+  reading: { widthShare: 0.92, heightShare: 0.8 },
 } as const;
 
 /**
