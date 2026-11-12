@@ -50,6 +50,8 @@ export const PERFORMANCE_START_DELAY_MS = 2000;
  */
 export const FRAME_PRIORITY = {
   shadowGuard: -4,
+  /** The keys walk a room's visitor before the character's own step (docs/adr/0014). */
+  roomKeys: -3.5,
   character: -3,
   ambient: -2.5,
   body: -2,

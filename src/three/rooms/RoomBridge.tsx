@@ -56,12 +56,17 @@ export function RoomBridge({
   const faceAfter = useRef<RoomPose | null>(null);
   const entered = useRef(false);
 
-  // The walk in from the threshold, once (an effect that re-runs must not send it back there).
+  // The walk in from the threshold, once (an effect that re-runs must not send it back there), and
+  // the turn to what the room is about at its end (the view goes along: the projection).
   useEffect(() => {
     if (entered.current) return;
     entered.current = true;
-    if (reducedMotion) placePlayer(sim, room.spawn, room.spawn.yawDeg);
-    else walkStraight(sim, room.spawn);
+    if (reducedMotion) {
+      placePlayer(sim, room.spawn, room.spawn.yawDeg);
+    } else {
+      walkStraight(sim, room.spawn);
+      faceAfter.current = room.spawn;
+    }
   }, [sim, room, reducedMotion]);
 
   useEffect(() => {

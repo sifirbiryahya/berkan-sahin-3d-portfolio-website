@@ -76,6 +76,8 @@ export interface SceneProbe {
    * of them when no room is shown.
    */
   roomScreen: Record<RoomSampleName, { x: number; y: number; visible: boolean }>;
+  /** Where the first-person view of a room looks, in degrees (yaw 0 = +z, pitch 0 = level). */
+  roomLook: { yawDeg: number; pitchDeg: number };
 }
 
 /** Places of a room the probe publishes: a free spot of the floor, the mat at the way out, the screen. */
@@ -127,6 +129,7 @@ export function getProbe(): SceneProbe {
       exit: { x: 0, y: 0, visible: false },
       screen: { x: 0, y: 0, visible: false },
     },
+    roomLook: { yawDeg: 0, pitchDeg: 0 },
   };
   return window.__scene;
 }

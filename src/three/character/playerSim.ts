@@ -155,6 +155,19 @@ export function moveOrPlace(
   return true;
 }
 
+/**
+ * Moves the character by the keys (a room's first-person walk, docs/adr/0014): no route, it simply
+ * stands at the new place facing `yaw` (radians), and the target follows it so no marker lingers.
+ */
+export function stepPlayerTo(sim: PlayerSim, x: number, z: number, yaw: number): void {
+  const { follower } = sim;
+  follower.x = x;
+  follower.z = z;
+  follower.yaw = yaw;
+  sim.target.x = x;
+  sim.target.z = z;
+}
+
 /** Shows or hides the character (inside a house during the door transition). */
 export function setPlayerHidden(sim: PlayerSim, hidden: boolean): void {
   sim.hidden = hidden;

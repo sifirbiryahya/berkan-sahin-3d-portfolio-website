@@ -4,14 +4,17 @@ import { Raycaster, Vector2 } from "three";
 
 import { CHARACTER } from "@/config/character";
 import { INTERACTION } from "@/config/interaction";
-import type { WalkableRoom } from "@/config/interiorRooms";
+import { ROOM_FPS, type WalkableRoom } from "@/config/interiorRooms";
+import { degToRad } from "@/lib/geometry";
 import { prefersReducedMotion } from "@/lib/reducedMotion";
 import { roomAcceptsInput, useRoomStore } from "@/store/room";
 
+import { applyLook, releaseLook, type RoomLook } from "../camera/fpsMath";
 import { moveOrPlace, type PlayerSim } from "../character/playerSim";
 import type { NavGrid } from "../navigation/grid";
 import { pickRoom, type RoomPick } from "../rooms/roomPick";
 import { isPlainLeftClick } from "./command";
+import { DragTracker } from "./dragLook";
 import { pointerToNdc } from "./groundPick";
 import { TapTracker, isTouchLike } from "./tap";
 
@@ -26,30 +29,36 @@ const MOUSE_CLICK_LIMITS = {
   maxMovePx: INTERACTION.tap.maxMovePx,
 };
 
+const PRIMARY_BUTTON = 0;
 const CURSOR_SCREEN = "pointer";
+const CURSOR_LOOK = "grab";
+const CURSOR_DRAGGING = "grabbing";
 const CURSOR_DEFAULT = "";
+const PITCH_LIMIT_RAD = degToRad(ROOM_FPS.pitchLimitDeg);
 
 /**
- * Everything the pointer does in a walkable room (docs/adr/0013):
+ * Everything the pointer does in a walkable room's first-person view (docs/adr/0014):
  *
- * - a click (left or right) or a tap on the floor = walk there. Indoors the left click walks too:
- *   there is no house to enter, the floor is the only thing to click;
- * - a click or tap on the projection screen = walk up to it, or open its panel when the character
- *   already stands in front of it;
- * - the mouse over the screen turns the cursor into a pointer;
- * - nothing while the room is still loading, its panel is open or the visitor is leaving.
+ * - pressing and dragging (the left mouse button, or a finger) turns the view; the cursor is a
+ *   hand that grabs;
+ * - a click or a tap that does not drag walks to the spot on the floor; on the projection it walks
+ *   to the place it is read from (the keys walk too: `RoomKeyboardInput`);
+ * - the right click walks as well (and keeps the browser's menu away);
+ * - nothing while the room is still loading or the visitor is leaving.
  *
- * As on the square, a click is a ray through the camera met with the room by plain maths
- * (`roomPick`), and a second finger makes the contact a pinch (the camera zooms), not a tap.
+ * A click is a ray through the camera met with the room by plain maths (`roomPick`). Only the first
+ * finger drags; a second one spoils the tap and is otherwise ignored.
  */
 export function RoomPointerInput({
   sim,
   room,
   grid,
+  look,
 }: {
   sim: PlayerSim;
   room: WalkableRoom;
   grid: NavGrid;
+  look: RoomLook;
 }) {
   const gl = useThree((state) => state.gl);
   const getState = useThree((state) => state.get);
@@ -80,18 +89,23 @@ export function RoomPointerInput({
       const state = useRoomStore.getState();
       if (!roomAcceptsInput(state)) return;
       if (result.kind === "screen") {
-        state.dispatch(
-          state.zone === "screen"
-            ? { type: "PANEL_OPENED" }
-            : { type: "WALK_REQUESTED", target: "screen" },
-        );
+        state.dispatch({ type: "WALK_REQUESTED", target: "screen" });
         return;
       }
       moveOrPlace(sim, grid, result.point, prefersReducedMotion());
     };
 
     const taps = new TapTracker();
+    const drag = new DragTracker(INTERACTION.tap.maxMovePx);
     let lastType = "mouse";
+
+    const cursor = (value: string) => {
+      canvas.style.cursor = value;
+    };
+    const endDrag = () => {
+      drag.reset();
+      look.dragging = false;
+    };
 
     canvas.addEventListener(
       "contextmenu",
@@ -111,6 +125,41 @@ export function RoomPointerInput({
       (event: PointerEvent) => {
         lastType = event.pointerType;
         taps.down(event.pointerId, event.clientX, event.clientY, event.timeStamp, event.isPrimary);
+        const touch = isTouchLike(event.pointerType);
+        if (!touch && event.button !== PRIMARY_BUTTON) return;
+        if (!roomAcceptsInput(useRoomStore.getState())) return;
+        if (drag.down(event.pointerId, event.clientX, event.clientY)) {
+          // Moves and the lift keep coming here when the pointer leaves the canvas mid-drag.
+          canvas.setPointerCapture?.(event.pointerId);
+        }
+      },
+      { signal },
+    );
+
+    canvas.addEventListener(
+      "pointermove",
+      (event: PointerEvent) => {
+        const delta = drag.move(event.pointerId, event.clientX, event.clientY);
+        if (delta !== null) {
+          if (!roomAcceptsInput(useRoomStore.getState())) {
+            endDrag();
+            return;
+          }
+          look.dragging = true;
+          releaseLook(look);
+          const touch = isTouchLike(event.pointerType);
+          applyLook(
+            look,
+            delta.dx,
+            delta.dy,
+            touch ? ROOM_FPS.look.touchRadPerPx : ROOM_FPS.look.mouseRadPerPx,
+            PITCH_LIMIT_RAD,
+          );
+          cursor(CURSOR_DRAGGING);
+          return;
+        }
+        if (drag.dragging || isTouchLike(event.pointerType)) return;
+        queueHover(event.clientX, event.clientY);
       },
       { signal },
     );
@@ -118,6 +167,11 @@ export function RoomPointerInput({
     canvas.addEventListener(
       "pointerup",
       (event: PointerEvent) => {
+        const dragged = drag.up(event.pointerId);
+        if (dragged) {
+          look.dragging = false;
+          cursor(CURSOR_LOOK);
+        }
         const touch = isTouchLike(event.pointerType);
         const kind = taps.up(
           event.pointerId,
@@ -126,7 +180,7 @@ export function RoomPointerInput({
           event.timeStamp,
           touch ? INTERACTION.tap : MOUSE_CLICK_LIMITS,
         );
-        if (kind === null) return;
+        if (kind === null || dragged) return;
         // A control-click is a right click, handled by contextmenu.
         if (touch || isPlainLeftClick(event)) command(pick(event.clientX, event.clientY));
       },
@@ -135,12 +189,18 @@ export function RoomPointerInput({
 
     canvas.addEventListener(
       "pointercancel",
-      (event: PointerEvent) => taps.cancel(event.pointerId),
+      (event: PointerEvent) => {
+        taps.cancel(event.pointerId);
+        if (drag.up(event.pointerId)) look.dragging = false;
+      },
       { signal },
     );
 
     // The window lost the pointers (a tab switch, an alert, a system gesture): no contact survives that.
-    const forgetContacts = () => taps.reset();
+    const forgetContacts = () => {
+      taps.reset();
+      endDrag();
+    };
     window.addEventListener("blur", forgetContacts, { signal });
     document.addEventListener("visibilitychange", forgetContacts, { signal });
 
@@ -152,26 +212,23 @@ export function RoomPointerInput({
       frame = 0;
       if (!hasQueued) return;
       hasQueued = false;
-      const over =
-        roomAcceptsInput(useRoomStore.getState()) && pick(queued.x, queued.y)?.kind === "screen";
-      canvas.style.cursor = over ? CURSOR_SCREEN : CURSOR_DEFAULT;
+      if (!roomAcceptsInput(useRoomStore.getState())) {
+        cursor(CURSOR_DEFAULT);
+        return;
+      }
+      cursor(pick(queued.x, queued.y)?.kind === "screen" ? CURSOR_SCREEN : CURSOR_LOOK);
     };
-    canvas.addEventListener(
-      "pointermove",
-      (event: PointerEvent) => {
-        if (isTouchLike(event.pointerType)) return;
-        queued.x = event.clientX;
-        queued.y = event.clientY;
-        hasQueued = true;
-        if (frame === 0) frame = requestAnimationFrame(flushHover);
-      },
-      { signal },
-    );
+    function queueHover(x: number, y: number) {
+      queued.x = x;
+      queued.y = y;
+      hasQueued = true;
+      if (frame === 0) frame = requestAnimationFrame(flushHover);
+    }
     canvas.addEventListener(
       "pointerleave",
       () => {
         hasQueued = false;
-        canvas.style.cursor = CURSOR_DEFAULT;
+        if (!drag.dragging) cursor(CURSOR_DEFAULT);
       },
       { signal },
     );
@@ -179,9 +236,10 @@ export function RoomPointerInput({
     return () => {
       controller.abort();
       if (frame !== 0) cancelAnimationFrame(frame);
-      canvas.style.cursor = CURSOR_DEFAULT;
+      endDrag();
+      cursor(CURSOR_DEFAULT);
     };
-  }, [gl, getState, sim, room, grid]);
+  }, [gl, getState, sim, room, grid, look]);
 
   return null;
 }

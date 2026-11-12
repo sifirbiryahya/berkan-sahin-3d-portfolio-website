@@ -132,10 +132,10 @@ export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
     // laptop for the software skills; a model ship and a ship's wheel for the shipyard internship;
     // a globe and a banner for the interest in history.
     extraItems: [
-      // Hung from the ceiling between two beams, over the visitor's head.
+      // Hung from the ceiling between two beams, over and behind the visitor's head on arrival.
       {
         kind: "projector",
-        place: { x: -2.3, z: 0.65, yawDeg: FACE_BACK_WALL },
+        place: { x: -2.3, z: 2, yawDeg: FACE_BACK_WALL },
         height: 2.5,
         mount: "ceiling",
       },
@@ -203,30 +203,32 @@ export const ROOM_CHARACTER = {
 } as const;
 
 /**
- * The camera of a room: it looks in through the open front from above, like into a doll's house,
- * from as far as it takes to fit the whole room on the screen. Zooming in comes closer and follows
- * the character.
+ * The first-person view of a room (docs/adr/0014): the camera is the visitor's eyes. W A S D (or
+ * the arrow keys) walk, dragging looks around, and a walk along a route (a tap, a toolbar button)
+ * turns the view the way it goes.
  */
-export const ROOM_CAMERA = {
-  elevationDeg: 33,
-  /** The point the camera looks at when the whole room is in view. */
-  lookAt: { x: 0, y: 1.1, z: -0.4 },
-  /** The height the camera looks at on the character when zoomed in. */
-  followHeightM: 1,
-  /** The room's corners stay this far (share of the screen) from the edges. */
-  marginShare: 0.04,
-  distance: { min: 6, max: 60, steps: 22 },
-  /** Fully zoomed in the camera is at this share of the fitting distance. */
-  minZoomShare: 0.5,
-  smoothing: { follow: 6, zoom: 8 },
-  /** The part of the canvas the room is fitted to is never smaller than this share of it. */
-  minFrameShare: 0.3,
+export const ROOM_FPS = {
+  eyeHeightM: 1.6,
+  /** Vertical field of view in the room (the square's camera has its own, set back on leaving). */
+  fovDeg: 70,
+  /** The near plane: close enough to walk up to a wall without cutting into it. */
+  nearM: 0.05,
+  /** How far the view may tilt up and down from level. */
+  pitchLimitDeg: 70,
+  /** Turn per pixel dragged: a finger covers less of the room per pixel than a mouse. */
+  look: { mouseRadPerPx: 0.0042, touchRadPerPx: 0.0065 },
+  /** The left and right arrow keys turn the view at this rate. */
+  keyTurnDegPerS: 110,
+  /** Walking with the keys: top speed and how fast it is reached and lost. */
+  walk: { maxSpeedMps: 2.2, accelerationMps2: 10, decelerationMps2: 14 },
   /**
-   * While the character stands in front of the projection screen the camera comes round to read
-   * it: the picture fills these shares of the frame, seen from a little above (over the
-   * character's head). `smoothing` eases the move there and back (it cuts under reduced motion).
+   * While the character walks a route, the view eases to the way it walks (rate per second), and
+   * levels out; the turn at the end of a requested walk is followed the same way.
    */
-  screenFocus: { widthShare: 0.82, heightShare: 0.62, elevationDeg: 15, smoothing: 3.5 },
+  autoTurnRate: 6,
+  autoPitchRate: 4,
+  /** The part of the canvas the view is centred in is never smaller than this share of it. */
+  minFrameShare: 0.3,
 } as const;
 
 /**

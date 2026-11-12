@@ -3,14 +3,16 @@ import { Vector3 } from "three";
 
 import { ROOM_CHARACTER, type WalkableRoom } from "@/config/interiorRooms";
 import type { QualityTier } from "@/config/quality";
-import { pointAhead, type Vec3 } from "@/lib/geometry";
+import { degToRad, pointAhead, type Vec3 } from "@/lib/geometry";
 
 import { projectorLens } from "../builders/parts/room/cvProps";
 import { ROOM_ANCHORS } from "../builders/parts/room/kit";
-import { RoomCameraRig } from "../camera/RoomCameraRig";
+import { createRoomLook } from "../camera/fpsMath";
+import { RoomFpsCameraRig } from "../camera/RoomFpsCameraRig";
 import { Character } from "../character/Character";
-import { createPlayerSim } from "../character/playerSim";
+import { createPlayerSim, setPlayerHidden } from "../character/playerSim";
 import { TargetMarker } from "../character/TargetMarker";
+import { RoomKeyboardInput } from "../input/RoomKeyboardInput";
 import { RoomPointerInput } from "../input/RoomPointerInput";
 import type { MaterialSet } from "../materials/createMaterialSet";
 import { ProjectionScreen } from "./ProjectionScreen";
@@ -30,11 +32,12 @@ export interface RoomSceneProps {
 }
 
 /**
- * A house interior the visitor walks in (docs/adr/0013): the room built from its preset (the same
- * builder that makes the page backdrops, without the ceiling), its light, the same character as on
- * the square with a camera and an input of its own. It is mounted while the room is on the screen
- * and owns nothing but the character: the room's geometry belongs to `roomBuildCache`, the materials
- * to the world resources.
+ * A house interior the visitor walks in (docs/adr/0013), seen in the first person (docs/adr/0014):
+ * the room built from its preset (the same builder that makes the page backdrops, closed by a front
+ * wall), its light, its projection, and the same character as on the square, hidden: the camera is
+ * its eyes. The keys walk, a drag looks around, a click or a tap walks a route. It is mounted while
+ * the room is on the screen and owns nothing but the character and where it looks: the room's
+ * geometry belongs to `roomBuildCache`, the materials to the world resources.
  */
 export function RoomScene({ room, tier, materials }: RoomSceneProps) {
   const build = useMemo(() => acquireRoomBuild(room, materials), [room, materials]);
@@ -63,10 +66,14 @@ export function RoomScene({ room, tier, materials }: RoomSceneProps) {
     const { x, z, yawDeg } = projector.place;
     return pointAhead({ x, y: local.y, z }, yawDeg, local.z);
   }, [preset]);
-  // The visitor's character for this visit of the room: it appears on the threshold.
-  const [sim] = useState(() =>
-    createPlayerSim({ x: room.entry.x, y: 0, z: room.entry.z }, room.entry.yawDeg),
-  );
+  // The visitor's character for this visit of the room: it appears on the threshold, out of sight
+  // (the camera is its eyes), looking the way it walks in.
+  const [sim] = useState(() => {
+    const created = createPlayerSim({ x: room.entry.x, y: 0, z: room.entry.z }, room.entry.yawDeg);
+    setPlayerHidden(created, true);
+    return created;
+  });
+  const [look] = useState(() => createRoomLook(degToRad(room.entry.yawDeg)));
 
   return (
     <>
@@ -84,8 +91,9 @@ export function RoomScene({ room, tier, materials }: RoomSceneProps) {
         beacon={false}
       />
       <TargetMarker sim={sim} />
-      <RoomCameraRig sim={sim} room={room} />
-      <RoomPointerInput sim={sim} room={room} grid={grid} />
+      <RoomFpsCameraRig sim={sim} room={room} look={look} />
+      <RoomKeyboardInput sim={sim} grid={grid} look={look} />
+      <RoomPointerInput sim={sim} room={room} grid={grid} look={look} />
       <RoomBridge sim={sim} room={room} grid={grid} />
       <RoomReadySignal />
     </>
