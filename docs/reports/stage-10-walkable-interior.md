@@ -118,3 +118,36 @@ Bütçe (`BUDGET.room`): 40 çizim çağrısı, 40 000 üçgen. Projeksiyon doku
 - Kapı tarafı loş; bir lamba eklenebilir.
 - Telefonun dik ekranında CV yatay görüş alanına sığmıyor; ziyaretçi bakışını çevirerek okuyor. Tam metin "Sayfa görünümü"nde.
 - `floorAo` ve `ceilingAo` ön kenarı hâlâ açık sayıyor (ön duvarın dibinde gölge yok). Çevrimdışı görseller de bu fonksiyonları kullandığı için dokunulmadı.
+
+## 10E: Her evin odası, kaydırılabilir paylaşım akışı, iletişim formu penceresi (ADR-0015)
+
+### Ne yapıldı
+
+| Alan      | Ne                                                                                                                                                                                                                         |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Odalar    | Hakkımda, Paylaşımlar ve İletişim de birinci şahıs gezilen odalar. Kapıdan girişte her ev odayla açılır; doğrudan ziyaret sayfa görünümüdür ve "Odayı gez" sunulur. Oda başına metinler (`WalkableRoom.text`).             |
+| Belge     | `DocumentProjection` sütun sayısı ve büyüme ölçeği taşır; Hakkımda ve İletişim iki sütun, en çok 1,9 kat. Hakkımda'da yer tutucu "Daha Fazla" duvara yazılmaz; İletişim duvarında e-posta/telefon yoktur.                  |
+| Akış      | Paylaşımlar duvarında dikey akış (0,7 oranı, 1,68 × 2,4 m): kapak, başlık, tarih, özet; seçili yazıda altın çerçeve; örnek yazılarda "Yer tutucu" etiketi. Tekerlek, sürükleme, Page Up/Down ve araç çubuğuyla kaydırılır. |
+| Yazı açma | Duvardaki karta tık (sol tık ya da dokunuş) ya da "Yazıyı aç: {başlık}" yazının 2D sayfasını açar; oda kapanır, yazı sayfası oda sunmaz (`housePageOf`, `InteriorPage subpage`).                                           |
+| İletişim  | "Mesaj yaz" sayfanın kendi formunu odanın üstünde modal pencere olarak açar: odak tuzağı, Escape, "Formu kapat", menü/ayarlar/araç çubuğu `inert`, sahne dinlenir.                                                         |
+| Veri yolu | `/paylasimlar` sayfası `postsFeed` listesini `store/roomContent`'e verir; sahne oradan okur. Ağ isteği ve yeni bağımlılık yok.                                                                                             |
+
+### Doğrulama
+
+- `npm run lint`, `npm run typecheck`, `npm test` (158 dosya, 2037+ test), `npm run build`, `npm run check:three-chunks` temiz.
+- `npm run test:e2e` tam paketi (636 test, `desktop-chrome` + `mobile-chrome`): 595 geçti, 39 atlandı (paketin kendi atlamaları), 2 başarısız. Paket hız için `E2E_GPU=1` ve 6 işçiyle koşuldu (7 dakika). Başarısız iki test (aynı test iki projede: "Escape stops the walk too…") referans olan yazılım GL ile yeniden koşuldu ve geçti. GPU'da yürüyüş daha hızlı olduğundan kapıya Escape'ten önce varılıyor; bu aşamayla ilgisi yok.
+- Son değişikliklerden sonra tam paket yeniden koşuldu (GPU, 6 işçi, 7,6 dakika): 594 geçti, 39 atlandı, 3 başarısız. Yazılım GL'de "Escape stops the walk too…" ve "a press held a while…" geçti. `touch.spec.ts` "a tap on the ground walks the character there" (`mobile-chrome`) yazılım GL'de de kararsız: aynı kodla bir koşuda geçti, birinde geçmedi. Meydan dokunma kodu bu aşamada değişmedi; 10D'de mobil proje hiç koşulmamıştı. Bu aşamadan bağımsız kararsız test olarak kaydedildi.
+- Yeni `e2e/rooms.spec.ts` (12 test): üç evin her biri için kapıdan giriş ve çıkış, doğrudan ziyaret ve "Odayı gez"; Paylaşımlar'da Page Up/Down ve "Sonraki/Önceki yazı" ile seçim ve duyuru, "Yazıyı aç" ile yazı sayfasına geçiş (oda kapanır), axe; İletişim'de pencere, odak tuzağı, Escape ve kapat düğmesi, arka planın `inert` olması, pencere açıkken axe.
+- Elle (Playwright, 1440×900): akış duvarda alt alta görünüyor, Page Down seçimi kaydırıyor, duvardaki karta tık yazıyı açıyor; İletişim penceresi açılıyor; Hakkımda duvarı iki sütun.
+- Denetim: code-reviewer (1 kritik: yazı açılınca oda kapanmıyordu; düzeltildi), three-specialist (kritik yok; uyarılar düzeltildi), a11y-perf-auditor (kritik yok; axe dört odada ve pencerede 0 ihlal; odaya 19 kez girişte doku, geometri ve dinleyici sayısı sabit; atlama bağlantısı pencerenin arkasında `inert` yapıldı) ve ui-design-qa (kritik yok; pencere menünün yanına alındı, telefonda araç çubuğu ok ikonlu, "Yazıyı aç" sabit etiketli, akışın uçları `aria-disabled`, İletişim duvarına kendi cümlesi).
+
+### Notlar
+
+- `playwright.config.ts`'e isteğe bağlı `E2E_GPU=1` eklendi (Windows'ta D3D11, macOS'ta Metal): yerel koşu birkaç kat hızlı ve CPU'yu boğmuyor. Varsayılan ve CI yazılım GL'dir. Meydandaki birkaç yürüyüş-zamanlama testi hızlı GPU'da başarısız olabiliyor (Escape'in yürüyüşü durdurması, odaklanmış menü girişi); başarısızlar bayraksız yeniden koşulmalı.
+- Akış kaydırılırken doku her karede yeniden yükleniyor (yalnız hareket boyunca, tam piksel adımlarla). Satır başına font ayarı ve ölçüm de her çizimde yapılıyor; telefonlarda maliyet görülürse satır fontları dizilimde önceden hesaplanabilir.
+- Kapaklar tam boyutlarıyla (1200×675) çözülüp her çizimde küçültülüyor; `createImageBitmap` ile kart boyunda bir kez küçültmek ileride iyileştirme olur.
+- 2D `/paylasimlar` ızgarası değişmedi.
+- Telefonun dik ekranında Hakkımda ve İletişim duvarlarındaki gövde metni küçük kalıyor (iki sütun dar genişliğe sığdırılıyor); tam metin "Sayfa görünümü"nde. Duvar belgesi resmin üst üçte ikisinde duruyor, dikey ortalanabilir.
+- Kapaklar `/images/posts/` altından `max-age=0` ile geliyor ve her ziyarette yeniden doğrulanıyor (küçük dosyalar); `next.config.ts`'e bir önbellek kuralı eklenebilir.
+- Pencere açılınca odak pencere kabının kendisindedir (adı ve duyurusu var, görünür halkası yok); Tab ile ilk alana geçilir.
+- İlk ve son yazıda "Önceki/Sonraki yazı" düğmeleri etkin kalır ve bir şey yapmaz (odaktaki düğmeyi pasifleştirmek klavye odağını kaybettirirdi).

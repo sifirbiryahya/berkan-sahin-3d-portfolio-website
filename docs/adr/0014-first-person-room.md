@@ -1,6 +1,6 @@
 # ADR-0014: Birinci şahıs oda ve duvara yansıyan tam CV
 
-- **Durum:** Kabul edildi (Aşama 10 revizyonu, 10D)
+- **Durum:** Kabul edildi (Aşama 10 revizyonu, 10D); Karar 4'ün "panel yok" kuralı İletişim odası için ADR-0015 ile değişti (form penceresi)
 - **Değiştirdiği:** ADR-0013'ün 4. (kabuk), 5. (kamera, hareket, girdi), 6. (perde ve panel), 7. (erişilebilirlik) ve 8. (perdede iletişim yok) kararlarının ilgili kısımları. ADR-0013'ün geri kalanı (aynı tuval, oda makinesi, URL, yedekler, önbellek, ışık) geçerlidir.
 
 > Sahibin isteği: CV odası yukarıdan bakan bir oyuncak ev değil, birinci şahıs görünümde gezilen bir oda olsun; WASD ile yürünsün; projektör CV'yi duvara yansıtsın ve CV tıklamadan, kaydırmadan, bütünüyle duvarda okunsun.
