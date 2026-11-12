@@ -1,13 +1,4 @@
-import {
-  Bone,
-  Float32BufferAttribute,
-  Group,
-  Matrix4,
-  Skeleton,
-  SkinnedMesh,
-  Uint16BufferAttribute,
-  type BufferGeometry,
-} from "three";
+import { Bone, Group, Matrix4, Skeleton, SkinnedMesh, type BufferGeometry } from "three";
 
 import {
   ADVENTURER_JOINTS,
@@ -25,6 +16,7 @@ import { mergeOrThrow } from "@/three/geometry/merge";
 import { cylinderGeometry, place, placementMatrix } from "@/three/geometry/shapes";
 import { trianglesGeometry } from "@/three/geometry/solid";
 import { prepare } from "@/three/geometry/attributes";
+import { bindToBone } from "@/three/geometry/skin";
 import { allMaterials, type MaterialSet } from "@/three/materials/createMaterialSet";
 
 import { block, styled } from "./parts/style";
@@ -32,7 +24,6 @@ import { block, styled } from "./parts/style";
 /** Name of the group `createAdventurer` returns, and of its one mesh. */
 export const ADVENTURER_NAME = "adventurer";
 
-const SKIN_SIZE = 4;
 const TRICORN_CORNERS = 3;
 const SIDES = [
   { sign: 1, suffix: "L" },
@@ -47,20 +38,6 @@ function boneIndex(name: string): number {
 
 function jointPosition(name: string): Vec3 {
   return required(ADVENTURER_JOINTS[boneIndex(name)], `joint "${name}"`).at;
-}
-
-/** Binds every vertex of a part, fully, to one bone (a rigid part: it moves with its joint). */
-function bindToBone(geometry: BufferGeometry, bone: number): BufferGeometry {
-  const count = geometry.getAttribute("position").count;
-  const indices = new Uint16Array(count * SKIN_SIZE);
-  const weights = new Float32Array(count * SKIN_SIZE);
-  for (let i = 0; i < count; i += 1) {
-    indices[i * SKIN_SIZE] = bone;
-    weights[i * SKIN_SIZE] = 1;
-  }
-  geometry.setAttribute("skinIndex", new Uint16BufferAttribute(indices, SKIN_SIZE));
-  geometry.setAttribute("skinWeight", new Float32BufferAttribute(weights, SKIN_SIZE));
-  return geometry;
 }
 
 type Triangle = readonly [Vec3, Vec3, Vec3];
