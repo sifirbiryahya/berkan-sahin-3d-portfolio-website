@@ -108,6 +108,13 @@ async function holdingKey(page: Page, code: string, action: () => Promise<void>)
   }
 }
 
+/** Takes the focus off whatever has it (W A S D are ignored while a button or link is focused). */
+async function releaseFocus(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
+}
+
 /** Drags across the middle of the canvas with the left button, by `dx` and `dy` pixels. */
 async function dragLook(page: Page, dx: number, dy: number): Promise<void> {
   const box = await page.locator("canvas").boundingBox();
@@ -250,6 +257,7 @@ test.describe("the walkable CV room", () => {
     expect(await scene(page, (probe) => probe.player.moves)).toBeGreaterThan(0);
 
     // Keys take the visitor away from it; the button brings them back.
+    await releaseFocus(page);
     await holdingKey(page, "KeyS", async () => {
       await expect
         .poll(() => distanceTo(page, screenSpec.approach), { timeout: WALK_TIMEOUT_MS })
@@ -320,6 +328,24 @@ test.describe("the walkable CV room", () => {
     }
     const after = await scene(page, (probe) => probe.player);
     expect(Math.hypot(after.x - start.x, after.z - start.z)).toBeLessThan(WALKED_M / 4);
+  });
+
+  test("W A S D leave a focused toolbar button alone, the arrow keys still walk", async ({
+    page,
+  }) => {
+    await enterRoom(page);
+
+    await page.getByRole("button", { name: ROOM_TEXT.goToScreen }).focus();
+    const start = await scene(page, (probe) => probe.player);
+    await holdingKey(page, "KeyW", () => page.waitForTimeout(KEY_HOLD_MS));
+    const idle = await scene(page, (probe) => probe.player);
+    expect(Math.hypot(idle.x - start.x, idle.z - start.z)).toBeLessThan(WALKED_M / 4);
+
+    await holdingKey(page, "ArrowUp", async () => {
+      await expect
+        .poll(() => scene(page, (probe) => probe.player.z), { timeout: WALK_TIMEOUT_MS })
+        .toBeLessThan(start.z - WALKED_M);
+    });
   });
 
   test("has no axe violations in the room", async ({ page }) => {
@@ -416,7 +442,8 @@ test.describe("the walkable room under reduced motion", () => {
     expect(await distanceTo(page, screenSpec.approach)).toBeLessThan(ARRIVE_TOLERANCE_M);
     await expectRoomMode(page, "exploring");
 
-    // The keys are not an animation: they walk all the same.
+    // The keys are not an animation: they walk all the same (once the button lets go of the focus).
+    await releaseFocus(page);
     const start = await scene(page, (probe) => probe.player.z);
     await holdingKey(page, "KeyS", async () => {
       await expect
