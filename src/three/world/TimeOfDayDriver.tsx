@@ -1,0 +1,67 @@
+import { useFrame } from "@react-three/fiber";
+import { useEffect, useRef } from "react";
+
+import { LIGHTING } from "@/config/lighting";
+import { FRAME_PRIORITY, MAX_FRAME_DT_S } from "@/config/scene";
+import { CLOUDS } from "@/config/sky";
+import { TIME_OF_DAY_TIMING } from "@/config/timeOfDay";
+import { useSettingsStore } from "@/store/settings";
+
+import { useReducedMotion } from "../core/useReducedMotion";
+import type { MaterialSet } from "../materials/createMaterialSet";
+import {
+  aimDayState,
+  hourForSetting,
+  stepDayState,
+  type DayState,
+  type LivePalette,
+} from "./timeOfDay";
+
+export interface TimeOfDayDriverProps {
+  day: DayState;
+  materials: MaterialSet;
+  /** The square is on the screen (not a room): only then does its look apply to shared state. */
+  squareShown: boolean;
+}
+
+/**
+ * The shared materials that follow the time of day: the warm glass of windows and lanterns (it is
+ * unlit, so at night it outshines the lit walls), the far mountains and the clouds. A room shows
+ * the glass as built, so it is put back while a room is on the screen.
+ */
+function applyMaterials(materials: MaterialSet, live: LivePalette, squareShown: boolean): void {
+  materials.glass.color.setScalar(squareShown ? live.glow : 1);
+  materials.backdrop.color.copy(live.scenery);
+  materials.cloud.color.copy(live.clouds).multiplyScalar(CLOUDS.gain);
+}
+
+/**
+ * Keeps the time of day (`DayState`) aimed at what the visitor chose: the local clock (read every
+ * `clockIntervalS`) or a fixed moment from the settings. A new aim blends over `blendS`, at once
+ * under reduced motion. Every frame it advances the blend and applies the shared parts of the look
+ * (materials, exposure); the lights, sky, sea and fog read `day.live` themselves. Renders nothing.
+ */
+export function TimeOfDayDriver({ day, materials, squareShown }: TimeOfDayDriverProps) {
+  const setting = useSettingsStore((state) => state.timeOfDay);
+  const reducedMotion = useReducedMotion();
+  const sinceClock = useRef(0);
+
+  useEffect(() => {
+    aimDayState(day, hourForSetting(setting, new Date()), reducedMotion);
+    sinceClock.current = 0;
+  }, [day, setting, reducedMotion]);
+
+  useFrame(({ gl }, delta) => {
+    const dt = Math.min(delta, MAX_FRAME_DT_S);
+    sinceClock.current += dt;
+    if (setting === "auto" && sinceClock.current >= TIME_OF_DAY_TIMING.clockIntervalS) {
+      sinceClock.current = 0;
+      aimDayState(day, hourForSetting(setting, new Date()), reducedMotion);
+    }
+    stepDayState(day, dt);
+    applyMaterials(materials, day.live, squareShown);
+    gl.toneMappingExposure = squareShown ? day.live.exposure : LIGHTING.exposure;
+  }, FRAME_PRIORITY.timeOfDay);
+
+  return null;
+}

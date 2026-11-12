@@ -1,20 +1,41 @@
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import type { DirectionalLight } from "three";
+import type { DirectionalLight, HemisphereLight } from "three";
 
 import { LIGHTING } from "@/config/lighting";
 import { QUALITY, type QualityTier } from "@/config/quality";
 import { FRAME_PRIORITY } from "@/config/scene";
 
 import { sunDirection } from "./sunDirection";
+import type { DayState, LivePalette } from "./timeOfDay";
 
 export interface LightingProps {
   tier: QualityTier;
+  /** The time of day: the colour and strength of both lights (their direction never changes). */
+  day: DayState;
+}
+
+/** Copy the time of day into the two lights. */
+function applyDay(
+  sun: DirectionalLight | null,
+  fill: HemisphereLight | null,
+  live: LivePalette,
+): void {
+  if (sun) {
+    sun.color.copy(live.sunColor);
+    sun.intensity = live.sunIntensity;
+  }
+  if (fill) {
+    fill.color.copy(live.hemiSky);
+    fill.groundColor.copy(live.hemiGround);
+    fill.intensity = live.hemiIntensity;
+  }
 }
 
 /**
  * Exactly two lights: the warm low sun (with a static shadow over the plaza when the quality tier
- * has shadows) and a hemisphere fill. The shadow is rendered once (`autoUpdate` is off on the
+ * has shadows) and a hemisphere fill. The time of day sets their colours and strengths every frame;
+ * the sun keeps its direction, so the static shadow stays right all day (at night it is the moon). The shadow is rendered once (`autoUpdate` is off on the
  * canvas; ReadySignal and the context-restore handler ask for the update).
  *
  * A light that has just been mounted (a tier change gives it a new map size, hence a new light) has
@@ -24,13 +45,15 @@ export interface LightingProps {
  * passive effect cannot prevent that (a frame can run between the commit and the effect), so a
  * callback that runs before the render asks for the update while the map is missing.
  */
-export function Lighting({ tier }: LightingProps) {
+export function Lighting({ tier, day }: LightingProps) {
   const { sun, hemisphere, shadow } = LIGHTING;
   const mapSize = QUALITY[tier].shadowMapSize;
   const light = useRef<DirectionalLight>(null);
+  const fill = useRef<HemisphereLight>(null);
   useFrame(({ gl }) => {
     const current = light.current;
     if (current?.castShadow && current.shadow.map === null) gl.shadowMap.needsUpdate = true;
+    applyDay(current, fill.current, day.live);
   }, FRAME_PRIORITY.shadowGuard);
   const position = useMemo(
     () => sunDirection().multiplyScalar(shadow.lightDistance).toArray(),
@@ -57,7 +80,10 @@ export function Lighting({ tier }: LightingProps) {
         shadow-bias={shadow.bias}
         shadow-normalBias={shadow.normalBias}
       />
-      <hemisphereLight args={[hemisphere.skyColor, hemisphere.groundColor, hemisphere.intensity]} />
+      <hemisphereLight
+        ref={fill}
+        args={[hemisphere.skyColor, hemisphere.groundColor, hemisphere.intensity]}
+      />
     </>
   );
 }

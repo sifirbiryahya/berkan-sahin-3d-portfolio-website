@@ -38,7 +38,8 @@ export function SettingsPanel({ open, onClose, returnFocusRef }: SettingsPanelPr
   const motion = useSettingsStore((state) => state.motion);
   const mode = useSettingsStore((state) => state.mode);
   const hints = useSettingsStore((state) => state.hints);
-  const { setQuality, setMotion, setMode, setHints } = useSettingsStore.getState();
+  const timeOfDay = useSettingsStore((state) => state.timeOfDay);
+  const { setQuality, setMotion, setMode, setHints, setTimeOfDay } = useSettingsStore.getState();
 
   useEffect(() => {
     if (!open) return undefined;
@@ -152,6 +153,13 @@ export function SettingsPanel({ open, onClose, returnFocusRef }: SettingsPanelPr
             choices={SETTINGS_TEXT.motion.choices}
             value={motion}
             onChange={setMotion}
+          />
+          <ChoiceGroup
+            legend={SETTINGS_TEXT.timeOfDay.legend}
+            help={SETTINGS_TEXT.timeOfDay.help}
+            choices={SETTINGS_TEXT.timeOfDay.choices}
+            value={timeOfDay}
+            onChange={setTimeOfDay}
           />
           <SwitchField
             label={SETTINGS_TEXT.simple.label}

@@ -8,6 +8,7 @@ import {
   SETTINGS_STORAGE,
   type SettingsValues,
 } from "@/config/settings";
+import { TIME_OF_DAY_SETTING_VALUES } from "@/config/timeOfDay";
 
 /** The part of `Storage` this module uses (so tests can pass a fake). */
 export interface StorageLike {
@@ -26,6 +27,7 @@ const settingsSchema = z.object({
   motion: z.enum(MOTION_SETTING_VALUES).catch(DEFAULT_SETTINGS.motion),
   mode: z.enum(MODE_SETTING_VALUES).catch(DEFAULT_SETTINGS.mode),
   hints: z.boolean().catch(DEFAULT_SETTINGS.hints),
+  timeOfDay: z.enum(TIME_OF_DAY_SETTING_VALUES).catch(DEFAULT_SETTINGS.timeOfDay),
 });
 
 const envelopeSchema = z.object({

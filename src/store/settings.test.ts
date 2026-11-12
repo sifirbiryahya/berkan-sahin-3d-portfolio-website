@@ -36,7 +36,13 @@ describe("settings store", () => {
   });
 
   it("has no sound option", () => {
-    expect(Object.keys(DEFAULT_SETTINGS).sort()).toEqual(["hints", "mode", "motion", "quality"]);
+    expect(Object.keys(DEFAULT_SETTINGS).sort()).toEqual([
+      "hints",
+      "mode",
+      "motion",
+      "quality",
+      "timeOfDay",
+    ]);
   });
 
   it("hydrate() loads the saved values once", () => {
@@ -94,7 +100,7 @@ describe("settings store", () => {
     });
     expect(stored()).toEqual({
       version: SETTINGS_STORAGE.version,
-      settings: { quality: "auto", motion: "reduce", mode: "3d", hints: false },
+      settings: { quality: "auto", motion: "reduce", mode: "3d", hints: false, timeOfDay: "auto" },
     });
   });
 
@@ -105,7 +111,13 @@ describe("settings store", () => {
 
     expect(stored()).toEqual({
       version: SETTINGS_STORAGE.version,
-      settings: { quality: "low", motion: "system", mode: "auto", hints: false },
+      settings: {
+        quality: "low",
+        motion: "system",
+        mode: "auto",
+        hints: false,
+        timeOfDay: "auto",
+      },
     });
   });
 

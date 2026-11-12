@@ -11,7 +11,13 @@ import {
   type StorageLike,
 } from "./settingsStorage";
 
-const CHOSEN: SettingsValues = { quality: "high", motion: "reduce", mode: "simple", hints: false };
+const CHOSEN: SettingsValues = {
+  quality: "high",
+  motion: "reduce",
+  mode: "simple",
+  hints: false,
+  timeOfDay: "night",
+};
 
 function memoryStorage(initial: Record<string, string> = {}): StorageLike & {
   data: Record<string, string>;
@@ -82,7 +88,7 @@ describe("parseStoredSettings", () => {
     const parsed = parseStoredSettings(raw);
 
     expect(parsed).toEqual({ ...DEFAULT_SETTINGS, quality: "low" });
-    expect(Object.keys(parsed).sort()).toEqual(["hints", "mode", "motion", "quality"]);
+    expect(Object.keys(parsed).sort()).toEqual(["hints", "mode", "motion", "quality", "timeOfDay"]);
     expect(({} as { polluted?: boolean }).polluted).toBeUndefined();
   });
 });

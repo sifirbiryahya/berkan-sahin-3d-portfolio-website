@@ -277,7 +277,8 @@ describe("SettingsButton and SettingsPanel", () => {
     await user.tab();
     await user.tab();
 
-    expect(within(dialog).getByRole("radio", { name: "Otomatik" })).toHaveFocus();
+    const quality = within(dialog).getByRole("group", { name: "Kalite" });
+    expect(within(quality).getByRole("radio", { name: "Otomatik" })).toHaveFocus();
     await user.tab();
     expect(within(dialog).getByRole("radio", { name: "Sistem" })).toHaveFocus();
   });

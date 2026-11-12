@@ -1,4 +1,5 @@
 import type { HouseId } from "./routes";
+import type { TimeOfDaySetting } from "./timeOfDay";
 
 /**
  * Visitor settings (stage 9): keys, allowed values, defaults, the storage format and every Turkish
@@ -21,6 +22,8 @@ export interface SettingsValues {
   mode: ModeSetting;
   /** Show the control hints ("Sağ tık → Hedef seç"). */
   hints: boolean;
+  /** The look of the square: the visitor's local clock, or one fixed moment (stage 11). */
+  timeOfDay: TimeOfDaySetting;
 }
 
 export const DEFAULT_SETTINGS: SettingsValues = {
@@ -28,12 +31,14 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   motion: "system",
   mode: "auto",
   hints: true,
+  timeOfDay: "auto",
 };
 
 /**
  * localStorage entry. The key is fixed; the version lives in the stored payload only
  * (`{ version, settings }`): a format change bumps it and a payload of another version is then
- * ignored (the defaults apply) instead of being misread.
+ * ignored (the defaults apply) instead of being misread. A new field with a default (`timeOfDay`,
+ * stage 11) needs no new version: a payload without it gets the default for that field alone.
  */
 export const SETTINGS_STORAGE = {
   key: "berkan-portfolio:settings",
@@ -100,6 +105,17 @@ export const SETTINGS_TEXT = {
   hints: {
     label: "Kontrol ipuçları",
     help: "Meydanda kısa kullanım ipuçlarını gösterir.",
+  },
+  timeOfDay: {
+    legend: "Günün saati",
+    help: "Otomatik, meydanı sizin saatinize göre gösterir: sabah, gündüz, akşam ya da gece.",
+    choices: [
+      { value: "auto", label: "Otomatik" },
+      { value: "morning", label: "Sabah" },
+      { value: "day", label: "Gündüz" },
+      { value: "evening", label: "Akşam" },
+      { value: "night", label: "Gece" },
+    ] satisfies readonly Choice<TimeOfDaySetting>[],
   },
 } as const;
 

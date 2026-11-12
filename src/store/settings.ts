@@ -7,6 +7,7 @@ import {
   type QualitySetting,
   type SettingsValues,
 } from "@/config/settings";
+import type { TimeOfDaySetting } from "@/config/timeOfDay";
 import { loadSettings, saveSettings } from "@/lib/settingsStorage";
 
 /**
@@ -30,6 +31,7 @@ export interface SettingsActions {
   setMotion: (motion: MotionSetting) => void;
   setMode: (mode: ModeSetting) => void;
   setHints: (hints: boolean) => void;
+  setTimeOfDay: (timeOfDay: TimeOfDaySetting) => void;
   /** Back to the defaults (and saved so). */
   reset: () => void;
 }
@@ -37,7 +39,13 @@ export interface SettingsActions {
 const INITIAL_STATE: SettingsState = { ...DEFAULT_SETTINGS, hydrated: false };
 
 function valuesOf(state: SettingsValues): SettingsValues {
-  return { quality: state.quality, motion: state.motion, mode: state.mode, hints: state.hints };
+  return {
+    quality: state.quality,
+    motion: state.motion,
+    mode: state.mode,
+    hints: state.hints,
+    timeOfDay: state.timeOfDay,
+  };
 }
 
 export const useSettingsStore = create<SettingsState & SettingsActions>()((set, get) => {
@@ -58,6 +66,7 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()((set, 
     setMotion: (motion) => change({ motion }),
     setMode: (mode) => change({ mode }),
     setHints: (hints) => change({ hints }),
+    setTimeOfDay: (timeOfDay) => change({ timeOfDay }),
     reset: () => {
       set({ ...DEFAULT_SETTINGS, hydrated: true });
       saveSettings({ ...DEFAULT_SETTINGS });

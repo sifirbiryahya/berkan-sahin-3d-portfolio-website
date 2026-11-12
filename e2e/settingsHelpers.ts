@@ -36,6 +36,7 @@ export async function seedSettings(page: Page, patch: Partial<SettingsValues>): 
     motion: "system",
     mode: "auto",
     hints: true,
+    timeOfDay: "auto",
     ...patch,
   };
   await page.addInitScript(

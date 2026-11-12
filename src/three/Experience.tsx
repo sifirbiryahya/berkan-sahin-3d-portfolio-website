@@ -6,7 +6,10 @@ import type { QualityTier } from "@/config/quality";
 import type { SceneView } from "@/config/scene";
 import { useNavigationStore } from "@/store/navigation";
 import { useRoomStore } from "@/store/room";
+import { currentSettings } from "@/store/settings";
 
+import { Animals } from "./animals/Animals";
+import { Birds } from "./birds/Birds";
 import { CameraRig } from "./camera/CameraRig";
 import { Character } from "./character/Character";
 import { QueuedMarker } from "./character/QueuedMarker";
@@ -27,8 +30,11 @@ import { Atmosphere } from "./world/Atmosphere";
 import { Boats } from "./world/Boats";
 import { Clouds } from "./world/Clouds";
 import { Lighting } from "./world/Lighting";
+import { NightLights } from "./world/NightLights";
 import { Sea } from "./world/Sea";
 import { Sky } from "./world/Sky";
+import { createDayState, hourForSetting } from "./world/timeOfDay";
+import { TimeOfDayDriver } from "./world/TimeOfDayDriver";
 import { usePostProcessingEnabled } from "./world/usePostProcessingEnabled";
 import { useResourceTier } from "./world/useResourceTier";
 import { useWorldResources } from "./world/useWorldResources";
@@ -84,6 +90,11 @@ export function Experience({ tier, view }: ExperienceProps) {
   });
   const [transition] = useState(createTransitionState);
   const [openings] = useState(createDoorOpenings);
+  // The time of day, read by the lights, sky, sea and fog every frame; it starts at the look the
+  // visitor's setting asks for (the local clock by default), so the first frame is already right.
+  const [day] = useState(() =>
+    createDayState(hourForSetting(currentSettings().timeOfDay, new Date())),
+  );
   const postFx = usePostProcessingEnabled(tier) && view === "square";
 
   return (
@@ -92,11 +103,12 @@ export function Experience({ tier, view }: ExperienceProps) {
       <CameraRig sim={sim} transition={transition} enabled={squareShown} />
       <PointerInput sim={sim} enabled={squareShown} />
       <NavigationBridge sim={sim} squareShown={squareShown} />
-      <Atmosphere mode={squareShown ? "square" : "room"} />
+      <TimeOfDayDriver day={day} materials={materials} squareShown={squareShown} />
+      <Atmosphere mode={squareShown ? "square" : "room"} day={day} />
       <group visible={squareShown}>
-        <Lighting tier={tier} />
-        <Sky />
-        <Sea tier={tier} />
+        <Lighting tier={tier} day={day} />
+        <Sky day={day} />
+        <Sea tier={tier} day={day} />
         <Clouds tier={buildTier} materials={materials} />
         {/* The shared geometry and materials belong to useWorldResources, not to this element. */}
         <primitive object={world} dispose={null} />
@@ -106,6 +118,9 @@ export function Experience({ tier, view }: ExperienceProps) {
         <LabelProjector world={world} enabled={squareShown} />
         <Boats world={world} />
         <WorldMotion world={world} />
+        <NightLights day={day} tier={buildTier} />
+        <Animals materials={materials} tier={buildTier} sim={sim} active={squareShown} />
+        <Birds tier={buildTier} sim={sim} day={day} active={squareShown} />
         <Character sim={sim} materials={materials} current={squareShown} />
         <TargetMarker sim={sim} />
         <QueuedMarker />
