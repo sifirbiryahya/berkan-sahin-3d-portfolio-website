@@ -2,40 +2,42 @@
 
 import { useEffect, useRef } from "react";
 
+import { useCoarsePointer } from "@/components/scene/useCoarsePointer";
 import { Button } from "@/components/ui/Button";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { ROOM_TEXT, type WalkableRoom } from "@/config/interiorRooms";
 import { roomAcceptsInput, roomMode, useRoomStore } from "@/store/room";
 import { useSceneStore } from "@/store/scene";
 
-import { leaveRoom, openPanel, showPage, stepBack } from "./roomActions";
+import { goToProjection, leaveRoom, showPage } from "./roomActions";
 
 /** Controls that take Enter themselves: the room's own Enter shortcut leaves them alone. */
 const TAKES_ENTER =
   "a[href], button, input, select, textarea, summary, [contenteditable], [role='button'], [role='link']";
 
 /**
- * The toolbar of a walkable room (docs/adr/0013), and the measure of the part of the screen the
- * room is drawn in. Everything the room offers is a real button here, so the room can be used
- * without a pointer and by a screen reader, for which the canvas does not exist:
+ * The toolbar of a walkable room (docs/adr/0013, docs/adr/0014), and the measure of the part of
+ * the screen the room is drawn in. The room is seen in the first person: the keys walk and a drag
+ * looks around (the 3D side listens to those). Everything else the room offers is a real button
+ * here, so it can be used without a pointer and by a screen reader, for which the canvas does not
+ * exist:
  *
- * - "Perdeye git" walks the character to the projection screen; once it stands there the same
- *   button opens the panel (its label changes, the focus stays on it);
- * - "Dışarı çık" leaves for the square; "Sayfa görünümü" shows the 2D page instead of the room;
- * - Enter does what the place the character stands in offers (open the panel, leave), unless the
- *   focus is on a control that takes Enter itself.
+ * - "Projeksiyona git" walks to the place the CV on the wall is read from;
+ * - "Dışarı çık" leaves for the square; "Sayfa görünümü" shows the 2D page, which is also the CV's
+ *   text for anyone who cannot read the picture on the wall (said to screen readers here);
+ * - Enter in front of the door leaves, unless the focus is on a control that takes Enter itself.
  *
  * The layout is the part of the window the page's menu leaves free: the room above (measured and
- * reported to the 3D side, which centres the room there), the toolbar below it.
+ * reported to the 3D side, which centres the view there), the toolbar below it.
  */
 export function RoomHud({ room }: { room: WalkableRoom }) {
   const active = useRoomStore(roomAcceptsInput);
   const mode = useRoomStore(roomMode);
   const zone = useRoomStore((state) => state.zone);
-  const panelOpen = useRoomStore((state) => state.panelOpen);
+  const coarse = useCoarsePointer();
   const stage = useRef<HTMLDivElement>(null);
 
-  // The free part of the window, as insets of the window: the 3D side fits the room into it.
+  // The free part of the window, as insets of the window: the 3D side centres the view in it.
   useEffect(() => {
     const element = stage.current;
     if (element === null) return undefined;
@@ -58,46 +60,33 @@ export function RoomHud({ room }: { room: WalkableRoom }) {
     };
   }, []);
 
-  // Enter: what the place offers. Escape in front of the screen: step back into the room (the
-  // camera reads the screen from close by there, and shows little floor to click on). Only while
-  // the room takes commands.
+  // Enter in front of the door: leave. Only while the room takes commands.
   useEffect(() => {
-    if (!active || zone === null) return undefined;
+    if (!active || zone !== "exit") return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.repeat) return;
+      if (event.defaultPrevented || event.repeat || event.key !== "Enter") return;
       // A dialog on top (the settings) has the keyboard: what is behind it does not act.
       if (useSceneStore.getState().paused) return;
-      if (event.key === "Escape" && zone === "screen") {
-        event.preventDefault();
-        stepBack();
-        return;
-      }
-      if (event.key !== "Enter") return;
       if (event.target instanceof Element && event.target.closest(TAKES_ENTER) !== null) return;
       event.preventDefault();
-      if (zone === "screen") openPanel();
-      else leaveRoom();
+      leaveRoom();
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [active, zone]);
 
-  const atScreen = zone === "screen";
   const prompt =
-    zone === "screen"
-      ? `${ROOM_TEXT.enterKey}: ${room.openPanelLabel} · ${ROOM_TEXT.escapeKey}: ${ROOM_TEXT.stepBack}`
-      : zone === "exit"
-        ? `${ROOM_TEXT.enterKey}: ${ROOM_TEXT.leave}`
+    zone === "exit"
+      ? `${ROOM_TEXT.enterKey}: ${ROOM_TEXT.leave}`
+      : coarse
+        ? ROOM_TEXT.touchHint
         : ROOM_TEXT.hint;
 
   return (
-    <div
-      // Under the panel (a modal dialog) the toolbar is out of reach, like the rest of the page.
-      inert={panelOpen}
-      className="pointer-events-none fixed inset-x-0 top-0 bottom-(--interior-bar-offset) z-(--z-raised) flex flex-col lg:bottom-0 lg:left-72"
-    >
-      {/* The page's h1 is hidden with the page: the room has its own (the panel brings the page's back). */}
-      {panelOpen ? null : <h1 className="sr-only">{room.label}</h1>}
+    <div className="pointer-events-none fixed inset-x-0 top-0 bottom-(--interior-bar-offset) z-(--z-raised) flex flex-col lg:bottom-0 lg:left-72">
+      {/* The page's h1 is hidden with the page: the room has its own. */}
+      <h1 className="sr-only">{room.label}</h1>
+      <p className="sr-only">{ROOM_TEXT.textAlternative}</p>
       <div ref={stage} data-room-stage className="min-h-0 flex-1" />
       <div className="flex justify-center px-3 pb-3 sm:pb-4">
         <GlassPanel
@@ -115,31 +104,21 @@ export function RoomHud({ room }: { room: WalkableRoom }) {
           <div className="flex flex-wrap justify-center gap-2">
             {room.screen !== null ? (
               <Button
-                variant={atScreen ? "primary" : "secondary"}
-                size="md"
-                disabled={!active}
-                data-room-screen-button
-                onClick={() => {
-                  if (atScreen) openPanel();
-                  else
-                    useRoomStore.getState().dispatch({ type: "WALK_REQUESTED", target: "screen" });
-                }}
-              >
-                {atScreen ? room.openPanelLabel : ROOM_TEXT.goToScreen}
-              </Button>
-            ) : null}
-            {atScreen ? (
-              <Button
                 variant="secondary"
                 size="md"
                 disabled={!active}
-                data-room-step-back
-                onClick={stepBack}
+                data-room-screen-button
+                onClick={goToProjection}
               >
-                {ROOM_TEXT.stepBack}
+                {ROOM_TEXT.goToScreen}
               </Button>
             ) : null}
-            <Button variant="secondary" size="md" disabled={!active} onClick={leaveRoom}>
+            <Button
+              variant={zone === "exit" ? "primary" : "secondary"}
+              size="md"
+              disabled={!active}
+              onClick={leaveRoom}
+            >
               {ROOM_TEXT.leave}
             </Button>
             <Button variant="text" size="md" disabled={!active} onClick={showPage}>

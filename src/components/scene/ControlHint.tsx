@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { INTERACTION, INTERACTION_TEXT } from "@/config/interaction";
@@ -9,14 +9,7 @@ import { useInteractionStore } from "@/store/interaction";
 import { useSceneStore } from "@/store/scene";
 import { useSettingsStore } from "@/store/settings";
 
-function subscribePointer(onChange: () => void): () => void {
-  const query = window.matchMedia(INTERACTION.hint.coarsePointerQuery);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-const isCoarsePointer = (): boolean =>
-  window.matchMedia(INTERACTION.hint.coarsePointerQuery).matches;
-const NEVER_COARSE_ON_SERVER = (): boolean => false;
+import { useCoarsePointer } from "./useCoarsePointer";
 
 /**
  * "Sağ tık → Hedef seç" (a finger: "Dokun → Hedef seç"): visible for the first ten seconds after the
@@ -28,7 +21,7 @@ export function ControlHint() {
   const dismissed = useInteractionStore((state) => state.hintDismissed);
   // "Kontrol ipuçları" in the settings: switched off, the hint never shows.
   const hintsOn = useSettingsStore((state) => state.hints);
-  const coarse = useSyncExternalStore(subscribePointer, isCoarsePointer, NEVER_COARSE_ON_SERVER);
+  const coarse = useCoarsePointer();
   const [expired, setExpired] = useState(false);
 
   useEffect(() => {

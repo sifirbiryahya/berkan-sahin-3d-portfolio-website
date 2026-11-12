@@ -17,10 +17,13 @@ import type { HouseId } from "@/config/routes";
 export type RoomView = "page" | "room";
 
 /** What the room is doing, for the toolbar and the announcements. Derived by `roomMode`. */
-export type RoomMode = "loading" | "exploring" | "walking" | "atZone" | "panelOpen" | "leaving";
+export type RoomMode = "loading" | "exploring" | "walking" | "atZone" | "leaving";
 
-/** Where a toolbar button can send the character: a zone, or back to the middle of the room. */
-export type RoomWalkTarget = RoomZoneId | "spawn";
+/**
+ * Where a toolbar button (or a click on the projection) can send the character: a zone, the place
+ * the projection is read from, or back to the middle of the room.
+ */
+export type RoomWalkTarget = RoomZoneId | "screen" | "spawn";
 
 /** A walk the page asks the 3D side for (a toolbar button): planned when `id` changes. */
 export interface RoomWalkRequest {
@@ -37,7 +40,6 @@ export interface RoomState {
   walking: boolean;
   /** The zone the character stands in. */
   zone: RoomZoneId | null;
-  panelOpen: boolean;
   /** The way out was taken: nothing else is accepted until the room is closed. */
   leaving: boolean;
   request: RoomWalkRequest | null;
@@ -57,8 +59,6 @@ export type RoomEvent =
   | { type: "WALK_STARTED" }
   | { type: "WALK_ENDED" }
   | { type: "ZONE_CHANGED"; zone: RoomZoneId | null }
-  | { type: "PANEL_OPENED" }
-  | { type: "PANEL_CLOSED" }
   /** The visitor leaves through the way out (the navigation machine runs the exit). */
   | { type: "EXIT_STARTED" }
   /** The exit did not happen after all (the navigation machine refused it). */
@@ -70,17 +70,14 @@ export const INITIAL_ROOM_STATE: RoomState = {
   ready: false,
   walking: false,
   zone: null,
-  panelOpen: false,
   leaving: false,
   request: null,
   requestCounter: 0,
 };
 
-/** The visitor can act in the room: it is shown, drawn, and neither covered by the panel nor being left. */
-export function roomAcceptsInput(
-  state: Pick<RoomState, "view" | "ready" | "panelOpen" | "leaving">,
-): boolean {
-  return state.view === "room" && state.ready && !state.panelOpen && !state.leaving;
+/** The visitor can act in the room: it is shown, drawn, and not being left. */
+export function roomAcceptsInput(state: Pick<RoomState, "view" | "ready" | "leaving">): boolean {
+  return state.view === "room" && state.ready && !state.leaving;
 }
 
 const canAct = roomAcceptsInput;
@@ -115,10 +112,6 @@ export function transitionRoom(state: RoomState, event: RoomEvent): RoomState {
       return state.view === "room" && state.zone !== event.zone
         ? { ...state, zone: event.zone }
         : state;
-    case "PANEL_OPENED":
-      return canAct(state) && state.zone === "screen" ? { ...state, panelOpen: true } : state;
-    case "PANEL_CLOSED":
-      return state.panelOpen ? { ...state, panelOpen: false } : state;
     case "EXIT_STARTED":
       return canAct(state) ? { ...state, leaving: true, request: null } : state;
     case "EXIT_ABORTED":
@@ -131,7 +124,6 @@ export function roomMode(state: RoomState): RoomMode | null {
   if (state.view !== "room") return null;
   if (!state.ready) return "loading";
   if (state.leaving) return "leaving";
-  if (state.panelOpen) return "panelOpen";
   if (state.walking) return "walking";
   return state.zone === null ? "exploring" : "atZone";
 }
@@ -147,7 +139,6 @@ function stateOf(all: RoomState): RoomState {
     ready: all.ready,
     walking: all.walking,
     zone: all.zone,
-    panelOpen: all.panelOpen,
     leaving: all.leaving,
     request: all.request,
     requestCounter: all.requestCounter,

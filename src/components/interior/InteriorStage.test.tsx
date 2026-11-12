@@ -32,8 +32,8 @@ afterEach(() => {
 function renderStage(house: "cv" | "about" = "cv") {
   return render(
     <>
-      {/* The page's menu (InteriorShell): out of reach behind the panel. */}
-      <header data-modal-inert data-testid="menu">
+      {/* The page's menu (InteriorShell). */}
+      <header data-testid="menu">
         <a href="#menu">Menü</a>
       </header>
       <main id={MAIN_CONTENT_ID} tabIndex={-1}>
@@ -54,7 +54,6 @@ function room(...events: RoomEvent[]) {
 
 const OPEN: RoomEvent = { type: "ROOM_OPENED", houseId: "cv" };
 const READY: RoomEvent = { type: "ROOM_READY" };
-const AT_SCREEN: RoomEvent = { type: "ZONE_CHANGED", zone: "screen" };
 const AT_EXIT: RoomEvent = { type: "ZONE_CHANGED", zone: "exit" };
 
 /** The visitor is on /cv with the scene running (they came from the square). */
@@ -73,13 +72,12 @@ function sceneUp() {
 }
 
 describe("InteriorStage as the page", () => {
-  it("is the plain page: backdrop and content, no toolbar, no dialog", () => {
+  it("is the plain page: backdrop and content, no toolbar", () => {
     renderStage();
 
     expect(screen.getByRole("heading", { level: 1, name: "CV" })).toBeVisible();
     expect(screen.getByTestId("backdrop").parentElement).not.toHaveAttribute("hidden");
     expect(screen.queryByTestId("room-toolbar")).not.toBeInTheDocument();
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("offers the room on a page opened directly: the scene can run, it is just not loaded", () => {
@@ -128,6 +126,10 @@ describe("InteriorStage as the room", () => {
     expect(screen.getByTestId("backdrop").parentElement).toHaveAttribute("hidden");
     expect(screen.getByRole("heading", { level: 1, name: "CV Odası" })).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    // The CV on the wall is a picture: a screen reader is told where its text is.
+    expect(screen.getByText(ROOM_TEXT.textAlternative)).toBeInTheDocument();
+    // No panel any more: the room shows the CV itself (docs/adr/0014).
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("keeps the toolbar's buttons off until the room is drawn", () => {
@@ -145,7 +147,7 @@ describe("InteriorStage as the room", () => {
     expect(screen.getByTestId("room-prompt")).toHaveTextContent(ROOM_TEXT.hint);
   });
 
-  it("asks for a walk to the screen, then offers the panel on the same button", () => {
+  it("walks to the projection on request, and keeps the focus on the button", () => {
     renderStage();
     sceneUp();
     room(OPEN, READY);
@@ -153,120 +155,46 @@ describe("InteriorStage as the room", () => {
     button.focus();
 
     fireEvent.click(button);
-    expect(useRoomStore.getState().request).toMatchObject({ target: "screen" });
 
-    room(AT_SCREEN);
-    expect(button).toHaveTextContent("CV'yi aç");
+    expect(useRoomStore.getState().request).toMatchObject({ target: "screen" });
     expect(button).toHaveFocus();
-    expect(screen.getByTestId("room-prompt")).toHaveTextContent("Enter: CV'yi aç");
-    expect(screen.getByTestId("room-toolbar")).toHaveAttribute("data-room-zone", "screen");
+    expect(screen.getByTestId("room-toolbar")).toHaveAttribute("data-room-zone", "");
   });
 
-  it("offers the way back into the room in front of the screen: a button and Escape", () => {
+  it("offers the way out in front of the door: the prompt, the button, and Enter", () => {
+    renderStage();
+    sceneUp();
+    room(OPEN, READY, AT_EXIT);
+
+    expect(screen.getByTestId("room-prompt")).toHaveTextContent(`Enter: ${ROOM_TEXT.leave}`);
+    expect(screen.getByTestId("room-toolbar")).toHaveAttribute("data-room-zone", "exit");
+    fireEvent.keyDown(document.body, { key: "Enter" });
+
+    expect(useRoomStore.getState().leaving).toBe(true);
+    expect(useNavigationStore.getState().phase).toBe("exiting");
+  });
+
+  it("leaves Enter to the control that has the focus, and does nothing away from the door", () => {
     renderStage();
     sceneUp();
     room(OPEN, READY);
-    expect(screen.queryByRole("button", { name: ROOM_TEXT.stepBack })).not.toBeInTheDocument();
 
-    room(AT_SCREEN);
-    const back = screen.getByRole("button", { name: ROOM_TEXT.stepBack });
-    back.focus();
-    fireEvent.click(back);
+    fireEvent.keyDown(document.body, { key: "Enter" });
+    expect(useRoomStore.getState().leaving).toBe(false);
 
-    expect(useRoomStore.getState().request).toMatchObject({ target: "spawn" });
-    // The button goes away when the character walks off: the focus is already on its neighbour.
-    expect(screen.getByRole("button", { name: "CV'yi aç" })).toHaveFocus();
-
-    const first = useRoomStore.getState().request?.id;
-    fireEvent.keyDown(document.body, { key: "Escape" });
-    expect(useRoomStore.getState().request?.id).not.toBe(first);
-    expect(useRoomStore.getState().request).toMatchObject({ target: "spawn" });
+    room(AT_EXIT);
+    fireEvent.keyDown(screen.getByRole("button", { name: ROOM_TEXT.pageView }), { key: "Enter" });
+    expect(useRoomStore.getState().leaving).toBe(false);
   });
 
-  it("does not step back on Escape away from the screen", () => {
+  it("does nothing on Escape: there is no panel to close and no step back", () => {
     renderStage();
     sceneUp();
     room(OPEN, READY, AT_EXIT);
 
     fireEvent.keyDown(document.body, { key: "Escape" });
 
-    expect(useRoomStore.getState().request).toBeNull();
-  });
-
-  it("opens the page as a modal dialog: named, focused, the scene resting, the toolbar inert", () => {
-    renderStage();
-    sceneUp();
-    room(OPEN, READY, AT_SCREEN);
-
-    fireEvent.click(screen.getByRole("button", { name: "CV'yi aç" }));
-
-    const dialog = screen.getByRole("dialog", { name: "CV" });
-    expect(dialog).toHaveAttribute("aria-modal", "true");
-    expect(dialog).toHaveFocus();
-    expect(screen.getByRole("heading", { level: 1, name: "CV" })).toBeVisible();
-    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    expect(useSceneStore.getState().paused).toBe(true);
-    expect(screen.getByTestId("room-toolbar").closest("[inert]")).not.toBeNull();
-  });
-
-  it("closes the dialog with Escape and with its button, and hands the focus back", () => {
-    renderStage();
-    sceneUp();
-    room(OPEN, READY, AT_SCREEN);
-    fireEvent.click(screen.getByRole("button", { name: "CV'yi aç" }));
-
-    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
-
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(useSceneStore.getState().paused).toBe(false);
-    expect(screen.getByRole("button", { name: "CV'yi aç" })).toHaveFocus();
-    expect(screen.getByTestId("interior-content")).not.toBeVisible();
-
-    fireEvent.click(screen.getByRole("button", { name: "CV'yi aç" }));
-    fireEvent.click(screen.getByRole("button", { name: ROOM_TEXT.closePanel }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  });
-
-  it("keeps Tab inside the dialog", () => {
-    renderStage();
-    sceneUp();
-    room(OPEN, READY, AT_SCREEN);
-    fireEvent.click(screen.getByRole("button", { name: "CV'yi aç" }));
-    const first = screen.getByRole("button", { name: ROOM_TEXT.closePanel });
-    const last = screen.getByRole("link", { name: "CV'yi İndir" });
-
-    last.focus();
-    fireEvent.keyDown(last, { key: "Tab" });
-    expect(first).toHaveFocus();
-    fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
-    expect(last).toHaveFocus();
-  });
-
-  it("Enter does what the place offers: the panel at the screen, the way out at the door", () => {
-    renderStage();
-    sceneUp();
-    room(OPEN, READY, AT_SCREEN);
-
-    fireEvent.keyDown(document.body, { key: "Enter" });
-    expect(useRoomStore.getState().panelOpen).toBe(true);
-
-    room({ type: "PANEL_CLOSED" }, AT_EXIT);
-    fireEvent.keyDown(document.body, { key: "Enter" });
-    expect(useRoomStore.getState().leaving).toBe(true);
-    expect(useNavigationStore.getState().phase).toBe("exiting");
-  });
-
-  it("leaves Enter to the control that has the focus, and does nothing away from a zone", () => {
-    renderStage();
-    sceneUp();
-    room(OPEN, READY);
-
-    fireEvent.keyDown(document.body, { key: "Enter" });
-    expect(useRoomStore.getState()).toMatchObject({ panelOpen: false, leaving: false });
-
-    room(AT_EXIT);
-    fireEvent.keyDown(screen.getByRole("button", { name: ROOM_TEXT.pageView }), { key: "Enter" });
-    expect(useRoomStore.getState().leaving).toBe(false);
+    expect(useRoomStore.getState()).toMatchObject({ view: "room", leaving: false, request: null });
   });
 
   it("leaves for the square through the navigation machine's own exit", () => {
@@ -331,8 +259,8 @@ describe("InteriorStage as the room", () => {
 
     room(OPEN, READY);
     expect(region).toHaveTextContent(`CV Odası ${ROOM_TEXT.announce.entered}`);
-    room(AT_SCREEN);
-    expect(region).toHaveTextContent(ROOM_TEXT.announce.atScreen);
+    room(AT_EXIT);
+    expect(region).toHaveTextContent(ROOM_TEXT.announce.atExit);
     room({ type: "ROOM_CLOSED" });
     expect(region).toBeEmptyDOMElement();
   });
@@ -405,49 +333,16 @@ describe("InteriorStage keeps the room honest", () => {
   });
 });
 
-describe("InteriorStage as a modal dialog", () => {
-  function openPanel() {
+describe("InteriorStage and the keyboard", () => {
+  it("is not acted on from behind: Enter does nothing while a dialog has the keyboard", () => {
     renderStage();
     sceneUp();
-    room(OPEN, READY, AT_SCREEN);
-    fireEvent.click(screen.getByRole("button", { name: "CV'yi aç" }));
-    return screen.getByRole("dialog");
-  }
-
-  it("puts the menu out of reach while it is open, and gives it back after", () => {
-    openPanel();
-    const menu = screen.getByTestId("menu");
-    expect(menu.inert).toBe(true);
-
-    fireEvent.keyDown(document.body, { key: "Escape" });
-
-    expect(menu.inert).toBe(false);
-  });
-
-  it("closes with Escape and keeps Tab inside even when the focus is outside the dialog", () => {
-    const dialog = openPanel();
-    // A click on the scrim: the focus leaves the dialog.
-    (document.activeElement as HTMLElement).blur();
-    const first = screen.getByRole("button", { name: ROOM_TEXT.closePanel });
-
-    fireEvent.keyDown(document.body, { key: "Tab" });
-    expect(dialog.contains(document.activeElement)).toBe(true);
-    expect(first).toHaveFocus();
-
-    fireEvent.keyDown(document.body, { key: "Escape" });
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  });
-
-  it("is not acted on from behind: Enter does nothing while another dialog has the keyboard", () => {
-    renderStage();
-    sceneUp();
-    room(OPEN, READY, AT_SCREEN);
+    room(OPEN, READY, AT_EXIT);
     act(() => useSceneStore.getState().setPaused(true));
 
     fireEvent.keyDown(document.body, { key: "Enter" });
-    fireEvent.keyDown(document.body, { key: "Escape" });
 
-    expect(useRoomStore.getState()).toMatchObject({ panelOpen: false, leaving: false });
+    expect(useRoomStore.getState().leaving).toBe(false);
     expect(useRoomStore.getState().request).toBeNull();
   });
 

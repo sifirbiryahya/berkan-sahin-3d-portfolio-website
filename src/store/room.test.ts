@@ -17,7 +17,7 @@ function run(events: readonly RoomEvent[], from: RoomState = INITIAL_ROOM_STATE)
 const OPEN: RoomEvent = { type: "ROOM_OPENED", houseId: "cv" };
 const READY: RoomEvent = { type: "ROOM_READY" };
 const exploring = run([OPEN, READY]);
-const atScreen = run([{ type: "ZONE_CHANGED", zone: "screen" }], exploring);
+const atExit = run([{ type: "ZONE_CHANGED", zone: "exit" }], exploring);
 
 describe("transitionRoom", () => {
   it("starts as the page", () => {
@@ -35,14 +35,14 @@ describe("transitionRoom", () => {
   });
 
   it("refuses to open the room that is open, and opens another one fresh", () => {
-    expect(transitionRoom(atScreen, OPEN)).toBe(atScreen);
-    const other = transitionRoom(atScreen, { type: "ROOM_OPENED", houseId: "about" });
+    expect(transitionRoom(atExit, OPEN)).toBe(atExit);
+    const other = transitionRoom(atExit, { type: "ROOM_OPENED", houseId: "about" });
 
     expect(other).toMatchObject({ houseId: "about", ready: false, zone: null });
   });
 
   it("closes back to the page and forgets what went on", () => {
-    const closed = run([{ type: "ROOM_CLOSED" }], atScreen);
+    const closed = run([{ type: "ROOM_CLOSED" }], atExit);
 
     expect(closed).toMatchObject({ view: "page", houseId: null, ready: false, zone: null });
     expect(transitionRoom(closed, { type: "ROOM_CLOSED" })).toBe(closed);
@@ -56,8 +56,6 @@ describe("transitionRoom", () => {
       { type: "WALK_STARTED" },
       { type: "WALK_ENDED" },
       { type: "ZONE_CHANGED", zone: "exit" },
-      { type: "PANEL_OPENED" },
-      { type: "PANEL_CLOSED" },
       { type: "EXIT_STARTED" },
       { type: "EXIT_ABORTED" },
     ];
@@ -71,8 +69,9 @@ describe("transitionRoom", () => {
     expect(roomMode(walking)).toBe("walking");
     expect(transitionRoom(walking, { type: "WALK_STARTED" })).toBe(walking);
     expect(roomMode(run([{ type: "WALK_ENDED" }], walking))).toBe("exploring");
-    expect(roomMode(atScreen)).toBe("atZone");
-    expect(transitionRoom(atScreen, { type: "ZONE_CHANGED", zone: "screen" })).toBe(atScreen);
+    expect(roomMode(atExit)).toBe("atZone");
+    expect(transitionRoom(atExit, { type: "ZONE_CHANGED", zone: "exit" })).toBe(atExit);
+    expect(roomMode(run([{ type: "ZONE_CHANGED", zone: null }], atExit))).toBe("exploring");
   });
 
   it("files walk requests with ids that never repeat, even across rooms", () => {
@@ -82,7 +81,7 @@ describe("transitionRoom", () => {
     const third = run([{ type: "WALK_REQUESTED", target: "screen" }], reopened);
 
     expect(first.request).toEqual({ id: 1, target: "screen" });
-    expect(run([{ type: "WALK_REQUESTED", target: "spawn" }], atScreen).request?.target).toBe(
+    expect(run([{ type: "WALK_REQUESTED", target: "spawn" }], atExit).request?.target).toBe(
       "spawn",
     );
     expect(second.request).toEqual({ id: 2, target: "exit" });
@@ -94,24 +93,6 @@ describe("transitionRoom", () => {
     const loading = run([OPEN]);
 
     expect(transitionRoom(loading, { type: "WALK_REQUESTED", target: "exit" })).toBe(loading);
-  });
-
-  it("opens the panel only in front of the screen", () => {
-    const atExit = run([{ type: "ZONE_CHANGED", zone: "exit" }], exploring);
-
-    expect(transitionRoom(exploring, { type: "PANEL_OPENED" })).toBe(exploring);
-    expect(transitionRoom(atExit, { type: "PANEL_OPENED" })).toBe(atExit);
-    const open = transitionRoom(atScreen, { type: "PANEL_OPENED" });
-    expect(roomMode(open)).toBe("panelOpen");
-    expect(transitionRoom(open, { type: "PANEL_OPENED" })).toBe(open);
-  });
-
-  it("takes nothing but closing while the panel is open", () => {
-    const open = transitionRoom(atScreen, { type: "PANEL_OPENED" });
-
-    expect(transitionRoom(open, { type: "WALK_REQUESTED", target: "exit" })).toBe(open);
-    expect(transitionRoom(open, { type: "EXIT_STARTED" })).toBe(open);
-    expect(roomMode(transitionRoom(open, { type: "PANEL_CLOSED" }))).toBe("atZone");
   });
 
   it("leaves once, drops the pending walk and can be called off", () => {

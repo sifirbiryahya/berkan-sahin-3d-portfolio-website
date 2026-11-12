@@ -12,10 +12,7 @@ export function inZone(zone: RoomZone, x: number, z: number, margin = 0): boolea
 
 /** The zones of a room, in the order they are tested. */
 export function roomZones(room: WalkableRoom): { id: RoomZoneId; zone: RoomZone }[] {
-  const zones: { id: RoomZoneId; zone: RoomZone }[] = [];
-  if (room.screen !== null) zones.push({ id: "screen", zone: room.screen.zone });
-  zones.push({ id: "exit", zone: room.exit.zone });
-  return zones;
+  return [{ id: "exit", zone: room.exit.zone }];
 }
 
 /**

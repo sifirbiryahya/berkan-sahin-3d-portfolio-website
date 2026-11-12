@@ -99,10 +99,8 @@ describe("every walkable room", () => {
 
     expect(inside(room.exit.zone, room.exit.approach)).toBe(true);
     expect(inside(room.exit.zone, room.spawn)).toBe(false);
-    if (room.screen !== null) {
-      expect(inside(room.screen.zone, room.screen.approach)).toBe(true);
-      expect(inside(room.screen.zone, room.spawn)).toBe(false);
-    }
+    // The place the projection is read from offers nothing: it is no zone (docs/adr/0014).
+    if (room.screen !== null) expect(inside(room.exit.zone, room.screen.approach)).toBe(false);
   });
 
   it.each(ROOMS)("$id: furniture is not walkable", (room) => {

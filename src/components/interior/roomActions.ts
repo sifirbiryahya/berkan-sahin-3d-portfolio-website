@@ -31,25 +31,7 @@ export function showPage(): void {
   focusMain();
 }
 
-/** The toolbar's screen button, a click on the screen and Enter in front of it all do this. */
-export function openPanel(): void {
-  useRoomStore.getState().dispatch({ type: "PANEL_OPENED" });
-}
-
-/**
- * Away from the projection screen, back to the middle of the room. If the "Odaya dön" button had
- * the focus it goes away with the zone: the focus moves to the screen button beside it.
- */
-export function stepBack(): void {
-  const onButton = document.activeElement?.hasAttribute("data-room-step-back") === true;
-  useRoomStore.getState().dispatch({ type: "WALK_REQUESTED", target: "spawn" });
-  if (onButton) {
-    document
-      .querySelector<HTMLElement>("[data-room-screen-button]")
-      ?.focus({ preventScroll: true });
-  }
-}
-
-export function closePanel(): void {
-  useRoomStore.getState().dispatch({ type: "PANEL_CLOSED" });
+/** Walks to the place the projection is read from (the toolbar's button). */
+export function goToProjection(): void {
+  useRoomStore.getState().dispatch({ type: "WALK_REQUESTED", target: "screen" });
 }

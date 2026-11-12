@@ -28,8 +28,8 @@ export interface RoomPose {
   yawDeg: number;
 }
 
-/** The places in a room that offer something when the character stands there. */
-export type RoomZoneId = "screen" | "exit";
+/** The places in a room that offer something when the character stands there: the way out. */
+export type RoomZoneId = "exit";
 
 /**
  * The projection: a picture the projector throws onto a bare stretch of a wall (docs/adr/0014).
@@ -41,9 +41,7 @@ export interface ProjectionScreen {
   y: number;
   width: number;
   height: number;
-  /** Standing here the visitor can open the room's panel. */
-  zone: RoomZone;
-  /** Where "go to the screen" walks to. */
+  /** Where "go to the projection" walks to: close enough to read it. */
   approach: RoomPose;
 }
 
@@ -68,8 +66,6 @@ export interface WalkableRoom {
   presetId: RoomId;
   /** Turkish name, read out and shown in the room's toolbar. */
   label: string;
-  /** What opening the screen's panel is called ("CV'yi aç"). */
-  openPanelLabel: string;
   /** Where the character appears (on the threshold) and where it then walks to. */
   entry: RoomPose;
   spawn: RoomPose;
@@ -99,7 +95,6 @@ export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
     id: "cv",
     presetId: "cv",
     label: "CV Odası",
-    openPanelLabel: "CV'yi aç",
     entry: { x: 0, z: 3.4, yawDeg: FACE_BACK_WALL },
     // A few steps in, turned to the projection: the CV is on the screen as soon as the room is.
     spawn: { x: -1, z: 1.6, yawDeg: FACE_PROJECTION },
@@ -116,7 +111,6 @@ export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
       y: 1.675,
       width: 3.9,
       height: 1.95,
-      zone: { minX: -3.6, maxX: -1, minZ: -2.2, maxZ: -0.2 },
       // Close enough to read: the picture fills most of a desktop window from here.
       approach: { x: -2.3, z: -1.2, yawDeg: FACE_BACK_WALL },
     },
@@ -264,22 +258,19 @@ export const ROOM_TIMING = {
 /** Turkish strings of a walkable room (its toolbar and what is read out). */
 export const ROOM_TEXT = {
   toolbarLabel: "Oda kontrolleri",
-  goToScreen: "Perdeye git",
-  stepBack: "Odaya dön",
-  escapeKey: "Esc",
+  goToScreen: "Projeksiyona git",
   leave: "Dışarı çık",
   pageView: "Sayfa görünümü",
   walkRoom: "Odayı gez",
-  hint: "Yürümek için zemine tıklayın veya dokunun.",
+  hint: "Yürümek için W A S D veya ok tuşları; bakmak için sürükleyin.",
+  touchHint: "Bakmak için sürükleyin; yürümek için zemine dokunun.",
+  /** For screen readers: the projection is a picture, its text is the page view. */
+  textAlternative: "Duvardaki CV'nin metin hâli Sayfa görünümündedir.",
   enterKey: "Enter",
-  closePanel: "Paneli kapat",
   announce: {
     entered:
-      "içindesiniz. Yürümek için zemine tıklayın; perdeye gitmek veya çıkmak için düğmeleri kullanın.",
-    atScreen: "Perdenin önündesiniz. Enter ile paneli açabilirsiniz.",
+      "içindesiniz. CV duvara yansıtılıyor; metin hâli için Sayfa görünümü düğmesini kullanın. W A S D veya ok tuşlarıyla yürüyebilirsiniz.",
     atExit: "Kapının önündesiniz. Enter ile dışarı çıkabilirsiniz.",
-    panelOpened: "Panel açıldı.",
-    panelClosed: "Panel kapandı.",
     leaving: "Dışarı çıkılıyor.",
   },
 } as const;

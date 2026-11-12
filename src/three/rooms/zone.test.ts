@@ -25,11 +25,11 @@ describe("zoneAt", () => {
     expect(zoneAt(room, room.spawn.x, room.spawn.z, null, HYSTERESIS)).toBeNull();
   });
 
-  it("finds the way out and the screen", () => {
+  it("finds the way out, and nothing in front of the projection", () => {
     expect(zoneAt(room, exit.x, exit.z, null, HYSTERESIS)).toBe("exit");
     const screen = room.screen?.approach;
     expect(screen).toBeDefined();
-    if (screen) expect(zoneAt(room, screen.x, screen.z, null, HYSTERESIS)).toBe("screen");
+    if (screen) expect(zoneAt(room, screen.x, screen.z, null, HYSTERESIS)).toBeNull();
   });
 
   it("holds on to the current zone a little beyond its edge", () => {
@@ -40,7 +40,8 @@ describe("zoneAt", () => {
     expect(zoneAt(room, exit.x, edge - HYSTERESIS, "exit", HYSTERESIS)).toBeNull();
   });
 
-  it("lists no screen zone for a room without a screen", () => {
+  it("lists the way out as the only zone, with a projection or without", () => {
+    expect(roomZones(room).map((entry) => entry.id)).toEqual(["exit"]);
     expect(roomZones({ ...room, screen: null }).map((entry) => entry.id)).toEqual(["exit"]);
   });
 });
