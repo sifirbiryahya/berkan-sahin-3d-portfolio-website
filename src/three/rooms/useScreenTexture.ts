@@ -4,20 +4,22 @@ import { CanvasTexture, SRGBColorSpace, type Texture } from "three";
 
 import { QUALITY, type QualityTier } from "@/config/quality";
 import { ROOM_SCREEN } from "@/config/roomScreen";
-import type { ScreenSummary } from "@/lib/screenSummary";
+import type { CvProjection } from "@/lib/cvProjection";
 
 import { layoutScreen, screenSize } from "./screenLayout";
-import { fontsToLoad, paintScreen, readScreenFonts } from "./screenPaint";
+import { canvasMeasure, fontsToLoad, paintScreen, readScreenFonts } from "./screenPaint";
 
 /**
- * The picture of a room's projection screen as a texture: the summary laid out (`screenLayout`),
- * drawn once on a canvas (`screenPaint`) at the size of the quality tier, and drawn once more when
- * the site's fonts have loaded (a canvas falls back silently until then). Nothing is drawn per
- * frame. The texture is freed when the screen goes away.
+ * The picture of a room's projection as a texture: the CV laid out (`screenLayout`) with the
+ * canvas' own measure, drawn once (`screenPaint`) at the size of the quality tier, and laid out and
+ * drawn once more when the site's fonts have loaded (a canvas falls back silently until then, and
+ * the lines wrap by the font's widths). Nothing is drawn per frame. The texture is freed when the
+ * projection goes away.
  */
-export function useScreenTexture(summary: ScreenSummary, tier: QualityTier): Texture {
+export function useScreenTexture(projection: CvProjection, tier: QualityTier): Texture {
   const gl = useThree((state) => state.gl);
-  const width = ROOM_SCREEN.textureWidth[tier];
+  // The CV is read from this picture: as wide as the tier asks, as long as the GPU takes it.
+  const width = Math.min(ROOM_SCREEN.textureWidth[tier], gl.capabilities.maxTextureSize);
   const anisotropy = Math.min(QUALITY[tier].anisotropy, gl.capabilities.getMaxAnisotropy());
 
   const picture = useMemo(() => {
@@ -25,23 +27,25 @@ export function useScreenTexture(summary: ScreenSummary, tier: QualityTier): Tex
     const canvas = document.createElement("canvas");
     canvas.width = size.width;
     canvas.height = size.height;
-    const ops = layoutScreen(summary, size);
     const texture = new CanvasTexture(canvas);
     texture.colorSpace = SRGBColorSpace;
     texture.anisotropy = anisotropy;
     const draw = () => {
       const context = canvas.getContext("2d");
-      if (context === null) return;
-      paintScreen(context, ops, readScreenFonts());
+      if (context === null) return [];
+      const fonts = readScreenFonts();
+      const ops = layoutScreen(projection, size, canvasMeasure(context, fonts));
+      paintScreen(context, ops, fonts);
       texture.needsUpdate = true;
+      return ops;
     };
-    draw();
+    const ops = draw();
     return { texture, ops, draw };
-  }, [summary, width, anisotropy]);
+  }, [projection, width, anisotropy]);
 
   useEffect(() => {
     let alive = true;
-    // The first drawing used whatever fonts were ready: draw again with the site's own.
+    // The first drawing used whatever fonts were ready: lay out and draw again with the site's own.
     const fonts = readScreenFonts();
     void Promise.all(fontsToLoad(picture.ops, fonts).map((font) => document.fonts.load(font)))
       .then(() => {

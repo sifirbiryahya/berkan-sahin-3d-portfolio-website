@@ -1,4 +1,10 @@
-import { fittedSize, type ScreenOp, type ScreenText } from "./screenLayout";
+import {
+  fittedSize,
+  type MeasureText,
+  type ScreenFade,
+  type ScreenFont,
+  type ScreenOp,
+} from "./screenLayout";
 
 /** The font families of the picture: the site's own (CSS variables set by next/font), with fallbacks. */
 export interface ScreenFonts {
@@ -10,6 +16,9 @@ const SERIF_VARIABLE = "--font-playfair";
 const SANS_VARIABLE = "--font-inter";
 const SERIF_FALLBACK = "Georgia, serif";
 const SANS_FALLBACK = "system-ui, sans-serif";
+const OPAQUE = "rgba(0, 0, 0, 1)";
+const CLEAR = "rgba(0, 0, 0, 0)";
+const HALF = 2;
 
 /**
  * The site's font families as a canvas can name them. next/font gives the families generated
@@ -28,8 +37,8 @@ export function readScreenFonts(): ScreenFonts {
   };
 }
 
-function fontOf(text: ScreenText, size: number, fonts: ScreenFonts): string {
-  return `${text.weight} ${size}px ${text.family === "serif" ? fonts.serif : fonts.sans}`;
+function fontOf(font: ScreenFont, size: number, fonts: ScreenFonts): string {
+  return `${font.weight} ${size}px ${font.family === "serif" ? fonts.serif : fonts.sans}`;
 }
 
 /** The fonts the picture uses, as `document.fonts.load` wants them (one per family and weight). */
@@ -39,6 +48,41 @@ export function fontsToLoad(ops: readonly ScreenOp[], fonts: ScreenFonts): strin
     if (op.kind === "text") wanted.add(fontOf(op, op.size, fonts));
   }
   return [...wanted];
+}
+
+/** The layout's measure, carried out by a canvas with the site's fonts. */
+export function canvasMeasure(context: CanvasRenderingContext2D, fonts: ScreenFonts): MeasureText {
+  return (text, font) => {
+    context.font = fontOf(font, font.size, fonts);
+    return context.measureText(text).width;
+  };
+}
+
+/**
+ * Fades the picture out at its edges: what is drawn keeps its colour and loses its alpha towards
+ * every side, so the picture's border melts into the wall like projected light.
+ */
+function fadeEdges(context: CanvasRenderingContext2D, fade: ScreenFade): void {
+  const { width, height } = context.canvas;
+  const edge = Math.min(fade.width, width / HALF, height / HALF);
+  if (edge <= 0) return;
+  context.save();
+  context.globalCompositeOperation = "destination-in";
+  const across = context.createLinearGradient(0, 0, width, 0);
+  across.addColorStop(0, CLEAR);
+  across.addColorStop(edge / width, OPAQUE);
+  across.addColorStop(1 - edge / width, OPAQUE);
+  across.addColorStop(1, CLEAR);
+  context.fillStyle = across;
+  context.fillRect(0, 0, width, height);
+  const down = context.createLinearGradient(0, 0, 0, height);
+  down.addColorStop(0, CLEAR);
+  down.addColorStop(edge / height, OPAQUE);
+  down.addColorStop(1 - edge / height, OPAQUE);
+  down.addColorStop(1, CLEAR);
+  context.fillStyle = down;
+  context.fillRect(0, 0, width, height);
+  context.restore();
 }
 
 /**
@@ -51,14 +95,20 @@ export function paintScreen(
   ops: readonly ScreenOp[],
   fonts: ScreenFonts,
 ): void {
+  const { width, height } = context.canvas;
+  context.clearRect(0, 0, width, height);
   context.textBaseline = "alphabetic";
-  context.textAlign = "left";
   for (const op of ops) {
+    if (op.kind === "fade") {
+      fadeEdges(context, op);
+      continue;
+    }
     context.fillStyle = op.color;
     if (op.kind === "rect") {
       context.fillRect(op.x, op.y, op.width, op.height);
       continue;
     }
+    context.textAlign = op.align;
     context.font = fontOf(op, op.size, fonts);
     const size = fittedSize(op, context.measureText(op.text).width);
     context.font = fontOf(op, size, fonts);

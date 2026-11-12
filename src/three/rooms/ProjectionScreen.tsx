@@ -13,7 +13,7 @@ import type { QualityTier } from "@/config/quality";
 import { ROOM_SCREEN } from "@/config/roomScreen";
 import { ROOM_SHELL } from "@/config/rooms";
 import { degToRad, FULL_TURN, type Vec3 } from "@/lib/geometry";
-import type { ScreenSummary } from "@/lib/screenSummary";
+import type { CvProjection } from "@/lib/cvProjection";
 
 import { wallFrame, wallPoint, wallU, wallYawDeg } from "../builders/roomLayout";
 import { useReducedMotion } from "../core/useReducedMotion";
@@ -53,22 +53,22 @@ function beamGeometry(lens: Vec3, corners: readonly Vec3[]): BufferGeometry {
 
 export interface ProjectionScreenProps {
   screen: ScreenSpec;
-  summary: ScreenSummary;
+  projection: CvProjection;
   tier: QualityTier;
   /** Where the projector's lens is, in the room; null leaves the beam out. */
   lens: Vec3 | null;
 }
 
 /**
- * The lit picture of a room's projection screen (docs/adr/0013) and the beam that throws it. The
- * picture is an unlit plane just in front of the screen's casing (which is part of the room's own
- * geometry): it shows the summary at full brightness whatever the room's light, like a projected
- * image. It breathes a little; under reduced motion it is still. The beam is a faint cone, drawn
+ * The picture a room's projector throws on the wall (docs/adr/0014) and the beam that throws it.
+ * The picture is an unlit plane just in front of the bare plaster: it shows the whole CV at full
+ * brightness whatever the room's light, like a projected image, and its edges fade into the wall.
+ * It breathes a little; under reduced motion it is still. The beam is a faint cone, drawn
  * additively and without depth writes, so it never hides anything.
  */
-export function ProjectionScreen({ screen, summary, tier, lens }: ProjectionScreenProps) {
+export function ProjectionScreen({ screen, projection, tier, lens }: ProjectionScreenProps) {
   const reducedMotion = useReducedMotion();
-  const texture = useScreenTexture(summary, tier);
+  const texture = useScreenTexture(projection, tier);
   const material = useRef<MeshBasicMaterial>(null);
   const centre = useMemo(
     () =>
@@ -104,7 +104,14 @@ export function ProjectionScreen({ screen, summary, tier, lens }: ProjectionScre
         rotation={[0, degToRad(wallYawDeg(screen.wall)), 0]}
       >
         <planeGeometry args={[screen.width, screen.height]} />
-        <meshBasicMaterial ref={material} map={texture} toneMapped={false} />
+        {/* Transparent for the faded edges; nothing stands between it and the wall behind. */}
+        <meshBasicMaterial
+          ref={material}
+          map={texture}
+          transparent
+          depthWrite={false}
+          toneMapped={false}
+        />
       </mesh>
       {beam !== null ? (
         <mesh geometry={beam} dispose={null}>

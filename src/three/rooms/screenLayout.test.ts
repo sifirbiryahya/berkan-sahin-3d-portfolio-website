@@ -5,15 +5,29 @@ import { ROOM_SCREEN, ROOM_SCREEN_TEXT } from "@/config/roomScreen";
 import { ROOM_SHELL } from "@/config/rooms";
 import { cv } from "@/content/cv";
 import { contrastRatio, parseHex } from "@/lib/contrast";
-import { screenSummary } from "@/lib/screenSummary";
+import { cvProjection, type CvProjection } from "@/lib/cvProjection";
 
-import { fittedSize, layoutScreen, screenSize, type ScreenText } from "./screenLayout";
+import {
+  fittedSize,
+  layoutScreen,
+  screenSize,
+  wrapText,
+  type MeasureText,
+  type ScreenText,
+} from "./screenLayout";
 
-const summary = screenSummary(cv);
+const projection = cvProjection(cv);
 const AA_TEXT = 4.5;
+/** A little wider than the site's sans on average, so the real layout fits at least as well. */
+const CHAR_WIDTH = 0.56;
+const measure: MeasureText = (text, font) => text.length * font.size * CHAR_WIDTH;
+const { layout } = ROOM_SCREEN;
+
+const textsOf = (ops: ReturnType<typeof layoutScreen>) =>
+  ops.filter((op): op is ScreenText => op.kind === "text");
 
 describe("screenSize", () => {
-  it("keeps the screen's shape at every texture width", () => {
+  it("keeps the projection's shape at every texture width", () => {
     for (const width of Object.values(ROOM_SCREEN.textureWidth)) {
       const size = screenSize(width);
 
@@ -24,12 +38,45 @@ describe("screenSize", () => {
   });
 });
 
+describe("wrapText", () => {
+  const font = { family: "sans" as const, weight: 400, size: 10 };
+  // 5.6 px per character: 56 px is ten characters.
+
+  it("keeps a short text on one line", () => {
+    expect(wrapText("kısa bir satır", 1000, font, measure)).toEqual(["kısa bir satır"]);
+  });
+
+  it("breaks between words, never inside one, and loses no word", () => {
+    const text = "Kod yazmak ve test etmek; gerektiğinde iyileştirmek";
+    const lines = wrapText(text, 120, font, measure);
+
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.join(" ")).toBe(text);
+    for (const line of lines.slice(0, -1)) expect(measure(line, font)).toBeLessThanOrEqual(120);
+  });
+
+  it("gives a word too long for any line a line of its own", () => {
+    expect(wrapText("a çokçokçokuzunbirsözcük b", 56, font, measure)).toEqual([
+      "a",
+      "çokçokçokuzunbirsözcük",
+      "b",
+    ]);
+  });
+
+  it("makes nothing of an empty text", () => {
+    expect(wrapText("   ", 100, font, measure)).toEqual([]);
+  });
+});
+
 describe("layoutScreen", () => {
   const size = screenSize(ROOM_SCREEN.textureWidth.high);
-  const ops = layoutScreen(summary, size);
-  const texts = ops.filter((op): op is ScreenText => op.kind === "text");
+  const ops = layoutScreen(projection, size, measure);
+  const texts = textsOf(ops);
+  const drawn = texts.map((text) => text.text).join(" ");
+  const left = size.width * layout.marginX;
+  const right = size.width - left;
 
-  it("starts by filling the whole picture with the background", () => {
+  it("fills the picture with the background first and fades its edges last", () => {
     expect(ops[0]).toEqual({
       kind: "rect",
       x: 0,
@@ -38,57 +85,124 @@ describe("layoutScreen", () => {
       height: size.height,
       color: ROOM_SCREEN.colors.background,
     });
+    expect(ops[ops.length - 1]).toEqual({ kind: "fade", width: size.height * layout.edgeFade });
   });
 
-  it("shows the name, the title, a label and a value per row, and the closing line", () => {
-    const shown = texts.map((text) => text.text);
-
-    expect(shown[0]).toBe(summary.name);
-    expect(shown[1]).toBe(summary.title);
-    for (const row of summary.rows) {
-      expect(shown).toContain(row.label);
-      expect(shown).toContain(row.value);
+  it("draws the whole CV: the name, the title, the contact and every line of every section", () => {
+    expect(drawn).toContain(projection.name);
+    expect(drawn).toContain(projection.title);
+    expect(drawn).toContain(cv.profile.contact.email);
+    expect(drawn).toContain(cv.profile.contact.phone);
+    for (const section of projection.sections) {
+      expect(drawn).toContain(section.heading);
+      for (const block of section.blocks) {
+        const parts =
+          block.kind === "entry"
+            ? [block.title, ...block.lines]
+            : block.kind === "group"
+              ? [block.label, block.text]
+              : [block.text];
+        // Wrapped lines are the text broken at its spaces.
+        for (const part of parts) expect(drawn).toContain(part);
+      }
     }
-    expect(shown[shown.length - 1]).toBe(ROOM_SCREEN_TEXT.hint);
-    expect(texts).toHaveLength(2 + summary.rows.length * 2 + 1);
   });
 
-  it("keeps every line inside the picture, top to bottom in reading order", () => {
-    let previous = 0;
+  it("puts the contact on the right of the top band", () => {
+    const contact = texts.filter((text) => projection.contact.includes(text.text));
+
+    expect(contact).toHaveLength(projection.contact.length);
+    for (const line of contact) {
+      expect(line.align).toBe("right");
+      expect(line.x).toBeCloseTo(right);
+      expect(line.y).toBeLessThan(size.height * layout.ruleY);
+    }
+  });
+
+  it("keeps every line inside the picture and its column", () => {
     for (const text of texts) {
-      expect(text.x).toBeGreaterThan(0);
-      expect(text.x + text.maxWidth).toBeLessThan(size.width);
+      const width = Math.min(measure(text.text, text), text.maxWidth);
+      const start = text.align === "left" ? text.x : text.x - width;
+      expect(start).toBeGreaterThanOrEqual(left - 1);
+      expect(start + width).toBeLessThanOrEqual(right + 1);
       expect(text.y - text.size).toBeGreaterThanOrEqual(0);
-      expect(text.y).toBeLessThan(size.height);
-      expect(text.y).toBeGreaterThan(previous);
-      previous = text.y;
+      expect(text.y).toBeLessThanOrEqual(size.height * layout.columnsBottom + 1);
     }
   });
 
-  it("never lets two lines overlap", () => {
-    texts.slice(1).forEach((text, index) => {
-      const above = texts[index];
-      expect(text.y - text.size).toBeGreaterThanOrEqual(above?.y ?? 0);
-    });
+  it("never lets two lines of a column overlap", () => {
+    const body = texts.filter((text) => text.y > size.height * layout.columnsTop);
+    const columns = new Map<number, ScreenText[]>();
+    const columnWidth = (right - left) / layout.columns;
+    for (const text of body) {
+      const column = Math.floor((text.x - left) / columnWidth);
+      columns.set(column, [...(columns.get(column) ?? []), text]);
+    }
+    expect(columns.size).toBe(layout.columns);
+    for (const lines of columns.values()) {
+      // A bullet's dot shares its baseline with the first line of its text.
+      const baselines = [...new Set(lines.map((line) => line.y))].sort((a, b) => a - b);
+      baselines.slice(1).forEach((baseline, index) => {
+        const sizes = lines.filter((line) => line.y === baseline).map((line) => line.size);
+        expect(baseline - (baselines[index] ?? 0)).toBeGreaterThanOrEqual(Math.max(...sizes));
+      });
+    }
   });
 
-  it("scales with the picture: the same layout at every size", () => {
-    const small = layoutScreen(summary, screenSize(ROOM_SCREEN.textureWidth.low)).filter(
-      (op): op is ScreenText => op.kind === "text",
+  it("fits the real CV large enough to read: no more than a few fitting steps", () => {
+    const bodySize = size.height * layout.bodySize;
+    const goalLine = texts.find((text) => cv.profile.goal.startsWith(text.text));
+
+    expect(goalLine?.size ?? 0).toBeGreaterThanOrEqual(bodySize * 0.8);
+  });
+
+  it("draws everything smaller rather than cut a longer CV", () => {
+    const longer: CvProjection = {
+      ...projection,
+      sections: projection.sections.map((section) => ({
+        ...section,
+        blocks: [...section.blocks, ...section.blocks],
+      })),
+    };
+    const longerTexts = textsOf(layoutScreen(longer, size, measure));
+    const bodyOf = (list: ScreenText[]) =>
+      list.find((text) => cv.profile.goal.startsWith(text.text))?.size ?? 0;
+
+    expect(bodyOf(longerTexts)).toBeLessThan(bodyOf(texts));
+    for (const text of longerTexts) {
+      expect(text.y).toBeLessThanOrEqual(size.height * layout.columnsBottom + 1);
+    }
+  });
+
+  it("still lays out a CV too long for any size, its last column running on", () => {
+    const huge: CvProjection = {
+      ...projection,
+      sections: Array.from({ length: 12 }, () => projection.sections).flat(),
+    };
+    const hugeTexts = textsOf(layoutScreen(huge, size, measure));
+
+    expect(hugeTexts.length).toBeGreaterThan(texts.length);
+    // Drawn at the smallest scale, and no smaller.
+    expect(Math.min(...hugeTexts.map((text) => text.size))).toBeCloseTo(
+      size.height * layout.metaSize * layout.minScale,
+    );
+  });
+
+  it("is the same layout at every texture size", () => {
+    const small = textsOf(
+      layoutScreen(projection, screenSize(ROOM_SCREEN.textureWidth.low), measure),
     );
     const ratio = ROOM_SCREEN.textureWidth.low / ROOM_SCREEN.textureWidth.high;
 
+    expect(small).toHaveLength(texts.length);
     small.forEach((text, index) => {
       expect(text.size / (texts[index]?.size ?? 1)).toBeCloseTo(ratio, 2);
       expect(text.text).toBe(texts[index]?.text);
     });
   });
 
-  it("carries nothing but the summary: no contact details", () => {
-    const everything = texts.map((text) => text.text).join(" ");
-
-    expect(everything).not.toContain(cv.profile.contact.email);
-    expect(everything).not.toContain(cv.profile.contact.phone);
+  it("marks a list item with the bullet", () => {
+    expect(texts.some((text) => text.text === ROOM_SCREEN_TEXT.bullet)).toBe(true);
   });
 
   it("uses text colours that pass AA on the background", () => {
@@ -106,6 +220,7 @@ describe("fittedSize", () => {
     text: "x",
     x: 0,
     y: 0,
+    align: "left",
     size: 40,
     minSize: 22,
     maxWidth: 400,
@@ -128,7 +243,7 @@ describe("fittedSize", () => {
   });
 });
 
-describe("the projection screen of the CV room", () => {
+describe("the projection of the CV room", () => {
   const room = INTERIOR_ROOMS.cv;
   const screen = room?.screen;
 

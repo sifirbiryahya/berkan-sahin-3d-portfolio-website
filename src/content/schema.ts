@@ -76,7 +76,7 @@ export const profileSchema = z.object({
   location: text,
   /** The career goal: one short paragraph. */
   goal: text,
-  /** Published on purpose (the owner's own data); shown on the CV page only. */
+  /** Published on purpose (the owner's own data): on the CV page and the CV room's projection. */
   contact: z.object({
     email: z.email(),
     phone: z.string().regex(PHONE_PATTERN),

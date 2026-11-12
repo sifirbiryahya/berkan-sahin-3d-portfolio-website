@@ -19,7 +19,7 @@ import { acquireRoomBuild } from "./roomBuildCache";
 import { getRoomGrid } from "./roomGrid";
 import { RoomLighting } from "./RoomLighting";
 import { RoomReadySignal } from "./RoomReadySignal";
-import { screenSummaryFor } from "./screenContent";
+import { projectionFor } from "./screenContent";
 import { walkPreset } from "./walkPreset";
 
 export interface RoomSceneProps {
@@ -54,8 +54,8 @@ export function RoomScene({ room, tier, materials }: RoomSceneProps) {
     });
     return found.sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
   }, [build]);
-  // The projection screen: what it shows, and where the projector that throws it has its lens.
-  const summary = useMemo(() => screenSummaryFor(room.id), [room]);
+  // The projection: what it shows, and where the projector that throws it has its lens.
+  const projection = useMemo(() => projectionFor(room.id), [room]);
   const lens = useMemo((): Vec3 | null => {
     const projector = preset.items.find((item) => item.kind === "projector");
     if (projector?.kind !== "projector") return null;
@@ -73,8 +73,8 @@ export function RoomScene({ room, tier, materials }: RoomSceneProps) {
       {/* The geometry belongs to the room build cache, not to this element. */}
       <primitive object={build.group} dispose={null} />
       <RoomLighting preset={preset} tier={tier} lamps={lamps} />
-      {room.screen !== null && summary !== null ? (
-        <ProjectionScreen screen={room.screen} summary={summary} tier={tier} lens={lens} />
+      {room.screen !== null && projection !== null ? (
+        <ProjectionScreen screen={room.screen} projection={projection} tier={tier} lens={lens} />
       ) : null}
       <Character
         sim={sim}
