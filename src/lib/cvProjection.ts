@@ -1,39 +1,16 @@
-import { ROOM_SCREEN_TEXT } from "@/config/roomScreen";
+import { ROOM_SCREEN, ROOM_SCREEN_TEXT } from "@/config/roomScreen";
 import type { Cv } from "@/content/schema";
 
-/** The sections the projection shows, in the CV page's own words. */
-export type ProjectionSectionId = "profile" | "education" | "experience" | "skills" | "hobbies";
+import type { DocumentProjection, ProjectionBlock, ProjectionSection } from "./projection";
 
-/** One thing inside a section: everything is plain text, the layout decides how it wraps. */
-export type ProjectionBlock =
-  /** Running text (the career goal). */
-  | { kind: "paragraph"; text: string }
-  /** A title in bold with smaller lines under it (a degree and its school, a job and its year). */
-  | { kind: "entry"; title: string; lines: readonly string[] }
-  /** One item of a list (what was done in a job, an interest). */
-  | { kind: "bullet"; text: string }
-  /** A named group and what is in it (a kind of skill and the skills). */
-  | { kind: "group"; label: string; text: string };
-
-export interface ProjectionSection {
-  id: ProjectionSectionId;
-  heading: string;
-  blocks: readonly ProjectionBlock[];
-}
+export type { ProjectionBlock } from "./projection";
 
 /**
  * The whole CV as the projector throws it on the wall of the CV room (docs/adr/0014): who, where,
- * how to reach them, and every section of the page. Nothing is shortened here; the layout makes it
- * fit.
+ * how to reach them (the e-mail address and the phone number, published on purpose: the owner's
+ * decision), and every section of the page. Nothing is shortened here; the layout makes it fit.
  */
-export interface CvProjection {
-  name: string;
-  /** The title and the place, one line. */
-  title: string;
-  /** The e-mail address and the phone number, published on purpose (the owner's decision). */
-  contact: readonly string[];
-  sections: readonly ProjectionSection[];
-}
+export type CvProjection = DocumentProjection;
 
 /** Between the values of one line ("Stajyer · Tersan Shipyard"). */
 const SEPARATOR = " · ";
@@ -97,5 +74,7 @@ export function cvProjection(cv: Cv): CvProjection {
     title: [profile.title, profile.location].join(SEPARATOR),
     contact: [profile.contact.email, profile.contact.phone],
     sections: sections.filter((section) => section.blocks.length > 0),
+    columns: ROOM_SCREEN.columns.cv,
+    maxScale: ROOM_SCREEN.maxScale.cv,
   };
 }

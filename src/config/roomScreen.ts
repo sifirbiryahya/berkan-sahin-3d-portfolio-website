@@ -31,8 +31,7 @@ export const ROOM_SCREEN = {
     contactSize: 0.032,
     ruleY: 0.185,
     ruleHeight: 0.003,
-    /** The sections flow through this many columns, `gutter` (share of the width) apart. */
-    columns: 3,
+    /** Between the columns the sections flow through (share of the width). */
     gutter: 0.03,
     columnsTop: 0.24,
     columnsBottom: 0.955,
@@ -61,6 +60,11 @@ export const ROOM_SCREEN = {
     edgeFade: 0.03,
   },
 
+  /** How many columns the sections of each wall's document flow through. */
+  columns: { cv: 3, about: 2, contact: 2 },
+  /** How large each wall's sections may grow (the CV fills its wall at the layout's own sizes). */
+  maxScale: { cv: 1, about: 1.9, contact: 1.9 },
+
   /** Every text colour is checked against the background for AA contrast (`screenLayout.test`). */
   colors: {
     background: "#0b1220",
@@ -82,12 +86,110 @@ export const ROOM_SCREEN = {
   beam: { color: "#cfe4ff", opacity: 0.045 },
 } as const;
 
-/** Turkish headings of the projection's sections (the CV page's own). */
+/** Turkish headings of the projections' sections (the CV page's own, and the other walls'). */
 export const ROOM_SCREEN_TEXT = {
   profile: "Profil",
   education: "Eğitim",
   experience: "Deneyim",
   skills: "Yetenekler",
   hobbies: "İlgi Alanları",
+  aboutIntro: "Ben Kimim",
+  aboutFacts: "Kısaca",
+  aboutMore: "Daha Fazla",
+  contactQuote: "Bir Söz",
+  contactWrite: "Mesaj Yaz",
+  /** The line under the heading on the contact wall (the page's own speaks of a form below it). */
+  contactWallIntro: "Benimle iletişime geçmek için Mesaj yaz düğmesini kullanabilirsin.",
+  contactWriteHint: "Mesaj yaz düğmesine bas; form odanın üstünde açılır.",
+  /** Before the author of a quote. */
+  quoteDash: "—",
   bullet: "•",
+} as const;
+
+/**
+ * The posts' feed on the wall of the posts room (docs/adr/0015): the posts under each other like a
+ * phone's feed, in a tall picture that scrolls. Horizontal sizes and every size of the layout are
+ * shares of the picture's width (the feed is a column: its width sets the scale); the scroll is
+ * measured in picture widths too, so it does not depend on the texture's size.
+ */
+export const ROOM_FEED = {
+  /** Width over height of the picture (the screen on the wall has the same shape). */
+  aspect: 0.7,
+  /** Width of the picture's texture per quality tier (its height follows the aspect). */
+  textureWidth: { low: 768, medium: 1024, high: 1024 },
+
+  layout: {
+    marginX: 0.07,
+    /** The page's heading and subtitle at the top of the feed (they scroll away with it). */
+    headingTop: 0.07,
+    headingSize: 0.085,
+    subtitleSize: 0.04,
+    subtitleGap: 0.02,
+    /** Under the subtitle, before the first post. */
+    headerGap: 0.06,
+    /** One post: its cover (16:9 like the covers), then the title, the date and the excerpt. */
+    coverAspect: 16 / 9,
+    titleSize: 0.058,
+    titleMaxLines: 2,
+    dateSize: 0.036,
+    excerptSize: 0.044,
+    excerptMaxLines: 4,
+    /** Between the cover and the title, and between the text lines' blocks. */
+    textGap: 0.03,
+    lineGap: 0.012,
+    lineHeight: 1.3,
+    /** Inside a post's card, around its text. */
+    padding: 0.04,
+    /** Between two posts. */
+    itemGap: 0.07,
+    /** Below the last post. */
+    bottomGap: 0.12,
+    /** The frame around the selected post. */
+    highlightWidth: 0.008,
+    /** The "Yer tutucu" tag on the cover of a sample post: its text size, padding and inset. */
+    tag: { size: 0.034, padX: 0.022, padY: 0.014, inset: 0.03 },
+    /** Shown at the end of a cut excerpt or title. */
+    ellipsis: "…",
+    /** The picture fades out over this share of its width at every edge. */
+    edgeFade: 0.035,
+    /** A single word too long for its line is drawn smaller, down to this share of its size. */
+    minShrink: 0.6,
+  },
+
+  scroll: {
+    /** Feed widths per pixel of a mouse wheel's `deltaY` (a notch is about 100 pixels). */
+    wheelWidthsPerPx: 0.0018,
+    /** A wheel that counts in lines or pages: pixels per line, and a page is the picture. */
+    wheelLinePx: 16,
+    /** A drag that leaves the picture keeps scrolling by this much per pixel. */
+    dragWidthsPerPx: 0.004,
+    /** The scroll eases to where it was sent at this rate (per second). */
+    easeRate: 12,
+    /** Closer than this (feed widths) it simply arrives. */
+    settle: 0.0005,
+    /** A selected post is scrolled to this far below the top of the picture. */
+    snapMargin: 0.06,
+    /**
+     * While the visitor scrolls freely, the selected post is the one under a line that runs from
+     * this share of the picture's height (at the top of the feed) to the other (at its end), so the
+     * first and the last post can both be selected.
+     */
+    focusFrom: 0.3,
+    focusTo: 0.75,
+  },
+
+  /** Every text colour is checked against the card and the background for AA contrast. */
+  colors: {
+    background: "#0b1220",
+    card: "#131c2e",
+    coverPlaceholder: "#22304a",
+    heading: "#f2c14e",
+    subtitle: "#aab6cc",
+    title: "#e8edf7",
+    date: "#aab6cc",
+    excerpt: "#e8edf7",
+    highlight: "#f2c14e",
+    tag: "#e8edf7",
+    tagText: "#0b1220",
+  },
 } as const;
