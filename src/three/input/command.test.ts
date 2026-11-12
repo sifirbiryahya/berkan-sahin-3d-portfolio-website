@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { NAVIGATION_PHASES } from "@/store/navigation";
 
-import { decideCommand, hoverTarget, isPlainLeftClick } from "./command";
+import { decideCommand, hoverTarget, hoversTarget, isPlainLeftClick } from "./command";
 
 const house = { kind: "house", houseId: "cv" } as const;
 const ground = { kind: "ground", point: { x: 3, z: 4 } } as const;
@@ -87,5 +87,36 @@ describe("isPlainLeftClick", () => {
     expect(isPlainLeftClick({ button: 0, ctrlKey: true })).toBe(false);
     expect(isPlainLeftClick({ button: 1, ctrlKey: false })).toBe(false);
     expect(isPlainLeftClick({ button: 2, ctrlKey: false })).toBe(false);
+  });
+});
+
+describe("seats and animals (stage 11)", () => {
+  const target = {
+    kind: "target",
+    target: { kind: "animal", animalId: "cat:ginger" },
+    point: { x: 1, z: 2 },
+  } as const;
+
+  it("means 'visit' for a left or a right click while the character is free", () => {
+    for (const allowGround of [true, false]) {
+      expect(decideCommand(target, "idle", allowGround)).toEqual({
+        kind: "visit",
+        target: target.target,
+      });
+    }
+  });
+
+  it("is only a place on the ground while the exit runs, and nothing while inside", () => {
+    expect(decideCommand(target, "exiting", true)).toEqual({
+      kind: "queue",
+      request: { kind: "ground", x: 1, z: 2 },
+    });
+    expect(decideCommand(target, "inside", true)).toBeNull();
+  });
+
+  it("turns the cursor into a pointer, but lights up no house", () => {
+    expect(hoversTarget(target, "idle")).toBe(true);
+    expect(hoversTarget(target, "inside")).toBe(false);
+    expect(hoverTarget(target, "idle")).toBeNull();
   });
 });

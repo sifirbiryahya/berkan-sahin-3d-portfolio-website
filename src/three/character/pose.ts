@@ -42,7 +42,13 @@ export interface PoseParams {
   gestureProgress: number;
   /** No idle sway, no twist or lean; the limbs swing only a little. */
   reducedMotion: boolean;
+  /** Sitting (a bench, a swing that the hands hold on to) or crouching to pet; `stand` otherwise. */
+  posture: Posture;
+  /** How far the body has gone into `posture`, 0..1 (eased by the caller). */
+  postureBlend: number;
 }
+
+export type Posture = "stand" | "sit" | "swing" | "crouch";
 
 const zero = (): Euler3 => ({ x: 0, y: 0, z: 0 });
 
@@ -77,11 +83,14 @@ export function createPoseParams(): PoseParams {
     gesture: null,
     gestureProgress: 0,
     reducedMotion: false,
+    posture: "stand",
+    postureBlend: 0,
   };
 }
 
 const { idle: IDLE_DEG, walk: WALK_DEG, reduced: REDUCED, gestures } = CHARACTER.pose;
 const CLOSE_DEG = gestures.closeDoor;
+const POSTURE_DEG = CHARACTER.pose.postures;
 const MAX_SPEED_MPS = CHARACTER.motion.maxSpeedMps;
 const HALF = 1 / 2;
 const LEG_M = ADVENTURER_LEG.thighM + ADVENTURER_LEG.shinM;
@@ -249,6 +258,8 @@ export function poseAt(params: PoseParams, out: Pose = createPose()): Pose {
     out.shinL.x += CLOSE.lungeKnee * raised;
   }
 
+  applyPosture(params, out);
+
   // The ankle keeps the sole roughly level; the hips sit as low as the lower foot needs.
   out.footL.x = -(out.thighL.x + out.shinL.x) * WALK_DEG.ankleLevel;
   out.footR.x = -(out.thighR.x + out.shinR.x) * WALK_DEG.ankleLevel;
@@ -257,6 +268,44 @@ export function poseAt(params: PoseParams, out: Pose = createPose()): Pose {
   out.hipsOffset.y = Math.max(reachL, reachR) - LEG_M;
 
   return out;
+}
+
+/** Blend both sides of a limb pair towards an angle (x). */
+function towards(joint: Euler3, angle: number, t: number): void {
+  joint.x = mix(joint.x, angle, t);
+}
+
+/**
+ * Sitting, riding a swing or crouching to pet, mixed over the standing pose by `postureBlend`. The
+ * legs fold (the hips then sink by themselves, see below); a sitter's hands rest on the lap or hold
+ * the swing's chains; a crouching one leans in and strokes with the right hand.
+ */
+function applyPosture(params: PoseParams, out: Pose): void {
+  const t = clamp01(params.postureBlend);
+  if (params.posture === "stand" || t === 0) return;
+  if (params.posture === "crouch") {
+    const c = POSTURE_DEG.crouch;
+    const pat = params.reducedMotion ? 0 : Math.sin(params.timeS * c.patSpeed);
+    for (const thigh of [out.thighL, out.thighR]) towards(thigh, degToRad(c.thighDeg), t);
+    for (const shin of [out.shinL, out.shinR]) towards(shin, degToRad(c.shinDeg), t);
+    towards(out.torso, degToRad(c.torsoDeg), t);
+    towards(out.head, degToRad(c.headDeg), t);
+    towards(out.upperArmR, -degToRad(c.reachDeg), t);
+    out.forearmR.x = mix(out.forearmR.x, -degToRad(c.patDeg) * (HALF + HALF * pat), t);
+    return;
+  }
+  const sit = POSTURE_DEG.sit;
+  for (const thigh of [out.thighL, out.thighR]) towards(thigh, degToRad(sit.thighDeg), t);
+  for (const shin of [out.shinL, out.shinR]) towards(shin, degToRad(sit.shinDeg), t);
+  const arms = params.posture === "swing" ? POSTURE_DEG.swingArms : sit;
+  for (const arm of [out.upperArmL, out.upperArmR]) towards(arm, degToRad(arms.upperArmDeg), t);
+  for (const forearm of [out.forearmL, out.forearmR])
+    towards(forearm, degToRad(arms.forearmDeg), t);
+  if (params.posture === "swing") {
+    const spread = degToRad(POSTURE_DEG.swingArms.armOutDeg);
+    out.upperArmL.z = mix(out.upperArmL.z, spread, t);
+    out.upperArmR.z = mix(out.upperArmR.z, -spread, t);
+  }
 }
 
 /** How far below the hip the ankle is, for a thigh angle and the knee's bend. */

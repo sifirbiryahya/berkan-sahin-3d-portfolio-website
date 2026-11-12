@@ -306,7 +306,10 @@ export interface AnimalBehaviour {
   wanderM: readonly [number, number];
   /** Cats keep away: closer than `fromM` to the player, they run `toM` away. Null: no fleeing. */
   flee: { fromM: number; toM: number } | null;
-  /** Dogs follow the player for a while: chance per rest that ends near the player, how near. */
+  /**
+   * Following the player: the chance at the end of a rest near them, how near that is, the gap it
+   * keeps, how long it follows (also after being petted) and how often it re-plans.
+   */
   follow: {
     chance: number;
     withinM: number;
@@ -339,7 +342,8 @@ export const ANIMAL_BEHAVIOUR: Record<AnimalKind, AnimalBehaviour> = {
     ],
     wanderM: [3, 9],
     flee: { fromM: 2.4, toM: 5 },
-    follow: null,
+    // A cat never follows by itself (chance 0), only for a while after it was petted.
+    follow: { chance: 0, withinM: 9, keepM: 1.3, seconds: 20, replanS: 0.6 },
   },
   dog: {
     walk: {

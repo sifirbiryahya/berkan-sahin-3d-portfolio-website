@@ -30,6 +30,7 @@ import { isWalkable } from "../navigation/grid";
 import { planRoute } from "../navigation/planner";
 import type { GroundPoint } from "../navigation/shapes";
 import { getWorldGrid } from "../navigation/worldGrid";
+import type { SquareLife } from "../life/squareLife";
 import { createBrain, stepBrain, type AnimalBrain, type BrainWorld } from "./animalBrain";
 import { createPose, easePose, targetPose, type AnimalPose } from "./animalPose";
 
@@ -128,6 +129,8 @@ function applyShadows(shadows: InstancedMesh, actors: readonly AnimalActor[]): v
 
 export interface AnimalsProps {
   materials: MaterialSet;
+  /** The square's activities: the animals are registered there (to be clicked and petted). */
+  life: SquareLife;
   tier: QualityTier;
   sim: PlayerSim;
   /** The square is on the screen: only then do the animals live (a room pauses them). */
@@ -140,7 +143,7 @@ export interface AnimalsProps {
  * towards what the activity asks for, and the bones are set. Under reduced motion they rest where
  * they are and their poses jump instead of blending. Nothing is allocated per frame.
  */
-export function Animals({ materials, tier, sim, active }: AnimalsProps) {
+export function Animals({ materials, tier, sim, life, active }: AnimalsProps) {
   const root = useRef<Group>(null);
   const time = useRef(0);
   const reducedMotion = useReducedMotion();
@@ -163,6 +166,13 @@ export function Animals({ materials, tier, sim, active }: AnimalsProps) {
     mesh.frustumCulled = false;
     return mesh;
   }, [actors.length]);
+
+  useEffect(() => {
+    for (const actor of actors) life.animals.set(actor.spec.id, actor.brain);
+    return () => {
+      for (const actor of actors) life.animals.delete(actor.spec.id);
+    };
+  }, [actors, life]);
 
   useEffect(() => {
     const parent = root.current;
@@ -202,7 +212,7 @@ export function Animals({ materials, tier, sim, active }: AnimalsProps) {
           speed: brain.follower.speed,
           walked: brain.walked,
           time: reducedMotion ? 0 : time.current,
-          wagging: brain.kind === "dog" && brain.activity === "follow",
+          wagging: brain.kind === "dog" && (brain.activity === "follow" || brain.held),
         },
         actor.target,
       );

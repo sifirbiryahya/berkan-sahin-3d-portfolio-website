@@ -1,5 +1,6 @@
 import type { ClickVolume } from "@/config/navigation";
 import type { HouseId } from "@/config/routes";
+import type { SquareTarget } from "@/config/squareLife";
 import { degToRad, type Vec3 } from "@/lib/geometry";
 
 import type { GroundPoint } from "../navigation/shapes";
@@ -88,9 +89,14 @@ export function enterVolume(origin: Vec3, direction: Vec3, volume: ClickVolume):
     : enterCylinder(origin, direction, volume);
 }
 
-/** What a click or a hover means: a house (its door is the goal) or a point on the ground. */
+/**
+ * What a click or a hover means: a house (its door is the goal), a seat or an animal of the square
+ * (`target`, with the ground point on its camera side), or a point on the ground.
+ */
 export type PickResult =
-  { kind: "house"; houseId: HouseId } | { kind: "ground"; point: GroundPoint };
+  | { kind: "house"; houseId: HouseId }
+  | { kind: "target"; target: SquareTarget; point: GroundPoint }
+  | { kind: "ground"; point: GroundPoint };
 
 /**
  * Where a ray that entered a cylinder from above (or through its side) lands on the side that
@@ -146,5 +152,6 @@ export function pickTarget(
   if (hit === null) return ground === null ? null : { kind: "ground", point: ground };
   if (hit.kind === "box") return { kind: "house", houseId: hit.houseId };
   const entry = { x: origin.x + direction.x * nearest, z: origin.z + direction.z * nearest };
-  return { kind: "ground", point: towardCamera(entry, direction, hit) };
+  const point = towardCamera(entry, direction, hit);
+  return hit.target ? { kind: "target", target: hit.target, point } : { kind: "ground", point };
 }

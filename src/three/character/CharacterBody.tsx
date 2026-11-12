@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { Float32BufferAttribute, type CircleGeometry } from "three";
 
 import { CHARACTER } from "@/config/character";
+import { SWING_SEAT_PREFIX } from "@/config/squareLife";
 import { FRAME_PRIORITY, MAX_FRAME_DT_S } from "@/config/scene";
 
 import { createAdventurer, disposeAdventurer } from "../builders/createAdventurer";
@@ -12,7 +13,7 @@ import { nextAnimation, type CharacterAnimation } from "./animationState";
 import { createCrossfadeState, stepCrossfade } from "./crossfade";
 import { gestureProgress } from "./gesture";
 import type { PlayerSim } from "./playerSim";
-import { advanceWalkPhase, createPose, createPoseParams, poseAt } from "./pose";
+import { advanceWalkPhase, createPose, createPoseParams, poseAt, type Posture } from "./pose";
 import { applyPose, findRig } from "./rig";
 
 const COMPONENTS_RGBA = 4;
@@ -29,6 +30,25 @@ function applyBlobAlpha(geometry: CircleGeometry | null): void {
   // CircleGeometry writes the centre vertex first, then the rim.
   colors[COMPONENTS_RGBA - 1] = OPAQUE;
   geometry.setAttribute("color", new Float32BufferAttribute(colors, COMPONENTS_RGBA));
+}
+
+/** The posture the character's activity asks for. */
+function postureOf(sim: PlayerSim): Posture {
+  const { activity } = sim;
+  if (activity.kind === "petting") return "crouch";
+  if (activity.kind === "seated")
+    return activity.seatId.startsWith(SWING_SEAT_PREFIX) ? "swing" : "sit";
+  return "stand";
+}
+
+/** Below this the posture counts as left. */
+const POSTURE_DONE = 1e-3;
+
+/** Ease a posture blend towards 0 or 1 (exponential smoothing; an infinite rate jumps). */
+function easePosture(current: number, goal: number, ratePerS: number, dt: number): number {
+  const k = Number.isFinite(ratePerS) ? 1 - Math.exp(-ratePerS * dt) : 1;
+  const next = current + (goal - current) * k;
+  return Math.abs(next - goal) < POSTURE_DONE ? goal : next;
 }
 
 export interface CharacterBodyProps {
@@ -82,6 +102,16 @@ export function CharacterBody({ sim, materials, scale = CHARACTER.scale }: Chara
     input.gesture = sim.gesture.kind;
     input.gestureProgress = gestureProgress(sim.gesture, performance.now());
     input.reducedMotion = reducedMotion;
+    const posture = postureOf(sim);
+    if (posture !== "stand") input.posture = posture;
+    input.postureBlend = easePosture(
+      input.postureBlend,
+      posture === "stand" ? 0 : 1,
+      reducedMotion ? Infinity : CHARACTER.pose.postures.blendPerS,
+      dt,
+    );
+    // Back on its feet: the posture is only dropped once the body has come out of it.
+    if (posture === "stand" && input.postureBlend === 0) input.posture = "stand";
 
     applyPose(rig, poseAt(input, pose.current));
   }, FRAME_PRIORITY.body);

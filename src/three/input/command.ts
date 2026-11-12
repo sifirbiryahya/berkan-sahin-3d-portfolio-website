@@ -1,4 +1,5 @@
 import type { HouseId } from "@/config/routes";
+import type { SquareTarget } from "@/config/squareLife";
 import { canWalk, type NavigationPhase, type QueuedRequest } from "@/store/navigation";
 
 import type { GroundPoint } from "../navigation/shapes";
@@ -8,6 +9,8 @@ import type { PickResult } from "./pickVolumes";
 export type Command =
   | { kind: "enter"; houseId: HouseId }
   | { kind: "walk"; point: GroundPoint }
+  /** Go to a seat or an animal and use it (sit, swing, pet). */
+  | { kind: "visit"; target: SquareTarget }
   /** The exit is still running: the request waits in the machine until it ends. */
   | { kind: "queue"; request: QueuedRequest }
   | null;
@@ -28,13 +31,21 @@ export function decideCommand(
     if (result.kind === "house") {
       return { kind: "queue", request: { kind: "house", houseId: result.houseId } };
     }
+    // A seat or an animal is only a place on the ground while the exit runs.
     return allowGround
       ? { kind: "queue", request: { kind: "ground", x: result.point.x, z: result.point.z } }
       : null;
   }
   if (!canWalk(phase)) return null;
   if (result.kind === "house") return { kind: "enter", houseId: result.houseId };
+  // Like a house, a seat or an animal answers a plain left click too.
+  if (result.kind === "target") return { kind: "visit", target: result.target };
   return allowGround ? { kind: "walk", point: result.point } : null;
+}
+
+/** Does the pointer rest on something it can use (a seat, an animal) while the character is free? */
+export function hoversTarget(result: PickResult | null, phase: NavigationPhase): boolean {
+  return canWalk(phase) && result !== null && result.kind === "target";
 }
 
 /**

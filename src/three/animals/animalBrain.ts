@@ -32,6 +32,8 @@ export interface AnimalBrain {
   sinceReplan: number;
   /** Metres walked in total (drives the leg cycle). */
   walked: number;
+  /** Held still (the player is coming to pet it, or petting it): the brain does nothing. */
+  held: boolean;
   random: Random;
 }
 
@@ -78,6 +80,7 @@ export function createBrain(spec: AnimalSpec): AnimalBrain {
     timer: 0,
     sinceReplan: 0,
     walked: 0,
+    held: false,
     random,
   };
   rest(brain);
@@ -174,6 +177,8 @@ function maybeFlee(brain: AnimalBrain, world: BrainWorld): boolean {
   const { flee } = ANIMAL_BEHAVIOUR[brain.kind];
   const { player } = world;
   if (flee === null || player === null || brain.activity === "run") return false;
+  // A cat that chose to follow the player (after being petted) does not run from them.
+  if (brain.activity === "follow") return false;
   if (distance(position(brain), player) >= flee.fromM) return false;
   const target = fleeTarget(brain, world, player, flee.toM);
   return target !== null && goTo(brain, world, target, "run");
@@ -229,6 +234,30 @@ function playerAhead(brain: AnimalBrain, player: GroundPoint | null): boolean {
   return dx * Math.sin(brain.follower.yaw) + dz * Math.cos(brain.follower.yaw) > 0;
 }
 
+/** The player is coming to pet it: it sits down and waits (until `releaseAfterPet`). */
+export function holdForPet(brain: AnimalBrain): void {
+  brain.held = true;
+  brain.activity = "sit";
+  brain.follower.moving = false;
+  brain.follower.speed = 0;
+}
+
+/**
+ * Petting is over (or was called off): it gets up and, if it was petted, follows the player for a
+ * while (a cat too). Under reduced motion it just rests again.
+ */
+export function releaseAfterPet(brain: AnimalBrain, petted: boolean, reducedMotion: boolean): void {
+  brain.held = false;
+  const { follow } = ANIMAL_BEHAVIOUR[brain.kind];
+  if (!petted || follow === null || reducedMotion) {
+    rest(brain);
+    return;
+  }
+  brain.activity = "follow";
+  brain.timer = follow.seconds;
+  brain.sinceReplan = follow.replanS;
+}
+
 /** Advance the animal by `dt` seconds. */
 export function stepBrain(
   brain: AnimalBrain,
@@ -236,6 +265,7 @@ export function stepBrain(
   world: BrainWorld,
   reducedMotion: boolean,
 ): void {
+  if (brain.held) return;
   if (reducedMotion) {
     if (!isResting(brain.activity)) rest(brain);
     return;

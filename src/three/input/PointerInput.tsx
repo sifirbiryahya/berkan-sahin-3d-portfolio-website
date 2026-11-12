@@ -12,11 +12,12 @@ import { useInteractionStore } from "@/store/interaction";
 import { useNavigationStore } from "@/store/navigation";
 
 import { moveOrPlace, type PlayerSim } from "../character/playerSim";
+import { squareClickVolumes, visit, type SquareLife } from "../life/squareLife";
 import { whenIdle } from "../core/whenIdle";
 import { getWorldGrid } from "../navigation/worldGrid";
 import { pointerToNdc } from "./groundPick";
 import { pickTarget, type PickResult } from "./pickVolumes";
-import { decideCommand, hoverTarget, isPlainLeftClick } from "./command";
+import { decideCommand, hoverTarget, hoversTarget, isPlainLeftClick } from "./command";
 import { TapTracker, isTouchLike } from "./tap";
 
 // Reused by every event: nothing is created per pointer move or click.
@@ -43,6 +44,8 @@ const CURSOR_DEFAULT = "";
  *   that stays put for up to `INTERACTION.tap.longPressMaxMs` counts as a tap; a second finger
  *   landing makes it a pinch (the camera rig zooms) and no tap;
  * - moving the mouse over a house lights it up and turns the cursor into a pointer;
+ * - a click (left or right) or a tap on a seat or an animal walks there to sit, swing or pet it
+ *   (stage 11); the cursor is a pointer over them too;
  * - while the exit sequence is still running the same clicks are queued in the machine and carried
  *   out when it ends (the character cannot walk before then).
  *
@@ -53,9 +56,12 @@ const CURSOR_DEFAULT = "";
  */
 export function PointerInput({
   sim,
+  life,
   enabled = true,
 }: {
   sim: PlayerSim;
+  /** The seats and animals of the square (their click volumes, and the visit when clicked). */
+  life: SquareLife;
   /** False while a walkable room is shown: the room has its own input (docs/adr/0013). */
   enabled?: boolean;
 }) {
@@ -87,7 +93,7 @@ export function PointerInput({
         raycaster.ray.direction,
         GROUND_Y,
         CHARACTER.input.maxPickDistanceM,
-        CLICK_VOLUMES,
+        [...CLICK_VOLUMES, ...squareClickVolumes(life)],
       );
     };
 
@@ -102,6 +108,12 @@ export function PointerInput({
       } else if (decided.kind === "enter") {
         useInteractionStore.getState().dismissHint();
         navigation.dispatch({ type: "NAV_CLICKED", houseId: decided.houseId });
+      } else if (decided.kind === "visit") {
+        // An ordinary walk for the navigation machine; the activity starts on arrival.
+        if (visit(sim, life, decided.target, getWorldGrid(), prefersReducedMotion())) {
+          useInteractionStore.getState().dismissHint();
+          navigation.dispatch({ type: "CLICK_GROUND" });
+        }
       } else if (moveOrPlace(sim, getWorldGrid(), decided.point, prefersReducedMotion())) {
         useInteractionStore.getState().dismissHint();
         navigation.dispatch({ type: "CLICK_GROUND" });
@@ -170,15 +182,17 @@ export function PointerInput({
     const queued = { x: 0, y: 0 };
     let hasQueued = false;
     let frame = 0;
-    const setHover = (houseId: HouseId | null) => {
+    const setHover = (houseId: HouseId | null, onTarget = false) => {
       useInteractionStore.getState().setHovered(houseId);
-      canvas.style.cursor = houseId === null ? CURSOR_DEFAULT : CURSOR_HOUSE;
+      canvas.style.cursor = houseId === null && !onTarget ? CURSOR_DEFAULT : CURSOR_HOUSE;
     };
     const flushHover = () => {
       frame = 0;
       if (!hasQueued) return;
       hasQueued = false;
-      setHover(hoverTarget(pick(queued.x, queued.y), useNavigationStore.getState().phase));
+      const result = pick(queued.x, queued.y);
+      const { phase } = useNavigationStore.getState();
+      setHover(hoverTarget(result, phase), hoversTarget(result, phase));
     };
     canvas.addEventListener(
       "pointermove",
@@ -206,7 +220,7 @@ export function PointerInput({
       canvas.style.cursor = CURSOR_DEFAULT;
       useInteractionStore.getState().setHovered(null);
     };
-  }, [gl, getState, sim, enabled]);
+  }, [gl, getState, sim, life, enabled]);
 
   return null;
 }

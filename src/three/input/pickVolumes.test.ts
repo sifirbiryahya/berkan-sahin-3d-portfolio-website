@@ -172,3 +172,25 @@ describe("the real click volumes", () => {
     expect(deriveClickVolumes({ ...NAV_SOURCE, base: [] })).toEqual([]);
   });
 });
+
+describe("pickTarget: seats and animals (stage 11)", () => {
+  const swing: ClickVolume = {
+    kind: "cylinder",
+    heightM: 2,
+    circle: { kind: "circle", id: "swing:0", center: { x: 0, y: 0, z: 0 }, radius: 0.5 },
+    target: { kind: "seat", seatId: "swing:0" },
+  };
+
+  it("names the target when the ray meets its volume, with the ground point on the camera side", () => {
+    const result = pickTarget({ x: 0, y: 1, z: 10 }, { x: 0, y: 0, z: -1 }, 0, 300, [swing]);
+    expect(result?.kind).toBe("target");
+    if (result?.kind !== "target") return;
+    expect(result.target).toEqual({ kind: "seat", seatId: "swing:0" });
+    expect(result.point.z).toBeGreaterThan(0);
+  });
+
+  it("a cylinder without a target (the fountain) still means the ground", () => {
+    const result = pickTarget({ x: 10, y: 1, z: 10 }, { x: 0, y: 0, z: -1 }, 0, 300, [cylinder]);
+    expect(result?.kind).toBe("ground");
+  });
+});

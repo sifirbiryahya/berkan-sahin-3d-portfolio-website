@@ -64,8 +64,15 @@ export function Character({
 
     const node = group.current;
     if (node) {
-      node.position.set(follower.x, GROUND_Y, follower.z);
-      node.rotation.y = follower.yaw;
+      const { mount } = sim;
+      if (mount) {
+        // Seated: the seat (a swing carries it) says where the body is.
+        node.position.copy(mount.position);
+        node.quaternion.copy(mount.quaternion);
+      } else {
+        node.position.set(follower.x, GROUND_Y, follower.z);
+        node.rotation.set(0, follower.yaw, 0);
+      }
       // Inside a house (the door transition) the character is out of sight.
       node.visible = !sim.hidden;
     }

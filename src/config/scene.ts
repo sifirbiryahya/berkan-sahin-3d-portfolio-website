@@ -54,6 +54,8 @@ export const FRAME_PRIORITY = {
   shadowGuard: -4,
   /** The keys walk a room's visitor before the character's own step (docs/adr/0014). */
   roomKeys: -3.5,
+  /** The square's activities (sitting, swinging, petting) place a seated body before it is drawn. */
+  life: -3.2,
   character: -3,
   ambient: -2.5,
   body: -2,

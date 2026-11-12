@@ -129,7 +129,7 @@ export const SKIP_LINKS = {
 /** Text alternative of the square (the canvas itself is hidden from assistive technology). */
 export const SQUARE_REGION_TEXT = {
   label: "Meydan",
-  body: "Dört evin çevrelediği meydan: Hakkımda, CV, Paylaşımlar ve İletişim evleri. 3D sahne yalnızca görseldir; tüm sayfalara menüden ulaşabilirsiniz.",
+  body: "Dört evin çevrelediği meydan: Hakkımda, CV, Paylaşımlar ve İletişim evleri. Çeşmenin önünde salıncak, kaydırak ve tahterevallisiyle bir oyun köşesi var; meydanda kediler, köpekler ve güvercinler dolaşıyor. Salıncağa, banka ya da bir hayvana tıklayınca karakter oturur ya da onu sever. 3D sahne yalnızca görseldir; tüm sayfalara menüden ulaşabilirsiniz.",
   /** Without a 3D scene: no mention of it. */
   bodySimple:
     "Hakkımda, CV, Paylaşımlar ve İletişim sayfalarına bu bölümdeki menüden ulaşabilirsiniz.",

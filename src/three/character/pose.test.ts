@@ -375,3 +375,33 @@ describe("the close-door gesture", () => {
     expectSamePose(poseAt(params({ gesture: null, gestureProgress: 0.5 })), poseAt(params()));
   });
 });
+
+describe("postures (stage 11)", () => {
+  const seated = (posture: "sit" | "swing" | "crouch", postureBlend = 1) =>
+    poseAt({ ...createPoseParams(), posture, postureBlend });
+
+  it("sitting folds the legs and lowers the hips to knee height", () => {
+    const pose = seated("sit");
+    expect(pose.thighL.x).toBeLessThan(-1.4);
+    expect(pose.shinL.x).toBeGreaterThan(1.4);
+    expect(pose.hipsOffset.y).toBeCloseTo(-ADVENTURER_LEG.thighM, 1);
+  });
+
+  it("on a swing the hands go up to the chains", () => {
+    expect(seated("swing").upperArmL.x).toBeLessThan(seated("sit").upperArmL.x);
+  });
+
+  it("crouching leans in and sinks lower than sitting", () => {
+    const crouch = seated("crouch");
+    expect(crouch.torso.x).toBeGreaterThan(0.3);
+    expect(crouch.hipsOffset.y).toBeLessThan(seated("sit").hipsOffset.y);
+  });
+
+  it("blends from the standing pose (0 = standing)", () => {
+    const standing = poseAt(createPoseParams());
+    expect(seated("sit", 0).thighL.x).toBeCloseTo(standing.thighL.x);
+    const half = seated("sit", 0.5).thighL.x;
+    expect(half).toBeLessThan(standing.thighL.x);
+    expect(half).toBeGreaterThan(seated("sit").thighL.x);
+  });
+});

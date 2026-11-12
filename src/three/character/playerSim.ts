@@ -1,4 +1,7 @@
+import type { Quaternion, Vector3 } from "three";
+
 import { CHARACTER } from "@/config/character";
+import type { SquareTarget } from "@/config/squareLife";
 import { degToRad, type Vec3 } from "@/lib/geometry";
 
 import { createFollower, startPath, type FollowerState } from "../movement/follower";
@@ -30,6 +33,28 @@ export interface PlayerSim {
   turnTo: number | null;
   /** The gesture being played or last played (reaching for a door); read by the body and the door. */
   gesture: GestureState;
+  /**
+   * What the character does on the square besides walking (stage 11): on its way to a seat or an
+   * animal, sitting (on a bench or a swing), or petting an animal. Any new walk ends it.
+   */
+  activity: PlayerActivity;
+  /**
+   * While seated: where the body is, in the world (a swing carries it). Null: the body stands on
+   * the ground at the follower's place.
+   */
+  mount: PlayerMount | null;
+}
+
+export type PlayerActivity =
+  | { kind: "none" }
+  /** Walking to a seat or an animal; `version` is the walk's `moveVersion` (a new click ends it). */
+  | { kind: "heading"; target: SquareTarget; version: number }
+  | { kind: "seated"; seatId: string; version: number; elapsedS: number }
+  | { kind: "petting"; animalId: string; version: number; elapsedS: number };
+
+export interface PlayerMount {
+  position: Vector3;
+  quaternion: Quaternion;
 }
 
 export function createPlayerSim(spawn: Vec3, spawnYawDeg: number): PlayerSim {
@@ -41,6 +66,8 @@ export function createPlayerSim(spawn: Vec3, spawnYawDeg: number): PlayerSim {
     hidden: false,
     turnTo: null,
     gesture: createGestureState(),
+    activity: { kind: "none" },
+    mount: null,
   };
 }
 

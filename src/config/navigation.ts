@@ -19,6 +19,7 @@ import {
 } from "./props";
 import { PLAYGROUND_OBSTACLES } from "./playground";
 import { PIER } from "./scenery";
+import type { SquareTarget } from "./squareLife";
 import {
   COAST_X,
   FOUNTAIN,
@@ -192,7 +193,13 @@ export const NAV_OBSTACLES: readonly NavObstacle[] = deriveNavObstacles(NAV_SOUR
 /** A solid the click ray can hit before the ground: a house box or the fountain's cylinder. */
 export type ClickVolume =
   | { kind: "box"; rect: RectObstacle; heightM: number; houseId: HouseId }
-  | { kind: "cylinder"; circle: CircleObstacle; heightM: number };
+  | {
+      kind: "cylinder";
+      circle: CircleObstacle;
+      heightM: number;
+      /** A seat or an animal (stage 11): a click on it means "go and use it", not the ground. */
+      target?: SquareTarget;
+    };
 
 const HOUSE_ID_PREFIX = "house:";
 

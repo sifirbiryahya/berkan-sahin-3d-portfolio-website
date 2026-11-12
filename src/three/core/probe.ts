@@ -57,6 +57,17 @@ export interface SceneProbe {
    * (`GROUND_SAMPLES`): a click or tap target that does not depend on the camera framing.
    */
   groundScreen: Record<GroundSampleName, { x: number; y: number; visible: boolean }>;
+  /**
+   * The square's activities (stage 11): what the character does, on which seat or with which
+   * animal, and where on the screen the first swing seat and the first animal are (click targets).
+   */
+  life: {
+    activity: "none" | "heading" | "seated" | "petting";
+    seat: string | null;
+    animal: string | null;
+    swingScreen: { x: number; y: number; visible: boolean };
+    animalScreen: { x: number; y: number; visible: boolean; id: string | null };
+  };
   /** The character on the screen: its middle, its height in pixels and whether the beacon marks it. */
   characterScreen: { x: number; y: number; heightPx: number; beacon: boolean };
   /** The camera framing: the smoothed aspect, the fit scale of that aspect and the orbit distance. */
@@ -116,6 +127,13 @@ export function getProbe(): SceneProbe {
     groundScreen: {
       plazaEast: { x: 0, y: 0, visible: false },
       plazaWest: { x: 0, y: 0, visible: false },
+    },
+    life: {
+      activity: "none",
+      seat: null,
+      animal: null,
+      swingScreen: { x: 0, y: 0, visible: false },
+      animalScreen: { x: 0, y: 0, visible: false, id: null },
     },
     characterScreen: { x: 0, y: 0, heightPx: 0, beacon: false },
     framing: { aspect: 0, fitScale: 1, distance: 0 },

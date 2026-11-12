@@ -126,6 +126,26 @@ export const CHARACTER = {
         lungeKneeDeg: 12,
       },
     },
+    /**
+     * Postures (stage 11): sitting on a bench or a swing, crouching to pet an animal. The pose eases
+     * into them at `blendPerS` (smoothing per second; at once under reduced motion). Thigh angles
+     * are negative forward, as in the walk; the hips sink as far as the legs need.
+     */
+    postures: {
+      blendPerS: 7,
+      sit: { thighDeg: -88, shinDeg: 88, upperArmDeg: -30, forearmDeg: -40 },
+      /** On a swing the hands hold the chains, about at the shoulders. */
+      swingArms: { upperArmDeg: -70, forearmDeg: -95, armOutDeg: 4 },
+      crouch: {
+        thighDeg: -95,
+        shinDeg: 125,
+        torsoDeg: 28,
+        headDeg: 18,
+        reachDeg: 55,
+        patDeg: 16,
+        patSpeed: 9,
+      },
+    },
   },
 
   /**

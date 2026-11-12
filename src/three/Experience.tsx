@@ -10,6 +10,8 @@ import { currentSettings } from "@/store/settings";
 
 import { Animals } from "./animals/Animals";
 import { Birds } from "./birds/Birds";
+import { createSquareLife } from "./life/squareLife";
+import { SquareLifeDriver } from "./life/SquareLifeDriver";
 import { CameraRig } from "./camera/CameraRig";
 import { Character } from "./character/Character";
 import { QueuedMarker } from "./character/QueuedMarker";
@@ -90,6 +92,8 @@ export function Experience({ tier, view }: ExperienceProps) {
   });
   const [transition] = useState(createTransitionState);
   const [openings] = useState(createDoorOpenings);
+  // Seats and animals of the square, and what the character does with them (stage 11).
+  const [life] = useState(createSquareLife);
   // The time of day, read by the lights, sky, sea and fog every frame; it starts at the look the
   // visitor's setting asks for (the local clock by default), so the first frame is already right.
   const [day] = useState(() =>
@@ -101,7 +105,7 @@ export function Experience({ tier, view }: ExperienceProps) {
     <>
       <TransitionDriver state={transition} />
       <CameraRig sim={sim} transition={transition} enabled={squareShown} />
-      <PointerInput sim={sim} enabled={squareShown} />
+      <PointerInput sim={sim} life={life} enabled={squareShown} />
       <NavigationBridge sim={sim} squareShown={squareShown} />
       <TimeOfDayDriver day={day} materials={materials} squareShown={squareShown} />
       <Atmosphere mode={squareShown ? "square" : "room"} day={day} />
@@ -119,7 +123,14 @@ export function Experience({ tier, view }: ExperienceProps) {
         <Boats world={world} />
         <WorldMotion world={world} />
         <NightLights day={day} tier={buildTier} />
-        <Animals materials={materials} tier={buildTier} sim={sim} active={squareShown} />
+        <SquareLifeDriver life={life} sim={sim} world={world} active={squareShown} />
+        <Animals
+          materials={materials}
+          tier={buildTier}
+          sim={sim}
+          life={life}
+          active={squareShown}
+        />
         <Birds tier={buildTier} sim={sim} day={day} active={squareShown} />
         <Character sim={sim} materials={materials} current={squareShown} />
         <TargetMarker sim={sim} />

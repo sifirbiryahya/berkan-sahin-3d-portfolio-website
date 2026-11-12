@@ -28,6 +28,8 @@ function findSwingSeats(world: Group): Object3D[] {
 function swaySwings(seats: readonly Object3D[], time: number | null): void {
   const { amplitudeDeg, speed, phaseStep } = PLAYGROUND_MOTION.swing;
   seats.forEach((seat, index) => {
+    // A seat someone rides is swung by the ride (squareLife), not by the breeze.
+    if (seat.userData.occupied === true) return;
     seat.rotation.x =
       time === null ? 0 : Math.sin(time * speed + index * phaseStep) * degToRad(amplitudeDeg);
   });
