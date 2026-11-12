@@ -31,7 +31,9 @@ export interface RoomPose {
 /** The places in a room that offer something when the character stands there. */
 export type RoomZoneId = "screen" | "exit";
 
-/** The projection screen: a picture on a wall that sums up what the room is about. */
+/**
+ * The projection: a picture the projector throws onto a bare stretch of a wall (docs/adr/0014).
+ */
 export interface ProjectionScreen {
   wall: Wall;
   /** Along the wall (x on the back wall, z on the side walls) and the height of its centre. */
@@ -71,8 +73,10 @@ export interface WalkableRoom {
   /** Where the character appears (on the threshold) and where it then walks to. */
   entry: RoomPose;
   spawn: RoomPose;
-  /** The way out: the mat on the threshold. */
+  /** The way out: in front of the door. */
   exit: { zone: RoomZone; approach: RoomPose };
+  /** The closed door in the front wall: its centre's x, its width and its height (metres). */
+  door: { x: number; width: number; height: number };
   screen: ProjectionScreen | null;
   /** A free spot of the floor (end-to-end tests click it; nothing else reads it). */
   sample: { x: number; z: number };
@@ -87,6 +91,8 @@ export interface WalkableRoom {
 
 const FACE_BACK_WALL = 180;
 const FACE_FRONT = 0;
+/** From the spawn point straight at the middle of the projection (atan2 of the way there). */
+const FACE_PROJECTION = -167;
 
 export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
   cv: {
@@ -94,36 +100,45 @@ export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
     presetId: "cv",
     label: "CV Odası",
     openPanelLabel: "CV'yi aç",
-    entry: { x: 0, z: 3.45, yawDeg: FACE_BACK_WALL },
-    spawn: { x: 0, z: 1.9, yawDeg: FACE_BACK_WALL },
+    entry: { x: 0, z: 3.4, yawDeg: FACE_BACK_WALL },
+    // A few steps in, turned to the projection: the CV is on the screen as soon as the room is.
+    spawn: { x: -1, z: 1.6, yawDeg: FACE_PROJECTION },
     exit: {
-      zone: { minX: -1, maxX: 1, minZ: 2.7, maxZ: 3.8 },
-      approach: { x: 0, z: 3.3, yawDeg: FACE_FRONT },
+      zone: { minX: -0.9, maxX: 0.9, minZ: 2.7, maxZ: 3.8 },
+      approach: { x: 0, z: 3.2, yawDeg: FACE_FRONT },
     },
+    door: { x: 0, width: 1.1, height: 2.15 },
+    // On the bare left half of the back wall, between the skirting and the top rail: 2:1, the
+    // shape of its picture (`ROOM_SCREEN.aspect`).
     screen: {
       wall: "back",
-      at: -2.2,
-      y: 1.95,
-      width: 2.8,
-      height: 1.575,
-      zone: { minX: -3.6, maxX: -0.8, minZ: -3.1, maxZ: -0.7 },
-      approach: { x: -2.2, z: -1.7, yawDeg: FACE_BACK_WALL },
+      at: -2.3,
+      y: 1.675,
+      width: 3.9,
+      height: 1.95,
+      zone: { minX: -3.6, maxX: -1, minZ: -2.2, maxZ: -0.2 },
+      // Close enough to read: the picture fills most of a desktop window from here.
+      approach: { x: -2.3, z: -1.2, yawDeg: FACE_BACK_WALL },
     },
     sample: { x: -2, z: 1.2 },
     portals: [],
-    // The two dim paintings make way for the screen; the desk is replaced by one with a laptop.
+    // The two dim paintings make way for the projection; the desk is replaced by one with a laptop.
     removeItems: [
       { kind: "frame", wall: "back", at: -3.3 },
       { kind: "frame", wall: "back", at: -1.15 },
       { kind: "desk", x: 1.1, z: -3.0 },
     ],
-    // What the room is about, from the owner's CV: the screen and its projector; a laptop for the
-    // software skills; a model ship and a ship's wheel for the shipyard internship; a globe and a
-    // banner for the interest in history.
+    // What the room is about, from the owner's CV: the projector that throws it on the wall; a
+    // laptop for the software skills; a model ship and a ship's wheel for the shipyard internship;
+    // a globe and a banner for the interest in history.
     extraItems: [
-      { kind: "screenCase", place: { wall: "back", at: -2.2 }, y: 1.95, width: 2.8, height: 1.575 },
-      // Low, like a projector on a side table: the camera that reads the screen looks over it.
-      { kind: "projector", place: { x: -2.2, z: -0.45, yawDeg: FACE_BACK_WALL }, height: 0.62 },
+      // Hung from the ceiling between two beams, over the visitor's head.
+      {
+        kind: "projector",
+        place: { x: -2.3, z: 0.65, yawDeg: FACE_BACK_WALL },
+        height: 2.5,
+        mount: "ceiling",
+      },
       {
         kind: "desk",
         place: { x: 1.1, z: -3.0, yawDeg: 0 },
@@ -154,13 +169,11 @@ export const ROOM_NAV = {
   agent: { radiusM: 0.27, skinM: 0.1 },
   /** The panelling, the posts and the skirting stand this far proud of the walls. */
   wallInsetM: 0.15,
-  /** The character stops this far before the open front edge of the floor. */
-  frontInsetM: 0.3,
   /** A click this far outside the floor still walks to the nearest place; farther is ignored. */
   clickMarginM: 2,
 } as const;
 
-/** Where the character's centre may be: the floor, less the walls, the body and the front edge. */
+/** Where the character's centre may be: the floor, less the four walls and the body. */
 export function roomWalkArea(
   shell: { width: number; depth: number } = ROOM_SHELL,
   nav: typeof ROOM_NAV = ROOM_NAV,
@@ -171,7 +184,7 @@ export function roomWalkArea(
     minX: -shell.width / 2 + inset,
     maxX: shell.width / 2 - inset,
     minZ: -shell.depth / 2 + inset,
-    maxZ: shell.depth / 2 - nav.frontInsetM,
+    maxZ: shell.depth / 2 - inset,
   };
 }
 

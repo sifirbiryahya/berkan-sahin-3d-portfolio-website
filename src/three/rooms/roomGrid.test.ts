@@ -15,11 +15,11 @@ const ROOMS = Object.values(INTERIOR_ROOMS);
 describe("roomWalkArea", () => {
   const area = roomWalkArea();
 
-  it("keeps the body off the three walls and off the open front edge", () => {
+  it("keeps the body off the four walls", () => {
     expect(area.minX).toBeGreaterThan(-ROOM_SHELL.width / 2 + ROOM_NAV.agent.radiusM);
     expect(area.maxX).toBeLessThan(ROOM_SHELL.width / 2 - ROOM_NAV.agent.radiusM);
     expect(area.minZ).toBeGreaterThan(-ROOM_SHELL.depth / 2 + ROOM_NAV.agent.radiusM);
-    expect(area.maxZ).toBeLessThan(ROOM_SHELL.depth / 2);
+    expect(area.maxZ).toBeLessThan(ROOM_SHELL.depth / 2 - ROOM_NAV.agent.radiusM);
   });
 
   it("is a rectangle to the grid", () => {

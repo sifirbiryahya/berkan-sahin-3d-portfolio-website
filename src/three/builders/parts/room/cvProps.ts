@@ -1,6 +1,6 @@
 import { Matrix4 } from "three";
 
-import { ROOM_PROPS, type RoomItem } from "@/config/rooms";
+import { ROOM_PROPS, ROOM_SHELL, type RoomItem } from "@/config/rooms";
 import { degToRad, type Vec3 } from "@/lib/geometry";
 
 import type { RoomKit } from "./kit";
@@ -87,26 +87,50 @@ export function projectorLens(item: ProjectorItem): Vec3 {
   return { x: 0, y: item.height, z: body.depth / HALF + lens.length };
 }
 
-/** A projector on a pole stand, at the item's centre on the floor, throwing towards +z. */
+/**
+ * A projector at the item's centre, throwing towards +z: on a pole stand on the floor, or hung
+ * from the ceiling on a rod with a plate (`mount: "ceiling"`).
+ */
 export function buildProjector(kit: RoomKit, item: ProjectorItem): void {
   const p = ROOM_PROPS.projector;
-  const bodyBottom = item.height - p.body.height / HALF;
-  kit.cylinder("timber", {
-    radiusTop: p.baseRadius,
-    radiusBottom: p.baseRadius,
-    height: p.baseHeight,
-    segments: p.segments,
-    at: { x: 0, y: 0, z: 0 },
-    color: p.stand,
-  });
-  kit.cylinder("timber", {
-    radiusTop: p.poleRadius,
-    radiusBottom: p.poleRadius,
-    height: bodyBottom,
-    segments: p.segments,
-    at: { x: 0, y: 0, z: 0 },
-    color: p.stand,
-  });
+  if (item.mount === "ceiling") {
+    const bodyTop = item.height + p.body.height / HALF;
+    const plateBottom = ROOM_SHELL.height - p.ceilingPlate.height;
+    kit.cylinder("timber", {
+      radiusTop: p.ceilingPlate.radius,
+      radiusBottom: p.ceilingPlate.radius,
+      height: p.ceilingPlate.height,
+      segments: p.segments,
+      at: { x: 0, y: plateBottom, z: 0 },
+      color: p.stand,
+    });
+    kit.cylinder("timber", {
+      radiusTop: p.poleRadius,
+      radiusBottom: p.poleRadius,
+      height: plateBottom - bodyTop,
+      segments: p.segments,
+      at: { x: 0, y: bodyTop, z: 0 },
+      color: p.stand,
+    });
+  } else {
+    const bodyBottom = item.height - p.body.height / HALF;
+    kit.cylinder("timber", {
+      radiusTop: p.baseRadius,
+      radiusBottom: p.baseRadius,
+      height: p.baseHeight,
+      segments: p.segments,
+      at: { x: 0, y: 0, z: 0 },
+      color: p.stand,
+    });
+    kit.cylinder("timber", {
+      radiusTop: p.poleRadius,
+      radiusBottom: p.poleRadius,
+      height: bodyBottom,
+      segments: p.segments,
+      at: { x: 0, y: 0, z: 0 },
+      color: p.stand,
+    });
+  }
   kit.box("flat", {
     size: { x: p.body.width, y: p.body.height, z: p.body.depth },
     at: { x: 0, y: item.height, z: 0 },

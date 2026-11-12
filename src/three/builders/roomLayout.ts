@@ -90,6 +90,46 @@ export function wallFrame(room: RoomSize, wall: Wall): WallFrame {
   }
 }
 
+/**
+ * The front wall of a walkable room (docs/adr/0014): the offline pictures look in through where it
+ * would be, so it is not one of the preset walls. Like the others it is seen from inside: `u` runs
+ * from its right corner (x = width / 2) to its left, and `normal` points into the room (-z).
+ */
+export function frontWallFrame(room: RoomSize): WallFrame {
+  return {
+    origin: { x: room.width / HALF, y: 0, z: room.depth / HALF },
+    uDir: { x: -1, y: 0, z: 0 },
+    vDir: UP,
+    normal: { x: 0, y: 0, z: -1 },
+    length: room.width,
+  };
+}
+
+/** Distance along the front wall (from its `origin`) of the room's x. */
+export function frontWallU(room: RoomSize, x: number): number {
+  return room.width / HALF - x;
+}
+
+/** A stretch along a wall, from `u0` to `u1`. */
+export interface WallSpan {
+  u0: number;
+  u1: number;
+}
+
+/** What is left of the stretch `u0`–`u1` once the `spans` are cut out of it, in order. */
+export function subtractSpans(u0: number, u1: number, spans: readonly WallSpan[]): WallSpan[] {
+  const sorted = [...spans].sort((a, b) => a.u0 - b.u0);
+  const left: WallSpan[] = [];
+  let cursor = u0;
+  for (const span of sorted) {
+    if (span.u1 <= cursor + EPSILON || span.u0 >= u1 - EPSILON) continue;
+    if (span.u0 > cursor + EPSILON) left.push({ u0: cursor, u1: span.u0 });
+    cursor = Math.max(cursor, span.u1);
+  }
+  if (cursor < u1 - EPSILON) left.push({ u0: cursor, u1 });
+  return left;
+}
+
 /** Distance along the wall (from its `origin`) of the place `at` (x on the back wall, z on the sides). */
 export function wallU(room: RoomSize, wall: Wall, at: number): number {
   switch (wall) {
@@ -204,22 +244,28 @@ export function gridMarks(length: number, step: number): number[] {
   );
 }
 
-/** Vertical timber posts along a wall: both corners always, then about every `spacing`, not at openings. */
+/**
+ * Vertical timber posts along a wall: both corners always, then about every `spacing`, not at
+ * openings and not on the `clear` spans (a stretch of bare plaster, such as where a projector
+ * throws its picture).
+ */
 export function postPositions(
   length: number,
   spacing: number,
   margin: number,
   size: number,
   openings: readonly Opening[],
+  clear: readonly WallSpan[] = [],
 ): number[] {
   const count = Math.max(1, Math.ceil(length / spacing));
   const positions: number[] = [];
+  const half = size / HALF;
   for (let i = 0; i <= count; i += 1) {
     const u = (i * length) / count;
     const corner = i === 0 || i === count;
-    const blocked = openings.some(
-      (opening) => Math.abs(u - opening.u) < opening.width / HALF + margin + size / HALF,
-    );
+    const blocked =
+      openings.some((opening) => Math.abs(u - opening.u) < opening.width / HALF + margin + half) ||
+      clear.some((span) => u + half > span.u0 && u - half < span.u1);
     if (corner || !blocked) positions.push(u);
   }
   return positions;
@@ -364,8 +410,9 @@ export function isStanding(item: RoomItem): boolean {
     case "crate":
     case "stack":
     case "sack":
-    case "projector":
       return true;
+    case "projector":
+      return item.mount !== "ceiling";
     case "chest":
     case "plant":
     case "shipModel":

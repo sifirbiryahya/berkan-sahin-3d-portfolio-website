@@ -6,7 +6,7 @@ import { WORLD_BUILD_UNCLAIMED_TTL_MS } from "@/config/scene";
 import { createRoom } from "../builders/createRoom";
 import { disposeObject3D, type Disposable } from "../geometry/dispose";
 import { allMaterials, type MaterialSet } from "../materials/createMaterialSet";
-import { walkPreset } from "./walkPreset";
+import { walkPreset, walkShell } from "./walkPreset";
 
 /** A built room: its group owns the geometries; the materials belong to the shared set. */
 export interface RoomBuild {
@@ -51,7 +51,10 @@ export function acquireRoomBuild(
     cache.delete(room.id);
   }
 
-  const group = createRoom({ preset: walkPreset(room), walkable: true }, materials);
+  const group = createRoom(
+    { preset: walkPreset(room), walkable: true, shell: walkShell(room) },
+    materials,
+  );
   let holders = 0;
   let freed = false;
   let timer: ReturnType<typeof setTimeout> | undefined;

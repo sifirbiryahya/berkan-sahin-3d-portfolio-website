@@ -13,12 +13,14 @@ export const ROOM_SCREEN = {
     separator: " · ",
   },
 
-  /** Width over height of the picture (the screen on the wall has the same shape). */
-  aspect: 16 / 9,
+  /** Width over height of the picture (the projection on the wall has the same shape). */
+  aspect: 2,
   /** Width of the picture's texture per quality tier, in pixels. */
   textureWidth: { low: 512, medium: 768, high: 1024 },
-  /** The picture hangs this far in front of the wall: just clear of its casing. */
-  surfaceOutM: 0.165,
+  /** The picture is drawn this far in front of the bare plaster it falls on (no z-fighting). */
+  surfaceOutM: 0.01,
+  /** The bare plaster (no panelling, no posts) reaches this far beyond the picture's sides. */
+  plainMarginM: 0.1,
 
   /** The layout of the picture, as shares of its height (x positions as shares of its width). */
   layout: {

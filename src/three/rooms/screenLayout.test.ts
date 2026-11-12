@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { INTERIOR_ROOMS } from "@/config/interiorRooms";
 import { ROOM_SCREEN, ROOM_SCREEN_TEXT } from "@/config/roomScreen";
+import { ROOM_SHELL } from "@/config/rooms";
 import { cv } from "@/content/cv";
 import { contrastRatio, parseHex } from "@/lib/contrast";
 import { screenSummary } from "@/lib/screenSummary";
@@ -131,18 +132,21 @@ describe("the projection screen of the CV room", () => {
   const room = INTERIOR_ROOMS.cv;
   const screen = room?.screen;
 
-  it("has the picture's shape, and its casing is the same size as it", () => {
+  it("has the picture's shape and falls on the wall between the skirting and the top rail", () => {
     expect(screen).toBeDefined();
     if (screen === null || screen === undefined) return;
     expect(screen.width / screen.height).toBeCloseTo(ROOM_SCREEN.aspect, 3);
 
-    const casing = room?.extraItems.find((item) => item.kind === "screenCase");
-    expect(casing).toMatchObject({
-      kind: "screenCase",
-      y: screen.y,
-      width: screen.width,
-      height: screen.height,
-      place: { wall: screen.wall, at: screen.at },
-    });
+    const bottom = screen.y - screen.height / 2;
+    const top = screen.y + screen.height / 2;
+    expect(bottom).toBeGreaterThan(ROOM_SHELL.skirting.height);
+    expect(top).toBeLessThan(ROOM_SHELL.height - ROOM_SHELL.topRail.height);
+    // The bare plaster around it stays clear of the corner post.
+    const half = screen.width / 2 + ROOM_SCREEN.plainMarginM;
+    expect(Math.abs(screen.at) + half).toBeLessThan(
+      ROOM_SHELL.width / 2 - ROOM_SHELL.post.size / 2,
+    );
+    // A projection, not a screen: no casing around it.
+    expect(room?.extraItems.some((item) => item.kind === "screenCase")).toBe(false);
   });
 });

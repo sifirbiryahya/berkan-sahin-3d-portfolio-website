@@ -8,10 +8,12 @@ import type { BoxFace } from "@/three/geometry/shapes";
 import {
   ceilingAo,
   falloffMarks,
+  frontWallFrame,
   gridMarks,
   floorAo,
   postPositions,
   stopsBetween,
+  subtractSpans,
   wallAo,
   wallTone,
   wallFrame,
@@ -19,12 +21,15 @@ import {
   type Opening,
   type RoomSize,
   type WallFrame,
+  type WallSpan,
 } from "../../roomLayout";
 
 import type { RoomKit } from "./kit";
 
 const HALF = 2;
 const WALLS: readonly Wall[] = ["back", "right", "left"];
+/** The front wall's own pattern of plaster tone (after the three preset walls). */
+const FRONT_WALL_INDEX = WALLS.length;
 const Z_AXIS: Vec3 = { x: 0, y: 0, z: 1 };
 const X_AXIS: Vec3 = { x: 1, y: 0, z: 0 };
 
@@ -49,7 +54,7 @@ interface WallBox {
 function wallBox(
   kit: RoomKit,
   frame: WallFrame,
-  batch: "plaster" | "timber",
+  batch: "plaster" | "timber" | "flat",
   box: WallBox,
   omit: readonly BoxFace[],
 ): void {
@@ -78,15 +83,24 @@ function wallCoords(frame: WallFrame, position: Vector3): { u: number; v: number
   };
 }
 
-function buildWall(kit: RoomKit, room: RoomSize, wall: Wall, openings: readonly Opening[]): void {
-  const frame = wallFrame(room, wall);
+/**
+ * One wall: plaster around its openings with the wall's body behind, panelling, skirting, the top
+ * rail and the posts. On the `plain` spans the plaster is left bare (no panelling, no post).
+ */
+function buildWall(
+  kit: RoomKit,
+  room: RoomSize,
+  frame: WallFrame,
+  wallIndex: number,
+  openings: readonly Opening[],
+  plain: readonly WallSpan[],
+): void {
   const { wainscot, skirting, post, topRail, wallThickness } = ROOM_SHELL;
   const occlusion = (position: Vector3) => {
     const { u, v } = wallCoords(frame, position);
     return wallAo(u, v, frame.length, room.height);
   };
   // The plaster also wanders in value, so a wall is not one flat colour.
-  const wallIndex = WALLS.indexOf(wall);
   const plasterShade = (position: Vector3) => {
     const { u, v } = wallCoords(frame, position);
     return wallAo(u, v, frame.length, room.height) * wallTone(u, v, wallIndex);
@@ -119,37 +133,40 @@ function buildWall(kit: RoomKit, room: RoomSize, wall: Wall, openings: readonly 
     if (rect.v0 === 0) {
       // Panelling up to the cap rail (the rect is at least that tall: checked by the layout test).
       const panelTop = Math.min(rect.v1, wainscot.height);
-      const panelOrigin = {
-        x: frame.origin.x + frame.normal.x * wainscot.proud,
-        y: 0,
-        z: frame.origin.z + frame.normal.z * wainscot.proud,
-      };
-      kit.grid(
-        "timber",
-        {
-          origin: panelOrigin,
-          uDir: frame.uDir,
-          vDir: frame.vDir,
-          uStops: stopsBetween(rect.u0, rect.u1, endMarks(frame.length, ao.wallCorner.radius)),
-          vStops: stopsBetween(0, panelTop, falloffMarks(0, ao.wallFoot.radius, ao.steps, 1)),
-        },
-        colors.wainscot,
-        occlusion,
-      );
-      wallBox(
-        kit,
-        frame,
-        "timber",
-        {
-          u0: rect.u0,
-          u1: rect.u1,
-          v0: panelTop - wainscot.capHeight,
-          v1: panelTop,
-          out: wainscot.capProud,
-          color: colors.wainscotCap,
-        },
-        ["nz"],
-      );
+      for (const run of subtractSpans(rect.u0, rect.u1, plain)) {
+        const panelOrigin = {
+          x: frame.origin.x + frame.normal.x * wainscot.proud,
+          y: 0,
+          z: frame.origin.z + frame.normal.z * wainscot.proud,
+        };
+        kit.grid(
+          "timber",
+          {
+            origin: panelOrigin,
+            uDir: frame.uDir,
+            vDir: frame.vDir,
+            uStops: stopsBetween(run.u0, run.u1, endMarks(frame.length, ao.wallCorner.radius)),
+            vStops: stopsBetween(0, panelTop, falloffMarks(0, ao.wallFoot.radius, ao.steps, 1)),
+          },
+          colors.wainscot,
+          occlusion,
+        );
+        wallBox(
+          kit,
+          frame,
+          "timber",
+          {
+            u0: run.u0,
+            u1: run.u1,
+            v0: panelTop - wainscot.capHeight,
+            v1: panelTop,
+            out: wainscot.capProud,
+            color: colors.wainscotCap,
+          },
+          ["nz"],
+        );
+      }
+      // The skirting runs on under a bare stretch too.
       wallBox(
         kit,
         frame,
@@ -182,7 +199,14 @@ function buildWall(kit: RoomKit, room: RoomSize, wall: Wall, openings: readonly 
     ["nz"],
   );
 
-  for (const u of postPositions(frame.length, post.spacing, post.margin, post.size, openings)) {
+  for (const u of postPositions(
+    frame.length,
+    post.spacing,
+    post.margin,
+    post.size,
+    openings,
+    plain,
+  )) {
     const half = post.size / HALF;
     const from = Math.max(0, u - half);
     const to = Math.min(frame.length, u + half);
@@ -196,15 +220,78 @@ function buildWall(kit: RoomKit, room: RoomSize, wall: Wall, openings: readonly 
   }
 }
 
-export interface ShellOptions {
-  /**
-   * False leaves the ceiling and its beams out: a room the visitor walks in is looked into from
-   * above, through where the ceiling would be (docs/adr/0013).
-   */
-  ceiling?: boolean;
+/**
+ * The closed door of a front wall: an opening on the floor, `u` its centre along the wall (from
+ * the wall's right corner, `frontWallU`).
+ */
+export interface FrontDoor {
+  u: number;
+  width: number;
+  height: number;
 }
 
-/** Floor, ceiling with beams, and the three walls with panelling, posts and rails. */
+export interface ShellOptions {
+  /** False leaves the ceiling and its beams out. */
+  ceiling?: boolean;
+  /**
+   * A fourth wall where the offline pictures look in, with a closed door: the room the visitor
+   * walks in at eye level is closed all round (docs/adr/0014). Null or absent: no front wall.
+   */
+  front?: { door: FrontDoor } | null;
+  /** Stretches of a wall left as bare plaster (no panelling, no posts), e.g. under a projection. */
+  plainSpans?: Partial<Record<Wall, readonly WallSpan[]>>;
+}
+
+/** The frame, the planks and the handle of the closed door in a front wall. */
+function buildDoor(kit: RoomKit, frame: WallFrame, door: FrontDoor): void {
+  const d = ROOM_SHELL.frontDoor;
+  const u0 = door.u - door.width / HALF;
+  const u1 = door.u + door.width / HALF;
+  // The leaf fills the opening, flush with the room side of the wall: planks of two shades.
+  const plankWidth = door.width / d.planks;
+  for (let i = 0; i < d.planks; i += 1) {
+    wallBox(
+      kit,
+      frame,
+      "timber",
+      {
+        u0: u0 + i * plankWidth,
+        u1: u0 + (i + 1) * plankWidth,
+        v0: 0,
+        v1: door.height,
+        out: -d.leafDepth,
+        color: i % HALF === 0 ? d.colors.leaf : d.colors.leafAlt,
+      },
+      ["nz", "ny"],
+    );
+  }
+  // The frame: two jambs and a head, standing proud of the wall.
+  const trims: WallBox[] = [
+    { u0: u0 - d.trimWidth, u1: u0, v0: 0, v1: door.height + d.trimWidth, out: 0, color: "" },
+    { u0: u1, u1: u1 + d.trimWidth, v0: 0, v1: door.height + d.trimWidth, out: 0, color: "" },
+    { u0, u1, v0: door.height, v1: door.height + d.trimWidth, out: 0, color: "" },
+  ];
+  for (const trim of trims) {
+    wallBox(kit, frame, "timber", { ...trim, out: d.trimProud, color: d.colors.trim }, ["nz"]);
+  }
+  const handleU = u1 - d.handle.inset;
+  wallBox(
+    kit,
+    frame,
+    "flat",
+    {
+      u0: handleU - d.handle.width / HALF,
+      u1: handleU + d.handle.width / HALF,
+      v0: d.handle.y - d.handle.height / HALF,
+      v1: d.handle.y + d.handle.height / HALF,
+      out: d.handle.proud,
+      color: d.colors.handle,
+    },
+    ["nz"],
+  );
+}
+
+/** Floor, ceiling with beams, and the walls with panelling, posts and rails. */
 export function buildShell(
   kit: RoomKit,
   room: RoomSize,
@@ -254,5 +341,28 @@ export function buildShell(
     }
   }
 
-  for (const wall of WALLS) buildWall(kit, room, wall, openings[wall]);
+  WALLS.forEach((wall, index) => {
+    buildWall(
+      kit,
+      room,
+      wallFrame(room, wall),
+      index,
+      openings[wall],
+      options.plainSpans?.[wall] ?? [],
+    );
+  });
+  const front = options.front ?? null;
+  if (front !== null) {
+    const frame = frontWallFrame(room);
+    const { door } = front;
+    buildWall(
+      kit,
+      room,
+      frame,
+      FRONT_WALL_INDEX,
+      [{ u: door.u, width: door.width, sill: 0, height: door.height }],
+      [],
+    );
+    buildDoor(kit, frame, door);
+  }
 }

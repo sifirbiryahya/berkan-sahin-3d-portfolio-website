@@ -18,6 +18,8 @@ import {
   falloffMarks,
   floorAo,
   footprintCorners,
+  frontWallFrame,
+  frontWallU,
   footprintsOverlap,
   gridMarks,
   isStanding,
@@ -30,6 +32,7 @@ import {
   roomSun,
   sagCurve,
   stopsBetween,
+  subtractSpans,
   sunToward,
   wallAo,
   wallTone,
@@ -124,6 +127,48 @@ describe("walls", () => {
     expect(postPositions(9, 2.3, 0.35, 0.22, []).length).toBeGreaterThan(posts.length);
     expect(postPositions(1, 5, 0.1, 0.1, [])).toEqual([0, 1]);
   });
+
+  it("posts keep off a bare stretch of plaster, but the corners keep theirs", () => {
+    const clear = [{ u0: 0.1, u1: 4.3 }];
+    const posts = postPositions(9, 2.3, 0.35, 0.22, [], clear);
+    expect(posts[0]).toBe(0);
+    for (const u of posts.slice(1)) {
+      expect(u - 0.11 >= 4.3 || u + 0.11 <= 0.1).toBe(true);
+    }
+    expect(posts.length).toBeLessThan(postPositions(9, 2.3, 0.35, 0.22, []).length);
+  });
+
+  it("subtractSpans leaves what lies outside the spans, in order", () => {
+    expect(subtractSpans(0, 9, [])).toEqual([{ u0: 0, u1: 9 }]);
+    expect(subtractSpans(0, 9, [{ u0: 2, u1: 4 }])).toEqual([
+      { u0: 0, u1: 2 },
+      { u0: 4, u1: 9 },
+    ]);
+    expect(
+      subtractSpans(0, 9, [
+        { u0: 6, u1: 7 },
+        { u0: -1, u1: 1 },
+      ]),
+    ).toEqual([
+      { u0: 1, u1: 6 },
+      { u0: 7, u1: 9 },
+    ]);
+    expect(subtractSpans(2, 3, [{ u0: 0, u1: 9 }])).toEqual([]);
+    expect(subtractSpans(2, 3, [{ u0: 5, u1: 6 }])).toEqual([{ u0: 2, u1: 3 }]);
+  });
+
+  it("the front wall faces into the room and runs from its right corner to its left", () => {
+    const frame = frontWallFrame(ROOM);
+    expect(frame.normal).toEqual({ x: 0, y: 0, z: -1 });
+    expect(frame.origin).toMatchObject({ x: ROOM.width / 2, z: ROOM.depth / 2 });
+    expect(frame.length).toBe(ROOM.width);
+    expect(frontWallU(ROOM, ROOM.width / 2)).toBe(0);
+    expect(frontWallU(ROOM, 0)).toBe(ROOM.width / 2);
+    // Like the preset walls, u × v = normal (the boxes laid against it face into the room).
+    for (const wall of [frame, wallFrame(ROOM, "back")]) {
+      expect(wall.uDir.x * wall.vDir.y - wall.uDir.y * wall.vDir.x).toBe(wall.normal.z);
+    }
+  });
 });
 
 describe("baked occlusion", () => {
@@ -212,6 +257,8 @@ describe("items", () => {
     expect(isStanding({ kind: "plant", place, y: 0.9, scale: 1, bloom: "#fff" })).toBe(false);
     expect(isStanding({ kind: "rug", place, width: 2, depth: 2 })).toBe(false);
     expect(isStanding({ kind: "barrel", place, scale: 1 })).toBe(true);
+    expect(isStanding({ kind: "projector", place, height: 0.6 })).toBe(true);
+    expect(isStanding({ kind: "projector", place, height: 2.5, mount: "ceiling" })).toBe(false);
   });
 
   it("an item against a wall stands flush with it, facing into the room", () => {

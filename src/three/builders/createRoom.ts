@@ -21,7 +21,7 @@ import {
 import { buildGlobe, buildRug } from "./parts/room/decor";
 import { buildChair, buildChest, buildDesk } from "./parts/room/furniture";
 import { RoomKit } from "./parts/room/kit";
-import { buildShell } from "./parts/room/shell";
+import { buildShell, type ShellOptions } from "./parts/room/shell";
 import { addFloorLantern, addLetterBasket, addWallLantern } from "./parts/room/smallProps";
 import {
   buildBanner,
@@ -36,10 +36,16 @@ import { buildWindow, windowPlantSpots } from "./parts/room/window";
 export interface RoomOptions {
   preset: RoomPreset;
   /**
-   * True builds the room the visitor walks in (docs/adr/0013): without the ceiling, because the
-   * camera looks in from above. The offline picture of the room keeps its ceiling.
+   * True builds the room the visitor walks in (docs/adr/0013): the window's view hangs right behind
+   * the wall instead of far away (an eye walks up to it).
    */
   walkable?: boolean;
+  /**
+   * What the shell has besides the floor, the ceiling and the three preset walls: the walkable
+   * room is closed by a front wall with a door and leaves bare plaster under its projection
+   * (docs/adr/0014). The offline picture has neither.
+   */
+  shell?: ShellOptions;
 }
 
 /** A potted plant to add after the batches are merged (it is a prototype group of its own). */
@@ -94,10 +100,10 @@ function plantGroup(request: PlantRequest, index: number, mats: MaterialSet): Gr
  * offline: `scripts/render-interiors.mjs` photographs it for the page backgrounds.
  */
 export function createRoom(options: RoomOptions, mats: MaterialSet): Group {
-  const { preset, walkable = false } = options;
+  const { preset, walkable = false, shell = {} } = options;
   const kit = new RoomKit();
   const random = mulberry32(preset.seed);
-  buildShell(kit, ROOM_SHELL, wallOpenings(ROOM_SHELL, preset.items), { ceiling: !walkable });
+  buildShell(kit, ROOM_SHELL, wallOpenings(ROOM_SHELL, preset.items), shell);
 
   const plants: PlantRequest[] = [];
   const clutter: Record<"barrels" | "crates" | "stacks" | "sacks", PropSpot[]> = {

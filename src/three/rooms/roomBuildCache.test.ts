@@ -31,24 +31,28 @@ describe("roomBuildCache", () => {
     vi.useRealTimers();
   });
 
-  it("builds the walkable room: no ceiling, the lamps marked, within its caps", () => {
+  it("builds the walkable room closed all round, the lamps marked, within its caps", () => {
     const build = acquireRoomBuild(room, createFlatMaterialSet(), TTL_MS);
     const stats = countStats(build.group);
     let lamps = 0;
     let highest = 0;
+    let frontmost = -Infinity;
     build.group.traverse((object) => {
       if (object.name === ROOM_ANCHORS.lamp) lamps += 1;
-      if (!(object instanceof Mesh) || object.name !== "planks") return;
+      if (!(object instanceof Mesh)) return;
       object.geometry.computeBoundingBox();
-      highest = Math.max(highest, object.geometry.boundingBox?.max.y ?? 0);
+      const box = object.geometry.boundingBox;
+      if (object.name === "planks") highest = Math.max(highest, box?.max.y ?? 0);
+      if (object.name === "plaster") frontmost = Math.max(frontmost, box?.max.z ?? -Infinity);
     });
 
     expect(stats.triangles).toBeGreaterThan(0);
     expect(stats.triangles).toBeLessThanOrEqual(WALKABLE_TRIANGLE_CAP);
     expect(stats.meshes).toBeLessThanOrEqual(WALKABLE_MESH_CAP);
     expect(lamps).toBeGreaterThan(0);
-    // The planks are the floor and (in the offline room) the ceiling: here only the floor is left.
-    expect(highest).toBeLessThan(ROOM_SHELL.height / 2);
+    // The planks are the floor and the ceiling; the plaster reaches the front wall (docs/adr/0014).
+    expect(highest).toBeCloseTo(ROOM_SHELL.height, 3);
+    expect(frontmost).toBeGreaterThanOrEqual(ROOM_SHELL.depth / 2);
   });
 
   it("keeps the room's lights within its budget on every tier", () => {

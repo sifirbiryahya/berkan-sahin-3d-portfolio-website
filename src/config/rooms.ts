@@ -110,8 +110,11 @@ export type RoomItem =
    * `height` centred at `y`. The lit picture itself is drawn by the walkable room (docs/adr/0013).
    */
   | { kind: "screenCase"; place: WallPlace; y: number; width: number; height: number }
-  /** A projector on a stand; `height` is where its lens is. It throws towards its own +z. */
-  | { kind: "projector"; place: FloorPlace; height: number }
+  /**
+   * A projector; `height` is where its lens is. It throws towards its own +z. On the floor it
+   * stands on a pole; from the ceiling it hangs on a rod and takes no room on the floor.
+   */
+  | { kind: "projector"; place: FloorPlace; height: number; mount?: "floor" | "ceiling" }
   /** A ship's wheel hung on a wall. */
   | { kind: "shipWheel"; place: WallPlace; y: number; radius: number }
   /** A model sailing ship on a stand; `y` lifts it onto a piece of furniture. */
@@ -182,6 +185,19 @@ export const ROOM_SHELL = {
    * from its left corner) and the left wall is all `dark`. This keeps the side under the text calm.
    */
   calm: { dark: 0.5, from: 3.2, to: 5.6 },
+  /**
+   * The front wall of a walkable room (docs/adr/0014; the offline pictures look in through where it
+   * would be) and the closed door in it: a timber frame around the opening and a leaf of planks.
+   */
+  frontDoor: {
+    trimWidth: 0.12,
+    /** Prouder than the skirting and the wainscot cap, which butt against it. */
+    trimProud: 0.08,
+    leafDepth: 0.08,
+    planks: 5,
+    handle: { width: 0.04, height: 0.2, proud: 0.07, inset: 0.14, y: 1.02 },
+    colors: { trim: "#7c4c2c", leaf: "#8a5230", leafAlt: "#7a4727", handle: "#e3b04b" },
+  },
   colors: {
     floor: "#e6b27a",
     plaster: "#9a7549",
@@ -429,9 +445,10 @@ export const ROOM_PROPS = {
     roller: "#3b2a1c",
     cap: "#e3b04b",
   },
-  /** A projector on a pole stand. */
+  /** A projector on a pole stand, or hung from the ceiling on a rod with a plate. */
   projector: {
     footprint: 0.5,
+    ceilingPlate: { radius: 0.09, height: 0.03 },
     baseRadius: 0.22,
     baseHeight: 0.04,
     poleRadius: 0.028,
