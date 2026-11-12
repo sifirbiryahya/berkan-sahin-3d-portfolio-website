@@ -17,6 +17,7 @@ import {
   WELLS,
   type PropSpot,
 } from "./props";
+import { PLAYGROUND_OBSTACLES } from "./playground";
 import { PIER } from "./scenery";
 import {
   COAST_X,
@@ -139,7 +140,7 @@ export interface NavSource {
 }
 
 export const NAV_SOURCE: NavSource = {
-  base: OBSTACLES,
+  base: [...OBSTACLES, ...PLAYGROUND_OBSTACLES],
   pier: PIER,
   props: [
     { kind: "tree-round", spots: TREES.round, radiusM: TREE.trunk.radiusBottom, scaled: true },

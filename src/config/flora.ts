@@ -46,7 +46,7 @@ export const LAND_COLORS = {
   /** Earth paths: a ridge of noise (the line where it crosses 0.5), width in noise units, scale in metres. */
   path: { scale: 110, width: 0.035, seed: 61, strength: 0.85 },
   /** Patch colours fade in between these radii (the near land keeps its soft gradient). */
-  patchFade: { from: 30, to: 52 },
+  patchFade: { from: PLAZA.radius + 10, to: PLAZA.radius + 32 },
 } as const;
 
 /**
@@ -63,9 +63,9 @@ export const FOREST = {
   treesPerClump: { min: 8, max: 15 },
   clumpRadius: { min: 14, max: 30 },
   /** Clump centres: distance from the plaza centre. */
-  distance: { min: 44, max: 230 },
+  distance: { min: PLAZA.radius + 24, max: 230 },
   /** No tree stands closer than this to the plaza centre (the near trees and the walk area are there). */
-  minTreeRadius: 38,
+  minTreeRadius: PLAZA.radius + 18,
   /** Clumps keep this far from the coast (the quay) and from the plaza's walk area. */
   coastMarginM: 14,
   /** Share of the trees that are pines (the rest are round trees). */

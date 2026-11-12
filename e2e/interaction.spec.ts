@@ -259,8 +259,9 @@ test.describe("stage 5 follow-ups", () => {
   test("a click on a roof means the house, not the ground behind it", async ({ page }) => {
     await openSquare(page);
     const label = await scene(page, (probe) => probe.houseScreen.about);
-    // Just above the walls' middle is the roof of the house straight ahead.
-    await page.mouse.click(label.x, label.y - 90, { button: "right" });
+    // Half way from the walls' middle up to the top of its click volume is the roof of the house
+    // straight ahead, however far the camera stands (no fixed pixel offset).
+    await page.mouse.click(label.x, label.y - (label.y - label.top) / 2, { button: "right" });
     await expectEntered(page, "about");
   });
 });

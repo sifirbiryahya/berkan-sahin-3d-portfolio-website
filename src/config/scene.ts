@@ -49,6 +49,8 @@ export const PERFORMANCE_START_DELAY_MS = 2000;
  * - postFx (2): the composer is the renderer while it is mounted (high tier).
  */
 export const FRAME_PRIORITY = {
+  /** The time of day is advanced before anything reads it (lights, sky, sea; stage 11). */
+  timeOfDay: -5,
   shadowGuard: -4,
   /** The keys walk a room's visitor before the character's own step (docs/adr/0014). */
   roomKeys: -3.5,
@@ -93,6 +95,7 @@ export const BUILD_STAGE_WEIGHTS = {
   bushes: 2,
   props: 2,
   clutter: 1,
+  playground: 1,
   pier: 1,
   lighthouse: 1,
   boat: 1,

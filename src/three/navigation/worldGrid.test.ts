@@ -122,7 +122,8 @@ describe("a changed layout changes the grid by itself", () => {
       ...NAV_SOURCE,
       base: NAV_SOURCE.base.map((obstacle) =>
         obstacle.kind === "circle" && obstacle.id === "fountain"
-          ? { ...obstacle, radius: 9 }
+          ? // A metre past the spawn point, whatever the layout.
+            { ...obstacle, radius: Math.hypot(SPAWN_POINT.x, SPAWN_POINT.z) + 1 }
           : obstacle,
       ),
     };

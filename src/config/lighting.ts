@@ -1,4 +1,5 @@
 import type { QualityTier } from "./quality";
+import { COAST_X } from "./world";
 
 /**
  * Light, sky, fog and colour of the warm sunset atmosphere (docs/design/01). Plain data; the
@@ -17,8 +18,8 @@ export const LIGHTING = {
 
   /** Static shadow of the sun over the plaza (map size comes from the quality tier). */
   shadow: {
-    /** Half-width of the orthographic shadow frustum in metres: the plaza (radius 20) and the quay. */
-    extent: 28,
+    /** Half-width of the orthographic shadow frustum in metres: the plaza and the quay. */
+    extent: COAST_X + 4,
     lightDistance: 80,
     near: 1,
     far: 140,

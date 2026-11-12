@@ -1,6 +1,6 @@
 import { degToRad } from "@/lib/geometry";
 
-import { COAST_X, PLAZA, SEA_LEVEL } from "./world";
+import { COAST_X, PLAZA, PLAZA_SCALE, SEA_LEVEL } from "./world";
 
 /**
  * The ground, the harbour and the distant scenery (plain data for the builders in
@@ -11,17 +11,17 @@ import { COAST_X, PLAZA, SEA_LEVEL } from "./world";
 export const GROUND = {
   seed: 5,
   plaza: {
-    /** Rings of the cobble disc (the centre is a fan). */
-    ringCount: 18,
+    /** Rings of the cobble disc (the centre is a fan): about one every 1.1 m, whatever the radius. */
+    ringCount: Math.round(18 * PLAZA_SCALE),
     segments: 90,
     color: "#efd9ae",
     /** Random brightness change of each vertex colour, +-9 %. */
     jitter: 0.09,
     /** Bands of darker and lighter stone around the fountain: radius, width and brightness factor. */
     bands: [
-      { radius: 7.6, width: 2.4, factor: 0.8 },
-      { radius: 11.6, width: 2, factor: 1.15 },
-      { radius: 15.4, width: 2.4, factor: 0.84 },
+      { radius: 7.6 * PLAZA_SCALE, width: 2.4, factor: 0.8 },
+      { radius: 11.6 * PLAZA_SCALE, width: 2, factor: 1.15 },
+      { radius: 15.4 * PLAZA_SCALE, width: 2.4, factor: 0.84 },
     ],
     /**
      * Cobble inlay laid on the disc (same paving texture, tinted stones): a ring of alternating
@@ -38,10 +38,10 @@ export const GROUND = {
       /** One list of stone colours per row (a border of terracotta round a cream centre). */
       rings: [
         {
-          radius: 9.2,
+          radius: 9.2 * PLAZA_SCALE,
           rows: [["#f7ebcf"], ["#c68a5e", "#bb7e52"], ["#c68a5e", "#bb7e52"], ["#f7ebcf"]],
         },
-        { radius: 14.6, rows: [["#f7ebcf"], ["#c68a5e", "#bb7e52"], ["#f7ebcf"]] },
+        { radius: 14.6 * PLAZA_SCALE, rows: [["#f7ebcf"], ["#c68a5e", "#bb7e52"], ["#f7ebcf"]] },
       ],
       path: {
         rows: [["#c68a5e"], ["#f6e9c9", "#ecdcb4"], ["#f6e9c9", "#ecdcb4"], ["#c68a5e"]],
@@ -52,7 +52,7 @@ export const GROUND = {
   },
   /** The land around the plaza: ring radii and colours (the first colour is the plaza rim). */
   land: {
-    radii: [PLAZA.radius + 0.6, 26, 36, 60],
+    radii: [PLAZA.radius + 0.6, PLAZA.radius + 6, PLAZA.radius + 16, PLAZA.radius + 40],
     colors: ["#dcc38e", "#b9b368", "#9fb856", "#97b84c"],
   },
   /** The far land: one flat quad, just below the cobbles. */
@@ -84,7 +84,8 @@ export const PIER = {
 } as const;
 
 export const LIGHTHOUSE = {
-  position: { x: 38, z: -16 },
+  /** On a mole in the harbour, this far out from the quay. */
+  position: { x: COAST_X + 14, z: -16 },
   mole: {
     radiusTop: 4.5,
     radiusBottom: 7.5,
@@ -125,11 +126,11 @@ export interface BoatSpot {
   palette: number;
 }
 
-/** Three sailing ships on the harbour water, different in size, heading and colour. */
+/** Three sailing ships on the harbour water (x measured out from the quay), different in size, heading and colour. */
 export const BOATS: readonly BoatSpot[] = [
-  { x: 41, z: -3, yawDeg: 25, scale: 1, seed: 1, palette: 0 },
-  { x: 54, z: -28, yawDeg: -70, scale: 1.35, seed: 2, palette: 1 },
-  { x: 66, z: 6, yawDeg: 200, scale: 1.7, seed: 3, palette: 2 },
+  { x: COAST_X + 17, z: -3, yawDeg: 25, scale: 1, seed: 1, palette: 0 },
+  { x: COAST_X + 30, z: -28, yawDeg: -70, scale: 1.35, seed: 2, palette: 1 },
+  { x: COAST_X + 42, z: 6, yawDeg: 200, scale: 1.7, seed: 3, palette: 2 },
 ];
 
 export const BOAT = {

@@ -18,6 +18,7 @@ import {
   WELLS,
   type PropSpot,
 } from "@/config/props";
+import { PLAYGROUND } from "@/config/playground";
 import { BUILD_STAGE_WEIGHTS } from "@/config/scene";
 import { BOATS, CASTLE, LIGHTHOUSE, MOUNTAINS, PIER } from "@/config/scenery";
 import { FOUNTAIN, SEA_LEVEL, WORLD_HOUSE_LIST } from "@/config/world";
@@ -40,6 +41,7 @@ import { createLighthouse } from "./createLighthouse";
 import { assembleMountains, mountainLayerGeometry } from "./createMountains";
 import { createPier } from "./createPier";
 import { createPlanter } from "./createPlanter";
+import { createPlayground } from "./playground/createPlayground";
 import { createSailboat } from "./createSailboat";
 import { createFarTree, createTree } from "./createTree";
 import {
@@ -207,6 +209,11 @@ export function worldBuildStages(
 
   add("clutter", weights.clutter, (world) => {
     world.add(createClutter({ benches: BENCHES, wells: WELLS, beds: FLOWER_BEDS }, mats));
+  });
+
+  add("playground", weights.playground, (world) => {
+    const { center, yawDeg } = PLAYGROUND;
+    place(world, createPlayground(mats), center.x, 0, center.z, yawDeg);
   });
 
   add("pier", weights.pier, (world) => place(world, createPier(mats), PIER.startX, 0, PIER.z));

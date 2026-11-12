@@ -1,8 +1,17 @@
 import { degToRad, groundDistance, pointAhead, type Vec3 } from "@/lib/geometry";
 
 import { HOUSE } from "./builders";
+import { PLAYGROUND_KEEP_OUT_RADIUS, playgroundPoint } from "./playground";
 import { PIER } from "./scenery";
-import { COAST_X, FOUNTAIN, PLAZA, SPAWN_POINT, WORLD_HOUSE_LIST, type WorldHouse } from "./world";
+import {
+  COAST_X,
+  FOUNTAIN,
+  PLAZA,
+  PLAZA_SCALE,
+  SPAWN_POINT,
+  WORLD_HOUSE_LIST,
+  type WorldHouse,
+} from "./world";
 
 /**
  * Small props of the square: dimensions of their builders and where they stand. Plain data. Layouts
@@ -170,11 +179,46 @@ export interface FenceRun {
   segments: number;
 }
 
+/**
+ * The quay fence and lanterns: they stand this far west of the coast line, leave a gap round the
+ * pier (from the pier's centre line to the north and to the south) and end this far short of the
+ * plaza's north and south edge.
+ */
+const QUAY_LINE = {
+  fenceInsetM: 0.8,
+  lanternInsetM: 1.4,
+  fencePierGap: { north: 1.8, south: 2.2 },
+  lanternPierGap: 5,
+  lanternStep: 4,
+  /** How far short of the plaza's north / south edge the fence and the lanterns stop. */
+  endInset: { fenceNorth: 2.4, fenceSouth: 0, lanternNorth: 4, lanternSouth: 2 },
+} as const;
+
+/** One fence run going south (yaw -90) from `fromZ` to at most `toZ`, in whole segments. */
+function quayFence(fromZ: number, toZ: number, alignEnd: boolean): FenceRun {
+  const segments = Math.floor((toZ - fromZ) / FENCE.segmentLength);
+  const startZ = alignEnd ? toZ - segments * FENCE.segmentLength : fromZ;
+  return { x: COAST_X - QUAY_LINE.fenceInsetM, z: startZ, yawDeg: -90, segments };
+}
+
 /** Along the quay, with a gap where the pier starts. */
 export const FENCE_RUNS: readonly FenceRun[] = [
-  { x: COAST_X - 0.8, z: -17.6, yawDeg: -90, segments: 7 },
-  { x: COAST_X - 0.8, z: 3.2, yawDeg: -90, segments: 7 },
+  quayFence(
+    -(PLAZA.radius - QUAY_LINE.endInset.fenceNorth),
+    PIER.z - QUAY_LINE.fencePierGap.north,
+    true,
+  ),
+  quayFence(
+    PIER.z + QUAY_LINE.fencePierGap.south,
+    PLAZA.radius - QUAY_LINE.endInset.fenceSouth,
+    false,
+  ),
 ];
+
+/** A point of the first (radius 20) layout, moved out with the plaza. */
+function scaled(spot: PropSpot): PropSpot {
+  return { ...spot, x: spot.x * PLAZA_SCALE, z: spot.z * PLAZA_SCALE };
+}
 
 /** Free-standing planters on the rim of the plaza (the porch planters are derived below). */
 const AUTHORED_PLANTERS: readonly PropSpot[] = [
@@ -184,11 +228,32 @@ const AUTHORED_PLANTERS: readonly PropSpot[] = [
   { x: -17, z: 9 },
   { x: -5, z: 17.5 },
   { x: 12, z: 15.5 },
-];
+].map(scaled);
+
+/** z of the quay lanterns: every `lanternStep` metres from the pier gap to the plaza's ends. */
+function quayLanternRows(): number[] {
+  const { lanternPierGap, lanternStep, endInset } = QUAY_LINE;
+  const rows: number[] = [];
+  for (
+    let z = PIER.z - lanternPierGap;
+    z >= -(PLAZA.radius - endInset.lanternNorth);
+    z -= lanternStep
+  ) {
+    rows.push(z);
+  }
+  for (
+    let z = PIER.z + lanternPierGap;
+    z <= PLAZA.radius - endInset.lanternSouth;
+    z += lanternStep
+  ) {
+    rows.push(z);
+  }
+  return rows.sort((a, b) => a - b);
+}
 
 /** Lanterns along the quay, clear of the pier. */
-export const QUAY_LANTERNS: readonly PropSpot[] = [-16, -12, -8, -4, 6, 10, 14, 18].map((z) => ({
-  x: COAST_X - 1.4,
+export const QUAY_LANTERNS: readonly PropSpot[] = quayLanternRows().map((z) => ({
+  x: COAST_X - QUAY_LINE.lanternInsetM,
   z,
 }));
 
@@ -409,6 +474,9 @@ export const BACK_YARDS = WORLD_HOUSE_LIST.map((house) =>
   ),
 );
 
+/** The middle of the playground corner: the dressing keeps out of the whole corner. */
+const PLAYGROUND_CENTER = playgroundPoint({ x: 0, z: 0 });
+
 const occupied: { spot: PropSpot; family: Family }[] = [];
 
 function isFree(spot: PropSpot, family: Family, clearance: number): boolean {
@@ -427,6 +495,7 @@ function isFree(spot: PropSpot, family: Family, clearance: number): boolean {
     }
   }
   if (spotDistance(spot, SPAWN_POINT) < PROP_CLEARANCE.spawn + clearance) return false;
+  if (spotDistance(spot, PLAYGROUND_CENTER) < PLAYGROUND_KEEP_OUT_RADIUS + clearance) return false;
   for (const yard of BACK_YARDS) {
     if (spotDistance(spot, yard) < PROP_CLEARANCE.backYard.radius + clearance) return false;
   }
@@ -506,16 +575,22 @@ export const TREES: Record<TreeKind, readonly PropSpot[]> = {
 /* ------------------------------------------------------------------------------------------ */
 
 /** The well in the front-right, a little in from the rim. */
-export const WELLS: readonly PropSpot[] = claim("well", PROP_CLEARANCE.well, [
-  { x: 7.6, z: 11.2, yawDeg: 20 },
-]);
+export const WELLS: readonly PropSpot[] = claim(
+  "well",
+  PROP_CLEARANCE.well,
+  [{ x: 7.6, z: 11.2, yawDeg: 20 }].map(scaled),
+);
 
 /** Round flower beds in the front of the plaza, clear of the walking lanes. */
-export const FLOWER_BEDS: readonly PropSpot[] = claim("bed", PROP_CLEARANCE.bed, [
-  { x: -3.6, z: 11.6, scale: 1.1 },
-  { x: 3.0, z: 12.0, scale: 1 },
-  { x: -0.4, z: 15.6, scale: 0.9 },
-]);
+export const FLOWER_BEDS: readonly PropSpot[] = claim(
+  "bed",
+  PROP_CLEARANCE.bed,
+  [
+    { x: -2.4, z: 12.4, scale: 1.1 },
+    { x: 3.0, z: 12.0, scale: 1 },
+    { x: -0.4, z: 15.6, scale: 0.9 },
+  ].map(scaled),
+);
 
 /** Spots turned to face the plaza centre (benches). */
 function facingCentre(spots: readonly PropSpot[]): PropSpot[] {
