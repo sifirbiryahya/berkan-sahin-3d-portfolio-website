@@ -61,10 +61,12 @@ describe("canShowRoom", () => {
     expect(canShowRoom("cv")).toBe(true);
   });
 
-  it("is false for a house without a room and for no house at all", () => {
+  it("is true for every house (each has a room, docs/adr/0015) and false for no house at all", () => {
     useSceneStore.getState().setStatus("ready");
 
-    expect(canShowRoom("about")).toBe(false);
+    for (const house of ["about", "cv", "posts", "contact"] as const) {
+      expect(canShowRoom(house)).toBe(true);
+    }
     expect(canShowRoom(null)).toBe(false);
   });
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { INTERIOR_ROOMS, type WalkableRoom } from "@/config/interiorRooms";
-import { ROOM_SCREEN } from "@/config/roomScreen";
-import { ROOM_SHELL } from "@/config/rooms";
+import { ROOM_FEED, ROOM_SCREEN } from "@/config/roomScreen";
+import { ROOM_PRESETS, ROOM_SHELL } from "@/config/rooms";
 
 import { radToDeg } from "@/lib/geometry";
 
@@ -10,6 +10,7 @@ import { frontWallU, wallPoint, wallU } from "../builders/roomLayout";
 import { walkPreset, walkShell } from "./walkPreset";
 
 const room = INTERIOR_ROOMS.cv as WalkableRoom;
+const ROOMS = Object.values(INTERIOR_ROOMS);
 
 describe("walkShell", () => {
   it("closes the room: a ceiling and a front wall with the room's door", () => {
@@ -37,10 +38,10 @@ describe("walkShell", () => {
   });
 });
 
-describe("the CV room's spawn", () => {
-  it("faces the middle of the projection, so the CV is in view on arrival", () => {
+describe("every room's spawn", () => {
+  it.each(ROOMS)("$id: faces the middle of the projection, so it is in view on arrival", (room) => {
     const { screen, spawn } = room;
-    if (screen === null) throw new Error("the CV room has a projection");
+    if (screen === null) throw new Error("every room has a projection");
     const centre = wallPoint(ROOM_SHELL, screen.wall, wallU(ROOM_SHELL, screen.wall, screen.at), 0);
     const towards = radToDeg(Math.atan2(centre.x - spawn.x, centre.z - spawn.z));
     expect(Math.abs(towards - spawn.yawDeg)).toBeLessThan(1);
@@ -48,8 +49,64 @@ describe("the CV room's spawn", () => {
 });
 
 describe("walkPreset", () => {
-  it("hangs the CV room's projector from the ceiling", () => {
+  it.each(ROOMS)("$id: hangs the projector from the ceiling, in line with the picture", (room) => {
     const projector = walkPreset(room).items.find((item) => item.kind === "projector");
     expect(projector).toMatchObject({ mount: "ceiling" });
+    if (projector?.kind !== "projector" || room.screen === null) return;
+    expect(projector.place.x).toBe(room.screen.at);
+  });
+
+  it.each(ROOMS)("$id: every item it leaves out is one of the preset's", (room) => {
+    const preset = ROOM_PRESETS[room.presetId];
+    expect(walkPreset(room).items.length).toBe(
+      preset.items.length - room.removeItems.length + room.extraItems.length,
+    );
+  });
+
+  it.each(ROOMS)("$id: nothing else hangs on the bare plaster under the picture", (room) => {
+    const { screen } = room;
+    if (screen === null) return;
+    const centre = screen.at;
+    const half = screen.width / 2 + ROOM_SCREEN.plainMarginM;
+    for (const item of walkPreset(room).items) {
+      if (!("wall" in item.place) || item.place.wall !== screen.wall) continue;
+      if (item.kind === "projector") continue;
+      const reach = "width" in item ? item.width / 2 : 0;
+      const clear =
+        item.place.at + reach <= centre - half || item.place.at - reach >= centre + half;
+      expect(clear, `${item.kind} at ${item.place.at}`).toBe(true);
+    }
+  });
+});
+
+describe("every room's projection", () => {
+  it.each(ROOMS)(
+    "$id: has its picture's shape and falls between the skirting and the top rail",
+    (room) => {
+      const { screen } = room;
+      if (screen === null) throw new Error("every room has a projection");
+      const aspect = screen.kind === "feed" ? ROOM_FEED.aspect : ROOM_SCREEN.aspect;
+      expect(screen.width / screen.height).toBeCloseTo(aspect, 2);
+
+      expect(screen.y - screen.height / 2).toBeGreaterThan(ROOM_SHELL.skirting.height);
+      expect(screen.y + screen.height / 2).toBeLessThan(
+        ROOM_SHELL.height - ROOM_SHELL.topRail.height,
+      );
+      // The bare plaster around it stays clear of the corner post.
+      const half = screen.width / 2 + ROOM_SCREEN.plainMarginM;
+      expect(Math.abs(screen.at) + half).toBeLessThan(
+        ROOM_SHELL.width / 2 - ROOM_SHELL.post.size / 2,
+      );
+    },
+  );
+
+  it("is a feed in the posts room and a document everywhere else", () => {
+    for (const room of ROOMS) {
+      expect(room.screen?.kind).toBe(room.id === "posts" ? "feed" : "document");
+    }
+  });
+
+  it("has a dialog only in the contact room", () => {
+    for (const room of ROOMS) expect(room.panel !== null).toBe(room.id === "contact");
   });
 });

@@ -7,7 +7,7 @@ import { qualityPlan } from "@/config/quality";
 import { SCENE_LOAD_TIMEOUT_MS, SCENE_ROUTE } from "@/config/scene";
 import { cx } from "@/lib/cx";
 import { parseFxOff, parseQualityOverride } from "@/lib/sceneParams";
-import { houseForPath, useNavigationStore } from "@/store/navigation";
+import { housePageOf, useNavigationStore } from "@/store/navigation";
 import { useRoomStore } from "@/store/room";
 import { useSceneStore } from "@/store/scene";
 import { currentSettings, useSettingsStore } from "@/store/settings";
@@ -57,7 +57,7 @@ export function SceneHost() {
   // The visitor asked to walk the room of the interior page they are on (docs/adr/0013). The scene
   // is then wanted here as well: if it was never loaded (the page was opened directly), it loads now.
   const roomWanted =
-    !active && roomView === "room" && roomHouse !== null && houseForPath(pathname) === roomHouse;
+    !active && roomView === "room" && roomHouse !== null && housePageOf(pathname) === roomHouse;
   const wanted = active || roomWanted;
 
   useEffect(() => {

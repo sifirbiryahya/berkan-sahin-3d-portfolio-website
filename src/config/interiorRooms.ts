@@ -1,3 +1,5 @@
+import { yawFacing } from "@/lib/geometry";
+
 import { CHARACTER } from "./character";
 import type { RectWalkArea } from "./navigation";
 import { ROOM_SHELL, type RoomId, type RoomItem, type RoomItemKind, type Wall } from "./rooms";
@@ -33,8 +35,12 @@ export type RoomZoneId = "exit";
 
 /**
  * The projection: a picture the projector throws onto a bare stretch of a wall (docs/adr/0014).
+ * A "document" is a page of text that fits the picture whole (2:1, `ROOM_SCREEN.aspect`); a
+ * "feed" is the posts under each other in a tall picture that scrolls (`ROOM_FEED.aspect`,
+ * docs/adr/0015).
  */
 export interface ProjectionScreen {
+  kind: "document" | "feed";
   wall: Wall;
   /** Along the wall (x on the back wall, z on the side walls) and the height of its centre. */
   at: number;
@@ -60,12 +66,33 @@ export interface RoomPortal {
 export type RoomItemRef =
   { kind: RoomItemKind; wall: Wall; at: number } | { kind: RoomItemKind; x: number; z: number };
 
+/** What a room says (Turkish): on arrival, to screen readers, and on its screen button. */
+export interface RoomText {
+  /** Read out on arrival, after the room's name. */
+  entered: string;
+  /** For screen readers: the projection is a picture, its text is the page view. */
+  textAlternative: string;
+  /** The toolbar button that walks to the projection. */
+  goToScreen: string;
+}
+
+/**
+ * A dialog over the room that holds the page's own content (the contact form, docs/adr/0015): the
+ * toolbar button that opens it and the dialog's close button.
+ */
+export interface RoomPanel {
+  openLabel: string;
+  closeLabel: string;
+}
+
 export interface WalkableRoom {
   id: HouseId;
   /** The look of the room: one of `ROOM_PRESETS`. */
   presetId: RoomId;
   /** Turkish name, read out and shown in the room's toolbar. */
   label: string;
+  text: RoomText;
+  panel: RoomPanel | null;
   /** Where the character appears (on the threshold) and where it then walks to. */
   entry: RoomPose;
   spawn: RoomPose;
@@ -87,34 +114,86 @@ export interface WalkableRoom {
 
 const FACE_BACK_WALL = 180;
 const FACE_FRONT = 0;
-/** From the spawn point straight at the middle of the projection (atan2 of the way there). */
-const FACE_PROJECTION = -167;
+const HALF = 2;
+
+/**
+ * The yaw (`RoomPose.yawDeg`) that looks from a point of the floor at a place on the back wall:
+ * yaw 0 faces +z and positive turns towards +x.
+ */
+function faceBackWall(from: { x: number; z: number }, at: number): number {
+  const backZ = -ROOM_SHELL.depth / HALF;
+  return yawFacing({ x: from.x, y: 0, z: from.z }, { x: at, y: 0, z: backZ });
+}
+
+/**
+ * What every walkable room shares (docs/adr/0014): the visitor appears on the threshold, takes a
+ * few steps in, and leaves through the closed door in the middle of the front wall.
+ */
+const ENTRY: RoomPose = { x: 0, z: 3.4, yawDeg: FACE_BACK_WALL };
+const SPAWN_AT = { x: -1, z: 1.6 };
+const EXIT: WalkableRoom["exit"] = {
+  zone: { minX: -0.9, maxX: 0.9, minZ: 2.7, maxZ: 3.8 },
+  approach: { x: 0, z: 3.2, yawDeg: FACE_FRONT },
+};
+const DOOR: WalkableRoom["door"] = { x: 0, width: 1.1, height: 2.15 };
+/** A free spot of the floor in every room (end-to-end tests click it). */
+const SAMPLE = { x: -2, z: 1.2 };
+/** Where the projector hangs: between two beams, over and behind the visitor on arrival. */
+const PROJECTOR_Z = 2;
+const PROJECTOR_HEIGHT = 2.5;
+/** Close enough to read a projection: the reading spot "go to the projection" walks to. */
+const READING_Z = -1.2;
+
+function ceilingProjector(at: number): RoomItem {
+  return {
+    kind: "projector",
+    place: { x: at, z: PROJECTOR_Z, yawDeg: FACE_BACK_WALL },
+    height: PROJECTOR_HEIGHT,
+    mount: "ceiling",
+  };
+}
+
+const WALK_HINT = "W A S D veya ok tuşlarıyla yürüyebilirsiniz.";
+
+/** The document walls: centred on the left half of the back wall, 2:1 like their picture. */
+const DOCUMENT_AT = -2.3;
+const DOCUMENT_Y = 1.675;
+/** The About and Contact pages say less than the CV: a smaller picture is as easy to read. */
+const SHORT_DOCUMENT = { width: 3.4, height: 1.7 } as const;
+
+/** The posts' feed: a tall picture (`ROOM_FEED.aspect`) on the bare left of the back wall. */
+const FEED_AT = -2.4;
+const FEED = { y: 1.58, width: 1.68, height: 2.4 } as const;
 
 export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
   cv: {
     id: "cv",
     presetId: "cv",
     label: "CV Odası",
-    entry: { x: 0, z: 3.4, yawDeg: FACE_BACK_WALL },
-    // A few steps in, turned to the projection: the CV is on the screen as soon as the room is.
-    spawn: { x: -1, z: 1.6, yawDeg: FACE_PROJECTION },
-    exit: {
-      zone: { minX: -0.9, maxX: 0.9, minZ: 2.7, maxZ: 3.8 },
-      approach: { x: 0, z: 3.2, yawDeg: FACE_FRONT },
+    text: {
+      entered: `içindesiniz. CV duvara yansıtılıyor; metin hâli için Sayfa görünümü düğmesini kullanın. ${WALK_HINT}`,
+      textAlternative: "Duvardaki CV'nin metin hâli Sayfa görünümündedir.",
+      goToScreen: "Projeksiyona git",
     },
-    door: { x: 0, width: 1.1, height: 2.15 },
+    panel: null,
+    entry: ENTRY,
+    // A few steps in, turned to the projection: the CV is on the screen as soon as the room is.
+    spawn: { ...SPAWN_AT, yawDeg: faceBackWall(SPAWN_AT, DOCUMENT_AT) },
+    exit: EXIT,
+    door: DOOR,
     // On the bare left half of the back wall, between the skirting and the top rail: 2:1, the
     // shape of its picture (`ROOM_SCREEN.aspect`).
     screen: {
+      kind: "document",
       wall: "back",
-      at: -2.3,
-      y: 1.675,
+      at: DOCUMENT_AT,
+      y: DOCUMENT_Y,
       width: 3.9,
       height: 1.95,
       // Close enough to read: the picture fills most of a desktop window from here.
-      approach: { x: -2.3, z: -1.2, yawDeg: FACE_BACK_WALL },
+      approach: { x: DOCUMENT_AT, z: READING_Z, yawDeg: FACE_BACK_WALL },
     },
-    sample: { x: -2, z: 1.2 },
+    sample: SAMPLE,
     portals: [],
     // The two dim paintings make way for the projection; the desk is replaced by one with a laptop.
     removeItems: [
@@ -126,13 +205,7 @@ export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
     // laptop for the software skills; a model ship and a ship's wheel for the shipyard internship;
     // a globe and a banner for the interest in history.
     extraItems: [
-      // Hung from the ceiling between two beams, over and behind the visitor's head on arrival.
-      {
-        kind: "projector",
-        place: { x: -2.3, z: 2, yawDeg: FACE_BACK_WALL },
-        height: 2.5,
-        mount: "ceiling",
-      },
+      ceilingProjector(DOCUMENT_AT),
       {
         kind: "desk",
         place: { x: 1.1, z: -3.0, yawDeg: 0 },
@@ -149,6 +222,101 @@ export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
       { kind: "globe", place: { x: -3.45, z: 2.5, yawDeg: 0 } },
       { kind: "banner", place: { wall: "left", at: 0.6 }, y: 1.8, width: 0.6, height: 1.6 },
     ],
+  },
+  about: {
+    id: "about",
+    presetId: "about",
+    label: "Hakkımda Odası",
+    text: {
+      entered: `içindesiniz. Hakkımda yazısı duvara yansıtılıyor; metin hâli için Sayfa görünümü düğmesini kullanın. ${WALK_HINT}`,
+      textAlternative: "Duvardaki Hakkımda yazısının metin hâli Sayfa görünümündedir.",
+      goToScreen: "Projeksiyona git",
+    },
+    panel: null,
+    entry: ENTRY,
+    spawn: { ...SPAWN_AT, yawDeg: faceBackWall(SPAWN_AT, DOCUMENT_AT) },
+    exit: EXIT,
+    door: DOOR,
+    screen: {
+      kind: "document",
+      wall: "back",
+      at: DOCUMENT_AT,
+      y: DOCUMENT_Y,
+      ...SHORT_DOCUMENT,
+      approach: { x: DOCUMENT_AT, z: READING_Z, yawDeg: FACE_BACK_WALL },
+    },
+    sample: SAMPLE,
+    portals: [],
+    // The two dim paintings and the faded banner make way for the projection.
+    removeItems: [
+      { kind: "frame", wall: "back", at: -3.35 },
+      { kind: "frame", wall: "back", at: -1.2 },
+      { kind: "banner", wall: "back", at: -0.5 },
+    ],
+    extraItems: [ceilingProjector(DOCUMENT_AT)],
+  },
+  posts: {
+    id: "posts",
+    presetId: "posts",
+    label: "Paylaşımlar Odası",
+    text: {
+      entered: `içindesiniz. Yazılar duvarda alt alta bir akış olarak yansıtılıyor. Önceki yazı ve Sonraki yazı düğmeleriyle ya da Page Up ve Page Down tuşlarıyla akışta gezinebilir, Yazıyı aç ile seçili yazıyı okuyabilirsiniz. ${WALK_HINT}`,
+      textAlternative: "Duvardaki akışın metin hâli, yazıların listesiyle, Sayfa görünümündedir.",
+      goToScreen: "Akışa git",
+    },
+    panel: null,
+    entry: ENTRY,
+    spawn: { ...SPAWN_AT, yawDeg: faceBackWall(SPAWN_AT, FEED_AT) },
+    exit: EXIT,
+    door: DOOR,
+    // A tall picture on the bare left of the back wall, clear of the photo board on the right.
+    screen: {
+      kind: "feed",
+      wall: "back",
+      at: FEED_AT,
+      ...FEED,
+      approach: { x: FEED_AT, z: READING_Z, yawDeg: FACE_BACK_WALL },
+    },
+    sample: SAMPLE,
+    portals: [],
+    // The faded banner and the dim painting make way for the feed.
+    removeItems: [
+      { kind: "banner", wall: "back", at: -3.4 },
+      { kind: "frame", wall: "back", at: -1.15 },
+    ],
+    extraItems: [ceilingProjector(FEED_AT)],
+  },
+  contact: {
+    id: "contact",
+    presetId: "contact",
+    label: "İletişim Odası",
+    text: {
+      entered: `içindesiniz. Duvarda bir iletişim notu yansıtılıyor; bana yazmak için Mesaj yaz düğmesini kullanın. ${WALK_HINT}`,
+      textAlternative:
+        "Duvardaki notun metni ve iletişim formu Mesaj yaz düğmesiyle açılan penceredir.",
+      goToScreen: "Projeksiyona git",
+    },
+    panel: { openLabel: "Mesaj yaz", closeLabel: "Formu kapat" },
+    entry: ENTRY,
+    spawn: { ...SPAWN_AT, yawDeg: faceBackWall(SPAWN_AT, DOCUMENT_AT) },
+    exit: EXIT,
+    door: DOOR,
+    screen: {
+      kind: "document",
+      wall: "back",
+      at: DOCUMENT_AT,
+      y: DOCUMENT_Y,
+      ...SHORT_DOCUMENT,
+      approach: { x: DOCUMENT_AT, z: READING_Z, yawDeg: FACE_BACK_WALL },
+    },
+    sample: SAMPLE,
+    portals: [],
+    // The two dim paintings make way for the projection.
+    removeItems: [
+      { kind: "frame", wall: "back", at: -3.3 },
+      { kind: "frame", wall: "back", at: -1.2 },
+    ],
+    extraItems: [ceilingProjector(DOCUMENT_AT)],
   },
 };
 
@@ -265,19 +433,29 @@ export const ROOM_TIMING = {
 /** Turkish strings of a walkable room (its toolbar and what is read out). */
 export const ROOM_TEXT = {
   toolbarLabel: "Oda kontrolleri",
-  goToScreen: "Projeksiyona git",
   leave: "Dışarı çık",
   pageView: "Sayfa görünümü",
   walkRoom: "Odayı gez",
   hint: "Yürümek için W A S D veya ok tuşları; bakmak için sürükleyin.",
   touchHint: "Bakmak için sürükleyin; yürümek için zemine dokunun.",
-  /** For screen readers: the projection is a picture, its text is the page view. */
-  textAlternative: "Duvardaki CV'nin metin hâli Sayfa görünümündedir.",
+  /** Added to the hint in a room whose wall shows the feed. */
+  feedHint: "Akışı perdenin üstünde tekerlekle ya da Page Up / Page Down ile kaydırın.",
+  feedTouchHint: "Akışı perdenin üstünde yukarı aşağı sürükleyin; açmak için yazıya dokunun.",
   enterKey: "Enter",
+  /** The feed's toolbar (the posts room). */
+  feed: {
+    previous: "Önceki yazı",
+    next: "Sonraki yazı",
+    openShort: "Yazıyı aç",
+    open: (title: string) => `Yazıyı aç: ${title}`,
+  },
   announce: {
-    entered:
-      "içindesiniz. CV duvara yansıtılıyor; metin hâli için Sayfa görünümü düğmesini kullanın. W A S D veya ok tuşlarıyla yürüyebilirsiniz.",
     atExit: "Kapının önündesiniz. Enter ile dışarı çıkabilirsiniz.",
     leaving: "Dışarı çıkılıyor.",
+    /** The post the feed has come to (its place in the feed and its title). */
+    feedItem: (position: number, count: number, title: string) =>
+      `Yazı ${position}/${count}: ${title}`,
+    panelOpened: "Form açıldı.",
+    panelClosed: "Form kapandı.",
   },
 } as const;

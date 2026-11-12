@@ -1,7 +1,7 @@
 import { ROOM_LIGHT } from "./interiorRooms";
 import { QUALITY, type QualityTier } from "./quality";
 import { TEXTURES } from "./materials";
-import { ROOM_SCREEN } from "./roomScreen";
+import { ROOM_FEED, ROOM_SCREEN } from "./roomScreen";
 
 /**
  * Render budgets of the 3D scene. Unit tests check the generated geometry against them, and the
@@ -69,11 +69,17 @@ export function estimateTextureMegabytes(tier: QualityTier): number {
 /**
  * GPU memory of the room view under a quality tier, in megabytes: the scene's textures (resident
  * while the square is hidden), the projection's picture (RGBA with mip maps) and, where the tier
- * draws shadows, the room's sun shadow map (docs/adr/0014).
+ * draws shadows, the room's sun shadow map (docs/adr/0014). The posts room's picture is the feed's
+ * window, as tall as its picture however long the feed (docs/adr/0015); the covers it is drawn
+ * from are decoded in the page's memory, not the GPU's.
  */
-export function estimateRoomTextureMegabytes(tier: QualityTier): number {
-  const width = ROOM_SCREEN.textureWidth[tier];
-  const height = Math.round(width / ROOM_SCREEN.aspect);
+export function estimateRoomTextureMegabytes(
+  tier: QualityTier,
+  picture: "document" | "feed" = "document",
+): number {
+  const spec = picture === "feed" ? ROOM_FEED : ROOM_SCREEN;
+  const width = spec.textureWidth[tier];
+  const height = Math.round(width / spec.aspect);
   let bytes = width * height * BYTES_PER_PIXEL * MIP_CHAIN_FACTOR;
   if (QUALITY[tier].shadowMapSize > 0) bytes += ROOM_LIGHT.shadow.mapSize ** 2 * BYTES_PER_PIXEL;
   return estimateTextureMegabytes(tier) + bytes / BYTES_PER_MEGABYTE;

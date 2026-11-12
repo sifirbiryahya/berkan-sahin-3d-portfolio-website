@@ -7,6 +7,7 @@ import {
   INITIAL_NAVIGATION_STATE,
   NAVIGATION_PHASES,
   houseForPath,
+  housePageOf,
   transition,
   useNavigationStore,
   type NavigationEvent,
@@ -779,6 +780,12 @@ describe("the browser's back, forward and refresh", () => {
     expect(houseForPath("/cv")).toBe("cv");
     expect(houseForPath("/")).toBeNull();
     expect(houseForPath("/cvx")).toBeNull();
+  });
+
+  it("a house's own page is its address alone, not its sub-pages (docs/adr/0015)", () => {
+    expect(housePageOf("/paylasimlar")).toBe("posts");
+    expect(housePageOf("/paylasimlar/bir-yazi")).toBeNull();
+    expect(housePageOf("/")).toBeNull();
   });
 });
 

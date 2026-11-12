@@ -1,7 +1,7 @@
 import { roomFor } from "@/config/interiorRooms";
 import type { HouseId } from "@/config/routes";
 import { SCENE_ROUTE, type SceneView } from "@/config/scene";
-import { houseForPath } from "@/store/navigation";
+import { housePageOf } from "@/store/navigation";
 import type { RoomView } from "@/store/room";
 
 import { currentSceneLife } from "./currentSceneLife";
@@ -24,7 +24,7 @@ export function sceneView({ pathname, simple, roomView, roomHouse }: SceneViewIn
   if (simple) return "hidden";
   if (pathname === SCENE_ROUTE) return "square";
   const onRoomPage =
-    roomView === "room" && roomHouse !== null && houseForPath(pathname) === roomHouse;
+    roomView === "room" && roomHouse !== null && housePageOf(pathname) === roomHouse;
   return onRoomPage ? "room" : "hidden";
 }
 

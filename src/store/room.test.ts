@@ -108,6 +108,63 @@ describe("transitionRoom", () => {
   });
 });
 
+describe("transitionRoom: the feed, the posts it opens and the dialog (docs/adr/0015)", () => {
+  const feed = { index: 0, count: 3, slug: "ilk", title: "İlk yazı" };
+  const withFeed = transitionRoom(exploring, { type: "FEED_CHANGED", feed });
+
+  it("keeps what the 3D side reports of the feed, and ignores the same report again", () => {
+    expect(withFeed.feed).toEqual(feed);
+    expect(transitionRoom(withFeed, { type: "FEED_CHANGED", feed: { ...feed } })).toBe(withFeed);
+    expect(transitionRoom(INITIAL_ROOM_STATE, { type: "FEED_CHANGED", feed })).toBe(
+      INITIAL_ROOM_STATE,
+    );
+  });
+
+  it("numbers feed steps and post openings with the walk requests, never repeating an id", () => {
+    const walked = transitionRoom(withFeed, { type: "WALK_REQUESTED", target: "screen" });
+    const stepped = transitionRoom(walked, { type: "FEED_STEP_REQUESTED", delta: 1 });
+    const opened = transitionRoom(stepped, { type: "POST_OPEN_REQUESTED", slug: "ilk" });
+
+    expect(stepped.feedRequest).toEqual({ id: (walked.request?.id ?? 0) + 1, delta: 1 });
+    expect(opened.openRequest).toEqual({ id: (stepped.feedRequest?.id ?? 0) + 1, slug: "ilk" });
+  });
+
+  it("does not step a feed that is not there, nor anything before the room is drawn", () => {
+    expect(transitionRoom(exploring, { type: "FEED_STEP_REQUESTED", delta: 1 })).toBe(exploring);
+    const loading = run([OPEN]);
+    expect(transitionRoom(loading, { type: "POST_OPEN_REQUESTED", slug: "ilk" })).toBe(loading);
+  });
+
+  it("opens and closes the dialog, and takes no walk, step, post or exit while it is open", () => {
+    const open = transitionRoom(withFeed, { type: "PANEL_OPENED" });
+
+    expect(open.panelOpen).toBe(true);
+    expect(transitionRoom(open, { type: "PANEL_OPENED" })).toBe(open);
+    for (const event of [
+      { type: "WALK_REQUESTED", target: "exit" },
+      { type: "FEED_STEP_REQUESTED", delta: -1 },
+      { type: "POST_OPEN_REQUESTED", slug: "ilk" },
+      { type: "EXIT_STARTED" },
+    ] satisfies RoomEvent[]) {
+      expect(transitionRoom(open, event)).toBe(open);
+    }
+    expect(transitionRoom(open, { type: "PANEL_CLOSED" }).panelOpen).toBe(false);
+    expect(transitionRoom(withFeed, { type: "PANEL_CLOSED" })).toBe(withFeed);
+  });
+
+  it("forgets the feed, the requests and the dialog when the room is closed", () => {
+    const open = run([{ type: "PANEL_OPENED" }], withFeed);
+    const closed = transitionRoom(open, { type: "ROOM_CLOSED" });
+
+    expect(closed).toMatchObject({
+      feed: null,
+      feedRequest: null,
+      openRequest: null,
+      panelOpen: false,
+    });
+  });
+});
+
 describe("useRoomStore", () => {
   beforeEach(() => useRoomStore.getState().reset());
 

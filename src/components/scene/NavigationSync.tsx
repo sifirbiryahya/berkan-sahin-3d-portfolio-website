@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useLayoutEffect } from "react";
 
 import { prefersReducedMotion } from "@/lib/reducedMotion";
-import { houseForPath, useNavigationStore } from "@/store/navigation";
+import { houseForPath, housePageOf, useNavigationStore } from "@/store/navigation";
 import { useRoomStore } from "@/store/room";
 
 import { currentSceneLife } from "./currentSceneLife";
@@ -22,10 +22,13 @@ export function NavigationSync() {
 
   useLayoutEffect(() => {
     const { dispatch } = useNavigationStore.getState();
-    // A walkable room belongs to its house's page: on any other page it is closed (docs/adr/0013).
+    // A walkable room belongs to its house's own page: on any other page (another house, or a post
+    // opened from the posts room) it is closed (docs/adr/0013, docs/adr/0015).
     const house = houseForPath(pathname);
     const room = useRoomStore.getState();
-    if (room.houseId !== null && room.houseId !== house) room.dispatch({ type: "ROOM_CLOSED" });
+    if (room.houseId !== null && room.houseId !== housePageOf(pathname)) {
+      room.dispatch({ type: "ROOM_CLOSED" });
+    }
     dispatch({
       type: "ROUTE_CHANGED",
       pathname,

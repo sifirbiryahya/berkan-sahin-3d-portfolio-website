@@ -49,9 +49,11 @@ describe("NavigationSync and the walkable room", () => {
     vi.unstubAllGlobals();
   });
 
-  it("keeps the page for a house without a room", () => {
-    const request = vi.fn(() => 1);
-    vi.stubGlobal("requestAnimationFrame", request);
+  it("opens the room of every house entered through its door (docs/adr/0015)", () => {
+    vi.stubGlobal(
+      "requestAnimationFrame",
+      vi.fn(() => 1),
+    );
     useSceneStore.getState().enterSquare();
     useSceneStore.getState().setStatus("ready");
     throughTheDoor("about");
@@ -59,9 +61,18 @@ describe("NavigationSync and the walkable room", () => {
 
     render(<NavigationSync />);
 
-    expect(useRoomStore.getState().view).toBe("page");
-    expect(request).toHaveBeenCalled();
+    expect(useRoomStore.getState()).toMatchObject({ view: "room", houseId: "about" });
     vi.unstubAllGlobals();
+  });
+
+  it("closes the posts room when a post is opened from it: a post is its own page", () => {
+    useRoomStore.getState().dispatch({ type: "ROOM_OPENED", houseId: "posts" });
+    useRoomStore.getState().dispatch({ type: "ROOM_READY" });
+    pathname = "/paylasimlar/bir-yazi";
+
+    render(<NavigationSync />);
+
+    expect(useRoomStore.getState().view).toBe("page");
   });
 
   it("keeps the page when the page was not reached through the door", () => {

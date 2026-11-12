@@ -5,5 +5,6 @@
 `src/components`, `src/three` ve `src/app` import **edilemez** (ADR-0004).
 
 - `navigation.ts`: meydan ↔ ev akışı (ADR-0003, ADR-0010). `sequence.ts`: kapı geçişinin zaman çizelgesi.
-- `room.ts`: gezilebilir oda (ADR-0013). Gezinme makinesinin üstüne oturur: bir iç sayfanın sayfa olarak mı oda olarak mı gösterildiğini ve odada ne olduğunu tutar (`transitionRoom` saf; uymayan olay aynı nesneyi döndürür). `insets` makinenin parçası değildir: sayfanın ölçtüğü boş alan.
+- `room.ts`: gezilebilir oda (ADR-0013). Gezinme makinesinin üstüne oturur: bir iç sayfanın sayfa olarak mı oda olarak mı gösterildiğini ve odada ne olduğunu tutar (`transitionRoom` saf; uymayan olay aynı nesneyi döndürür). `insets` makinenin parçası değildir: sayfanın ölçtüğü boş alan. ADR-0015: paylaşım akışının seçili yazısı (`feed`), akış ve yazı açma istekleri, İletişim odasının penceresi (`panelOpen`).
+- `roomContent.ts`: sunucu sayfalarının odaya verdiği içerik (Paylaşımlar sayfasının akışı; ADR-0015). Oda makinesinin parçası değildir.
 - `scene.ts`: sahne yaşam döngüsü. `settings.ts`: kalıcı ayarlar. `interaction.ts`, `labelScreen.ts`: meydan etkileşimi.

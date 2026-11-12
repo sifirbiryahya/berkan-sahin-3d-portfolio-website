@@ -128,6 +128,15 @@ export function houseForPath(pathname: string): HouseId | null {
   return house?.id ?? null;
 }
 
+/**
+ * The house whose own page a pathname is ("/paylasimlar" but not "/paylasimlar/bir-yazi"), or null.
+ * A walkable room belongs to that page only: a post opened from the posts room is its own page
+ * (docs/adr/0015).
+ */
+export function housePageOf(pathname: string): HouseId | null {
+  return HOUSES.find((candidate) => pathname === candidate.href)?.id ?? null;
+}
+
 /** Phases in which the visitor is on the square and may still choose another place. */
 export function canWalk(phase: NavigationPhase): boolean {
   return phase === "idle" || phase === "moving" || phase === "approachingDoor";

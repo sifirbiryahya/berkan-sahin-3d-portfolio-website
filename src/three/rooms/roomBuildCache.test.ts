@@ -66,6 +66,9 @@ describe("roomBuildCache", () => {
   it("keeps the room view's texture memory, projection included, within its budget", () => {
     for (const tier of ["low", "medium", "high"] as const) {
       expect(estimateRoomTextureMegabytes(tier)).toBeLessThanOrEqual(BUDGET.room.textureMegabytes);
+      expect(estimateRoomTextureMegabytes(tier, "feed")).toBeLessThanOrEqual(
+        BUDGET.room.textureMegabytes,
+      );
     }
   });
 
