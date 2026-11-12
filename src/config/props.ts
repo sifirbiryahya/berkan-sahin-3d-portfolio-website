@@ -2,12 +2,14 @@ import { degToRad, groundDistance, pointAhead, type Vec3 } from "@/lib/geometry"
 
 import { HOUSE } from "./builders";
 import { PIER } from "./scenery";
-import { COAST_X, FOUNTAIN, SPAWN_POINT, WORLD_HOUSE_LIST, type WorldHouse } from "./world";
+import { COAST_X, FOUNTAIN, PLAZA, SPAWN_POINT, WORLD_HOUSE_LIST, type WorldHouse } from "./world";
 
 /**
  * Small props of the square: dimensions of their builders and where they stand. Plain data. Layouts
- * are authored (trees, fences, quay lanterns) or derived from the house placements (porch planters
- * and lanterns); `src/three/builders/props.test.ts` checks the keep-out rules below.
+ * are authored (fences, quay lanterns, the frame trees and the front of the square) or derived
+ * from the house placements (porch planters and lanterns); `src/three/builders/world.test.ts` and
+ * `props.test.ts` check the keep-out rules below. The square is kept open on purpose (stage 11):
+ * a few frame trees behind the houses, a loose hedge on the rim, room in the middle.
  */
 
 export interface PropSpot {
@@ -82,7 +84,10 @@ export const BUSH = {
   flowerTints: ["#e8527a", "#f6c445", "#f4ede0", "#ff8a3d", "#a58be0"],
 } as const;
 
-/** Props merged into one static mesh (not instanced): barrels, crates, benches, market stalls. */
+/**
+ * Props merged into one static mesh (not instanced): benches, the well and the flower beds of the
+ * square; barrels, crates and sacks furnish the rooms (`createRoom`).
+ */
 export const CLUTTER = {
   barrel: {
     radiusTop: 0.34,
@@ -105,21 +110,6 @@ export const CLUTTER = {
     backHeight: 0.42,
     wood: "#c48c52",
     leg: "#6a5240",
-  },
-  stall: {
-    width: 2.8,
-    depth: 1.7,
-    postSize: 0.12,
-    postHeight: 2.3,
-    counterHeight: 0.9,
-    counterDepth: 0.7,
-    awningRise: 0.45,
-    awningOverhang: 0.35,
-    stripes: 5,
-    stripeColors: ["#d62828", "#f4ede0"],
-    wood: "#8a5a34",
-    /** Goods on the counter: little coloured lumps. */
-    goods: { count: 5, radius: 0.13, colors: ["#e8527a", "#f6c445", "#ff8a3d", "#7fb04a"] },
   },
   /** Two crates side by side with a third on top, turned a little. */
   stack: { topTurnDeg: 18, sideOffset: 0.46 },
@@ -186,31 +176,6 @@ export const FENCE_RUNS: readonly FenceRun[] = [
   { x: COAST_X - 0.8, z: 3.2, yawDeg: -90, segments: 7 },
 ];
 
-const AUTHORED_TREES = {
-  round: [
-    { x: -18, z: 5, scale: 1 },
-    { x: -22, z: 9, scale: 1.1, yawDeg: 40 },
-    { x: -21, z: -1, scale: 1.15, yawDeg: 120 },
-    { x: -22, z: -14, scale: 1.2, yawDeg: 10 },
-    { x: -11.5, z: -12.5, scale: 1, yawDeg: 200 },
-    { x: -8, z: -22, scale: 1.1, yawDeg: 300 },
-    { x: -2, z: -26, scale: 1.2, yawDeg: 150 },
-    { x: 9, z: -23, scale: 1, yawDeg: 60 },
-    { x: 21, z: -17, scale: 0.9, yawDeg: 250 },
-    { x: 21, z: 12.5, scale: 1, yawDeg: 90 },
-    { x: 19, z: 18, scale: 1.1, yawDeg: 20 },
-  ],
-  cypress: [
-    { x: -6.5, z: -17, scale: 1.1 },
-    { x: 6.5, z: -17, scale: 1.2 },
-    { x: -13, z: -13, scale: 1 },
-    { x: -19, z: -9, scale: 1.15 },
-    { x: 11.5, z: -14, scale: 1 },
-    { x: 22, z: -8, scale: 1.1 },
-    { x: -24, z: 8, scale: 1.2 },
-  ],
-} as const satisfies Partial<Record<TreeKind, readonly PropSpot[]>>;
-
 /** Free-standing planters on the rim of the plaza (the porch planters are derived below). */
 const AUTHORED_PLANTERS: readonly PropSpot[] = [
   { x: 20.5, z: -3.5 },
@@ -271,13 +236,9 @@ export const PROP_CLEARANCE = {
   pine: 1.6,
   planter: 0.6,
   bush: 0.8,
-  barrel: 0.45,
-  crate: 0.55,
   bench: 0.9,
-  stall: 1.5,
   well: 1.3,
   bed: 1.1,
-  sack: 0.4,
   lantern: 0.3,
   fence: 0.3,
   /** Distance a prop must keep from a door approach point. */
@@ -292,17 +253,12 @@ export const PROP_CLEARANCE = {
   spawn: 3.2,
 } as const;
 
-/** Radius of the solid part of the new props at scale 1, for the navigation obstacles. */
+/** Radius of the solid part of the free-standing props at scale 1, for the navigation obstacles. */
 export const PROP_SOLID_RADIUS = {
   bush: 0.75,
-  barrel: 0.35,
-  crate: 0.5,
   bench: 0.95,
-  stall: 1.4,
   well: 0.95,
   bed: 0.95,
-  sack: 0.3,
-  stack: 0.85,
 } as const;
 
 /** Distance from the fountain centre under which nothing may stand. */
@@ -317,17 +273,19 @@ export function spotDistance(a: PropSpot, b: Vec3): number {
 }
 
 /* ------------------------------------------------------------------------------------------ */
-/* Dressing of the square: the extra trees, bushes, planters, crates, benches and stalls.     */
+/* Dressing of the square: frame trees, the hedge on the rim, benches, the well and beds.      */
 /* ------------------------------------------------------------------------------------------ */
 
 /**
- * Each family is laid out along arcs around the plaza centre (angle 0 = east, 90 = south towards
- * the camera, 180 = west, 270 = north) with a repeatable jitter, then every spot is checked
- * against the keep-out rules (houses, fountain, door approach and its free lane, quay, pier) and
- * against everything placed before it, so the layout can never block a door or overlap itself.
+ * Angles are measured round the plaza centre (0 = east, 90 = south towards the camera, 180 = west,
+ * 270 = north). Rim distances are offsets from the plaza edge (`PLAZA.radius`), so the layout
+ * follows the size of the square. Every spot is checked against the keep-out rules (houses,
+ * fountain, door approach and its free lane, quay, pier, spawn, back yards) and against everything
+ * placed before it, so the layout can never block a door or overlap itself.
  */
 interface Arc {
-  radius: number;
+  /** Distance from the plaza edge (negative: on the cobbles). */
+  rimOffset: number;
   fromDeg: number;
   toDeg: number;
   count: number;
@@ -337,6 +295,13 @@ interface Arc {
   scale?: readonly [number, number];
 }
 
+/** A hand-placed spot on a ring round the plaza centre. */
+interface RimSpot {
+  angleDeg: number;
+  rimOffset: number;
+  scale?: number;
+}
+
 /** How far apart two prop centres of a family and everything else must be. */
 const SPACING = {
   round: 1.7,
@@ -344,13 +309,9 @@ const SPACING = {
   cypress: 1.1,
   bush: 1,
   planter: 0.8,
-  barrel: 0.55,
-  crate: 0.6,
   bench: 1.1,
-  stall: 1.8,
   well: 2.2,
   bed: 1.9,
-  sack: 0.6,
   lantern: 0.5,
 } as const;
 
@@ -359,6 +320,7 @@ type Family = keyof typeof SPACING;
 const HASH_X = 127.1;
 const HASH_Y = 311.7;
 const HASH_SCALE = 43_758.5453;
+const FULL_TURN_DEG = 360;
 
 /** A repeatable pseudo-random number in [0, 1) for an index and a salt (layout jitter only). */
 function jitter01(index: number, salt: number): number {
@@ -367,19 +329,33 @@ function jitter01(index: number, salt: number): number {
 }
 
 function arcSpots(arc: Arc, salt: number): PropSpot[] {
-  const { radius, fromDeg, toDeg, count, angleJitter = 0, radiusJitter = 0, scale } = arc;
+  const { rimOffset, fromDeg, toDeg, count, angleJitter = 0, radiusJitter = 0, scale } = arc;
   return Array.from({ length: count }, (_, i) => {
     const t = count === 1 ? 0.5 : i / (count - 1);
     const angle = degToRad(
       fromDeg + (toDeg - fromDeg) * t + (jitter01(i, salt) - 0.5) * angleJitter,
     );
-    const r = radius + (jitter01(i, salt + 1) - 0.5) * 2 * radiusJitter;
+    const r = PLAZA.radius + rimOffset + (jitter01(i, salt + 1) - 0.5) * 2 * radiusJitter;
     const size = scale ? scale[0] + (scale[1] - scale[0]) * jitter01(i, salt + 3) : 1;
     return {
       x: Math.cos(angle) * r,
       z: Math.sin(angle) * r,
-      yawDeg: jitter01(i, salt + 2) * 360,
+      yawDeg: jitter01(i, salt + 2) * FULL_TURN_DEG,
       scale: size,
+    };
+  });
+}
+
+/** Hand-placed rim spots as ground spots (the yaw is repeatable jitter). */
+function rimSpots(spots: readonly RimSpot[], salt: number): PropSpot[] {
+  return spots.map(({ angleDeg, rimOffset, scale = 1 }, i) => {
+    const angle = degToRad(angleDeg);
+    const r = PLAZA.radius + rimOffset;
+    return {
+      x: Math.cos(angle) * r,
+      z: Math.sin(angle) * r,
+      yawDeg: jitter01(i, salt) * FULL_TURN_DEG,
+      scale,
     };
   });
 }
@@ -477,85 +453,69 @@ function reserve(family: Family, spots: readonly PropSpot[]): void {
   for (const spot of spots) occupied.push({ spot, family });
 }
 
-reserve("round", AUTHORED_TREES.round);
-reserve("cypress", AUTHORED_TREES.cypress);
 reserve("planter", AUTHORED_PLANTERS);
 reserve("planter", PORCH_PLANTERS);
 reserve("lantern", PORCH_LANTERNS);
 reserve("lantern", QUAY_LANTERNS);
 
+/** Salts of the layout jitter (any distinct numbers). */
+const SALT = {
+  round: 11,
+  cypress: 23,
+  pine: 37,
+  bush: 41,
+  flowerBush: 59,
+  lantern: 84,
+} as const;
+
+/**
+ * The frame trees: a few round trees and cypresses between and behind the houses and in the back
+ * corners, pines further back behind the "Hakkımda" house. The east side stays open to the harbour.
+ */
+const FRAME_TREES = {
+  round: [
+    { angleDeg: 150, rimOffset: 3, scale: 1.1 },
+    { angleDeg: 182, rimOffset: 3.5, scale: 1.2 },
+    { angleDeg: 232, rimOffset: 4, scale: 1.15 },
+    { angleDeg: 258, rimOffset: 8, scale: 1.25 },
+    { angleDeg: 300, rimOffset: 5, scale: 1.1 },
+    { angleDeg: 40, rimOffset: 2.5, scale: 1 },
+  ],
+  cypress: [
+    { angleDeg: 165, rimOffset: 1.5, scale: 1.15 },
+    { angleDeg: 218, rimOffset: 1.2, scale: 1.05 },
+    { angleDeg: 250, rimOffset: 1.2, scale: 1.15 },
+    { angleDeg: 290, rimOffset: 1.2, scale: 1.2 },
+    { angleDeg: 318, rimOffset: 1.5, scale: 1.1 },
+  ],
+  pine: [
+    { angleDeg: 240, rimOffset: 7, scale: 1.3 },
+    { angleDeg: 275, rimOffset: 10, scale: 1.4 },
+    { angleDeg: 310, rimOffset: 8, scale: 1.3 },
+  ],
+} as const satisfies Record<TreeKind, readonly RimSpot[]>;
+
+export const TREES: Record<TreeKind, readonly PropSpot[]> = {
+  round: claim("round", PROP_CLEARANCE.round, rimSpots(FRAME_TREES.round, SALT.round)),
+  cypress: claim("cypress", PROP_CLEARANCE.cypress, rimSpots(FRAME_TREES.cypress, SALT.cypress)),
+  pine: claim("pine", PROP_CLEARANCE.pine, rimSpots(FRAME_TREES.pine, SALT.pine)),
+};
+
 /* ------------------------------------------------------------------------------------------ */
 /* The foreground of the square: what the camera sees between itself and the fountain.        */
 /* ------------------------------------------------------------------------------------------ */
 
-/** A spot beside `origin` in its own frame: `lateral` across its front, `ahead` in front of it. */
-function beside(
-  origin: PropSpot,
-  lateral: number,
-  ahead: number,
-  own: { yawDeg: number; scale: number },
-): PropSpot {
-  const yaw = degToRad(origin.yawDeg ?? 0);
-  return {
-    x: origin.x + Math.cos(yaw) * lateral + Math.sin(yaw) * ahead,
-    z: origin.z - Math.sin(yaw) * lateral + Math.cos(yaw) * ahead,
-    ...own,
-  };
-}
-
-/** Two market stalls in the front corners, turned towards the camera and the middle of the plaza. */
-const FOREGROUND_STALL_SPOTS: readonly PropSpot[] = [
-  { x: -12.6, z: 11.2, yawDeg: 35 },
-  { x: 7.4, z: 14.2, yawDeg: -15 },
-];
-/** The stalls and the well are laid out first: the rim dressing then keeps clear of them. */
-const FOREGROUND_STALLS = claim("stall", PROP_CLEARANCE.stall, FOREGROUND_STALL_SPOTS);
-
-/** The well in the front-left, a little in from the rim. */
+/** The well in the front-right, a little in from the rim. */
 export const WELLS: readonly PropSpot[] = claim("well", PROP_CLEARANCE.well, [
-  { x: -7.4, z: 10.4, yawDeg: 20 },
+  { x: 7.6, z: 11.2, yawDeg: 20 },
 ]);
 
-/** Round flower beds scattered over the front half of the plaza, clear of the walking lanes. */
+/** Round flower beds in the front of the plaza, clear of the walking lanes. */
 export const FLOWER_BEDS: readonly PropSpot[] = claim("bed", PROP_CLEARANCE.bed, [
   { x: -3.6, z: 11.6, scale: 1.1 },
   { x: 3.0, z: 12.0, scale: 1 },
-  { x: -11.6, z: 6.4, scale: 1.05 },
-  { x: 7.2, z: 9.4, scale: 0.95 },
   { x: -0.4, z: 15.6, scale: 0.9 },
 ]);
-
-/** Grain sacks leaning on the stalls and the well. */
-export const SACKS: readonly PropSpot[] = claim("sack", PROP_CLEARANCE.sack, [
-  ...FOREGROUND_STALL_SPOTS.flatMap((stall, i) => [
-    beside(stall, -2.0, 0.5, { yawDeg: 30 + i * 40, scale: 1 }),
-    beside(stall, -2.5, 1.1, { yawDeg: 110 + i * 25, scale: 0.9 }),
-  ]),
-  { x: -5.9, z: 9.2, yawDeg: 70, scale: 1 },
-  { x: -5.5, z: 10.0, yawDeg: 10, scale: 0.85 },
-]);
-
-/** Piles of crates (two below, one on top) near the stalls. */
-export const CRATE_STACKS: readonly PropSpot[] = claim("crate", PROP_CLEARANCE.crate, [
-  ...FOREGROUND_STALL_SPOTS.map((stall, i) =>
-    beside(stall, 2.4, 0.3, { yawDeg: 10 + i * 35, scale: 1 }),
-  ),
-  { x: 10.6, z: 11.0, yawDeg: 60, scale: 0.95 },
-]);
-
-const FOREGROUND_BARRELS = claim("barrel", PROP_CLEARANCE.barrel, [
-  ...FOREGROUND_STALL_SPOTS.flatMap((stall) => [
-    beside(stall, -1.5, -1.5, { yawDeg: 0, scale: 1 }),
-    beside(stall, -0.8, -1.7, { yawDeg: 40, scale: 0.9 }),
-  ]),
-  { x: -9.4, z: 8.9, yawDeg: 0, scale: 1 },
-  { x: -9.9, z: 9.7, yawDeg: 40, scale: 0.9 },
-  { x: 6.0, z: 8.2, yawDeg: 80, scale: 1.05 },
-  { x: 6.7, z: 8.9, yawDeg: 10, scale: 0.9 },
-]);
-
-/** Salts of the layout jitter (any distinct numbers). */
-const SALT = { round: 11, cypress: 23, pine: 37, bush: 41, flowerBush: 59, planter: 67, crate: 71 };
 
 /** Spots turned to face the plaza centre (benches). */
 function facingCentre(spots: readonly PropSpot[]): PropSpot[] {
@@ -565,213 +525,66 @@ function facingCentre(spots: readonly PropSpot[]): PropSpot[] {
   }));
 }
 
-/** Market stalls near the quay (the front faces west, towards the plaza). */
-const QUAY_STALLS: readonly PropSpot[] = claim("stall", PROP_CLEARANCE.stall, [
-  { x: COAST_X - 4.2, z: -14.2, yawDeg: -90 },
-  { x: COAST_X - 4.2, z: 14, yawDeg: -90 },
-  { x: COAST_X - 4.2, z: -1.2, yawDeg: -90 },
-]);
-
-/** The foreground stalls first, then the ones on the quay. */
-export const STALLS: readonly PropSpot[] = [...FOREGROUND_STALLS, ...QUAY_STALLS];
-
-/** Crates and barrels piled around the stalls, along the quay and between the houses. */
-export const CRATES: readonly PropSpot[] = claim("crate", PROP_CLEARANCE.crate, [
-  ...QUAY_STALLS.flatMap((stall) => [
-    { x: stall.x + 0.2, z: stall.z - 2.1, yawDeg: 15, scale: 1 },
-    { x: stall.x + 0.3, z: stall.z - 2.1, yawDeg: 40, scale: 0.8 },
-    { x: stall.x - 0.4, z: stall.z + 2.2, yawDeg: 70, scale: 0.9 },
-  ]),
-  ...arcSpots(
-    { radius: 21.6, fromDeg: 100, toDeg: 340, count: 10, angleJitter: 10 },
-    SALT.crate + 5,
-  ),
-]);
-
-export const BARRELS: readonly PropSpot[] = [
-  ...FOREGROUND_BARRELS,
-  ...claim("barrel", PROP_CLEARANCE.barrel, [
-    ...QUAY_STALLS.flatMap((stall) => [
-      { x: stall.x + 0.1, z: stall.z + 2.2, yawDeg: 0, scale: 1 },
-      { x: stall.x - 0.6, z: stall.z + 2.5, yawDeg: 40, scale: 0.9 },
-      { x: stall.x + 0.7, z: stall.z - 2.2, yawDeg: 80, scale: 1.05 },
-    ]),
-    ...arcSpots(
-      { radius: 21.2, fromDeg: 110, toDeg: 345, count: 12, angleJitter: 12 },
-      SALT.crate + 9,
-    ),
-  ]),
-];
-
-export const TREES: Record<TreeKind, readonly PropSpot[]> = {
-  round: [
-    ...AUTHORED_TREES.round,
-    ...claim("round", PROP_CLEARANCE.round, [
-      ...arcSpots(
-        {
-          radius: 25,
-          fromDeg: 150,
-          toDeg: 255,
-          count: 9,
-          angleJitter: 6,
-          radiusJitter: 1.8,
-          scale: [1, 1.4],
-        },
-        SALT.round,
-      ),
-      ...arcSpots(
-        {
-          radius: 27,
-          fromDeg: 262,
-          toDeg: 335,
-          count: 8,
-          angleJitter: 6,
-          radiusJitter: 1.8,
-          scale: [1, 1.4],
-        },
-        SALT.round + 100,
-      ),
-      ...arcSpots(
-        {
-          radius: 22,
-          fromDeg: 8,
-          toDeg: 36,
-          count: 3,
-          angleJitter: 4,
-          radiusJitter: 0.6,
-          scale: [0.9, 1.2],
-        },
-        SALT.round + 200,
-      ),
-    ]),
-  ],
-  cypress: [
-    ...AUTHORED_TREES.cypress,
-    ...claim(
-      "cypress",
-      PROP_CLEARANCE.cypress,
-      arcSpots(
-        {
-          radius: 22.4,
-          fromDeg: 160,
-          toDeg: 335,
-          count: 16,
-          angleJitter: 8,
-          radiusJitter: 1.2,
-          scale: [0.95, 1.35],
-        },
-        SALT.cypress,
-      ),
-    ),
-  ],
-  pine: claim("pine", PROP_CLEARANCE.pine, [
-    ...arcSpots(
-      {
-        radius: 31,
-        fromDeg: 150,
-        toDeg: 340,
-        count: 18,
-        angleJitter: 8,
-        radiusJitter: 3,
-        scale: [1.1, 1.7],
-      },
-      SALT.pine,
-    ),
-    ...arcSpots(
-      {
-        radius: 24.5,
-        fromDeg: 200,
-        toDeg: 330,
-        count: 7,
-        angleJitter: 10,
-        radiusJitter: 1.4,
-        scale: [0.9, 1.3],
-      },
-      SALT.pine + 100,
-    ),
-  ]),
-};
-
-/** Bushes around the plaza rim and between the houses (solid: the character walks around them). */
-export const BUSHES: readonly PropSpot[] = claim("bush", PROP_CLEARANCE.bush, [
-  ...arcSpots(
+/** A loose hedge on the rim and between the houses (solid: the character walks around them). */
+export const BUSHES: readonly PropSpot[] = claim(
+  "bush",
+  PROP_CLEARANCE.bush,
+  arcSpots(
     {
-      radius: 20.9,
-      fromDeg: 92,
-      toDeg: 358,
-      count: 46,
-      angleJitter: 4,
-      radiusJitter: 0.5,
-      scale: [0.8, 1.15],
+      rimOffset: 1.2,
+      fromDeg: 100,
+      toDeg: 350,
+      count: 16,
+      angleJitter: 6,
+      radiusJitter: 0.6,
+      scale: [0.85, 1.2],
     },
     SALT.bush,
   ),
-  ...arcSpots(
-    {
-      radius: 23.4,
-      fromDeg: 100,
-      toDeg: 350,
-      count: 34,
-      angleJitter: 5,
-      radiusJitter: 1.1,
-      scale: [0.9, 1.3],
-    },
-    SALT.bush + 100,
-  ),
-]);
+);
 
-export const FLOWER_BUSHES: readonly PropSpot[] = claim("bush", PROP_CLEARANCE.bush, [
-  ...arcSpots(
+export const FLOWER_BUSHES: readonly PropSpot[] = claim(
+  "bush",
+  PROP_CLEARANCE.bush,
+  arcSpots(
     {
-      radius: 19.8,
-      fromDeg: 5,
-      toDeg: 355,
-      count: 34,
-      angleJitter: 4,
+      rimOffset: -0.2,
+      fromDeg: 108,
+      toDeg: 352,
+      count: 12,
+      angleJitter: 6,
       radiusJitter: 0.35,
-      scale: [0.7, 1],
+      scale: [0.75, 1],
     },
     SALT.flowerBush,
   ),
-  ...arcSpots(
-    {
-      radius: 22.1,
-      fromDeg: 95,
-      toDeg: 350,
-      count: 24,
-      angleJitter: 6,
-      radiusJitter: 0.8,
-      scale: [0.8, 1.1],
-    },
-    SALT.flowerBush + 100,
-  ),
-]);
+);
 
-/** Extra planters on the plaza rim, in front of the houses and along the quay. */
-export const PLAZA_PLANTERS: readonly PropSpot[] = [
-  ...AUTHORED_PLANTERS,
-  ...claim("planter", PROP_CLEARANCE.planter, [
-    ...arcSpots(
-      { radius: 18.6, fromDeg: 0, toDeg: 350, count: 28, angleJitter: 3, radiusJitter: 0.3 },
-      SALT.planter,
-    ),
-    // A ring of pots round the fountain (the free lanes to the doors cut gaps into it).
-    ...arcSpots({ radius: 5.7, fromDeg: 10, toDeg: 350, count: 16 }, SALT.planter + 100),
-  ]),
-];
+/** Planters on the plaza rim, in front of the houses and along the quay. */
+export const PLAZA_PLANTERS: readonly PropSpot[] = AUTHORED_PLANTERS;
 
-/** Benches on the rim of the plaza, facing the fountain. */
+/** A few benches on the rim of the plaza, facing the fountain. */
 export const BENCHES: readonly PropSpot[] = claim(
   "bench",
   PROP_CLEARANCE.bench,
-  facingCentre([...arcSpots({ radius: 17.8, fromDeg: 30, toDeg: 335, count: 14 }, SALT.crate)]),
+  facingCentre(
+    rimSpots(
+      [
+        { angleDeg: 50, rimOffset: -2.2 },
+        { angleDeg: 128, rimOffset: -2.2 },
+        { angleDeg: 196, rimOffset: -2.2 },
+        { angleDeg: 300, rimOffset: -2.2 },
+      ],
+      0,
+    ),
+  ),
 );
 
-/** Extra lanterns on posts along the plaza rim between the houses (quay and porch ones are above). */
+/** Lanterns on posts along the plaza rim between the houses (quay and porch ones are above). */
 export const RIM_LANTERNS: readonly PropSpot[] = claim(
   "lantern",
   PROP_CLEARANCE.lantern,
-  arcSpots({ radius: 19.4, fromDeg: 10, toDeg: 350, count: 16, angleJitter: 3 }, SALT.crate + 13),
+  arcSpots({ rimOffset: -0.6, fromDeg: 10, toDeg: 350, count: 16, angleJitter: 3 }, SALT.lantern),
 );
 
 export const ALL_LANTERNS: readonly PropSpot[] = [

@@ -16,15 +16,10 @@ import {
 import {
   ALL_LANTERNS,
   ALL_PLANTERS,
-  BARRELS,
   BENCHES,
   BUSHES,
-  CRATE_STACKS,
-  CRATES,
   FLOWER_BEDS,
   FLOWER_BUSHES,
-  SACKS,
-  STALLS,
   TREE,
   TREES,
   WELLS,
@@ -98,7 +93,7 @@ describe("obstacles derived from the world layout", () => {
     expect(PIER.startX).toBeLessThan(WALK_AREA.maxX + NAV.shoreMarginM);
   });
 
-  it("has a circle for every tree trunk, bush, planter, lantern, crate, crate stack, barrel, bench, stall, well, flower bed and sack, scaled with the tree", () => {
+  it("has a circle for every tree trunk, bush, planter, lantern, bench, well and flower bed, scaled with the tree", () => {
     const spots =
       TREES.round.length +
       TREES.cypress.length +
@@ -107,14 +102,9 @@ describe("obstacles derived from the world layout", () => {
       ALL_LANTERNS.length +
       BUSHES.length +
       FLOWER_BUSHES.length +
-      BARRELS.length +
-      CRATES.length +
       BENCHES.length +
-      STALLS.length +
-      CRATE_STACKS.length +
       WELLS.length +
-      FLOWER_BEDS.length +
-      SACKS.length;
+      FLOWER_BEDS.length;
     const circles = NAV_OBSTACLES.filter((obstacle) => obstacle.kind === "circle");
     expect(circles).toHaveLength(spots + 1); // + the fountain
     const bigTree = TREES.round.find((spot) => (spot.scale ?? 1) > 1);

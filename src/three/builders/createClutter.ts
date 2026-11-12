@@ -4,22 +4,21 @@ import { CLUTTER, type PropSpot } from "@/config/props";
 
 import { MeshBatch } from "@/three/geometry/batch";
 import { instanceMatrix } from "@/three/geometry/instantiate";
-import { boxGeometry, cylinderGeometry, icosphereGeometry, place } from "@/three/geometry/shapes";
+import { cylinderGeometry, place } from "@/three/geometry/shapes";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
 
 import { crateStackParts, flowerBedParts, sackParts, wellParts } from "./parts/plazaProps";
 import { block, styled } from "./parts/style";
 
-const GOODS_DETAIL = 0;
-/** Thickness of one awning stripe. */
-const AWNING_THICKNESS = 0.05;
-
+/**
+ * Where each kind of clutter stands (every list is optional). The square uses benches, wells and
+ * flower beds; the rooms use barrels, crates, crate stacks and sacks.
+ */
 export interface ClutterSpots {
-  barrels: readonly PropSpot[];
-  crates: readonly PropSpot[];
-  benches: readonly PropSpot[];
-  stalls: readonly PropSpot[];
-  /** Piles of three crates, wells, flower beds and sacks (the foreground dressing). */
+  barrels?: readonly PropSpot[];
+  crates?: readonly PropSpot[];
+  benches?: readonly PropSpot[];
+  /** Piles of three crates. */
   stacks?: readonly PropSpot[];
   wells?: readonly PropSpot[];
   beds?: readonly PropSpot[];
@@ -114,86 +113,11 @@ function benchParts(): BufferGeometry[] {
   return parts;
 }
 
-/** A market stall facing +z: four posts, a counter with goods and a striped sloping awning. */
-function addStall(batches: ClutterBatches, matrix: ReturnType<typeof instanceMatrix>): void {
-  const { width, depth, postSize, postHeight, counterHeight, counterDepth, wood, goods } =
-    CLUTTER.stall;
-  const { awningRise, awningOverhang, stripes, stripeColors } = CLUTTER.stall;
-  const add = (batch: MeshBatch, geometry: BufferGeometry) => batch.add(geometry, matrix);
-
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      add(
-        batches.wood,
-        block({
-          size: { x: postSize, y: postHeight, z: postSize },
-          at: {
-            x: (sx * (width - postSize)) / 2,
-            y: postHeight / 2,
-            z: (sz * (depth - postSize)) / 2,
-          },
-          surface: "timber",
-          color: wood,
-          omit: ["ny"],
-        }),
-      );
-    }
-  }
-  const counterZ = (depth - counterDepth) / 2;
-  add(
-    batches.wood,
-    block({
-      size: { x: width, y: counterHeight, z: counterDepth },
-      at: { x: 0, y: counterHeight / 2, z: counterZ },
-      surface: "timber",
-      color: wood,
-      omit: ["ny"],
-    }),
-  );
-  for (let i = 0; i < goods.count; i += 1) {
-    const u = (i + 1 / 2) / goods.count - 1 / 2;
-    add(
-      batches.cloth,
-      styledGoods(u * (width - goods.radius * 2), counterHeight + goods.radius / 2, counterZ, i),
-    );
-  }
-
-  // Stripes run from the front (low) to the back (high); they tilt about x.
-  const run = depth + awningOverhang * 2;
-  const slope = Math.atan2(awningRise, run);
-  const stripeWidth = width / stripes;
-  for (let i = 0; i < stripes; i += 1) {
-    const slab = boxGeometry({
-      x: stripeWidth,
-      y: AWNING_THICKNESS,
-      z: Math.hypot(run, awningRise),
-    });
-    place(slab, {
-      position: {
-        x: (i + 1 / 2) * stripeWidth - width / 2,
-        y: postHeight + awningRise / 2,
-        z: 0,
-      },
-      rotation: { x: slope, y: 0, z: 0 },
-    });
-    add(
-      batches.cloth,
-      styled(slab, null, stripeColors[i % stripeColors.length] ?? stripeColors[0]),
-    );
-  }
-}
-
-function styledGoods(x: number, y: number, z: number, index: number): BufferGeometry {
-  const { goods } = CLUTTER.stall;
-  const sphere = place(icosphereGeometry(goods.radius, GOODS_DETAIL), { position: { x, y, z } });
-  return styled(sphere, null, goods.colors[index % goods.colors.length] ?? goods.colors[0]);
-}
-
 /**
- * The small clutter of the square as three merged static meshes (one draw call each): "wood" holds
- * the barrels, crates, benches and the stall and well frames, "cloth" the awnings, goods, soil and
- * blossoms, "stone" the well rings and flower-bed kerbs. There are few of them, so merging beats
- * instancing (no per-instance matrices, a single draw per material).
+ * The small clutter as up to three merged static meshes (one draw call each): "wood" holds the
+ * barrels, crates, benches and the well frame, "cloth" the sacks, the water and roof of the well and
+ * the soil and blossoms of the beds, "stone" the well rings and flower-bed kerbs. There are few
+ * of them, so merging beats instancing (no per-instance matrices, a single draw per material).
  */
 export function createClutter(spots: ClutterSpots, mats: MaterialSet): Group {
   const batches: ClutterBatches = {
@@ -209,9 +133,9 @@ export function createClutter(spots: ClutterSpots, mats: MaterialSet): Group {
       for (const part of parts(index)) batches.wood.add(part, matrix);
     });
   };
-  addAll(spots.barrels, barrelParts);
-  addAll(spots.crates, crateParts);
-  addAll(spots.benches, benchParts);
+  addAll(spots.barrels ?? [], barrelParts);
+  addAll(spots.crates ?? [], crateParts);
+  addAll(spots.benches ?? [], benchParts);
   addAll(spots.stacks ?? [], () => crateStackParts(crateParts));
   spots.sacks?.forEach((spot, index) => {
     const matrix = matrixOf(spot);
@@ -230,9 +154,6 @@ export function createClutter(spots: ClutterSpots, mats: MaterialSet): Group {
     for (const part of parts.cloth) batches.cloth.add(part, matrix);
     for (const part of parts.stone) batches.stone.add(part, matrix);
   });
-  for (const spot of spots.stalls) {
-    addStall(batches, instanceMatrix({ x: spot.x, y: 0, z: spot.z }, spot.yawDeg, spot.scale));
-  }
 
   const group = new Group();
   group.name = "clutter";

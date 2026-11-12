@@ -3,16 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { HOUSE, HOUSE_VARIANTS } from "@/config/builders";
 import { BUDGET } from "@/config/budget";
-import {
-  BARRELS,
-  BENCHES,
-  CRATE_STACKS,
-  CRATES,
-  FLOWER_BEDS,
-  SACKS,
-  STALLS,
-  WELLS,
-} from "@/config/props";
+import { BENCHES, FLOWER_BEDS, WELLS } from "@/config/props";
 import { BOATS, PIER } from "@/config/scenery";
 import { DOOR_FRONT_DISTANCE, WORLD_HOUSE_LIST, type WorldHouse } from "@/config/world";
 import { PART_ATTRIBUTES } from "@/three/geometry/attributes";
@@ -68,14 +59,14 @@ const BUILDERS: Record<string, () => Group> = {
   clutter: () =>
     createClutter(
       {
-        barrels: BARRELS,
-        crates: CRATES,
+        // The square's benches, well and beds plus one of each room prop.
         benches: BENCHES,
-        stalls: STALLS,
-        stacks: CRATE_STACKS,
         wells: WELLS,
         beds: FLOWER_BEDS,
-        sacks: SACKS,
+        barrels: [ROOM_PROP_SPOT],
+        crates: [ROOM_PROP_SPOT],
+        stacks: [ROOM_PROP_SPOT],
+        sacks: [ROOM_PROP_SPOT],
       },
       mats,
     ),
@@ -90,6 +81,9 @@ const BUILDERS: Record<string, () => Group> = {
   mountains: () => createMountains(mats),
   ground: () => createGround(mats),
 };
+
+/** Where the sample room props (barrel, crate, stack, sack) of the clutter check stand. */
+const ROOM_PROP_SPOT = { x: 0, z: 0 } as const;
 
 /** Total triangle caps for the small builders (a regression alarm, not a design limit). */
 const BUILDER_TRIANGLE_CAP: Record<string, number> = {

@@ -6,70 +6,69 @@ import {
   ALL_LANTERNS,
   ALL_PLANTERS,
   BACK_YARDS,
-  BARRELS,
   BENCHES,
   BUSHES,
-  CRATE_STACKS,
-  CRATES,
   DOOR_LANES,
   FLOWER_BEDS,
   FLOWER_BUSHES,
   PROP_CLEARANCE,
-  SACKS,
-  STALLS,
   TREES,
   WELLS,
   distanceToSegment,
   type PropSpot,
 } from "./props";
-import { SPAWN_POINT, WORLD_HOUSE_LIST } from "./world";
+import { PLAZA, SPAWN_POINT, WORLD_HOUSE_LIST } from "./world";
 
 const DRESSING: Record<string, readonly PropSpot[]> = {
+  "round trees": TREES.round,
+  cypresses: TREES.cypress,
+  pines: TREES.pine,
   bushes: BUSHES,
   "flower bushes": FLOWER_BUSHES,
   benches: BENCHES,
-  stalls: STALLS,
-  crates: CRATES,
-  barrels: BARRELS,
-  "crate stacks": CRATE_STACKS,
   wells: WELLS,
   "flower beds": FLOWER_BEDS,
-  sacks: SACKS,
 };
-/** The foreground (between the camera and the fountain): z south of the fountain, inside the plaza. */
-const FOREGROUND = { minZ: 6, maxRadius: 18 };
-const MIN_FOREGROUND_PROPS = 15;
-const MIN_TREES = 25;
+
+/**
+ * The square is kept open (stage 11, docs/adr/0016): a handful of frame trees, a loose hedge, few
+ * props on the cobbles. These caps are the design, not a performance limit.
+ */
+const OPEN_SQUARE = {
+  maxTrees: 16,
+  /** Trees standing on the cobbles themselves (the frame trees stand beyond the rim). */
+  maxTreesOnPlaza: 0,
+  maxBushes: 24,
+  /** Props on the cobbles inside this distance from the rim (benches, well, beds, flower bushes). */
+  innerMargin: 3,
+  maxInnerProps: 8,
+} as const;
 
 describe("the dressing of the square", () => {
-  it("has plenty of every kind (the square should look lush)", () => {
-    expect(TREES.round.length + TREES.cypress.length + TREES.pine.length).toBeGreaterThan(
-      MIN_TREES,
-    );
+  const trees = [...TREES.round, ...TREES.cypress, ...TREES.pine];
+
+  it("has every kind, but only a few of each (the square stays open)", () => {
+    expect(TREES.round.length).toBeGreaterThan(0);
+    expect(TREES.cypress.length).toBeGreaterThan(0);
     expect(TREES.pine.length).toBeGreaterThan(0);
+    expect(trees.length).toBeLessThanOrEqual(OPEN_SQUARE.maxTrees);
     expect(BUSHES.length).toBeGreaterThan(0);
     expect(FLOWER_BUSHES.length).toBeGreaterThan(0);
+    expect(BUSHES.length + FLOWER_BUSHES.length).toBeLessThanOrEqual(OPEN_SQUARE.maxBushes);
     expect(ALL_PLANTERS.length).toBeGreaterThan(WORLD_HOUSE_LIST.length * 2);
     expect(ALL_LANTERNS.length).toBeGreaterThan(WORLD_HOUSE_LIST.length * 2);
-    expect(STALLS.length).toBeGreaterThan(0);
     expect(BENCHES.length).toBeGreaterThan(0);
-    expect(CRATES.length).toBeGreaterThan(0);
-    expect(BARRELS.length).toBeGreaterThan(0);
+    expect(WELLS).toHaveLength(1);
+    expect(FLOWER_BEDS.length).toBeGreaterThan(0);
   });
 
-  it("fills the foreground with props (stalls, well, beds, stacks, sacks, barrels)", () => {
-    const inForeground = Object.values(DRESSING)
+  it("keeps the trees off the cobbles and the middle of the plaza nearly empty", () => {
+    const onPlaza = trees.filter((spot) => Math.hypot(spot.x, spot.z) < PLAZA.radius);
+    expect(onPlaza.length).toBeLessThanOrEqual(OPEN_SQUARE.maxTreesOnPlaza);
+    const inner = Object.values(DRESSING)
       .flat()
-      .filter(
-        (spot) => spot.z > FOREGROUND.minZ && Math.hypot(spot.x, spot.z) < FOREGROUND.maxRadius,
-      );
-    // The ones that stand there on purpose (the rim dressing adds more on top of these).
-    const authored = [...WELLS, ...FLOWER_BEDS, ...SACKS, ...CRATE_STACKS, ...STALLS, ...BARRELS];
-    expect(authored.filter((spot) => inForeground.includes(spot)).length).toBeGreaterThanOrEqual(
-      MIN_FOREGROUND_PROPS,
-    );
-    expect(WELLS).toHaveLength(1);
-    expect(FLOWER_BEDS.length).toBeGreaterThanOrEqual(4);
+      .filter((spot) => Math.hypot(spot.x, spot.z) < PLAZA.radius - OPEN_SQUARE.innerMargin);
+    expect(inner.length).toBeLessThanOrEqual(OPEN_SQUARE.maxInnerProps);
   });
 
   it("is repeatable: no randomness at run time", async () => {

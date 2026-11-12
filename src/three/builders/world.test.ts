@@ -12,16 +12,11 @@ import { BUDGET } from "@/config/budget";
 import {
   ALL_LANTERNS,
   ALL_PLANTERS,
-  BARRELS,
   BENCHES,
   BUSHES,
-  CRATE_STACKS,
-  CRATES,
   DOOR_LANES,
   FLOWER_BEDS,
   FLOWER_BUSHES,
-  SACKS,
-  STALLS,
   WELLS,
   distanceToSegment,
   FENCE,
@@ -167,13 +162,8 @@ const PROP_GROUPS: { name: string; spots: readonly PropSpot[]; clearance: number
   { name: "bushes", spots: BUSHES, clearance: PROP_CLEARANCE.bush },
   { name: "flower bushes", spots: FLOWER_BUSHES, clearance: PROP_CLEARANCE.bush },
   { name: "benches", spots: BENCHES, clearance: PROP_CLEARANCE.bench },
-  { name: "stalls", spots: STALLS, clearance: PROP_CLEARANCE.stall },
-  { name: "crates", spots: CRATES, clearance: PROP_CLEARANCE.crate },
-  { name: "barrels", spots: BARRELS, clearance: PROP_CLEARANCE.barrel },
-  { name: "crate stacks", spots: CRATE_STACKS, clearance: PROP_CLEARANCE.crate },
   { name: "wells", spots: WELLS, clearance: PROP_CLEARANCE.well },
   { name: "flower beds", spots: FLOWER_BEDS, clearance: PROP_CLEARANCE.bed },
-  { name: "sacks", spots: SACKS, clearance: PROP_CLEARANCE.sack },
   { name: "planters", spots: ALL_PLANTERS, clearance: PROP_CLEARANCE.planter },
   { name: "lanterns", spots: ALL_LANTERNS, clearance: PROP_CLEARANCE.lantern },
   { name: "fences", spots: fencePoints(), clearance: PROP_CLEARANCE.fence },
@@ -231,20 +221,19 @@ describe("prop layout keep-out rules", () => {
 });
 
 /**
- * Only the dressing generated in props.ts keeps a walking lane free (the older authored props
- * predate it): exactly these groups are checked, and each name must exist in PROP_GROUPS.
+ * The dressing laid out by props.ts keeps a walking lane free (the porch and quay props are derived
+ * from the houses and the quay instead): exactly these groups are checked, and each name must exist
+ * in PROP_GROUPS.
  */
 const DOOR_LANE_GROUPS = [
+  "round trees",
+  "cypresses",
+  "pines",
   "bushes",
   "flower bushes",
   "benches",
-  "stalls",
-  "crates",
-  "barrels",
-  "crate stacks",
   "wells",
   "flower beds",
-  "sacks",
 ] as const;
 
 describe("prop layout: door lanes", () => {

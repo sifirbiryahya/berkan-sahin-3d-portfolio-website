@@ -128,8 +128,6 @@ export function createRoom(options: RoomOptions, mats: MaterialSet): Group {
         {
           barrels: clutter.barrels,
           crates: clutter.crates,
-          benches: [],
-          stalls: [],
           stacks: clutter.stacks,
           sacks: clutter.sacks,
         },

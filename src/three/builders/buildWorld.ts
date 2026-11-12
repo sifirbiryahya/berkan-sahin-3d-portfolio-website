@@ -5,19 +5,14 @@ import { FOREST, GROUND_COVER } from "@/config/flora";
 import {
   ALL_LANTERNS,
   ALL_PLANTERS,
-  BARRELS,
   BENCHES,
   BUSH,
   BUSHES,
-  CRATE_STACKS,
-  CRATES,
   FENCE,
   FENCE_RUNS,
   FLOWER_BEDS,
   FLOWER_BUSHES,
   PLANTER,
-  SACKS,
-  STALLS,
   TREE,
   TREES,
   WELLS,
@@ -211,21 +206,7 @@ export function worldBuildStages(
   });
 
   add("clutter", weights.clutter, (world) => {
-    world.add(
-      createClutter(
-        {
-          barrels: BARRELS,
-          crates: CRATES,
-          benches: BENCHES,
-          stalls: STALLS,
-          stacks: CRATE_STACKS,
-          wells: WELLS,
-          beds: FLOWER_BEDS,
-          sacks: SACKS,
-        },
-        mats,
-      ),
-    );
+    world.add(createClutter({ benches: BENCHES, wells: WELLS, beds: FLOWER_BEDS }, mats));
   });
 
   add("pier", weights.pier, (world) => place(world, createPier(mats), PIER.startX, 0, PIER.z));
