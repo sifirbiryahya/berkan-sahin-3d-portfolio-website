@@ -13,6 +13,7 @@ import {
   moveActionOf,
   moveIntent,
   placeLook,
+  releaseLook,
   releaseMoveKeys,
   stepFloorWalk,
   stepAutoLook,
@@ -208,30 +209,46 @@ describe("stepAutoLook", () => {
   it("goes along with a route walk and finishes the turn at its end", () => {
     const look = createRoomLook(0);
     const character = { moving: true, yaw: 1 };
-    for (let i = 0; i < 60; i += 1) stepAutoLook(look, character, null, false, rates, 1 / 60);
+    for (let i = 0; i < 60; i += 1) stepAutoLook(look, character, null, 0, false, rates, 1 / 60);
     expect(look.yaw).toBeGreaterThan(0.9);
 
     // Arrived; the character's own turn snapped home already: the view still gets there.
     character.moving = false;
-    for (let i = 0; i < 300; i += 1) stepAutoLook(look, character, null, false, rates, 1 / 60);
+    for (let i = 0; i < 300; i += 1) stepAutoLook(look, character, null, 0, false, rates, 1 / 60);
     expect(look.yaw).toBeCloseTo(1, 2);
     expect(look.steer).toBeNull();
   });
 
   it("is there at once under reduced motion", () => {
     const look = createRoomLook(0);
-    stepAutoLook(look, { moving: false, yaw: 0 }, 2, true, rates, 1 / 60);
+    stepAutoLook(look, { moving: false, yaw: 0 }, 2, 0, true, rates, 1 / 60);
     expect(look.yaw).toBe(2);
+  });
+
+  it("leaves a view the visitor turned alone until the next route walk", () => {
+    const look = createRoomLook(0);
+    const walking = { moving: true, yaw: 2 };
+    releaseLook(look);
+    stepAutoLook(look, walking, null, 0, false, rates, 1);
+    expect(look.yaw).toBe(0);
+    expect(look.steer).toBeNull();
+    // Nor the turn at the end of that walk.
+    stepAutoLook(look, { moving: false, yaw: 2 }, 2, 0, false, rates, 1);
+    expect(look.yaw).toBe(0);
+
+    // A new route: the view goes along again.
+    stepAutoLook(look, walking, null, 1, false, rates, 1);
+    expect(look.yaw).toBeGreaterThan(1);
   });
 
   it("leaves a dragged view alone, and a resting one too", () => {
     const look = createRoomLook(0);
     look.dragging = true;
-    stepAutoLook(look, { moving: true, yaw: 2 }, null, false, rates, 1);
+    stepAutoLook(look, { moving: true, yaw: 2 }, null, 0, false, rates, 1);
     expect(look.yaw).toBe(0);
 
     const resting = createRoomLook(0.5);
-    stepAutoLook(resting, { moving: false, yaw: 2 }, null, false, rates, 1);
+    stepAutoLook(resting, { moving: false, yaw: 2 }, null, 0, false, rates, 1);
     expect(resting.yaw).toBe(0.5);
   });
 });

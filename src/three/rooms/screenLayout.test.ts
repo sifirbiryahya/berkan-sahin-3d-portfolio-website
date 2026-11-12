@@ -156,6 +156,13 @@ describe("layoutScreen", () => {
     expect(goalLine?.size ?? 0).toBeGreaterThanOrEqual(bodySize * 0.8);
   });
 
+  it("fits the real CV well above the smallest scale, so it grows a while before anything is cut", () => {
+    const bodySize = size.height * layout.bodySize;
+    const goalLine = texts.find((text) => cv.profile.goal.startsWith(text.text));
+    // Room for about a third more content before the smallest scale is reached.
+    expect((goalLine?.size ?? 0) / bodySize).toBeGreaterThan(layout.minScale * 1.25);
+  });
+
   it("draws everything smaller rather than cut a longer CV", () => {
     const longer: CvProjection = {
       ...projection,

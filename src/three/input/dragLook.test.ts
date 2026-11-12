@@ -11,7 +11,8 @@ describe("DragTracker", () => {
 
     expect(drag.move(1, 104, 103)).toBeNull();
     expect(drag.dragging).toBe(false);
-    expect(drag.move(1, 112, 100)).toEqual({ dx: 12, dy: 0 });
+    // The drag starts where the threshold is crossed: no jump.
+    expect(drag.move(1, 112, 100)).toEqual({ dx: 0, dy: 0 });
     expect(drag.dragging).toBe(true);
     expect(drag.move(1, 115, 96)).toEqual({ dx: 3, dy: -4 });
   });
@@ -35,7 +36,8 @@ describe("DragTracker", () => {
     expect(drag.down(2, 0, 0)).toBe(false);
     expect(drag.move(2, 100, 0)).toBeNull();
     expect(drag.up(2)).toBe(false);
-    expect(drag.move(1, 100, 0)).toEqual({ dx: 100, dy: 0 });
+    expect(drag.move(1, 100, 0)).toEqual({ dx: 0, dy: 0 });
+    expect(drag.move(1, 120, 5)).toEqual({ dx: 20, dy: 5 });
   });
 
   it("forgets the pointer on reset, ready for the next one", () => {

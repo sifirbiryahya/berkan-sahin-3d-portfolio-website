@@ -45,13 +45,16 @@ export function useScreenTexture(projection: CvProjection, tier: QualityTier): T
 
   useEffect(() => {
     let alive = true;
-    // The first drawing used whatever fonts were ready: lay out and draw again with the site's own.
-    const fonts = readScreenFonts();
-    void Promise.all(fontsToLoad(picture.ops, fonts).map((font) => document.fonts.load(font)))
-      .then(() => {
-        if (alive) picture.draw();
-      })
-      .catch(() => undefined);
+    // The first drawing used whatever fonts were ready: if the site's own were not, lay out and
+    // draw again once they are (the lines wrap by the font's widths).
+    const fonts = fontsToLoad(picture.ops, readScreenFonts());
+    if (!fonts.every((font) => document.fonts.check(font))) {
+      void Promise.all(fonts.map((font) => document.fonts.load(font)))
+        .then(() => {
+          if (alive) picture.draw();
+        })
+        .catch(() => undefined);
+    }
     return () => {
       alive = false;
       // Frees the GPU copy; the object stays usable if the effect runs again (StrictMode).

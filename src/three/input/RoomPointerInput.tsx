@@ -10,7 +10,7 @@ import { prefersReducedMotion } from "@/lib/reducedMotion";
 import { roomAcceptsInput, useRoomStore } from "@/store/room";
 
 import { applyLook, releaseLook, type RoomLook } from "../camera/fpsMath";
-import { moveOrPlace, type PlayerSim } from "../character/playerSim";
+import { cancelTurn, moveOrPlace, type PlayerSim } from "../character/playerSim";
 import type { NavGrid } from "../navigation/grid";
 import { pickRoom, type RoomPick } from "../rooms/roomPick";
 import { isPlainLeftClick } from "./command";
@@ -130,7 +130,11 @@ export function RoomPointerInput({
         if (!roomAcceptsInput(useRoomStore.getState())) return;
         if (drag.down(event.pointerId, event.clientX, event.clientY)) {
           // Moves and the lift keep coming here when the pointer leaves the canvas mid-drag.
-          canvas.setPointerCapture?.(event.pointerId);
+          try {
+            canvas.setPointerCapture(event.pointerId);
+          } catch {
+            // A pointer the browser no longer knows (lifted already): the drag works without capture.
+          }
         }
       },
       { signal },
@@ -147,6 +151,7 @@ export function RoomPointerInput({
           }
           look.dragging = true;
           releaseLook(look);
+          cancelTurn(sim);
           const touch = isTouchLike(event.pointerType);
           applyLook(
             look,
@@ -191,7 +196,10 @@ export function RoomPointerInput({
       "pointercancel",
       (event: PointerEvent) => {
         taps.cancel(event.pointerId);
-        if (drag.up(event.pointerId)) look.dragging = false;
+        if (drag.up(event.pointerId)) {
+          look.dragging = false;
+          cursor(CURSOR_LOOK);
+        }
       },
       { signal },
     );

@@ -73,7 +73,7 @@ export function RoomScene({ room, tier, materials }: RoomSceneProps) {
     setPlayerHidden(created, true);
     return created;
   });
-  const [look] = useState(() => createRoomLook(degToRad(room.entry.yawDeg)));
+  const [look] = useState(() => createRoomLook(degToRad(room.entry.yawDeg), sim.moveVersion));
 
   return (
     <>

@@ -11,7 +11,7 @@ export const ROOM_SCREEN = {
    * Width of the picture's texture per quality tier, in pixels. The CV is read from it, so even
    * the low tier gets a large one (clamped to what the GPU takes).
    */
-  textureWidth: { low: 1536, medium: 2048, high: 2560 },
+  textureWidth: { low: 1536, medium: 2048, high: 2048 },
   /** The picture is drawn this far in front of the bare plaster it falls on (no z-fighting). */
   surfaceOutM: 0.01,
   /** The bare plaster (no panelling, no posts) reaches this far beyond the picture's sides. */
@@ -50,7 +50,8 @@ export const ROOM_SCREEN = {
     bulletIndent: 1.1,
     /**
      * When the sections do not fit, every size is multiplied by `fitStep` until they do, down to
-     * `minScale` (the CV is never cut: below that the last lines would fall off the bottom).
+     * `minScale`; a CV too long even then would lose its last lines off the bottom (a test keeps
+     * the real CV well above that).
      */
     fitStep: 0.97,
     minScale: 0.6,

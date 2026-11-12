@@ -20,6 +20,8 @@ import { useReducedMotion } from "../core/useReducedMotion";
 import { useScreenTexture } from "./useScreenTexture";
 
 const VERTEX_SIZE = 3;
+const PICTURE_ORDER = 1;
+const BEAM_ORDER = 2;
 
 /** The four corners of the picture on its wall, counter-clockwise seen from inside the room. */
 export function screenCorners(screen: ScreenSpec, out: number): Vec3[] {
@@ -99,7 +101,9 @@ export function ProjectionScreen({ screen, projection, tier, lens }: ProjectionS
 
   return (
     <>
+      {/* Fixed order between the two transparent meshes: the beam always lights over the picture. */}
       <mesh
+        renderOrder={PICTURE_ORDER}
         position={[centre.x, centre.y, centre.z]}
         rotation={[0, degToRad(wallYawDeg(screen.wall)), 0]}
       >
@@ -114,7 +118,7 @@ export function ProjectionScreen({ screen, projection, tier, lens }: ProjectionS
         />
       </mesh>
       {beam !== null ? (
-        <mesh geometry={beam} dispose={null}>
+        <mesh geometry={beam} dispose={null} renderOrder={BEAM_ORDER}>
           <meshBasicMaterial
             color={ROOM_SCREEN.beam.color}
             transparent

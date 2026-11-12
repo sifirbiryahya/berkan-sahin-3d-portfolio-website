@@ -207,6 +207,8 @@ export const ROOM_FPS = {
   fovDeg: 70,
   /** The near plane: close enough to walk up to a wall without cutting into it. */
   nearM: 0.05,
+  /** The far plane: the room and the view behind its window (keeps depth precise near the wall). */
+  farM: 40,
   /** How far the view may tilt up and down from level. */
   pitchLimitDeg: 70,
   /** Turn per pixel dragged: a finger covers less of the room per pixel than a mouse. */

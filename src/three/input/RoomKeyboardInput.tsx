@@ -19,11 +19,12 @@ import {
   type FloorMotion,
   type RoomLook,
 } from "../camera/fpsMath";
-import { stepPlayerTo, stopPlayer, type PlayerSim } from "../character/playerSim";
+import { cancelTurn, stepPlayerTo, stopPlayer, type PlayerSim } from "../character/playerSim";
 import { isWalkable, type NavGrid } from "../navigation/grid";
 
 /** Where typing goes: keys pressed there are text, not steps. */
-const TAKES_TEXT = "input, textarea, select, [contenteditable]:not([contenteditable='false'])";
+const TAKES_TEXT =
+  "input, textarea, select, [contenteditable]:not([contenteditable='false']), [role='textbox'], [role='combobox']";
 
 function typesText(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(TAKES_TEXT) !== null;
@@ -94,7 +95,10 @@ export function RoomKeyboardInput({
     }
     const walking = walksWith(keys);
     // The visitor turns or walks: the view is theirs again.
-    if (walking || keys.turnLeft || keys.turnRight) releaseLook(look);
+    if (walking || keys.turnLeft || keys.turnRight) {
+      releaseLook(look);
+      cancelTurn(sim);
+    }
     stepKeyTurn(look, keys, ROOM_FPS.keyTurnDegPerS, dt);
 
     if (walking && follower.moving) stopPlayer(sim);

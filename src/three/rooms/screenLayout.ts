@@ -277,7 +277,8 @@ function flow(
       index -= 1;
       continue;
     }
-    if (startsColumn && y + piece.height > bottom && !overflow) return null;
+    // A piece (a heading with its first block) taller than a whole column cannot be placed.
+    if (startsColumn && y + needed > bottom && !overflow) return null;
     placed.push({ piece, column, top: y });
     cursor = y + piece.height;
   }
@@ -313,7 +314,8 @@ function textOp(
  * Lays the whole CV out: the name, the title and the place on the left of the top band, the
  * contact on its right, a gold rule, then every section flowing through the columns. When it does
  * not fit, everything is drawn a step smaller until it does (`fitStep`, down to `minScale`), so
- * nothing is ever cut and nothing has to be scrolled. Last, the edges fade out.
+ * nothing has to be scrolled and nothing is cut as long as the CV fits at `minScale` (a CV longer
+ * than that is still drawn, its last column running off the bottom). Last, the edges fade out.
  */
 export function layoutScreen(
   projection: CvProjection,
@@ -338,7 +340,7 @@ export function layoutScreen(
     if (placed !== null) break;
     const smaller = scale * layout.fitStep;
     if (smaller < layout.minScale) {
-      // At its smallest the CV is laid out anyway, its last column running on: never cut.
+      // Too long even at its smallest: laid out anyway, its last column running off the bottom.
       placed = flow(
         piecesOf(projection, columnWidth, metricsAt(height, layout.minScale), measure),
         layout.columns,

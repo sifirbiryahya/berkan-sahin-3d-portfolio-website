@@ -4,7 +4,9 @@ import { INTERIOR_ROOMS, type WalkableRoom } from "@/config/interiorRooms";
 import { ROOM_SCREEN } from "@/config/roomScreen";
 import { ROOM_SHELL } from "@/config/rooms";
 
-import { frontWallU, wallU } from "../builders/roomLayout";
+import { radToDeg } from "@/lib/geometry";
+
+import { frontWallU, wallPoint, wallU } from "../builders/roomLayout";
 import { walkPreset, walkShell } from "./walkPreset";
 
 const room = INTERIOR_ROOMS.cv as WalkableRoom;
@@ -32,6 +34,16 @@ describe("walkShell", () => {
 
   it("leaves no bare plaster in a room without a projection", () => {
     expect(walkShell({ ...room, screen: null }).plainSpans).toEqual({});
+  });
+});
+
+describe("the CV room's spawn", () => {
+  it("faces the middle of the projection, so the CV is in view on arrival", () => {
+    const { screen, spawn } = room;
+    if (screen === null) throw new Error("the CV room has a projection");
+    const centre = wallPoint(ROOM_SHELL, screen.wall, wallU(ROOM_SHELL, screen.wall, screen.at), 0);
+    const towards = radToDeg(Math.atan2(centre.x - spawn.x, centre.z - spawn.z));
+    expect(Math.abs(towards - spawn.yawDeg)).toBeLessThan(1);
   });
 });
 

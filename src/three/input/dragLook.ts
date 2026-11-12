@@ -39,7 +39,11 @@ export class DragTracker {
     if (id !== this.id) return null;
     if (!this.active) {
       if (Math.hypot(x - this.startX, y - this.startY) < this.thresholdPx) return null;
+      // The drag starts here: the way to the threshold does not turn the view (no jump).
       this.active = true;
+      this.lastX = x;
+      this.lastY = y;
+      return { dx: 0, dy: 0 };
     }
     const delta = { dx: x - this.lastX, dy: y - this.lastY };
     this.lastX = x;

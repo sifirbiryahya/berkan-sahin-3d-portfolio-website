@@ -168,6 +168,11 @@ export function stepPlayerTo(sim: PlayerSim, x: number, z: number, yaw: number):
   sim.target.z = z;
 }
 
+/** Drops a turn on the spot that was under way (the visitor took the heading over). */
+export function cancelTurn(sim: PlayerSim): void {
+  sim.turnTo = null;
+}
+
 /** Shows or hides the character (inside a house during the door transition). */
 export function setPlayerHidden(sim: PlayerSim, hidden: boolean): void {
   sim.hidden = hidden;

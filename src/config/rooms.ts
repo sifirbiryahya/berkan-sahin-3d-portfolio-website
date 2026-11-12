@@ -193,6 +193,8 @@ export const ROOM_SHELL = {
     trimWidth: 0.12,
     /** Prouder than the skirting and the wainscot cap, which butt against it. */
     trimProud: 0.08,
+    /** How far the frame reaches over the edge of the leaf. */
+    trimLap: 0.015,
     leafDepth: 0.08,
     planks: 5,
     handle: { width: 0.04, height: 0.2, proud: 0.07, inset: 0.14, y: 1.02 },

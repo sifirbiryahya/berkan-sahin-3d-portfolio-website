@@ -74,6 +74,7 @@ export function RoomFpsCameraRig({
     if (camera instanceof PerspectiveCamera) {
       camera.fov = ROOM_FPS.fovDeg;
       camera.near = ROOM_FPS.nearM;
+      camera.far = ROOM_FPS.farM;
       camera.updateProjectionMatrix();
     }
     return () => {
@@ -82,6 +83,7 @@ export function RoomFpsCameraRig({
         current.clearViewOffset();
         current.fov = CAMERA.fovDeg;
         current.near = CAMERA.near;
+        current.far = CAMERA.far;
         if (size.height > 0) current.aspect = size.width / size.height;
         current.updateProjectionMatrix();
       }
@@ -133,7 +135,7 @@ export function RoomFpsCameraRig({
       placeLook(look, follower.yaw);
     } else {
       // A route walk, or the turn at the end of one: the view goes along.
-      stepAutoLook(look, follower, sim.turnTo, reducedMotion, ROOM_FPS, dt);
+      stepAutoLook(look, follower, sim.turnTo, sim.moveVersion, reducedMotion, ROOM_FPS, dt);
     }
 
     const direction = lookDirection(look);

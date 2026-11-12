@@ -20,10 +20,17 @@ export interface RoomLook {
    * there or the visitor turns it (a drag, a key); null when nothing steers it.
    */
   steer: number | null;
+  /**
+   * The visitor turned the view during the current route walk: it is theirs until the next route
+   * starts (`route` changes), and the walk does not steer it back.
+   */
+  owned: boolean;
+  /** The route walk the view last saw (`PlayerSim.moveVersion`). */
+  route: number;
 }
 
-export function createRoomLook(yaw: number): RoomLook {
-  return { yaw, pitch: 0, dragging: false, steer: null };
+export function createRoomLook(yaw: number, route = 0): RoomLook {
+  return { yaw, pitch: 0, dragging: false, steer: null, owned: false, route };
 }
 
 /** Within this of its heading and level, an eased view has arrived (radians). */
@@ -245,9 +252,13 @@ export function placeLook(look: RoomLook, yaw: number): void {
   look.steer = null;
 }
 
-/** The visitor took the view over (a drag, a key): nothing steers it any more. */
+/**
+ * The visitor took the view over (a drag, a key): nothing steers it any more, and the route walk
+ * under way (with the turn at its end) leaves it alone.
+ */
 export function releaseLook(look: RoomLook): void {
   look.steer = null;
+  look.owned = true;
 }
 
 export interface AutoLookRates {
@@ -259,17 +270,23 @@ export interface AutoLookRates {
  * One frame of the view going along with the character on its own: during a route walk it eases
  * to the way the character walks, then to the heading the character turns to at the end (`turnTo`),
  * and finishes that turn even after the character's own turn has snapped home. Under reduced motion
- * it is there at once. A drag in progress stops it.
+ * it is there at once. Once the visitor turned the view (a drag, a key: `releaseLook`) it is left
+ * alone until the next route walk starts (`route`, the character's walk counter, changes).
  */
 export function stepAutoLook(
   look: RoomLook,
   character: { moving: boolean; yaw: number },
   turnTo: number | null,
+  route: number,
   reducedMotion: boolean,
   rates: AutoLookRates,
   dt: number,
 ): void {
-  if (look.dragging) {
+  if (route !== look.route) {
+    look.route = route;
+    look.owned = false;
+  }
+  if (look.dragging || look.owned) {
     look.steer = null;
     return;
   }

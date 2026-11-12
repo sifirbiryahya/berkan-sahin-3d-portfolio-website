@@ -266,10 +266,14 @@ function buildDoor(kit: RoomKit, frame: WallFrame, door: FrontDoor): void {
     );
   }
   // The frame: two jambs and a head, standing proud of the wall.
-  const trims: WallBox[] = [
-    { u0: u0 - d.trimWidth, u1: u0, v0: 0, v1: door.height + d.trimWidth, out: 0, color: "" },
-    { u0: u1, u1: u1 + d.trimWidth, v0: 0, v1: door.height + d.trimWidth, out: 0, color: "" },
-    { u0, u1, v0: door.height, v1: door.height + d.trimWidth, out: 0, color: "" },
+  // The jambs reach a little into the opening, so their faces never lie in the plane of the
+  // skirting's and the wainscot cap's ends.
+  const lap = d.trimLap;
+  const top = door.height + d.trimWidth;
+  const trims: { u0: number; u1: number; v0: number; v1: number }[] = [
+    { u0: u0 - d.trimWidth, u1: u0 + lap, v0: 0, v1: top },
+    { u0: u1 - lap, u1: u1 + d.trimWidth, v0: 0, v1: top },
+    { u0, u1, v0: door.height - lap, v1: top },
   ];
   for (const trim of trims) {
     wallBox(kit, frame, "timber", { ...trim, out: d.trimProud, color: d.colors.trim }, ["nz"]);
