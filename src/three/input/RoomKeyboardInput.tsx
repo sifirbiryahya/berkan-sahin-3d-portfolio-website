@@ -30,13 +30,30 @@ function typesText(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(TAKES_TEXT) !== null;
 }
 
+const LETTER_PREFIX = "Key";
+
+/** Controls a key may be meant for (a voice command typed into a focused button, say). */
+const CONTROLS =
+  "a[href], button, summary, [role='button'], [role='link'], [role='menuitem'], [role='tab']";
+
+/**
+ * A letter key (W A S D) walks only while no control has the focus: a single-character shortcut
+ * must not act on a focused button or link (WCAG 2.1.4). The arrows walk wherever the focus is.
+ */
+function letterOnControl(code: string, target: EventTarget | null): boolean {
+  return (
+    code.startsWith(LETTER_PREFIX) && target instanceof Element && target.closest(CONTROLS) !== null
+  );
+}
+
 /**
  * Walking a room with the keyboard (docs/adr/0014): W A S D (or the up and down arrows) walk from
  * the view's heading, the left and right arrows turn it. Keys are read by their place
  * (`KeyboardEvent.code`), so the Turkish and every other layout walk the same.
  *
  * The keys are listened to on the document, so they work wherever the focus is, except in a text
- * field, with Ctrl, Alt or Meta held (the browser's shortcuts), while a dialog rests the scene, or
+ * field, the letters on a focused button or link (WCAG 2.1.4: the arrows still work there), with
+ * Ctrl, Alt or Meta held (the browser's shortcuts), while a dialog rests the scene, or
  * while the room takes no commands. A key that walks stops a route walk in progress. The character
  * moves on the walkable floor of the room's grid and slides along what it bumps into.
  */
@@ -66,6 +83,7 @@ export function RoomKeyboardInput({
       if (pressed) {
         if (event.ctrlKey || event.altKey || event.metaKey) return;
         if (event.defaultPrevented || typesText(event.target)) return;
+        if (letterOnControl(event.code, event.target)) return;
         if (useSceneStore.getState().paused || !roomAcceptsInput(useRoomStore.getState())) return;
         // The arrows would scroll whatever scrolls; here they walk and turn.
         event.preventDefault();

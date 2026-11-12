@@ -1,7 +1,7 @@
 import { Mesh, type BufferGeometry, type Group } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BUDGET } from "@/config/budget";
+import { BUDGET, estimateRoomTextureMegabytes } from "@/config/budget";
 import { INTERIOR_ROOMS, ROOM_LIGHT, type WalkableRoom } from "@/config/interiorRooms";
 import { ROOM_SHELL } from "@/config/rooms";
 
@@ -60,6 +60,12 @@ describe("roomBuildCache", () => {
     const FIXED_LIGHTS = 2;
     for (const lamps of Object.values(ROOM_LIGHT.lamps)) {
       expect(FIXED_LIGHTS + lamps).toBeLessThanOrEqual(BUDGET.room.lights);
+    }
+  });
+
+  it("keeps the room view's texture memory, projection included, within its budget", () => {
+    for (const tier of ["low", "medium", "high"] as const) {
+      expect(estimateRoomTextureMegabytes(tier)).toBeLessThanOrEqual(BUDGET.room.textureMegabytes);
     }
   });
 

@@ -40,6 +40,8 @@ Aşama 10'da oda, ön tarafı açık ve tavansız bir kutuydu. Kamera yukarıdan
 
 - Tuval süs olmaya devam eder (`aria-hidden`). Duvardaki CV bir resimdir. Metin hâli her zaman "Sayfa görünümü"ndedir ve bu, ekran okuyucuya iki yerden söylenir: odanın gizli metni (`textAlternative`) ve giriş duyurusu.
 - Klavyeyle tam kullanım: WASD/ok tuşları yürütür, araç çubuğu düğmeleri Tab ile ulaşılabilirdir, kapıda Enter çıkar.
+- Tek harfli kısayollar (WCAG 2.1.4): W A S D, bir düğme ya da bağlantı odaktayken çalışmaz (sesle yazma, kazara tuş). Ok tuşları her yerde yürütür ve döndürür. Kısayolları kapatma ya da değiştirme ayarı yok; ok tuşları ve "Sayfa görünümü" alternatiftir.
+- Oda hazır olduğunda odak hiçbir yerde değilse (odayı açan düğme kaybolmuşsa) odanın başlığına (`h1`, `tabIndex=-1`) taşınır; Tab oradan araç çubuğuna gider (WCAG 2.4.3).
 - Hareketi azalt: yürümeyi ziyaretçi kendisi başlattığı için klavye ve sürükleme serbesttir. Otomatik olanlar (girişteki yürüyüş, araç çubuğu ve dokunuş yürüyüşleri, bakışın yönelmesi) yerleştirmeye ve anında dönüşe çevrilir.
 
 ## Karar 6: İletişim bilgisi projeksiyonda
@@ -48,7 +50,7 @@ Aşama 10'da oda, ön tarafı açık ve tavansız bir kutuydu. Kamera yukarıdan
 
 ## Sonuçlar
 
-- Oda çizim çağrısı ve üçgen bütçesi içinde kalır (tavan, ön duvar ve kapı aynı malzeme kümelerine girer). Projeksiyon dokusu orta ve yüksek katmanda yaklaşık 11 MB yer tutar (2048×1024, mipmap dahil). Resim ile hüzmenin çizim sırası sabittir; odada kamera `far` değeri 40 metredir (derinlik hassasiyeti).
+- Oda çizim çağrısı ve üçgen bütçesi içinde kalır (tavan, ön duvar ve kapı aynı malzeme kümelerine girer). Projeksiyon dokusu orta ve yüksek katmanda yaklaşık 11 MB yer tutar (2048×1024, mipmap dahil). Oda görünümünün doku belleği (meydanın yerinde kalan dokuları, projeksiyon ve odanın gölge haritası) ayrı bütçelenir: `BUDGET.room.textureMegabytes` 40 MB, `estimateRoomTextureMegabytes` ile testte denetlenir (yüksek katmanda yaklaşık 37 MB). Resim ile hüzmenin çizim sırası sabittir; odada kamera `far` değeri 40 metredir (derinlik hassasiyeti).
 - Telefonun dik ekranında 4 m'lik CV yatay görüş alanına bütünüyle sığmaz; ziyaretçi bakışını çevirir. Tam metin sayfa görünümündedir.
 - Kapı görseldir, açılmaz; çıkış kapının önünde Enter ya da düğmeyle yapılır.
 

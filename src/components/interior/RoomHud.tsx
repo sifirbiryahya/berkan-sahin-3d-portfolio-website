@@ -36,6 +36,16 @@ export function RoomHud({ room }: { room: WalkableRoom }) {
   const zone = useRoomStore((state) => state.zone);
   const coarse = useCoarsePointer();
   const stage = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  // The room is ready and the keyboard is nowhere (the button that opened it is gone): it starts on
+  // the room's heading, from where Tab reaches the toolbar (WCAG 2.4.3).
+  useEffect(() => {
+    if (!active) return;
+    const focused = document.activeElement;
+    if (focused === null || focused === document.body)
+      heading.current?.focus({ preventScroll: true });
+  }, [active]);
 
   // The free part of the window, as insets of the window: the 3D side centres the view in it.
   useEffect(() => {
@@ -85,7 +95,9 @@ export function RoomHud({ room }: { room: WalkableRoom }) {
   return (
     <div className="pointer-events-none fixed inset-x-0 top-0 bottom-(--interior-bar-offset) z-(--z-raised) flex flex-col lg:bottom-0 lg:left-72">
       {/* The page's h1 is hidden with the page: the room has its own. */}
-      <h1 className="sr-only">{room.label}</h1>
+      <h1 ref={heading} tabIndex={-1} className="sr-only outline-none">
+        {room.label}
+      </h1>
       <p className="sr-only">{ROOM_TEXT.textAlternative}</p>
       <div ref={stage} data-room-stage className="min-h-0 flex-1" />
       <div className="flex justify-center px-3 pb-3 sm:pb-4">

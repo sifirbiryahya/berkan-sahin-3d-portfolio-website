@@ -132,6 +132,29 @@ describe("InteriorStage as the room", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("puts the keyboard on the room's heading when it is ready and the focus was nowhere", () => {
+    renderStage();
+    sceneUp();
+    room(OPEN);
+    (document.activeElement as HTMLElement | null)?.blur();
+
+    room(READY);
+
+    expect(screen.getByRole("heading", { level: 1, name: "CV Odası" })).toHaveFocus();
+  });
+
+  it("leaves the focus where it is when it is somewhere already", () => {
+    renderStage();
+    sceneUp();
+    room(OPEN);
+    const main = document.getElementById(MAIN_CONTENT_ID);
+    main?.focus();
+
+    room(READY);
+
+    expect(main).toHaveFocus();
+  });
+
   it("keeps the toolbar's buttons off until the room is drawn", () => {
     renderStage();
     sceneUp();

@@ -1,5 +1,7 @@
+import { ROOM_LIGHT } from "./interiorRooms";
 import { QUALITY, type QualityTier } from "./quality";
 import { TEXTURES } from "./materials";
+import { ROOM_SCREEN } from "./roomScreen";
 
 /**
  * Render budgets of the 3D scene. Unit tests check the generated geometry against them, and the
@@ -28,8 +30,10 @@ export const BUDGET = {
    * A walkable room (docs/adr/0013), drawn instead of the square, never with it: the room's own
    * geometry (triangles, meshes), the draw calls of the whole room view (room, character, screen,
    * beam, markers) and its lights (sky light, the window's sun, a few lamps without shadows).
+   * `textureMegabytes` is the whole room view: the scene's textures stay resident (the square is
+   * hidden, not torn down), plus the projection's picture and the room's sun shadow (docs/adr/0014).
    */
-  room: { triangles: 40_000, meshes: 24, drawCalls: 40, lights: 4 },
+  room: { triangles: 40_000, meshes: 24, drawCalls: 40, lights: 4, textureMegabytes: 40 },
   /** One house, merged: triangles, meshes (= draw calls) and materials. */
   house: { triangles: 3000, meshes: 6, materials: 6 },
   /** Largest total size of the files in public/textures, in kilobytes. */
@@ -60,4 +64,17 @@ export function estimateTextureMegabytes(tier: QualityTier): number {
   }
   bytes += settings.shadowMapSize ** 2 * BYTES_PER_PIXEL;
   return bytes / BYTES_PER_MEGABYTE;
+}
+
+/**
+ * GPU memory of the room view under a quality tier, in megabytes: the scene's textures (resident
+ * while the square is hidden), the projection's picture (RGBA with mip maps) and, where the tier
+ * draws shadows, the room's sun shadow map (docs/adr/0014).
+ */
+export function estimateRoomTextureMegabytes(tier: QualityTier): number {
+  const width = ROOM_SCREEN.textureWidth[tier];
+  const height = Math.round(width / ROOM_SCREEN.aspect);
+  let bytes = width * height * BYTES_PER_PIXEL * MIP_CHAIN_FACTOR;
+  if (QUALITY[tier].shadowMapSize > 0) bytes += ROOM_LIGHT.shadow.mapSize ** 2 * BYTES_PER_PIXEL;
+  return estimateTextureMegabytes(tier) + bytes / BYTES_PER_MEGABYTE;
 }
