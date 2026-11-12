@@ -1,15 +1,26 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 import { useCoarsePointer } from "@/components/scene/useCoarsePointer";
 import { Button } from "@/components/ui/Button";
+import { ButtonLink } from "@/components/ui/ButtonLink";
 import { GlassPanel } from "@/components/ui/GlassPanel";
+import { ChevronDown, ChevronUp } from "@/components/ui/icons";
 import { ROOM_TEXT, type WalkableRoom } from "@/config/interiorRooms";
+import { postHref } from "@/config/routes";
 import { roomAcceptsInput, roomMode, useRoomStore } from "@/store/room";
 import { useSceneStore } from "@/store/scene";
 
-import { goToProjection, leaveRoom, showPage } from "./roomActions";
+import {
+  goToProjection,
+  leaveRoom,
+  nextPost,
+  openPanel,
+  previousPost,
+  showPage,
+} from "./roomActions";
 
 /** Controls that take Enter themselves: the room's own Enter shortcut leaves them alone. */
 const TAKES_ENTER =
@@ -22,9 +33,12 @@ const TAKES_ENTER =
  * here, so it can be used without a pointer and by a screen reader, for which the canvas does not
  * exist:
  *
- * - "Projeksiyona git" walks to the place the CV on the wall is read from;
- * - "Dışarı çık" leaves for the square; "Sayfa görünümü" shows the 2D page, which is also the CV's
- *   text for anyone who cannot read the picture on the wall (said to screen readers here);
+ * - "Projeksiyona git" ("Akışa git" in the posts room) walks to where the wall is read from;
+ * - in the posts room (docs/adr/0015), "Önceki yazı" and "Sonraki yazı" step through the feed on
+ *   the wall and "Yazıyı aç" is a link to the selected post; a post clicked on the wall opens too;
+ * - in a room with a dialog (the contact form), its button opens it;
+ * - "Dışarı çık" leaves for the square; "Sayfa görünümü" shows the 2D page, which is also the
+ *   wall's text for anyone who cannot read the picture (said to screen readers here);
  * - Enter in front of the door leaves, unless the focus is on a control that takes Enter itself.
  *
  * The layout is the part of the window the page's menu leaves free: the room above (measured and
@@ -34,6 +48,11 @@ export function RoomHud({ room }: { room: WalkableRoom }) {
   const active = useRoomStore(roomAcceptsInput);
   const mode = useRoomStore(roomMode);
   const zone = useRoomStore((state) => state.zone);
+  const feed = useRoomStore((state) => state.feed);
+  const panelOpen = useRoomStore((state) => state.panelOpen);
+  const openRequest = useRoomStore((state) => state.openRequest);
+  const router = useRouter();
+  const hasFeed = room.screen?.kind === "feed";
   const coarse = useCoarsePointer();
   const stage = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -70,6 +89,15 @@ export function RoomHud({ room }: { room: WalkableRoom }) {
     };
   }, []);
 
+  // A post chosen on the wall: open its page (the room closes when the path changes). Only a
+  // request made while this toolbar is up: one left in the store is not opened again.
+  const handledOpen = useRef(useRoomStore.getState().openRequest?.id ?? 0);
+  useEffect(() => {
+    if (openRequest === null || openRequest.id <= handledOpen.current) return;
+    handledOpen.current = openRequest.id;
+    router.push(postHref(openRequest.slug));
+  }, [openRequest, router]);
+
   // Enter in front of the door: leave. Only while the room takes commands.
   useEffect(() => {
     if (!active || zone !== "exit") return undefined;
@@ -85,20 +113,29 @@ export function RoomHud({ room }: { room: WalkableRoom }) {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [active, zone]);
 
+  const walkHint = coarse ? ROOM_TEXT.touchHint : ROOM_TEXT.hint;
+  const feedHint = coarse ? ROOM_TEXT.feedTouchHint : ROOM_TEXT.feedHint;
   const prompt =
     zone === "exit"
       ? `${ROOM_TEXT.enterKey}: ${ROOM_TEXT.leave}`
-      : coarse
-        ? ROOM_TEXT.touchHint
-        : ROOM_TEXT.hint;
+      : hasFeed
+        ? `${walkHint} ${feedHint}`
+        : walkHint;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-0 bottom-(--interior-bar-offset) z-(--z-raised) flex flex-col lg:bottom-0 lg:left-72">
-      {/* The page's h1 is hidden with the page: the room has its own. */}
-      <h1 ref={heading} tabIndex={-1} className="sr-only outline-none">
-        {room.label}
-      </h1>
-      <p className="sr-only">{ROOM_TEXT.textAlternative}</p>
+    <div
+      // Out of reach (inert) behind the room's dialog, like the menu (docs/adr/0015).
+      data-modal-inert
+      className="pointer-events-none fixed inset-x-0 top-0 bottom-(--interior-bar-offset) z-(--z-raised) flex flex-col lg:bottom-0 lg:left-72"
+    >
+      {/* The page's h1 is hidden with the page: the room has its own (and gives it back to the
+          page's content while that is open over the room as a dialog). */}
+      {panelOpen ? null : (
+        <h1 ref={heading} tabIndex={-1} className="sr-only outline-none">
+          {room.label}
+        </h1>
+      )}
+      <p className="sr-only">{room.text.textAlternative}</p>
       <div ref={stage} data-room-stage className="min-h-0 flex-1" />
       <div className="flex justify-center px-3 pb-3 sm:pb-4">
         <GlassPanel
@@ -122,7 +159,57 @@ export function RoomHud({ room }: { room: WalkableRoom }) {
                 data-room-screen-button
                 onClick={goToProjection}
               >
-                {ROOM_TEXT.goToScreen}
+                {room.text.goToScreen}
+              </Button>
+            ) : null}
+            {hasFeed ? (
+              <>
+                {/* On a phone the steps are chevrons (their names stay); at the ends of the feed they
+                    say so (aria-disabled keeps the focus where a disabled button would drop it). */}
+                <Button
+                  variant="secondary"
+                  size="md"
+                  disabled={!active || feed === null}
+                  aria-disabled={feed !== null && feed.index === 0 ? true : undefined}
+                  leadingIcon={<ChevronUp aria-hidden className="size-4" />}
+                  onClick={previousPost}
+                >
+                  <span className="sr-only sm:not-sr-only">{ROOM_TEXT.feed.previous}</span>
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="md"
+                  disabled={!active || feed === null}
+                  aria-disabled={feed !== null && feed.index === feed.count - 1 ? true : undefined}
+                  leadingIcon={<ChevronDown aria-hidden className="size-4" />}
+                  onClick={nextPost}
+                >
+                  <span className="sr-only sm:not-sr-only">{ROOM_TEXT.feed.next}</span>
+                </Button>
+                {feed !== null && active ? (
+                  // A fixed visible label (the toolbar does not shift with each title); the name
+                  // carries the title, and starts with the visible words (WCAG 2.5.3).
+                  <ButtonLink
+                    href={postHref(feed.slug)}
+                    variant="primary"
+                    size="md"
+                    data-room-open-post
+                    aria-label={ROOM_TEXT.feed.open(feed.title)}
+                  >
+                    {ROOM_TEXT.feed.openShort}
+                  </ButtonLink>
+                ) : null}
+              </>
+            ) : null}
+            {room.panel !== null ? (
+              <Button
+                variant="primary"
+                size="md"
+                disabled={!active}
+                data-room-panel-button
+                onClick={openPanel}
+              >
+                {room.panel.openLabel}
               </Button>
             ) : null}
             <Button

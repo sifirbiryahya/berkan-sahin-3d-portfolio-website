@@ -7,6 +7,7 @@ import { POST_GRID_MAX_HEIGHT, POSTS_TEXT } from "@/config/posts";
 import { ROUTES } from "@/config/routes";
 import { getAllPosts } from "@/content/posts";
 import { createPageMetadata } from "@/lib/metadata";
+import { postsFeed } from "@/lib/postsFeed";
 
 export const metadata = createPageMetadata({
   title: POSTS_TEXT.heading,
@@ -20,7 +21,8 @@ export default async function PostsPage() {
   const posts = await getAllPosts();
 
   return (
-    <InteriorPage house="posts">
+    // The same posts, as the feed the posts room projects on its wall (docs/adr/0015).
+    <InteriorPage house="posts" feed={postsFeed(posts)}>
       <GlassPanel as="section" aria-labelledby="posts-heading" padding="lg">
         <header>
           <h1 id="posts-heading" className="font-serif text-4xl font-semibold text-foreground">

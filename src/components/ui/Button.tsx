@@ -46,7 +46,8 @@ export function Button({
       type={type}
       className={buttonStyles({ variant, size, className })}
       aria-busy={loading || undefined}
-      aria-disabled={loading || undefined}
+      // Loading blocks activation; otherwise the caller may mark the button unavailable itself.
+      aria-disabled={loading || rest["aria-disabled"] || undefined}
       onClick={handleClick}
     >
       {loading ? (

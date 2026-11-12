@@ -1,14 +1,37 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ROOM_TEXT, ROOM_TIMING } from "@/config/interiorRooms";
+import { INTERIOR_ROOMS, ROOM_TEXT, ROOM_TIMING, type WalkableRoom } from "@/config/interiorRooms";
+import { postHref, type HouseId } from "@/config/routes";
+import type { FeedProjection } from "@/lib/projection";
 import { MAIN_CONTENT_ID } from "@/config/site";
 import { useNavigationStore } from "@/store/navigation";
 import { useRoomStore, type RoomEvent } from "@/store/room";
+import { useRoomContentStore } from "@/store/roomContent";
 import { useSceneStore } from "@/store/scene";
 import { resetSettingsStoreForTests } from "@/store/settings";
 
 import { InteriorStage } from "./InteriorStage";
+
+const router = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+
+const CV_ROOM = INTERIOR_ROOMS.cv as WalkableRoom;
+const CONTACT_ROOM = INTERIOR_ROOMS.contact as WalkableRoom;
+const FEED: FeedProjection = {
+  heading: "Paylaşımlar",
+  subtitle: "Yazılar",
+  items: [
+    {
+      slug: "bir",
+      title: "Bir",
+      date: "1 Mayıs 2025",
+      excerpt: "…",
+      coverSrc: "/images/posts/bir.jpg",
+      placeholder: false,
+    },
+  ],
+};
 
 vi.mock("@/lib/webgl", () => ({
   canCreateWebGL2: () => true,
@@ -21,6 +44,8 @@ function resetAll() {
   useNavigationStore.getState().reset();
   useRoomStore.getState().reset();
   useSceneStore.getState().reset();
+  useRoomContentStore.getState().setFeed(null);
+  router.push.mockClear();
 }
 
 beforeEach(resetAll);
@@ -29,7 +54,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function renderStage(house: "cv" | "about" = "cv") {
+function renderStage(house: HouseId = "cv", feed?: FeedProjection) {
   return render(
     <>
       {/* The page's menu (InteriorShell). */}
@@ -37,7 +62,7 @@ function renderStage(house: "cv" | "about" = "cv") {
         <a href="#menu">Menü</a>
       </header>
       <main id={MAIN_CONTENT_ID} tabIndex={-1}>
-        <InteriorStage house={house} backdrop={<div data-testid="backdrop" />}>
+        <InteriorStage house={house} backdrop={<div data-testid="backdrop" />} feed={feed}>
           <h1>CV</h1>
           <a href="#indir">CV&apos;yi İndir</a>
         </InteriorStage>
@@ -95,11 +120,31 @@ describe("InteriorStage as the page", () => {
     expect(screen.queryByRole("button", { name: ROOM_TEXT.walkRoom })).not.toBeInTheDocument();
   });
 
-  it("does not offer a room for a house that has none", () => {
-    renderStage("about");
+  it("offers the room of every house (docs/adr/0015)", () => {
+    for (const house of ["about", "posts", "contact"] satisfies HouseId[]) {
+      const { unmount } = renderStage(house);
+      sceneUp();
+
+      expect(screen.getByRole("button", { name: ROOM_TEXT.walkRoom })).toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it("offers no room on a page that is not the house's own (a post)", () => {
+    render(
+      <InteriorStage house="posts" backdrop={<div />} subpage>
+        <h1>Yazı</h1>
+      </InteriorStage>,
+    );
     sceneUp();
 
     expect(screen.queryByRole("button", { name: ROOM_TEXT.walkRoom })).not.toBeInTheDocument();
+  });
+
+  it("hands the posts' feed to the scene", () => {
+    renderStage("posts", FEED);
+
+    expect(useRoomContentStore.getState().feed).toEqual(FEED);
   });
 
   it("offers the room once the scene runs, and shows it on a click", () => {
@@ -127,8 +172,8 @@ describe("InteriorStage as the room", () => {
     expect(screen.getByRole("heading", { level: 1, name: "CV Odası" })).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     // The CV on the wall is a picture: a screen reader is told where its text is.
-    expect(screen.getByText(ROOM_TEXT.textAlternative)).toBeInTheDocument();
-    // No panel any more: the room shows the CV itself (docs/adr/0014).
+    expect(screen.getByText(CV_ROOM.text.textAlternative)).toBeInTheDocument();
+    // No panel in the CV room: it shows the CV itself (docs/adr/0014).
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
@@ -174,7 +219,7 @@ describe("InteriorStage as the room", () => {
     renderStage();
     sceneUp();
     room(OPEN, READY);
-    const button = screen.getByRole("button", { name: ROOM_TEXT.goToScreen });
+    const button = screen.getByRole("button", { name: CV_ROOM.text.goToScreen });
     button.focus();
 
     fireEvent.click(button);
@@ -281,7 +326,7 @@ describe("InteriorStage as the room", () => {
     sceneUp();
 
     room(OPEN, READY);
-    expect(region).toHaveTextContent(`CV Odası ${ROOM_TEXT.announce.entered}`);
+    expect(region).toHaveTextContent(`${CV_ROOM.label} ${CV_ROOM.text.entered}`);
     room(AT_EXIT);
     expect(region).toHaveTextContent(ROOM_TEXT.announce.atExit);
     room({ type: "ROOM_CLOSED" });
@@ -397,5 +442,124 @@ describe("InteriorStage and the keyboard", () => {
 
     expect(useRoomStore.getState().leaving).toBe(false);
     expect(screen.getByRole("button", { name: ROOM_TEXT.leave })).toBeEnabled();
+  });
+});
+
+describe("InteriorStage in the posts room (docs/adr/0015)", () => {
+  const SELECTED = { index: 0, count: 2, slug: "bir", title: "Bir" };
+
+  function inPosts() {
+    renderStage("posts", FEED);
+    sceneUp();
+    room({ type: "ROOM_OPENED", houseId: "posts" }, READY);
+  }
+
+  it("steps through the feed from the toolbar once it is laid out", () => {
+    inPosts();
+    const next = screen.getByRole("button", { name: ROOM_TEXT.feed.next });
+    expect(next).toBeDisabled();
+
+    room({ type: "FEED_CHANGED", feed: SELECTED });
+    fireEvent.click(next);
+    expect(useRoomStore.getState().feedRequest).toMatchObject({ delta: 1 });
+    fireEvent.click(screen.getByRole("button", { name: ROOM_TEXT.feed.previous }));
+    expect(useRoomStore.getState().feedRequest).toMatchObject({ delta: -1 });
+    expect(screen.getByTestId("room-prompt")).toHaveTextContent(ROOM_TEXT.feedHint);
+  });
+
+  it("does not open a post again that was asked for before the toolbar came up", () => {
+    renderStage("posts", FEED);
+    sceneUp();
+    room({ type: "ROOM_OPENED", houseId: "posts" }, READY);
+    room({ type: "POST_OPEN_REQUESTED", slug: "bir" });
+    expect(router.push).toHaveBeenCalledTimes(1);
+    router.push.mockClear();
+
+    // The toolbar is mounted again (the post page's stage, or StrictMode): the request is old.
+    room({ type: "ROOM_CLOSED" }, { type: "ROOM_OPENED", houseId: "posts" }, READY);
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("says when the feed is at its first or its last post, and keeps both steps focusable", () => {
+    inPosts();
+    const previous = screen.getByRole("button", { name: ROOM_TEXT.feed.previous });
+    const next = screen.getByRole("button", { name: ROOM_TEXT.feed.next });
+
+    room({ type: "FEED_CHANGED", feed: SELECTED });
+    expect(previous).toHaveAttribute("aria-disabled", "true");
+    expect(next).not.toHaveAttribute("aria-disabled");
+
+    room({ type: "FEED_CHANGED", feed: { ...SELECTED, index: 1, slug: "iki", title: "İki" } });
+    expect(previous).not.toHaveAttribute("aria-disabled");
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    expect(next).toBeEnabled();
+  });
+
+  it("links to the selected post, and opens a post chosen on the wall", () => {
+    inPosts();
+    expect(
+      screen.queryByRole("link", { name: ROOM_TEXT.feed.open("Bir") }),
+    ).not.toBeInTheDocument();
+
+    room({ type: "FEED_CHANGED", feed: SELECTED });
+    expect(screen.getByRole("link", { name: ROOM_TEXT.feed.open("Bir") })).toHaveAttribute(
+      "href",
+      postHref("bir"),
+    );
+
+    room({ type: "POST_OPEN_REQUESTED", slug: "bir" });
+    expect(router.push).toHaveBeenCalledWith(postHref("bir"));
+  });
+});
+
+describe("InteriorStage in the contact room: the form as a dialog (docs/adr/0015)", () => {
+  const panel = CONTACT_ROOM.panel;
+  if (panel === null) throw new Error("the contact room has a dialog");
+
+  function inContact() {
+    renderStage("contact");
+    sceneUp();
+    room({ type: "ROOM_OPENED", houseId: "contact" }, READY);
+  }
+
+  it("opens the page's own content over the room as a modal dialog", () => {
+    inContact();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: panel.openLabel }));
+
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(dialog).toHaveFocus();
+    expect(dialog).toContainElement(screen.getByRole("link", { name: "CV'yi İndir" }));
+    // The room's heading steps aside for the page's: one h1 at a time.
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(useSceneStore.getState().paused).toBe(true);
+  });
+
+  it("closes on Escape and on its button, the focus back on the toolbar", () => {
+    inContact();
+    const open = screen.getByRole("button", { name: panel.openLabel });
+
+    fireEvent.click(open);
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(open).toHaveFocus();
+    expect(useSceneStore.getState().paused).toBe(false);
+
+    fireEvent.click(open);
+    fireEvent.click(screen.getByRole("button", { name: panel.closeLabel }));
+    expect(useRoomStore.getState().panelOpen).toBe(false);
+  });
+
+  it("keeps the menu behind it out of reach while it is open", () => {
+    render(<header data-modal-inert data-testid="inert-menu" />);
+    inContact();
+
+    fireEvent.click(screen.getByRole("button", { name: panel.openLabel }));
+    expect(screen.getByTestId("inert-menu").inert).toBe(true);
+
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(screen.getByTestId("inert-menu").inert).toBe(false);
   });
 });

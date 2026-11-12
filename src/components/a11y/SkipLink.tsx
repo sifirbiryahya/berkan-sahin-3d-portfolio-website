@@ -7,7 +7,8 @@ export const SKIP_LINK_CLASS =
 /** First focusable element on every page: lets keyboard users jump past navigation. */
 export function SkipLink() {
   return (
-    <a href={`#${MAIN_CONTENT_ID}`} className={SKIP_LINK_CLASS}>
+    // Out of reach (inert) behind a walkable room's dialog, like the menu (docs/adr/0015).
+    <a href={`#${MAIN_CONTENT_ID}`} className={SKIP_LINK_CLASS} data-modal-inert>
       {SKIP_LINKS.toContent}
     </a>
   );

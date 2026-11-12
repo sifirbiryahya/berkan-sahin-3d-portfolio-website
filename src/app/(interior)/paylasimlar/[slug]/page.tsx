@@ -60,7 +60,8 @@ export default async function PostPage({ params }: PostPageProps) {
   const { previous, next } = findAdjacentPosts(posts, post.slug);
 
   return (
-    <InteriorPage house="posts">
+    // A post is not the posts house's own page: it never shows the posts room (docs/adr/0015).
+    <InteriorPage house="posts" subpage>
       <GlassPanel as="article" aria-labelledby="post-title" padding="lg">
         <ButtonLink
           href={ROUTES.posts}

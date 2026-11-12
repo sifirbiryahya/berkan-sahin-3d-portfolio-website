@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { ROOM_TEXT } from "@/config/interiorRooms";
+import { INTERIOR_ROOMS, ROOM_TEXT, type WalkableRoom } from "@/config/interiorRooms";
 import { INITIAL_ROOM_STATE, transitionRoom, type RoomEvent, type RoomState } from "@/store/room";
 
 import { roomAnnouncement } from "./roomAnnouncement";
 
-const LABEL = "CV Odası";
+const ROOM = INTERIOR_ROOMS.cv as WalkableRoom;
 const { announce } = ROOM_TEXT;
 
 /** The announcement for one event applied to a state. */
 function after(state: RoomState, event: RoomEvent): [RoomState, string | null] {
   const next = transitionRoom(state, event);
-  return [next, roomAnnouncement(next, state, LABEL)];
+  return [next, roomAnnouncement(next, state, ROOM)];
 }
 
 const opened = transitionRoom(INITIAL_ROOM_STATE, { type: "ROOM_OPENED", houseId: "cv" });
@@ -20,13 +20,13 @@ const atExit = transitionRoom(ready, { type: "ZONE_CHANGED", zone: "exit" });
 
 describe("roomAnnouncement", () => {
   it("says nothing while the room is still behind the door light", () => {
-    expect(roomAnnouncement(opened, INITIAL_ROOM_STATE, LABEL)).toBeNull();
+    expect(roomAnnouncement(opened, INITIAL_ROOM_STATE, ROOM)).toBeNull();
   });
 
   it("names the room once it is on the screen", () => {
     const [, text] = after(opened, { type: "ROOM_READY" });
 
-    expect(text).toBe(`${LABEL} ${announce.entered}`);
+    expect(text).toBe(`${ROOM.label} ${ROOM.text.entered}`);
     // A screen reader cannot read the picture on the wall: it is told where the text is.
     expect(text).toContain(ROOM_TEXT.pageView);
   });
@@ -53,13 +53,32 @@ describe("roomAnnouncement", () => {
     const [leaving, text] = after(ready, { type: "EXIT_STARTED" });
 
     expect(text).toBe(announce.leaving);
-    expect(roomAnnouncement(leaving, leaving, LABEL)).toBeNull();
+    expect(roomAnnouncement(leaving, leaving, ROOM)).toBeNull();
   });
 
   it("falls silent when the room closes, and stays out of the page view", () => {
     const [closed, text] = after(atExit, { type: "ROOM_CLOSED" });
 
     expect(text).toBe("");
-    expect(roomAnnouncement(closed, closed, LABEL)).toBeNull();
+    expect(roomAnnouncement(closed, closed, ROOM)).toBeNull();
+  });
+
+  it("names the post the feed reached, but not the feed's first layout", () => {
+    const feed = { index: 0, count: 3, slug: "a", title: "İlk" };
+    const [laidOut, first] = after(ready, { type: "FEED_CHANGED", feed });
+    const [, second] = after(laidOut, {
+      type: "FEED_CHANGED",
+      feed: { ...feed, index: 1, slug: "b", title: "İkinci" },
+    });
+
+    expect(first).toBeNull();
+    expect(second).toBe(announce.feedItem(2, 3, "İkinci"));
+  });
+
+  it("says when the dialog opens and closes", () => {
+    const [open, opened] = after(ready, { type: "PANEL_OPENED" });
+
+    expect(opened).toBe(announce.panelOpened);
+    expect(after(open, { type: "PANEL_CLOSED" })[1]).toBe(announce.panelClosed);
   });
 });
