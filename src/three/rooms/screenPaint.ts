@@ -4,6 +4,7 @@ import {
   type ScreenFade,
   type ScreenFont,
   type ScreenOp,
+  type ScreenText,
 } from "./screenLayout";
 
 /** The font families of the picture: the site's own (CSS variables set by next/font), with fallbacks. */
@@ -41,11 +42,15 @@ function fontOf(font: ScreenFont, size: number, fonts: ScreenFonts): string {
   return `${font.weight} ${size}px ${font.family === "serif" ? fonts.serif : fonts.sans}`;
 }
 
+function isText(op: { kind: string }): op is ScreenText {
+  return op.kind === "text";
+}
+
 /** The fonts the picture uses, as `document.fonts.load` wants them (one per family and weight). */
-export function fontsToLoad(ops: readonly ScreenOp[], fonts: ScreenFonts): string[] {
+export function fontsToLoad(ops: readonly { kind: string }[], fonts: ScreenFonts): string[] {
   const wanted = new Set<string>();
   for (const op of ops) {
-    if (op.kind === "text") wanted.add(fontOf(op, op.size, fonts));
+    if (isText(op)) wanted.add(fontOf(op, op.size, fonts));
   }
   return [...wanted];
 }
@@ -62,7 +67,7 @@ export function canvasMeasure(context: CanvasRenderingContext2D, fonts: ScreenFo
  * Fades the picture out at its edges: what is drawn keeps its colour and loses its alpha towards
  * every side, so the picture's border melts into the wall like projected light.
  */
-function fadeEdges(context: CanvasRenderingContext2D, fade: ScreenFade): void {
+export function fadeEdges(context: CanvasRenderingContext2D, fade: ScreenFade): void {
   const { width, height } = context.canvas;
   const edge = Math.min(fade.width, width / HALF, height / HALF);
   if (edge <= 0) return;
@@ -86,6 +91,24 @@ function fadeEdges(context: CanvasRenderingContext2D, fade: ScreenFade): void {
 }
 
 /**
+ * Draws one line of text, smaller when it is too long (`fittedSize`) and, at its smallest,
+ * squeezed into its width by the canvas itself. `dy` moves it (the feed's scroll).
+ */
+export function drawText(
+  context: CanvasRenderingContext2D,
+  op: ScreenText,
+  fonts: ScreenFonts,
+  dy = 0,
+): void {
+  context.fillStyle = op.color;
+  context.textAlign = op.align;
+  context.font = fontOf(op, op.size, fonts);
+  const size = fittedSize(op, context.measureText(op.text).width);
+  context.font = fontOf(op, size, fonts);
+  context.fillText(op.text, op.x, op.y + dy, op.maxWidth);
+}
+
+/**
  * Draws the picture. The only code that touches a canvas: everything it draws was decided by
  * `layoutScreen`. A line that is too long is drawn smaller (`fittedSize`) and, at its smallest,
  * squeezed into the width by the canvas itself.
@@ -103,15 +126,11 @@ export function paintScreen(
       fadeEdges(context, op);
       continue;
     }
-    context.fillStyle = op.color;
     if (op.kind === "rect") {
+      context.fillStyle = op.color;
       context.fillRect(op.x, op.y, op.width, op.height);
       continue;
     }
-    context.textAlign = op.align;
-    context.font = fontOf(op, op.size, fonts);
-    const size = fittedSize(op, context.measureText(op.text).width);
-    context.font = fontOf(op, size, fonts);
-    context.fillText(op.text, op.x, op.y, op.maxWidth);
+    drawText(context, op, fonts);
   }
 }

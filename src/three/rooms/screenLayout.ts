@@ -1,5 +1,5 @@
 import { ROOM_SCREEN, ROOM_SCREEN_TEXT } from "@/config/roomScreen";
-import type { CvProjection, ProjectionBlock } from "@/lib/cvProjection";
+import type { DocumentProjection, ProjectionBlock } from "@/lib/projection";
 
 /**
  * The picture of a room's projection as a list of things to draw (docs/adr/0014): pure, so the
@@ -213,7 +213,7 @@ function blockPiece(
 
 /** The headings and blocks of every section, at one scale, wrapped to the column's width. */
 function piecesOf(
-  projection: CvProjection,
+  projection: DocumentProjection,
   columnWidth: number,
   m: Metrics,
   measure: MeasureText,
@@ -311,14 +311,14 @@ function textOp(
 }
 
 /**
- * Lays the whole CV out: the name, the title and the place on the left of the top band, the
- * contact on its right, a gold rule, then every section flowing through the columns. When it does
- * not fit, everything is drawn a step smaller until it does (`fitStep`, down to `minScale`), so
- * nothing has to be scrolled and nothing is cut as long as the CV fits at `minScale` (a CV longer
+ * Lays a document out (the whole CV, the About page, the Contact page): the name and the line
+ * under it on the left of the top band, the contact (if any) on its right, a gold rule, then every
+ * section flowing through the projection's columns. When it does not fit, everything is drawn a step smaller until it does (`fitStep`, down to `minScale`), so
+ * nothing has to be scrolled and nothing is cut as long as it fits at `minScale` (a document longer
  * than that is still drawn, its last column running off the bottom). Last, the edges fade out.
  */
 export function layoutScreen(
-  projection: CvProjection,
+  projection: DocumentProjection,
   size: ScreenSize,
   measure: MeasureText,
 ): ScreenOp[] {
@@ -328,22 +328,24 @@ export function layoutScreen(
   const right = width - left;
   const inner = right - left;
   const gutter = width * layout.gutter;
-  const columnWidth = (inner - gutter * (layout.columns - 1)) / layout.columns;
+  const { columns } = projection;
+  const columnWidth = (inner - gutter * (columns - 1)) / columns;
   const top = height * layout.columnsTop;
   const bottom = height * layout.columnsBottom;
 
-  let scale = 1;
+  // A short document starts larger (`maxScale`) and shrinks step by step like the CV does.
+  let scale = Math.max(1, projection.maxScale);
   let placed: Placed[] | null = null;
   for (;;) {
     const m = metricsAt(height, scale);
-    placed = flow(piecesOf(projection, columnWidth, m, measure), layout.columns, top, bottom);
+    placed = flow(piecesOf(projection, columnWidth, m, measure), columns, top, bottom);
     if (placed !== null) break;
     const smaller = scale * layout.fitStep;
     if (smaller < layout.minScale) {
       // Too long even at its smallest: laid out anyway, its last column running off the bottom.
       placed = flow(
         piecesOf(projection, columnWidth, metricsAt(height, layout.minScale), measure),
-        layout.columns,
+        columns,
         top,
         bottom,
         true,

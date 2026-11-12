@@ -12,16 +12,19 @@ import { RoomFpsCameraRig } from "../camera/RoomFpsCameraRig";
 import { Character } from "../character/Character";
 import { createPlayerSim, setPlayerHidden } from "../character/playerSim";
 import { TargetMarker } from "../character/TargetMarker";
+import { FeedKeyboardInput } from "../input/FeedKeyboardInput";
 import { RoomKeyboardInput } from "../input/RoomKeyboardInput";
 import { RoomPointerInput } from "../input/RoomPointerInput";
 import type { MaterialSet } from "../materials/createMaterialSet";
+import { FeedScreen } from "./FeedScreen";
+import { createFeedView } from "./feedScroll";
 import { ProjectionScreen } from "./ProjectionScreen";
 import { RoomBridge } from "./RoomBridge";
 import { acquireRoomBuild } from "./roomBuildCache";
 import { getRoomGrid } from "./roomGrid";
 import { RoomLighting } from "./RoomLighting";
 import { RoomReadySignal } from "./RoomReadySignal";
-import { projectionFor } from "./screenContent";
+import { useRoomProjection } from "./screenContent";
 import { walkPreset } from "./walkPreset";
 
 export interface RoomSceneProps {
@@ -58,7 +61,10 @@ export function RoomScene({ room, tier, materials }: RoomSceneProps) {
     return found.sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
   }, [build]);
   // The projection: what it shows, and where the projector that throws it has its lens.
-  const projection = useMemo(() => projectionFor(room.id), [room]);
+  const projection = useRoomProjection(room.id);
+  // The feed's scroll for this visit, shared by the picture and the pointer (posts room only).
+  const [feedView] = useState(createFeedView);
+  const feed = projection?.kind === "feed" ? projection.feed : null;
   const lens = useMemo((): Vec3 | null => {
     const projector = preset.items.find((item) => item.kind === "projector");
     if (projector?.kind !== "projector") return null;
@@ -80,8 +86,22 @@ export function RoomScene({ room, tier, materials }: RoomSceneProps) {
       {/* The geometry belongs to the room build cache, not to this element. */}
       <primitive object={build.group} dispose={null} />
       <RoomLighting preset={preset} tier={tier} lamps={lamps} />
-      {room.screen !== null && projection !== null ? (
-        <ProjectionScreen screen={room.screen} projection={projection} tier={tier} lens={lens} />
+      {room.screen !== null && projection?.kind === "document" ? (
+        <ProjectionScreen
+          screen={room.screen}
+          projection={projection.doc}
+          tier={tier}
+          lens={lens}
+        />
+      ) : null}
+      {room.screen !== null && projection?.kind === "feed" ? (
+        <FeedScreen
+          screen={room.screen}
+          feed={projection.feed}
+          tier={tier}
+          lens={lens}
+          view={feedView}
+        />
       ) : null}
       <Character
         sim={sim}
@@ -93,7 +113,14 @@ export function RoomScene({ room, tier, materials }: RoomSceneProps) {
       <TargetMarker sim={sim} />
       <RoomFpsCameraRig sim={sim} room={room} look={look} />
       <RoomKeyboardInput sim={sim} grid={grid} look={look} />
-      <RoomPointerInput sim={sim} room={room} grid={grid} look={look} />
+      <RoomPointerInput
+        sim={sim}
+        room={room}
+        grid={grid}
+        look={look}
+        feed={feed === null ? null : feedView}
+      />
+      {feed !== null ? <FeedKeyboardInput /> : null}
       <RoomBridge sim={sim} room={room} grid={grid} />
       <RoomReadySignal />
     </>

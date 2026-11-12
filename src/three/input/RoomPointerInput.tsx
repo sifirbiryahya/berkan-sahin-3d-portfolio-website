@@ -5,13 +5,22 @@ import { Raycaster, Vector2 } from "three";
 import { CHARACTER } from "@/config/character";
 import { INTERACTION } from "@/config/interaction";
 import { ROOM_FPS, type WalkableRoom } from "@/config/interiorRooms";
+import { ROOM_FEED } from "@/config/roomScreen";
 import { degToRad } from "@/lib/geometry";
 import { prefersReducedMotion } from "@/lib/reducedMotion";
 import { roomAcceptsInput, useRoomStore } from "@/store/room";
+import { useSceneStore } from "@/store/scene";
 
 import { applyLook, releaseLook, type RoomLook } from "../camera/fpsMath";
 import { cancelTurn, moveOrPlace, type PlayerSim } from "../character/playerSim";
 import type { NavGrid } from "../navigation/grid";
+import {
+  dragFeedView,
+  feedSlugAt,
+  holdFeedView,
+  scrollFeedView,
+  type FeedView,
+} from "../rooms/feedScroll";
 import { pickRoom, type RoomPick } from "../rooms/roomPick";
 import { isPlainLeftClick } from "./command";
 import { DragTracker } from "./dragLook";
@@ -44,6 +53,9 @@ const PITCH_LIMIT_RAD = degToRad(ROOM_FPS.pitchLimitDeg);
  * - a click or a tap that does not drag walks to the spot on the floor; on the projection it walks
  *   to the place it is read from (the keys walk too: `RoomKeyboardInput`);
  * - the right click walks as well (and keeps the browser's menu away);
+ * - on the feed of the posts room (docs/adr/0015), the wheel and a drag that starts on the picture
+ *   scroll the feed (the post under the pointer follows it), and a click or a tap on a post opens
+ *   it;
  * - nothing while the room is still loading or the visitor is leaving.
  *
  * A click is a ray through the camera met with the room by plain maths (`roomPick`). Only the first
@@ -54,11 +66,14 @@ export function RoomPointerInput({
   room,
   grid,
   look,
+  feed,
 }: {
   sim: PlayerSim;
   room: WalkableRoom;
   grid: NavGrid;
   look: RoomLook;
+  /** The feed on the wall, when the room has one. */
+  feed: FeedView | null;
 }) {
   const gl = useThree((state) => state.gl);
   const getState = useThree((state) => state.get);
@@ -84,11 +99,17 @@ export function RoomPointerInput({
       );
     };
 
-    const command = (result: RoomPick | null) => {
+    // `opens`: a left click or a tap on a post opens it; a right click only walks (docs/adr/0014).
+    const command = (result: RoomPick | null, opens = true) => {
       if (result === null) return;
       const state = useRoomStore.getState();
       if (!roomAcceptsInput(state)) return;
       if (result.kind === "screen") {
+        const slug = feed === null || !opens ? null : feedSlugAt(feed, result.v);
+        if (slug !== null) {
+          state.dispatch({ type: "POST_OPEN_REQUESTED", slug });
+          return;
+        }
         state.dispatch({ type: "WALK_REQUESTED", target: "screen" });
         return;
       }
@@ -98,6 +119,19 @@ export function RoomPointerInput({
     const taps = new TapTracker();
     const drag = new DragTracker(INTERACTION.tap.maxMovePx);
     let lastType = "mouse";
+    // A drag that started on the feed scrolls it, and where on the picture the pointer last was
+    // (null while it is off the picture: it is anchored again where it comes back).
+    let feedDrag = false;
+    let feedDragV: number | null = null;
+    const endFeedDrag = () => {
+      feedDrag = false;
+      feedDragV = null;
+    };
+    const feedPoint = (clientX: number, clientY: number): number | null => {
+      if (feed === null) return null;
+      const result = pick(clientX, clientY);
+      return result?.kind === "screen" ? result.v : null;
+    };
 
     const cursor = (value: string) => {
       canvas.style.cursor = value;
@@ -105,6 +139,7 @@ export function RoomPointerInput({
     const endDrag = () => {
       drag.reset();
       look.dragging = false;
+      endFeedDrag();
     };
 
     canvas.addEventListener(
@@ -115,7 +150,7 @@ export function RoomPointerInput({
         if (event.button === 0 && event.detail === 0) return;
         // After a finger the tap has already given the command; the long press only repeats it.
         if (isTouchLike(lastType)) return;
-        command(pick(event.clientX, event.clientY));
+        command(pick(event.clientX, event.clientY), false);
       },
       { signal },
     );
@@ -129,6 +164,10 @@ export function RoomPointerInput({
         if (!touch && event.button !== PRIMARY_BUTTON) return;
         if (!roomAcceptsInput(useRoomStore.getState())) return;
         if (drag.down(event.pointerId, event.clientX, event.clientY)) {
+          feedDragV = feedPoint(event.clientX, event.clientY);
+          feedDrag = feedDragV !== null;
+          // The feed stops where it is: a drag that starts during an ease does not jump.
+          if (feedDrag && feed !== null) holdFeedView(feed);
           // Moves and the lift keep coming here when the pointer leaves the canvas mid-drag.
           try {
             canvas.setPointerCapture(event.pointerId);
@@ -147,6 +186,19 @@ export function RoomPointerInput({
         if (delta !== null) {
           if (!roomAcceptsInput(useRoomStore.getState())) {
             endDrag();
+            return;
+          }
+          if (feed !== null && feedDrag) {
+            // The feed follows the pointer: the point of the picture under it stays under it. Off
+            // the picture it keeps scrolling by the distance moved; back on it, it is anchored anew.
+            const geometry = feed.geometry;
+            const v = feedPoint(event.clientX, event.clientY);
+            if (geometry !== null) {
+              if (v === null) dragFeedView(feed, -delta.dy * ROOM_FEED.scroll.dragWidthsPerPx);
+              else if (feedDragV !== null) dragFeedView(feed, -(v - feedDragV) * geometry.window);
+            }
+            feedDragV = v;
+            cursor(CURSOR_DRAGGING);
             return;
           }
           look.dragging = true;
@@ -177,6 +229,7 @@ export function RoomPointerInput({
           look.dragging = false;
           cursor(CURSOR_LOOK);
         }
+        if (!drag.dragging) endFeedDrag();
         const touch = isTouchLike(event.pointerType);
         const kind = taps.up(
           event.pointerId,
@@ -200,8 +253,31 @@ export function RoomPointerInput({
           look.dragging = false;
           cursor(CURSOR_LOOK);
         }
+        if (!drag.dragging) endFeedDrag();
       },
       { signal },
+    );
+
+    // The wheel scrolls the feed while the pointer is on it; elsewhere the room has no use for it.
+    canvas.addEventListener(
+      "wheel",
+      (event: WheelEvent) => {
+        if (feed === null || feed.geometry === null) return;
+        // A trackpad pinch arrives as a wheel with Ctrl: it stays the browser's zoom.
+        if (event.ctrlKey) return;
+        if (useSceneStore.getState().paused || !roomAcceptsInput(useRoomStore.getState())) return;
+        if (feedPoint(event.clientX, event.clientY) === null) return;
+        event.preventDefault();
+        const { scroll } = ROOM_FEED;
+        const widths =
+          event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+            ? event.deltaY * feed.geometry.window
+            : event.deltaY *
+              (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? scroll.wheelLinePx : 1) *
+              scroll.wheelWidthsPerPx;
+        scrollFeedView(feed, widths);
+      },
+      { signal, passive: false },
     );
 
     // The window lost the pointers (a tab switch, an alert, a system gesture): no contact survives that.
@@ -247,7 +323,7 @@ export function RoomPointerInput({
       endDrag();
       cursor(CURSOR_DEFAULT);
     };
-  }, [gl, getState, sim, room, grid, look]);
+  }, [gl, getState, sim, room, grid, look, feed]);
 
   return null;
 }

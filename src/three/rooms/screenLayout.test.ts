@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 import { INTERIOR_ROOMS } from "@/config/interiorRooms";
 import { ROOM_SCREEN, ROOM_SCREEN_TEXT } from "@/config/roomScreen";
 import { ROOM_SHELL } from "@/config/rooms";
+import { about } from "@/content/about";
+import { contactPage } from "@/content/contact";
 import { cv } from "@/content/cv";
+import { aboutProjection } from "@/lib/aboutProjection";
+import { contactProjection } from "@/lib/contactProjection";
 import { contrastRatio, parseHex } from "@/lib/contrast";
 import { cvProjection, type CvProjection } from "@/lib/cvProjection";
 
@@ -133,12 +137,12 @@ describe("layoutScreen", () => {
   it("never lets two lines of a column overlap", () => {
     const body = texts.filter((text) => text.y > size.height * layout.columnsTop);
     const columns = new Map<number, ScreenText[]>();
-    const columnWidth = (right - left) / layout.columns;
+    const columnWidth = (right - left) / projection.columns;
     for (const text of body) {
       const column = Math.floor((text.x - left) / columnWidth);
       columns.set(column, [...(columns.get(column) ?? []), text]);
     }
-    expect(columns.size).toBe(layout.columns);
+    expect(columns.size).toBe(projection.columns);
     for (const lines of columns.values()) {
       // A bullet's dot shares its baseline with the first line of its text.
       const baselines = [...new Set(lines.map((line) => line.y))].sort((a, b) => a - b);
@@ -270,5 +274,28 @@ describe("the projection of the CV room", () => {
     );
     // A projection, not a screen: no casing around it.
     expect(room?.extraItems.some((item) => item.kind === "screenCase")).toBe(false);
+  });
+});
+
+describe("the About and Contact walls (docs/adr/0015)", () => {
+  const size = screenSize(ROOM_SCREEN.textureWidth.low);
+
+  it.each([
+    ["about", aboutProjection(about)],
+    ["contact", contactProjection(contactPage)],
+  ] as const)("%s: fits whole, every word drawn, inside the columns", (_, document) => {
+    const texts = textsOf(layoutScreen(document, size, measure));
+    const drawn = texts.map((text) => text.text).join(" ");
+
+    for (const section of document.sections) {
+      for (const block of section.blocks) {
+        if (block.kind === "paragraph" || block.kind === "bullet") {
+          for (const word of block.text.split(" ")) expect(drawn).toContain(word);
+        }
+      }
+    }
+    for (const text of texts) {
+      expect(text.y).toBeLessThanOrEqual(size.height * layout.columnsBottom + 1);
+    }
   });
 });

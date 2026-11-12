@@ -4,7 +4,7 @@ import { INTERIOR_ROOMS, type WalkableRoom } from "@/config/interiorRooms";
 import { ROOM_SHELL } from "@/config/rooms";
 import type { Vec3 } from "@/lib/geometry";
 
-import { hitsScreen, pickRoom } from "./roomPick";
+import { hitsScreen, pickRoom, screenHit } from "./roomPick";
 
 const room = INTERIOR_ROOMS.cv as WalkableRoom;
 const EYE: Vec3 = { x: 0, y: 6, z: 9 };
@@ -34,8 +34,25 @@ describe("pickRoom", () => {
   it("answers with the screen when the ray meets it on the wall", () => {
     const centre = { x: screen.at, y: screen.y, z: backWallZ };
 
-    expect(pickRoom(EYE, towards(centre), room, FAR)).toEqual({ kind: "screen" });
+    const pick = pickRoom(EYE, towards(centre), room, FAR);
+    expect(pick?.kind).toBe("screen");
+    if (pick?.kind === "screen") {
+      expect(pick.u).toBeCloseTo(0.5);
+      expect(pick.v).toBeCloseTo(0.5);
+    }
     expect(hitsScreen(EYE, towards(centre), screen)).toBe(true);
+  });
+
+  it("tells where on the screen the ray lands: u from its left, v from its top", () => {
+    const upperLeft = {
+      x: screen.at - screen.width / 4,
+      y: screen.y + screen.height / 4,
+      z: backWallZ,
+    };
+    const hit = screenHit(EYE, towards(upperLeft), screen);
+
+    expect(hit?.u).toBeCloseTo(0.25);
+    expect(hit?.v).toBeCloseTo(0.25);
   });
 
   it("misses the screen beside it, above it, and from behind the wall", () => {

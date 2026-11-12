@@ -6,6 +6,7 @@ import {
   DoubleSide,
   Float32BufferAttribute,
   type MeshBasicMaterial,
+  type Texture,
 } from "three";
 
 import type { ProjectionScreen as ScreenSpec } from "@/config/interiorRooms";
@@ -13,7 +14,7 @@ import type { QualityTier } from "@/config/quality";
 import { ROOM_SCREEN } from "@/config/roomScreen";
 import { ROOM_SHELL } from "@/config/rooms";
 import { degToRad, FULL_TURN, type Vec3 } from "@/lib/geometry";
-import type { CvProjection } from "@/lib/cvProjection";
+import type { DocumentProjection } from "@/lib/projection";
 
 import { wallFrame, wallPoint, wallU, wallYawDeg } from "../builders/roomLayout";
 import { useReducedMotion } from "../core/useReducedMotion";
@@ -53,24 +54,23 @@ function beamGeometry(lens: Vec3, corners: readonly Vec3[]): BufferGeometry {
   return geometry;
 }
 
-export interface ProjectionScreenProps {
+export interface ProjectedPictureProps {
   screen: ScreenSpec;
-  projection: CvProjection;
-  tier: QualityTier;
+  /** What is projected: drawn by its owner, shown here. */
+  texture: Texture;
   /** Where the projector's lens is, in the room; null leaves the beam out. */
   lens: Vec3 | null;
 }
 
 /**
- * The picture a room's projector throws on the wall (docs/adr/0014) and the beam that throws it.
- * The picture is an unlit plane just in front of the bare plaster: it shows the whole CV at full
+ * A picture a room's projector throws on the wall (docs/adr/0014) and the beam that throws it.
+ * The picture is an unlit plane just in front of the bare plaster: it shows its texture at full
  * brightness whatever the room's light, like a projected image, and its edges fade into the wall.
  * It breathes a little; under reduced motion it is still. The beam is a faint cone, drawn
  * additively and without depth writes, so it never hides anything.
  */
-export function ProjectionScreen({ screen, projection, tier, lens }: ProjectionScreenProps) {
+export function ProjectedPicture({ screen, texture, lens }: ProjectedPictureProps) {
   const reducedMotion = useReducedMotion();
-  const texture = useScreenTexture(projection, tier);
   const material = useRef<MeshBasicMaterial>(null);
   const centre = useMemo(
     () =>
@@ -118,7 +118,9 @@ export function ProjectionScreen({ screen, projection, tier, lens }: ProjectionS
         />
       </mesh>
       {beam !== null ? (
-        <mesh geometry={beam} dispose={null} renderOrder={BEAM_ORDER}>
+        // R3F disposes the beam's material on unmount (`dispose={null}` would skip it and keep its
+        // program alive); a second dispose of the geometry, also freed below, is harmless.
+        <mesh geometry={beam} renderOrder={BEAM_ORDER}>
           <meshBasicMaterial
             color={ROOM_SCREEN.beam.color}
             transparent
@@ -132,4 +134,17 @@ export function ProjectionScreen({ screen, projection, tier, lens }: ProjectionS
       ) : null}
     </>
   );
+}
+
+export interface ProjectionScreenProps {
+  screen: ScreenSpec;
+  projection: DocumentProjection;
+  tier: QualityTier;
+  lens: Vec3 | null;
+}
+
+/** A document on the wall (the CV, the About page, the Contact page): laid out to fit it whole. */
+export function ProjectionScreen({ screen, projection, tier, lens }: ProjectionScreenProps) {
+  const texture = useScreenTexture(projection, tier);
+  return <ProjectedPicture screen={screen} texture={texture} lens={lens} />;
 }

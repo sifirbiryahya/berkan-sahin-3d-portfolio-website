@@ -21,14 +21,7 @@ import {
 } from "../camera/fpsMath";
 import { cancelTurn, stepPlayerTo, stopPlayer, type PlayerSim } from "../character/playerSim";
 import { isWalkable, type NavGrid } from "../navigation/grid";
-
-/** Where typing goes: keys pressed there are text, not steps. */
-const TAKES_TEXT =
-  "input, textarea, select, [contenteditable]:not([contenteditable='false']), [role='textbox'], [role='combobox']";
-
-function typesText(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest(TAKES_TEXT) !== null;
-}
+import { typesText } from "./keyTargets";
 
 const LETTER_PREFIX = "Key";
 

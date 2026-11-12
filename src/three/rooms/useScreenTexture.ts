@@ -4,7 +4,7 @@ import { CanvasTexture, SRGBColorSpace, type Texture } from "three";
 
 import { QUALITY, type QualityTier } from "@/config/quality";
 import { ROOM_SCREEN } from "@/config/roomScreen";
-import type { CvProjection } from "@/lib/cvProjection";
+import type { DocumentProjection } from "@/lib/projection";
 
 import { layoutScreen, screenSize } from "./screenLayout";
 import { canvasMeasure, fontsToLoad, paintScreen, readScreenFonts } from "./screenPaint";
@@ -16,7 +16,7 @@ import { canvasMeasure, fontsToLoad, paintScreen, readScreenFonts } from "./scre
  * the lines wrap by the font's widths). Nothing is drawn per frame. The texture is freed when the
  * projection goes away.
  */
-export function useScreenTexture(projection: CvProjection, tier: QualityTier): Texture {
+export function useScreenTexture(projection: DocumentProjection, tier: QualityTier): Texture {
   const gl = useThree((state) => state.gl);
   // The CV is read from this picture: as wide as the tier asks, as long as the GPU takes it.
   const width = Math.min(ROOM_SCREEN.textureWidth[tier], gl.capabilities.maxTextureSize);
