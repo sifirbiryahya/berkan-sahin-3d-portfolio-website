@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -10,6 +10,8 @@ import { cv } from "./cv";
 import { aboutSchema, cvSchema, profileSchema, skillItemSchema } from "./schema";
 
 const PUBLIC_DIR = path.join(process.cwd(), "public");
+/** The real CV is tens of kilobytes; the old placeholder PDF was under one. */
+const MIN_CV_BYTES = 10_000;
 
 describe("content", () => {
   it("about content satisfies its schema", () => {
@@ -35,6 +37,13 @@ describe("content", () => {
 
   it("points the CV download at a file that exists in public/", () => {
     expect(existsSync(path.join(PUBLIC_DIR, CV_DOWNLOAD.href))).toBe(true);
+  });
+
+  it("ships the real CV as that file, not a placeholder", () => {
+    const file = path.join(PUBLIC_DIR, CV_DOWNLOAD.href);
+
+    expect(readFileSync(file).subarray(0, 5).toString("latin1")).toBe("%PDF-");
+    expect(statSync(file).size).toBeGreaterThan(MIN_CV_BYTES);
   });
 });
 
