@@ -56,11 +56,19 @@ async function loadPostFile(
     throw new Error(`Geçersiz frontmatter: ${where}\n${z.prettifyError(parsed.error)}`);
   }
 
-  const coverFile = path.join(publicDir, parsed.data.cover.src);
-  try {
-    await access(coverFile);
-  } catch {
-    throw new Error(`Kapak dosyası bulunamadı: ${where}\n  cover.src: ${parsed.data.cover.src}`);
+  // Every file the post points at must ship with it.
+  const files = [
+    { key: "cover.src", label: "Kapak", src: parsed.data.cover?.src },
+    { key: "video.src", label: "Video", src: parsed.data.video?.src },
+    { key: "video.captions", label: "Altyazı", src: parsed.data.video?.captions },
+  ];
+  for (const file of files) {
+    if (file.src === undefined) continue;
+    try {
+      await access(path.join(publicDir, file.src));
+    } catch {
+      throw new Error(`${file.label} dosyası bulunamadı: ${where}\n  ${file.key}: ${file.src}`);
+    }
   }
 
   return { ...parsed.data, slug, source, readingMinutes: readingMinutes(source) };

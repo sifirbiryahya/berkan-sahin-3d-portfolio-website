@@ -21,10 +21,14 @@ import {
  * here are pixels of that column, y down from its top.
  */
 
-/** A post's cover: drawn from its picture once that has loaded, a quiet block until then. */
+/**
+ * A post's cover: drawn from its picture once that has loaded, a quiet block until then. A video
+ * post without a cover is drawn from its video's first frame (`source: "video"`).
+ */
 export interface FeedImage {
   kind: "image";
   src: string;
+  source: "image" | "video";
   x: number;
   y: number;
   width: number;
@@ -225,15 +229,40 @@ export function layoutFeed(feed: FeedProjection, width: number, measure: Measure
     });
     const coverX = left + pad;
     const coverY = top + pad;
-    ops.push({
-      kind: "image",
-      src: item.coverSrc,
-      x: coverX,
-      y: coverY,
-      width: coverWidth,
-      height: coverHeight,
-      placeholder: colors.coverPlaceholder,
-    });
+    // The chosen cover; for a video without one, its first frame; a quiet block without either.
+    const src = item.coverSrc ?? item.videoSrc;
+    if (src === null) {
+      ops.push({
+        kind: "rect",
+        x: coverX,
+        y: coverY,
+        width: coverWidth,
+        height: coverHeight,
+        color: colors.coverPlaceholder,
+      });
+    } else {
+      ops.push({
+        kind: "image",
+        src,
+        source: item.coverSrc === null ? "video" : "image",
+        x: coverX,
+        y: coverY,
+        width: coverWidth,
+        height: coverHeight,
+        placeholder: colors.coverPlaceholder,
+      });
+    }
+    // A video post says so on its cover, like a feed's reel.
+    if (item.videoSrc !== null) {
+      ops.push({
+        kind: "play",
+        cx: coverX + coverWidth / 2,
+        cy: coverY + coverHeight / 2,
+        radius: px(layout.play.radius),
+        color: colors.play,
+        iconColor: colors.playIcon,
+      });
+    }
     // The same tag the page's card carries: a picture on a wall must say it too.
     if (item.placeholder) pushTag(ops, coverX, coverY, px, measure);
 

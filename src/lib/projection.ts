@@ -49,8 +49,13 @@ export interface FeedItem {
   /** Already formatted for reading ("8 Nisan 2025"). */
   date: string;
   excerpt: string;
-  /** A same-origin path under /images/posts/ (drawn on a canvas, so it must not taint it). */
-  coverSrc: string;
+  /**
+   * A same-origin path under /images/posts/ (drawn on a canvas, so it must not taint it); null for
+   * a video post without a cover, whose first frame is drawn instead.
+   */
+  coverSrc: string | null;
+  /** A video post's same-origin video under /videos/posts/ (the card shows a play sign); else null. */
+  videoSrc: string | null;
   /** Sample text: the card carries the same "Yer tutucu" tag as the page's card. */
   placeholder: boolean;
 }

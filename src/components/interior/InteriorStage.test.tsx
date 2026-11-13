@@ -32,6 +32,7 @@ const FEED: FeedProjection = {
       date: "1 Mayıs 2025",
       excerpt: "…",
       coverSrc: "/images/posts/bir.jpg",
+      videoSrc: null,
       placeholder: false,
     },
   ],

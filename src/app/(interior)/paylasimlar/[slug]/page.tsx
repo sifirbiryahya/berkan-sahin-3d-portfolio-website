@@ -7,6 +7,7 @@ import { InteriorPage } from "@/components/interior/InteriorPage";
 import { mdxComponents } from "@/components/posts/mdxComponents";
 import { PostMeta } from "@/components/posts/PostMeta";
 import { PostNav } from "@/components/posts/PostNav";
+import { PostVideo } from "@/components/posts/PostVideo";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { ArrowLeft } from "@/components/ui/icons";
@@ -37,12 +38,17 @@ export async function generateMetadata({ params }: PostPageProps): Promise<Metad
     title: post.title,
     description: post.excerpt,
     path: postHref(post.slug),
-    image: {
-      url: post.cover.src,
-      alt: post.cover.alt,
-      width: POST_COVER.width,
-      height: POST_COVER.height,
-    },
+    // A video post without a cover shares no picture (the site's default one is used).
+    ...(post.cover === undefined
+      ? {}
+      : {
+          image: {
+            url: post.cover.src,
+            alt: post.cover.alt,
+            width: POST_COVER.width,
+            height: POST_COVER.height,
+          },
+        }),
     article: { publishedTime: post.date, tags: post.tags },
   });
 }
@@ -83,16 +89,25 @@ export default async function PostPage({ params }: PostPageProps) {
           </div>
         </header>
 
-        <Image
-          src={post.cover.src}
-          alt={post.cover.alt}
-          width={POST_COVER.width}
-          height={POST_COVER.height}
-          sizes={POST_COVER_SIZES.page}
-          priority
-          fetchPriority="high"
-          className="mt-6 aspect-video w-full max-w-prose rounded-xl object-cover"
-        />
+        {/* A video post shows its video (its cover until it plays); any other, its cover. */}
+        {post.video !== undefined ? (
+          <PostVideo
+            video={post.video}
+            poster={post.cover?.src}
+            className="mt-6 aspect-video w-full max-w-prose rounded-xl bg-black object-contain"
+          />
+        ) : post.cover !== undefined ? (
+          <Image
+            src={post.cover.src}
+            alt={post.cover.alt}
+            width={POST_COVER.width}
+            height={POST_COVER.height}
+            sizes={POST_COVER_SIZES.page}
+            priority
+            fetchPriority="high"
+            className="mt-6 aspect-video w-full max-w-prose rounded-xl object-cover"
+          />
+        ) : null}
 
         <div className="mt-6 max-w-prose">{content}</div>
 

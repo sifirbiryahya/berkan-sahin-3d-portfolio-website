@@ -24,6 +24,22 @@ placeholder: true # örnek metin: kartta "Yer tutucu" rozeti; gerçek metni yaz�
 ---
 ```
 
-Hatalı frontmatter, bozuk MDX veya eksik kapak dosyası `npm run build` ve `npm test` sırasında **dosya adıyla** hata verir. Kapakları değiştirmek için `public/images/posts/` altındaki dosyanın üzerine aynı adla kopyalayın (yer tutucuları `npm run images:placeholders` üretir). Okuma süresi gövdeden hesaplanır.
+### Video paylaşım
+
+Videoyu `public/videos/posts/` altına koyun (`.mp4` ya da `.webm`; tarayıcıda oynaması için H.264/AAC `.mp4` en güvenlisi) ve frontmatter'a ekleyin:
+
+```yaml
+video:
+  src: "/videos/posts/arkadaslarla-bir-gun.mp4"
+  label: "Arkadaşlarla sahilde bir gün" # ekran okuyucunun okuduğu ad
+  captions: "/videos/posts/arkadaslarla-bir-gun.vtt" # isteğe bağlı ama önerilir: Türkçe WebVTT altyazı
+cover: # isteğe bağlı: seçilen kapak
+  src: "/images/posts/arkadaslarla-bir-gun.jpg"
+  alt: "Sahilde gün batımı"
+```
+
+`cover` ya da `video` alanlarından en az biri olmalıdır. Kapak verilirse kartta, duvardaki akışta ve videonun başında o görünür. Kapak yoksa videonun ilk karesi gösterilir. Video kartlarında ▶ işareti ve "Video" etiketi bulunur. Yazı sayfasında video kendiliğinden başlamaz; tarayıcının oynatıcısıyla açılır.
+
+Hatalı frontmatter, bozuk MDX veya eksik kapak ya da video dosyası `npm run build` ve `npm test` sırasında **dosya adıyla** hata verir. Kapakları değiştirmek için `public/images/posts/` altındaki dosyanın üzerine aynı adla kopyalayın (yer tutucuları `npm run images:placeholders` üretir). Okuma süresi gövdeden hesaplanır.
 
 `src/components`, `src/three` ve `src/app` import **edilemez** (ADR-0004); MDX öğe eşlemesi bu yüzden `src/components/posts/mdxComponents.tsx`'tedir.

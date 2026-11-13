@@ -89,9 +89,26 @@ describe("postsFeed", () => {
       date: formatLongDate("2025-05-02"),
       excerpt: "Daha yeni olan.",
       coverSrc: "/images/posts/ikinci.jpg",
+      videoSrc: null,
       placeholder: true,
     });
     expect(feed.items[1]?.placeholder).toBe(false);
+  });
+
+  it("carries a video post's video, and no cover when it has none", () => {
+    const [item] = postsFeed([
+      {
+        slug: "video",
+        title: "Bir gün",
+        date: "2025-06-01",
+        excerpt: "Arkadaşlarla.",
+        video: { src: "/videos/posts/bir-gun.mp4", label: "Arkadaşlarla bir gün" },
+        placeholder: false,
+      },
+    ]).items;
+
+    expect(item?.coverSrc).toBeNull();
+    expect(item?.videoSrc).toBe("/videos/posts/bir-gun.mp4");
   });
 
   it("is an empty feed for no posts", () => {

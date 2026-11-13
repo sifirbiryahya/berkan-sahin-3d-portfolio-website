@@ -22,11 +22,14 @@ export {
   MapPin,
   MessageCircle,
   Phone,
+  Play,
   Settings,
   Sprout,
   TrendingUp,
   TriangleAlert,
   User,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 export type { LucideIcon } from "lucide-react";

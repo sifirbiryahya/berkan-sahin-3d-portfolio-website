@@ -24,6 +24,7 @@ const feed: FeedProjection = {
     date: "8 Nisan 2025",
     excerpt: index === 1 ? LONG : "Kısa özet.",
     coverSrc: `/images/posts/${slug}.jpg`,
+    videoSrc: null,
     placeholder: index === 0,
   })),
 };
@@ -130,6 +131,33 @@ describe("layoutFeed", () => {
     expect(
       contrastRatio(parseHex(ROOM_FEED.colors.tagText), parseHex(ROOM_FEED.colors.tag)),
     ).toBeGreaterThanOrEqual(AA_TEXT);
+  });
+
+  it("draws a video post's chosen cover, or its first frame without one, with a play sign", () => {
+    const video = "/videos/posts/bir-gun.mp4";
+    const base = feed.items[2];
+    if (base === undefined) throw new Error("the sample feed has three posts");
+    const withVideo = layoutFeed(
+      {
+        ...feed,
+        items: [
+          { ...base, slug: "kapakli", videoSrc: video },
+          { ...base, slug: "kapaksiz", coverSrc: null, videoSrc: video },
+        ],
+      },
+      WIDTH,
+      measure,
+    );
+    const covers = withVideo.ops.filter((op): op is FeedImage => op.kind === "image");
+    const plays = withVideo.ops.filter((op) => op.kind === "play");
+
+    expect(covers.map((cover) => [cover.src, cover.source])).toEqual([
+      [base.coverSrc, "image"],
+      [video, "video"],
+    ]);
+    expect(plays).toHaveLength(2);
+    // Plain posts carry no play sign.
+    expect(layout.ops.some((op) => op.kind === "play")).toBe(false);
   });
 
   it("is only the heading for a feed without posts", () => {

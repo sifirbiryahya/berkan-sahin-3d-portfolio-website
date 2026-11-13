@@ -12,7 +12,7 @@ import { useRoomStore } from "@/store/room";
 
 import { useReducedMotion } from "../core/useReducedMotion";
 import { layoutFeed, type FeedLayout } from "./feedLayout";
-import { repaintFeedTexture } from "./feedPaint";
+import { repaintFeedTexture, type FeedCovers } from "./feedPaint";
 import {
   easeFeedView,
   feedGeometry,
@@ -24,8 +24,9 @@ import {
 import { ProjectedPicture } from "./ProjectionScreen";
 import { WallDisplay } from "./WallDisplay";
 import { canvasMeasure, fontsToLoad, readScreenFonts } from "./screenPaint";
+import { captureVideoFrame } from "./videoFrame";
 
-type Cover = HTMLImageElement;
+type Cover = FeedCovers extends ReadonlyMap<string, infer C> ? C : never;
 
 export interface FeedScreenProps {
   screen: ScreenSpec;
@@ -104,22 +105,37 @@ export function FeedScreen({ screen, feed, tier, lens, view }: FeedScreenProps) 
     reportSelection(layout, view.scroll.selected);
   }, [layout, view]);
 
-  // The covers: same-origin pictures (they do not taint the canvas), drawn as each one arrives.
+  // The covers: same-origin pictures (they do not taint the canvas), drawn as each one arrives; a
+  // video post without a cover gets its video's first frame instead (docs/adr/0018).
   useEffect(() => {
     let alive = true;
+    const cancels: (() => void)[] = [];
+    const arrive = (src: string, cover: Cover) => {
+      if (!alive) return;
+      covers.current.set(src, cover);
+      dirty.current = true;
+    };
     for (const item of feed.items) {
-      if (covers.current.has(item.coverSrc)) continue;
-      const image = new Image();
-      image.decoding = "async";
-      image.onload = () => {
-        if (!alive) return;
-        covers.current.set(item.coverSrc, image);
-        dirty.current = true;
-      };
-      image.src = item.coverSrc;
+      if (item.coverSrc !== null) {
+        const src = item.coverSrc;
+        if (covers.current.has(src)) continue;
+        const image = new Image();
+        image.decoding = "async";
+        image.onload = () => arrive(src, image);
+        image.src = src;
+      } else if (item.videoSrc !== null) {
+        const src = item.videoSrc;
+        if (covers.current.has(src)) continue;
+        const request = captureVideoFrame(src);
+        cancels.push(request.cancel);
+        void request.frame.then((frame) => {
+          if (frame !== null) arrive(src, frame);
+        });
+      }
     }
     return () => {
       alive = false;
+      for (const cancel of cancels) cancel();
     };
   }, [feed]);
 

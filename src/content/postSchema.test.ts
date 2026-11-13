@@ -36,8 +36,25 @@ describe("postFrontmatterSchema", () => {
     ["tag with capital", { tags: ["Günlük"] }],
     ["draft not a boolean", { draft: "yes" }],
     ["unknown key", { author: "Berkan" }],
+    ["video outside public/videos/posts", { video: { src: "/videos/a.mp4", label: "a" } }],
+    ["video with parent path", { video: { src: "/videos/posts/../a.mp4", label: "a" } }],
+    ["video of another format", { video: { src: "/videos/posts/a.avi", label: "a" } }],
+    ["video without label", { video: { src: "/videos/posts/a.mp4", label: " " } }],
+    [
+      "captions that are not WebVTT",
+      { video: { src: "/videos/posts/a.mp4", label: "a", captions: "/videos/posts/a.srt" } },
+    ],
   ])("rejects %s", (_name, override) => {
     expect(postFrontmatterSchema.safeParse({ ...valid, ...override }).success).toBe(false);
+  });
+
+  it("accepts a video post with or without a cover, but not a post with neither", () => {
+    const video = { src: "/videos/posts/bir-gun.MP4", label: "Arkadaşlarla bir gün" };
+    expect(postFrontmatterSchema.safeParse({ ...valid, video }).success).toBe(true);
+    expect(postFrontmatterSchema.safeParse({ ...valid, cover: undefined, video }).success).toBe(
+      true,
+    );
+    expect(postFrontmatterSchema.safeParse({ ...valid, cover: undefined }).success).toBe(false);
   });
 
   it("rejects a missing field", () => {

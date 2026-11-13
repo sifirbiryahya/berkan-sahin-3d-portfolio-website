@@ -212,6 +212,12 @@ export const ROOM_FEED = {
   },
 
   /**
+   * A video post without a cover shows its video's frame at `firstFrameS` (seconds). A video that
+   * has not given that frame after `timeoutMs` keeps the quiet block.
+   */
+  video: { firstFrameS: 0.1, timeoutMs: 8000 },
+
+  /**
    * The room's warm tones (cream, walnut, terracotta), not the site's night blue. Every text colour
    * is checked against the card and the background for AA contrast.
    */
