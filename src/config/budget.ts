@@ -77,9 +77,11 @@ export function estimateRoomTextureMegabytes(
   tier: QualityTier,
   picture: "document" | "feed" = "document",
 ): number {
-  const spec = picture === "feed" ? ROOM_FEED : ROOM_SCREEN;
-  const width = spec.textureWidth[tier];
-  const height = Math.round(width / spec.aspect);
+  const width = (picture === "feed" ? ROOM_FEED : ROOM_SCREEN).textureWidth[tier];
+  // A document's picture takes its screen's shape: the narrowest one is the largest texture.
+  const height = Math.round(
+    width / (picture === "feed" ? ROOM_FEED.aspect : ROOM_SCREEN.minAspect),
+  );
   let bytes = width * height * BYTES_PER_PIXEL * MIP_CHAIN_FACTOR;
   if (QUALITY[tier].shadowMapSize > 0) bytes += ROOM_LIGHT.shadow.mapSize ** 2 * BYTES_PER_PIXEL;
   return estimateTextureMegabytes(tier) + bytes / BYTES_PER_MEGABYTE;

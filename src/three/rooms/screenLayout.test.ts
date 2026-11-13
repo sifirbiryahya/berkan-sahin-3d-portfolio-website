@@ -12,11 +12,14 @@ import { contrastRatio, parseHex } from "@/lib/contrast";
 import { cvProjection, type CvProjection } from "@/lib/cvProjection";
 
 import {
+  documentAspect,
   fittedSize,
   layoutScreen,
   screenSize,
   wrapText,
+  screenUnit,
   type MeasureText,
+  type ScreenImage,
   type ScreenText,
 } from "./screenLayout";
 
@@ -39,6 +42,20 @@ describe("screenSize", () => {
       expect(size.width / size.height).toBeCloseTo(ROOM_SCREEN.aspect, 1);
       expect(Number.isInteger(size.height)).toBe(true);
     }
+  });
+
+  it("takes a given shape", () => {
+    const size = screenSize(2048, ROOM_SCREEN.minAspect);
+
+    expect(size.width / size.height).toBeCloseTo(ROOM_SCREEN.minAspect, 2);
+  });
+});
+
+describe("documentAspect", () => {
+  it("is the screen's shape, never narrower than the budgeted one", () => {
+    expect(documentAspect({ width: 4, height: 2 })).toBe(2);
+    expect(documentAspect({ width: 4.2, height: 2.4 })).toBeCloseTo(1.75);
+    expect(documentAspect({ width: 1, height: 1 })).toBe(ROOM_SCREEN.minAspect);
   });
 });
 
@@ -73,7 +90,9 @@ describe("wrapText", () => {
 });
 
 describe("layoutScreen", () => {
-  const size = screenSize(ROOM_SCREEN.textureWidth.high);
+  const cvScreen = INTERIOR_ROOMS.cv?.screen;
+  if (cvScreen === null || cvScreen === undefined) throw new Error("the CV room has a projection");
+  const size = screenSize(ROOM_SCREEN.textureWidth.high, documentAspect(cvScreen));
   const ops = layoutScreen(projection, size, measure);
   const texts = textsOf(ops);
   const drawn = texts.map((text) => text.text).join(" ");
@@ -154,14 +173,14 @@ describe("layoutScreen", () => {
   });
 
   it("fits the real CV large enough to read: no more than a few fitting steps", () => {
-    const bodySize = size.height * layout.bodySize;
+    const bodySize = screenUnit(size) * layout.bodySize;
     const goalLine = texts.find((text) => cv.profile.goal.startsWith(text.text));
 
     expect(goalLine?.size ?? 0).toBeGreaterThanOrEqual(bodySize * 0.8);
   });
 
   it("fits the real CV well above the smallest scale, so it grows a while before anything is cut", () => {
-    const bodySize = size.height * layout.bodySize;
+    const bodySize = screenUnit(size) * layout.bodySize;
     const goalLine = texts.find((text) => cv.profile.goal.startsWith(text.text));
     // Room for about a third more content before the smallest scale is reached.
     expect((goalLine?.size ?? 0) / bodySize).toBeGreaterThan(layout.minScale * 1.25);
@@ -195,13 +214,17 @@ describe("layoutScreen", () => {
     expect(hugeTexts.length).toBeGreaterThan(texts.length);
     // Drawn at the smallest scale, and no smaller.
     expect(Math.min(...hugeTexts.map((text) => text.size))).toBeCloseTo(
-      size.height * layout.metaSize * layout.minScale,
+      screenUnit(size) * layout.metaSize * layout.minScale,
     );
   });
 
   it("is the same layout at every texture size", () => {
     const small = textsOf(
-      layoutScreen(projection, screenSize(ROOM_SCREEN.textureWidth.low), measure),
+      layoutScreen(
+        projection,
+        screenSize(ROOM_SCREEN.textureWidth.low, documentAspect(cvScreen)),
+        measure,
+      ),
     );
     const ratio = ROOM_SCREEN.textureWidth.low / ROOM_SCREEN.textureWidth.high;
 
@@ -210,6 +233,39 @@ describe("layoutScreen", () => {
       expect(text.size / (texts[index]?.size ?? 1)).toBeCloseTo(ratio, 2);
       expect(text.text).toBe(texts[index]?.text);
     });
+  });
+
+  it("puts the owner's photo at the left of the top band, the name and the title beside it", () => {
+    const photos = ops.filter((op): op is ScreenImage => op.kind === "image");
+    const name = texts.find((text) => text.text === projection.name);
+    const title = texts.find((text) => text.text === projection.title);
+
+    expect(cv.profile.photo).toBeDefined();
+    expect(photos).toHaveLength(1);
+    const [photo] = photos;
+    expect(name).toBeDefined();
+    expect(title).toBeDefined();
+    if (photo === undefined || name === undefined || title === undefined) return;
+    expect(photo.src).toBe(cv.profile.photo?.src);
+    expect(photo.x).toBeCloseTo(left);
+    expect(photo.width).toBeCloseTo(photo.height);
+    // Inside the band, above the rule.
+    expect(photo.y).toBeGreaterThan(0);
+    expect(photo.y + photo.height).toBeLessThan(size.height * layout.ruleY);
+    // The name and the title start right of it and keep to their half of the band.
+    for (const text of [name, title]) {
+      expect(text.x).toBeGreaterThan(photo.x + photo.width);
+      expect(text.x + text.maxWidth).toBeLessThanOrEqual(left + (right - left) / 2 + 1);
+    }
+  });
+
+  it("draws no photo for a document without one", () => {
+    const withoutPhoto: CvProjection = { ...projection };
+    delete withoutPhoto.photo;
+    const others = layoutScreen(withoutPhoto, size, measure);
+
+    expect(others.some((op) => op.kind === "image")).toBe(false);
+    expect(textsOf(others).find((text) => text.text === projection.name)?.x).toBeCloseTo(left);
   });
 
   it("marks a list item with the bullet", () => {
@@ -261,7 +317,9 @@ describe("the projection of the CV room", () => {
   it("has the picture's shape and falls on the wall between the skirting and the top rail", () => {
     expect(screen).toBeDefined();
     if (screen === null || screen === undefined) return;
-    expect(screen.width / screen.height).toBeCloseTo(ROOM_SCREEN.aspect, 3);
+    // Its picture takes its shape: no narrower than the budgeted one, no wider than the others'.
+    expect(documentAspect(screen)).toBeCloseTo(screen.width / screen.height, 3);
+    expect(screen.width / screen.height).toBeLessThanOrEqual(ROOM_SCREEN.aspect);
 
     const bottom = screen.y - screen.height / 2;
     const top = screen.y + screen.height / 2;
@@ -274,6 +332,18 @@ describe("the projection of the CV room", () => {
     );
     // A projection, not a screen: no casing around it.
     expect(room?.extraItems.some((item) => item.kind === "screenCase")).toBe(false);
+    // Nothing stands in front of it: no plant or other thing on the floor under the picture.
+    const left = screen.at - screen.width / 2;
+    const right = screen.at + screen.width / 2;
+    const inFront = room?.extraItems.filter(
+      (item) =>
+        "place" in item &&
+        "x" in item.place &&
+        item.place.x > left &&
+        item.place.x < right &&
+        item.place.z < -ROOM_SHELL.depth / 2 + 1,
+    );
+    expect(inFront).toEqual([]);
   });
 });
 

@@ -18,6 +18,7 @@ import type { DocumentProjection } from "@/lib/projection";
 
 import { wallFrame, wallPoint, wallU, wallYawDeg } from "../builders/roomLayout";
 import { useReducedMotion } from "../core/useReducedMotion";
+import { documentAspect } from "./screenLayout";
 import { useScreenTexture } from "./useScreenTexture";
 
 const VERTEX_SIZE = 3;
@@ -145,6 +146,6 @@ export interface ProjectionScreenProps {
 
 /** A document on the wall (the CV, the About page, the Contact page): laid out to fit it whole. */
 export function ProjectionScreen({ screen, projection, tier, lens }: ProjectionScreenProps) {
-  const texture = useScreenTexture(projection, tier);
+  const texture = useScreenTexture(projection, tier, documentAspect(screen));
   return <ProjectedPicture screen={screen} texture={texture} lens={lens} />;
 }

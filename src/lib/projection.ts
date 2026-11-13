@@ -24,7 +24,7 @@ export interface ProjectionSection {
 }
 
 /**
- * A page of text on the wall: a name and a line under it on the left of the top band, contact
+ * A page of text on the wall: a photo (the CV only), a name and a line under it on the left of the top band, contact
  * lines on its right (none on most walls), then the sections flowing through `columns` columns.
  */
 export interface DocumentProjection {
@@ -32,6 +32,8 @@ export interface DocumentProjection {
   title: string;
   contact: readonly string[];
   sections: readonly ProjectionSection[];
+  /** The owner's photo at the left of the top band (the CV only): a same-origin path. */
+  photo?: { src: string };
   columns: number;
   /**
    * The largest size the sections may be drawn at, as a multiple of the layout's own (1 for the

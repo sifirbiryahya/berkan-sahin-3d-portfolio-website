@@ -234,17 +234,43 @@ test.describe("the walkable CV room", () => {
     );
   });
 
-  test("a click on the projection walks up to it, and the toolbar button does the same", async ({
+  test("the mouse never walks (a click hands it to the view), the toolbar button walks up to the projection", async ({
     page,
   }) => {
     await enterRoom(page);
 
-    // The projection is in view on arrival: a click on it walks to the reading spot.
+    // Neither a left nor a right click walks, on the projection or on the floor (docs/adr/0017).
     const onWall = await scene(page, (probe) => probe.roomScreen.screen);
     expect(onWall.visible).toBe(true);
     const box = await page.locator("canvas").boundingBox();
     if (box === null) throw new Error("the canvas has no box");
+    const moves = await scene(page, (probe) => probe.player.moves);
+    await page.mouse.click(box.x + onWall.x, box.y + onWall.y, { button: "right" });
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.85, { button: "right" });
     await page.mouse.click(box.x + onWall.x, box.y + onWall.y);
+    // The click asks for the pointer lock (granted later, or refused headless): free it again, and
+    // make sure it is gone, or the toolbar click below would land on the locked canvas.
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            document.exitPointerLock();
+            return document.pointerLockElement === null;
+          }),
+        { timeout: WALK_TIMEOUT_MS },
+      )
+      .toBe(true);
+    await expect(page.locator('[data-room-look="false"]')).toBeVisible();
+    // Nothing walked meanwhile: the character is where it was and still.
+    await expect
+      .poll(() => scene(page, (probe) => probe.player.moving), { timeout: WALK_TIMEOUT_MS })
+      .toBe(false);
+    expect(await scene(page, (probe) => probe.player.moves)).toBe(moves);
+    expect(await scene(page, (probe) => probe.player.moving)).toBe(false);
+    await expectRoomMode(page, "exploring");
+
+    // The button walks to the reading spot; keys take the visitor away; the button brings them back.
+    await page.getByRole("button", { name: room.text.goToScreen }).click();
     await expect
       .poll(() => distanceTo(page, screenSpec.approach), { timeout: WALK_TIMEOUT_MS })
       .toBeLessThan(ARRIVE_TOLERANCE_M);
@@ -254,9 +280,6 @@ test.describe("the walkable CV room", () => {
         timeout: WALK_TIMEOUT_MS,
       })
       .toBeLessThan(HEADING_TOLERANCE_DEG);
-    expect(await scene(page, (probe) => probe.player.moves)).toBeGreaterThan(0);
-
-    // Keys take the visitor away from it; the button brings them back.
     await releaseFocus(page);
     await holdingKey(page, "KeyS", async () => {
       await expect

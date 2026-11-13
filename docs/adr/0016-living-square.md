@@ -165,7 +165,7 @@ Yerleşim, sıraya bağlı bir `claim()`/`isFree` zinciriydi: önce yerleşen gr
 - duvar dibinde ayaklı fener;
 - sol duvarda duvar feneri ve tablo.
 
-CV odasında ön köşeyi küre tuttuğu için yalnız arka köşeye bitki ve fener kondu. Eşyalar eşikten, doğma noktasından, örnek noktadan, okuma noktasından ve kapıya giden yoldan uzak durur.
+CV odasında ön köşeyi küre tuttuğu için yalnız arka köşeye bitki ve fener kondu (bitki ADR-0017 ile kalktı: projeksiyonun önünde duruyordu). Eşyalar eşikten, doğma noktasından, örnek noktadan, okuma noktasından ve kapıya giden yoldan uzak durur.
 
 **Çizim bütçesi:** Yeni sahne, dünya ağlarını 90 hedefinin içinde tutmak için şöyle sıkıştırıldı:
 

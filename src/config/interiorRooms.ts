@@ -35,7 +35,8 @@ export type RoomZoneId = "exit";
 
 /**
  * The projection: a picture the projector throws onto a bare stretch of a wall (docs/adr/0014).
- * A "document" is a page of text that fits the picture whole (2:1, `ROOM_SCREEN.aspect`); a
+ * A "document" is a page of text that fits the picture whole (the picture takes the screen's own
+ * shape, between `ROOM_SCREEN.minAspect` and 2:1); a
  * "feed" is the posts under each other in a tall picture that scrolls (`ROOM_FEED.aspect`,
  * docs/adr/0015).
  */
@@ -153,7 +154,8 @@ function ceilingProjector(at: number): RoomItem {
   };
 }
 
-const WALK_HINT = "W A S D veya ok tuşlarıyla yürüyebilirsiniz.";
+const WALK_HINT =
+  "W A S D veya ok tuşlarıyla yürüyebilirsiniz. Odaya tıklayınca fareyle etrafa bakarsınız; Esc imleci serbest bırakır.";
 
 /** Blossom colours of the potted plants the walkable rooms add (the presets have their own). */
 const ROOM_BLOOMS = {
@@ -189,6 +191,12 @@ function cozyLeftSide(blooms: readonly [string, string], painting: number): Room
 /** The document walls: centred on the left half of the back wall, 2:1 like their picture. */
 const DOCUMENT_AT = -2.3;
 const DOCUMENT_Y = 1.675;
+/**
+ * The CV's wall: the whole bare left half of the back wall, from just above the skirting (0.35 m)
+ * to just under the top rail (2.75 m), clear of the desk and the window on the right. Its picture
+ * takes this shape (1.75:1), taller than the other documents', so the CV is drawn larger.
+ */
+const CV_DOCUMENT = { at: -2.15, y: 1.55, width: 4.2, height: 2.4 } as const;
 /** The About and Contact pages say less than the CV: a smaller picture is as easy to read. */
 const SHORT_DOCUMENT = { width: 3.4, height: 1.7 } as const;
 
@@ -209,20 +217,17 @@ export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
     panel: null,
     entry: ENTRY,
     // A few steps in, turned to the projection: the CV is on the screen as soon as the room is.
-    spawn: { ...SPAWN_AT, yawDeg: faceBackWall(SPAWN_AT, DOCUMENT_AT) },
+    spawn: { ...SPAWN_AT, yawDeg: faceBackWall(SPAWN_AT, CV_DOCUMENT.at) },
     exit: EXIT,
     door: DOOR,
-    // On the bare left half of the back wall, between the skirting and the top rail: 2:1, the
-    // shape of its picture (`ROOM_SCREEN.aspect`).
+    // The whole left half of the back wall, from just above the skirting to just under the top
+    // rail; its picture takes the screen's own shape.
     screen: {
       kind: "document",
       wall: "back",
-      at: DOCUMENT_AT,
-      y: DOCUMENT_Y,
-      width: 3.9,
-      height: 1.95,
+      ...CV_DOCUMENT,
       // Close enough to read: the picture fills most of a desktop window from here.
-      approach: { x: DOCUMENT_AT, z: READING_Z, yawDeg: FACE_BACK_WALL },
+      approach: { x: CV_DOCUMENT.at, z: READING_Z, yawDeg: FACE_BACK_WALL },
     },
     sample: SAMPLE,
     portals: [],
@@ -236,7 +241,7 @@ export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
     // laptop for the software skills; a model ship and a ship's wheel for the shipyard internship;
     // a globe and a banner for the interest in history.
     extraItems: [
-      ceilingProjector(DOCUMENT_AT),
+      ceilingProjector(CV_DOCUMENT.at),
       {
         kind: "desk",
         place: { x: 1.1, z: -3.0, yawDeg: 0 },
@@ -252,14 +257,8 @@ export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
       { kind: "shipWheel", place: { wall: "right", at: 1.7 }, y: 1.95, radius: 0.42 },
       { kind: "globe", place: { x: -3.45, z: 2.5, yawDeg: 0 } },
       { kind: "banner", place: { wall: "left", at: 0.6 }, y: 1.8, width: 0.6, height: 1.6 },
-      // The globe takes the front-left corner; a plant and a standing lantern at the back.
-      {
-        kind: "plant",
-        place: { x: -4.05, z: -3.5, yawDeg: 30 },
-        y: 0,
-        scale: 0.8,
-        bloom: ROOM_BLOOMS.gold,
-      },
+      // The globe takes the front-left corner and a standing lantern the left wall; nothing stands
+      // in front of the projection, which reaches down to the skirting.
       { kind: "floorLantern", place: { x: -4.05, z: -1.5, yawDeg: 0 } },
     ],
   },
@@ -414,9 +413,10 @@ export const ROOM_CHARACTER = {
 } as const;
 
 /**
- * The first-person view of a room (docs/adr/0014): the camera is the visitor's eyes. W A S D (or
- * the arrow keys) walk, dragging looks around, and a walk along a route (a tap, a toolbar button)
- * turns the view the way it goes.
+ * The first-person view of a room (docs/adr/0014, docs/adr/0017): the camera is the visitor's eyes.
+ * W A S D (or the arrow keys) walk; a click locks the mouse to the room and it then looks around
+ * like in a game (a drag looks where the lock is refused, and on a touch screen); a walk along a
+ * route (a tap, a toolbar button) turns the view the way it goes.
  */
 export const ROOM_FPS = {
   eyeHeightM: 1.6,
@@ -428,8 +428,17 @@ export const ROOM_FPS = {
   farM: 40,
   /** How far the view may tilt up and down from level. */
   pitchLimitDeg: 70,
-  /** Turn per pixel dragged: a finger covers less of the room per pixel than a mouse. */
-  look: { mouseRadPerPx: 0.0042, touchRadPerPx: 0.0065 },
+  /**
+   * Turn per pixel: dragged with a mouse or a finger (a finger covers less of the room per pixel),
+   * and moved with the pointer locked (raw mouse counts, finer). One locked event may turn at most
+   * `maxLockedMovePx` pixels' worth (some browsers report one leap when the lock begins).
+   */
+  look: {
+    mouseRadPerPx: 0.0042,
+    touchRadPerPx: 0.0065,
+    lockedRadPerPx: 0.0024,
+    maxLockedMovePx: 250,
+  },
   /** The left and right arrow keys turn the view at this rate. */
   keyTurnDegPerS: 110,
   /** Walking with the keys: top speed and how fast it is reached and lost. */
@@ -485,7 +494,10 @@ export const ROOM_TEXT = {
   leave: "Dışarı çık",
   pageView: "Sayfa görünümü",
   walkRoom: "Odayı gez",
-  hint: "Yürümek için W A S D veya ok tuşları; bakmak için sürükleyin.",
+  hint: "Yürümek için W A S D veya ok tuşları; bakmak için odaya tıklayıp fareyi oynatın.",
+  /** Over the room while the mouse is free (it locks on a click), and while it is locked. */
+  lookPrompt: "Fareyle etrafa bakmak için odaya tıklayın",
+  lockedPrompt: "Esc: imleci serbest bırak",
   touchHint: "Bakmak için sürükleyin; yürümek için zemine dokunun.",
   /** Added to the hint in a room whose wall shows the feed. */
   feedHint: "Akışı perdenin üstünde tekerlekle ya da Page Up / Page Down ile kaydırın.",

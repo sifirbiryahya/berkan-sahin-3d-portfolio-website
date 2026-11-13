@@ -67,6 +67,9 @@ export const skillGroupSchema = z.object({
 
 export const hobbyItemSchema = z.object({ id: text, label: text });
 
+/** A picture of the site's own under /images/ (drawn on a canvas, so it must be same-origin). */
+const LOCAL_IMAGE_PATTERN = /^\/images\/[a-z0-9/_-]+\.(?:jpe?g|png|webp)$/;
+
 /** International form with the digits in groups: "+90 541 821 3640". */
 const PHONE_PATTERN = /^\+\d{1,3}(?: \d{2,4}){2,4}$/;
 
@@ -81,6 +84,11 @@ export const profileSchema = z.object({
     email: z.email(),
     phone: z.string().regex(PHONE_PATTERN),
   }),
+  /**
+   * The owner's photo: on the CV room's projection, beside the name (a picture on a canvas the
+   * screen reader skips; the CV's text is on the page view).
+   */
+  photo: z.object({ src: z.string().regex(LOCAL_IMAGE_PATTERN) }).optional(),
 });
 
 export const cvSchema = z.object({

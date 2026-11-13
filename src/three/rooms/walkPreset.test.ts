@@ -85,8 +85,13 @@ describe("every room's projection", () => {
     (room) => {
       const { screen } = room;
       if (screen === null) throw new Error("every room has a projection");
-      const aspect = screen.kind === "feed" ? ROOM_FEED.aspect : ROOM_SCREEN.aspect;
-      expect(screen.width / screen.height).toBeCloseTo(aspect, 2);
+      if (screen.kind === "feed") {
+        expect(screen.width / screen.height).toBeCloseTo(ROOM_FEED.aspect, 2);
+      } else {
+        // A document's picture takes the screen's shape, within the budgeted range.
+        expect(screen.width / screen.height).toBeGreaterThanOrEqual(ROOM_SCREEN.minAspect - 1e-3);
+        expect(screen.width / screen.height).toBeLessThanOrEqual(ROOM_SCREEN.aspect + 1e-3);
+      }
 
       expect(screen.y - screen.height / 2).toBeGreaterThan(ROOM_SHELL.skirting.height);
       expect(screen.y + screen.height / 2).toBeLessThan(

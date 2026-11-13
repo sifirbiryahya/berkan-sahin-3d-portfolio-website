@@ -3,6 +3,7 @@ import {
   type MeasureText,
   type ScreenFade,
   type ScreenFont,
+  type ScreenImage,
   type ScreenOp,
   type ScreenText,
 } from "./screenLayout";
@@ -108,15 +109,67 @@ export function drawText(
   context.fillText(op.text, op.x, op.y + dy, op.maxWidth);
 }
 
+/** The pictures of a document that have loaded, by their path. */
+export type ScreenImages = ReadonlyMap<
+  string,
+  CanvasImageSource & { width: number; height: number }
+>;
+
+const NO_IMAGES: ScreenImages = new Map();
+
+/** The same-origin pictures a document draws (its photo), once each. */
+export function imagesToLoad(ops: readonly ScreenOp[]): string[] {
+  return [...new Set(ops.filter((op) => op.kind === "image").map((op) => op.src))];
+}
+
+/** The part of a picture that fills a box when it is cropped to cover it, centred. */
+export function coverCrop(
+  box: { width: number; height: number },
+  picture: { width: number; height: number },
+): { sx: number; sy: number; sw: number; sh: number } {
+  const scale = Math.max(box.width / picture.width, box.height / picture.height);
+  const sw = box.width / scale;
+  const sh = box.height / scale;
+  return { sx: (picture.width - sw) / HALF, sy: (picture.height - sh) / HALF, sw, sh };
+}
+
+function roundedBox(context: CanvasRenderingContext2D, op: ScreenImage): void {
+  context.beginPath();
+  context.roundRect(op.x, op.y, op.width, op.height, op.radius);
+}
+
+/**
+ * Draws a picture cropped to fill its rounded box (the placeholder colour until it has loaded),
+ * then its frame.
+ */
+function drawImage(context: CanvasRenderingContext2D, op: ScreenImage, images: ScreenImages): void {
+  const picture = images.get(op.src);
+  context.save();
+  roundedBox(context, op);
+  context.fillStyle = op.placeholder;
+  context.fill();
+  if (picture !== undefined && picture.width > 0 && picture.height > 0) {
+    context.clip();
+    const { sx, sy, sw, sh } = coverCrop(op, picture);
+    context.drawImage(picture, sx, sy, sw, sh, op.x, op.y, op.width, op.height);
+  }
+  context.restore();
+  roundedBox(context, op);
+  context.strokeStyle = op.frameColor;
+  context.lineWidth = op.frameWidth;
+  context.stroke();
+}
+
 /**
  * Draws the picture. The only code that touches a canvas: everything it draws was decided by
  * `layoutScreen`. A line that is too long is drawn smaller (`fittedSize`) and, at its smallest,
- * squeezed into the width by the canvas itself.
+ * squeezed into the width by the canvas itself. `images` holds the pictures that have loaded.
  */
 export function paintScreen(
   context: CanvasRenderingContext2D,
   ops: readonly ScreenOp[],
   fonts: ScreenFonts,
+  images: ScreenImages = NO_IMAGES,
 ): void {
   const { width, height } = context.canvas;
   context.clearRect(0, 0, width, height);
@@ -129,6 +182,10 @@ export function paintScreen(
     if (op.kind === "rect") {
       context.fillStyle = op.color;
       context.fillRect(op.x, op.y, op.width, op.height);
+      continue;
+    }
+    if (op.kind === "image") {
+      drawImage(context, op, images);
       continue;
     }
     drawText(context, op, fonts);

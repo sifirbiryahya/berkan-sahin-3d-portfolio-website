@@ -5,8 +5,13 @@
  * shares of its width; colours are sRGB hex strings.
  */
 export const ROOM_SCREEN = {
-  /** Width over height of the picture (the projection on the wall has the same shape). */
+  /**
+   * Width over height of the About and Contact pictures. Every document's picture takes the shape
+   * of its screen on the wall (`documentAspect`); the CV's is taller (1.75).
+   */
   aspect: 2,
+  /** The narrowest document picture: the texture memory budget is taken at this shape. */
+  minAspect: 1.75,
   /**
    * Width of the picture's texture per quality tier, in pixels. The CV is read from it, so even
    * the low tier gets a large one (clamped to what the GPU takes).
@@ -31,6 +36,12 @@ export const ROOM_SCREEN = {
     contactSize: 0.032,
     ruleY: 0.185,
     ruleHeight: 0.003,
+    /**
+     * The owner's photo at the left of the top band (the CV only): a square `size` high from
+     * `top`, with rounded corners and a thin gold frame; the name and the title start `gap` right
+     * of it. Shares of the height.
+     */
+    photo: { top: 0.025, size: 0.145, gap: 0.025, radius: 0.012, frame: 0.003 },
     /** Between the columns the sections flow through (share of the width). */
     gutter: 0.03,
     columnsTop: 0.24,
@@ -62,8 +73,11 @@ export const ROOM_SCREEN = {
 
   /** How many columns the sections of each wall's document flow through. */
   columns: { cv: 3, about: 2, contact: 2 },
-  /** How large each wall's sections may grow (the CV fills its wall at the layout's own sizes). */
-  maxScale: { cv: 1, about: 1.9, contact: 1.9 },
+  /**
+   * How large each wall's sections may grow. The CV's picture is taller than 2:1 (`screenUnit`):
+   * it grows into the extra height as far as it still fits.
+   */
+  maxScale: { cv: 1.3, about: 1.9, contact: 1.9 },
 
   /** Every text colour is checked against the background for AA contrast (`screenLayout.test`). */
   colors: {
@@ -77,6 +91,9 @@ export const ROOM_SCREEN = {
     label: "#f2c14e",
     bullet: "#f2c14e",
     rule: "#f2c14e",
+    /** Behind the photo until it has loaded, and its frame. */
+    photoPlaceholder: "#22304a",
+    photoFrame: "#f2c14e",
   },
 
   /** The picture breathes a little (not under reduced motion): brightness between `low` and 1. */

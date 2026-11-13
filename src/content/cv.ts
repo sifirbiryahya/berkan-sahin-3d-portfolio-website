@@ -21,6 +21,7 @@ export const cv = cvSchema.parse({
       email: "berkan.sahin.iletisim1@gmail.com",
       phone: "+90 541 821 3640",
     },
+    photo: { src: "/images/cv/portrait.jpg" },
   },
   education: {
     placeholder: false,

@@ -44,7 +44,24 @@ export interface ScreenFade {
   width: number;
 }
 
-export type ScreenOp = ScreenRect | ScreenText | ScreenFade;
+/**
+ * A same-origin picture (the owner's photo) cropped to fill its box, with rounded corners and a
+ * frame; `placeholder` fills the box until the picture has loaded.
+ */
+export interface ScreenImage {
+  kind: "image";
+  src: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  radius: number;
+  frameWidth: number;
+  frameColor: string;
+  placeholder: string;
+}
+
+export type ScreenOp = ScreenRect | ScreenText | ScreenFade | ScreenImage;
 
 /** Width in pixels of `text` drawn in `font`. */
 export type MeasureText = (text: string, font: ScreenFont) => number;
@@ -58,9 +75,17 @@ const WEIGHT_BOLD = 600;
 const WEIGHT_REGULAR = 400;
 const SPACE = " ";
 
-/** The size of the picture's texture for a width: the projection's own shape, in whole pixels. */
-export function screenSize(width: number): ScreenSize {
-  return { width, height: Math.round(width / ROOM_SCREEN.aspect) };
+/** The size of the picture's texture for a width and a shape (width over height), in whole pixels. */
+export function screenSize(width: number, aspect: number = ROOM_SCREEN.aspect): ScreenSize {
+  return { width, height: Math.round(width / aspect) };
+}
+
+/**
+ * The shape of a document's picture: the shape of its screen on the wall, never narrower than
+ * `ROOM_SCREEN.minAspect` (the shape its texture memory is budgeted at).
+ */
+export function documentAspect(screen: { width: number; height: number }): number {
+  return Math.max(ROOM_SCREEN.minAspect, screen.width / screen.height);
 }
 
 /**
@@ -125,9 +150,18 @@ interface Metrics {
   bulletIndent: number;
 }
 
-function metricsAt(height: number, scale: number): Metrics {
+/**
+ * The length the sections' sizes are shares of: the picture's height at the 2:1 shape, its width
+ * over 2 for a taller one. A taller picture (the CV's) keeps its column text in proportion to the
+ * columns' width and gains room below (filled by growing up to `maxScale`).
+ */
+export function screenUnit(size: ScreenSize): number {
+  return Math.min(size.height, size.width / ROOM_SCREEN.aspect);
+}
+
+function metricsAt(unit: number, scale: number): Metrics {
   const { layout } = ROOM_SCREEN;
-  const px = (share: number) => height * share * scale;
+  const px = (share: number) => unit * share * scale;
   const body = px(layout.bodySize);
   return {
     heading: { family: "serif", weight: WEIGHT_BOLD, size: px(layout.headingSize) },
@@ -311,8 +345,8 @@ function textOp(
 }
 
 /**
- * Lays a document out (the whole CV, the About page, the Contact page): the name and the line
- * under it on the left of the top band, the contact (if any) on its right, a gold rule, then every
+ * Lays a document out (the whole CV, the About page, the Contact page): the owner's photo (the CV
+ * only), the name and the line under it on the left of the top band, the contact (if any) on its right, a gold rule, then every
  * section flowing through the projection's columns. When it does not fit, everything is drawn a step smaller until it does (`fitStep`, down to `minScale`), so
  * nothing has to be scrolled and nothing is cut as long as it fits at `minScale` (a document longer
  * than that is still drawn, its last column running off the bottom). Last, the edges fade out.
@@ -332,19 +366,20 @@ export function layoutScreen(
   const columnWidth = (inner - gutter * (columns - 1)) / columns;
   const top = height * layout.columnsTop;
   const bottom = height * layout.columnsBottom;
+  const unit = screenUnit(size);
 
   // A short document starts larger (`maxScale`) and shrinks step by step like the CV does.
   let scale = Math.max(1, projection.maxScale);
   let placed: Placed[] | null = null;
   for (;;) {
-    const m = metricsAt(height, scale);
+    const m = metricsAt(unit, scale);
     placed = flow(piecesOf(projection, columnWidth, m, measure), columns, top, bottom);
     if (placed !== null) break;
     const smaller = scale * layout.fitStep;
     if (smaller < layout.minScale) {
       // Too long even at its smallest: laid out anyway, its last column running off the bottom.
       placed = flow(
-        piecesOf(projection, columnWidth, metricsAt(height, layout.minScale), measure),
+        piecesOf(projection, columnWidth, metricsAt(unit, layout.minScale), measure),
         columns,
         top,
         bottom,
@@ -361,25 +396,44 @@ export function layoutScreen(
     size: height * share,
   });
   const contactFont = font(layout.contactSize, "sans", WEIGHT_REGULAR);
-  // The contact keeps to its half of the band; the name and the title to theirs.
+  // The contact keeps to its half of the band; the photo, the name and the title to theirs.
   const half = inner / 2;
+  const photoSize = height * layout.photo.size;
+  const photo: ScreenImage | null =
+    projection.photo === undefined
+      ? null
+      : {
+          kind: "image",
+          src: projection.photo.src,
+          x: left,
+          y: height * layout.photo.top,
+          width: photoSize,
+          height: photoSize,
+          radius: height * layout.photo.radius,
+          frameWidth: Math.max(1, height * layout.photo.frame),
+          frameColor: colors.photoFrame,
+          placeholder: colors.photoPlaceholder,
+        };
+  const nameLeft = photo === null ? left : left + photoSize + height * layout.photo.gap;
+  const nameWidth = half - (nameLeft - left);
   const ops: ScreenOp[] = [
     { kind: "rect", x: 0, y: 0, width, height, color: colors.background },
+    ...(photo === null ? [] : [photo]),
     textOp(
       projection.name,
-      left,
+      nameLeft,
       height * layout.nameY,
       font(layout.nameSize, "serif", WEIGHT_BOLD),
       colors.name,
-      half,
+      nameWidth,
     ),
     textOp(
       projection.title,
-      left,
+      nameLeft,
       height * layout.titleY,
       font(layout.titleSize, "sans", WEIGHT_REGULAR),
       colors.title,
-      half,
+      nameWidth,
     ),
     ...projection.contact.map((line, index) =>
       textOp(

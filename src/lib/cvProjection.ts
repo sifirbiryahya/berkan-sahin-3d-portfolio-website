@@ -6,7 +6,8 @@ import type { DocumentProjection, ProjectionBlock, ProjectionSection } from "./p
 export type { ProjectionBlock } from "./projection";
 
 /**
- * The whole CV as the projector throws it on the wall of the CV room (docs/adr/0014): who, where,
+ * The whole CV as the projector throws it on the wall of the CV room (docs/adr/0014): who (with the
+ * owner's photo), where,
  * how to reach them (the e-mail address and the phone number, published on purpose: the owner's
  * decision), and every section of the page. Nothing is shortened here; the layout makes it fit.
  */
@@ -74,6 +75,7 @@ export function cvProjection(cv: Cv): CvProjection {
     title: [profile.title, profile.location].join(SEPARATOR),
     contact: [profile.contact.email, profile.contact.phone],
     sections: sections.filter((section) => section.blocks.length > 0),
+    ...(profile.photo === undefined ? {} : { photo: { src: profile.photo.src } }),
     columns: ROOM_SCREEN.columns.cv,
     maxScale: ROOM_SCREEN.maxScale.cv,
   };

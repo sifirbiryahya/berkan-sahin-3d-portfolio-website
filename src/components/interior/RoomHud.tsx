@@ -21,6 +21,7 @@ import {
   previousPost,
   showPage,
 } from "./roomActions";
+import { RoomLookOverlay } from "./RoomLookOverlay";
 
 /** Controls that take Enter themselves: the room's own Enter shortcut leaves them alone. */
 const TAKES_ENTER =
@@ -28,8 +29,8 @@ const TAKES_ENTER =
 
 /**
  * The toolbar of a walkable room (docs/adr/0013, docs/adr/0014), and the measure of the part of
- * the screen the room is drawn in. The room is seen in the first person: the keys walk and a drag
- * looks around (the 3D side listens to those). Everything else the room offers is a real button
+ * the screen the room is drawn in. The room is seen in the first person: the keys walk and the
+ * mouse, locked to the room by a click, looks around (the 3D side listens to those; docs/adr/0017). Everything else the room offers is a real button
  * here, so it can be used without a pointer and by a screen reader, for which the canvas does not
  * exist:
  *
@@ -50,6 +51,7 @@ export function RoomHud({ room }: { room: WalkableRoom }) {
   const zone = useRoomStore((state) => state.zone);
   const feed = useRoomStore((state) => state.feed);
   const panelOpen = useRoomStore((state) => state.panelOpen);
+  const paused = useSceneStore((state) => state.paused);
   const openRequest = useRoomStore((state) => state.openRequest);
   const router = useRouter();
   const hasFeed = room.screen?.kind === "feed";
@@ -136,7 +138,9 @@ export function RoomHud({ room }: { room: WalkableRoom }) {
         </h1>
       )}
       <p className="sr-only">{room.text.textAlternative}</p>
-      <div ref={stage} data-room-stage className="min-h-0 flex-1" />
+      <div ref={stage} data-room-stage className="relative min-h-0 flex-1">
+        <RoomLookOverlay active={active && !panelOpen && !paused} coarse={coarse} />
+      </div>
       <div className="flex justify-center px-3 pb-3 sm:pb-4">
         <GlassPanel
           padding="none"
