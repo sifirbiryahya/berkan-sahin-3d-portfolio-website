@@ -11,7 +11,7 @@ Aşama 9, meydanı telefonda, tablette ve klavyeyle kullanılabilir kılar, ziya
 ## Ayar kalıcılığı
 
 - Ayarlar `localStorage` anahtarı `berkan-portfolio:settings` altında tek bir JSON'dur; anahtar sabittir, **sürüm** yalnız yükte (`{ version, settings }`) tutulur (`config/settings.ts` `SETTINGS_STORAGE`); sürümü uyuşmayan yük yok sayılır ve varsayılanlar geçerli olur. Okuma **Zod ile alan alan** doğrulanır (`lib/settingsStorage.ts`): geçersiz ya da eski bir alan yalnız kendi varsayılanına düşer, diğerleri korunur. Okuma ve yazma `try/catch` içindedir (gizli mod, kapalı depolama, `window.localStorage`'ın kendisinin hata atması); depolama yoksa ayarlar oturum boyunca bellekte yaşar.
-- Alanlar: `quality` (`auto|low|medium|high`), `motion` (`system|reduce`), `mode` (`auto|simple|3d`), `hints`. Ses seçeneği yoktur: sitede ses yok. Kişisel veri saklanmaz; panel bunu söyler.
+- Alanlar: `quality` (`auto|low|medium|high`), `motion` (`system|reduce`), `mode` (`auto|simple|3d`), `hints`. Ses seçeneği yoktur: sitede ses yok (ADR-0018 ile değişti: arka plan müziği, `music` ve `musicVolume` ayarları). Kişisel veri saklanmaz; panel bunu söyler.
 - **Hydration:** ilk render her zaman varsayılanlarla yapılır; `SettingsProvider` ayarları bir efektte yükler (`store/settings.ts` `hydrate()`, tek seferlik). Sonuç: kaydedilmiş "hareketi azalt" ilk karede bir an gecikebilir. Satır içi betik bunu giderirdi ama bekleyen CSP işiyle (Aşama 10) çakışır; bilinçli olarak yapılmadı. Olay işleyicileri ve efektler hydrate öncesi gerçek değeri `currentSettings()` ile okur.
 
 ## Hareketi azalt: tek kaynak
