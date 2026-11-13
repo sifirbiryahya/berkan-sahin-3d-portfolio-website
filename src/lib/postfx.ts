@@ -25,17 +25,18 @@ export function shouldRunPostProcessing(inputs: PostProcessingInputs): boolean {
  * pixels at device pixel ratio `dpr` (the drawing buffer is `width * dpr` by `height * dpr`).
  * An estimate: a half-float colour target, a depth target, the MSAA copies of both (when
  * `multisampling` > 0 the multisampled buffers plus the resolved colour texture) and the bloom
- * mip chain.
+ * mip chain and the ambient occlusion's targets.
  */
 export function estimatePostFxMegabytes(
   size: { width: number; height: number; dpr: number },
   multisampling: number = POSTFX.multisampling,
 ): number {
   const pixels = Math.round(size.width * size.dpr) * Math.round(size.height * size.dpr);
-  const { colorBytes, depthBytes, bloomChainShare } = POSTFX.memory;
+  const { colorBytes, depthBytes, bloomChainShare, aoShare } = POSTFX.memory;
   const samples = Math.max(multisampling, 1);
   const buffers =
     pixels * (colorBytes + depthBytes) * samples + (samples > 1 ? pixels * colorBytes : 0);
   const bloom = pixels * colorBytes * bloomChainShare;
-  return (buffers + bloom) / (1024 * 1024);
+  const occlusion = pixels * colorBytes * aoShare;
+  return (buffers + bloom + occlusion) / (1024 * 1024);
 }

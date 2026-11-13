@@ -97,3 +97,35 @@
 - **Eşleme:** Oda, evinin içidir; kapı duvarı evin önüdür (iki çerçevede de +z). Odanın bir noktası, ölçeklenerek evin taban alanına düşer, çünkü iç mekân dışarıdan büyüktür.
 - **Bellek:** Harita yarım kayan noktalıdır ve mipmapsizdir. Kenarı düşük katmanda 256, orta ve yüksek katmanda 384'tür; yüksek katmanda yaklaşık 7 MB eder. Oda doku bütçesi 40'tan 48 MB'a çıktı; `estimateRoomTextureMegabytes` haritayı sayar.
 - **Sınır:** Küp haritası sonsuz uzaklık varsayar. Uzak sahne (ağaçlar, tepeler, dağ, gök) doğrudur; pencerenin hemen önündeki nesnelerde paralaks yoktur.
+
+## Karar 5 (11L): Işık ve render temeli
+
+> Sahibin isteği: Görüntü çok low-poly. Daha kaliteli ve gerçekçi olsun; yerleşim aynı kalsın.
+
+- **Görüntü tabanlı ışık (IBL), indirme yok** (`SceneEnvironment`, `ENVIRONMENT`):
+  - Göğün küçük bir kopyası (aynı shader, kendi uniform'ları) ve altında sıcak bir zemin diski PMREM'e süzülür; sonuç `scene.environment` olur.
+  - Her standart malzeme artık göğü ve yerin yansıyan ışığını her yönden alır. Saten bir taç yaprağı ya da bir çatı, açık havadaki gibi göğü yakalar.
+  - Gök değişince (günün saati) yeniden üretilir, en çok iki saniyede bir.
+  - Odalar three'nin "room" stüdyo ortamını daha loş kullanır. Pencere çekimi meydanın kendi ortamıyla yapılır.
+  - Yarımküre dolgusu 0,55 ile ölçeklenir, çünkü onun işinin çoğunu ortam ışığı yapar.
+  - Işık sayısı değişmedi: `BUDGET.lights` 2'dir, çünkü IBL bir ışık değildir.
+- **Yumuşak gölgeler:**
+  - three r182'nin PCF süzgeci Vogel disk örnekleri kullanır; `shadow.radius` 3,5'tir.
+  - Yüksek katmanın gölge haritası 1536'dan 2048'e çıktı. Küçük gölgelerin (fener, bank, gül) çekirdeği böylece net kalır. ADR-0011'deki 1536 kararı değişti.
+- **Ortam perdelemesi (yüksek katman):**
+  - N8AO, bloom'dan önce, yarım çözünürlükte, derinliğe duyarlı büyütmeyle çalışır.
+  - Duvar ile zeminin birleştiği yerler, saçak altları ve yaprak araları gerçek ışıktaki gibi koyulaşır.
+  - `@react-three/postprocessing` içindeki `N8AO` kullanıldı. `n8ao` zaten onun bağımlılığıdır; yeni paket eklenmedi.
+- **Ton eşleme:** "neutral" kaldı. Tasarımın sıcak paletini koruyor; IBL ve AO ile görünüm yeterince gerçekçi oldu.
+- **Bütçe:**
+  - Doku belleği 24'ten 40 MB'a çıktı. Tahmin artık PMREM'leri de sayar; yüksek katmanda yaklaşık 31,5 MB'tır.
+  - Composer bütçesi 112'den 128 MB'a, yüksek katman tavanı 136'dan 168 MB'a, oda görünümü 48'den 60 MB'a çıktı.
+- **Yükleme maliyeti ve erteleme:**
+  - PMREM süzgecinin shader'ı (GGX, 256 örnek) Windows'un D3D'sinde saniyelerce derlenir.
+  - Bu yüzden sahne, PMREM ile aynı boyutta tek renkli bir yer tutucuyla yüklenir. Malzemelerin programları ortamın içeriğine değil boyutuna bağlıdır; gerçek ortam sahne hazır olduktan 1,5 s sonra üretilir ve yeniden derleme olmadan yerine geçer.
+  - Oda ortamı ilk oda açılışında, karenin boyutunda üretilir.
+  - Kayıp ve geri gelen bağlamda hedefler yalnızca bırakılır (silinmez) ve yeniden üretilir.
+- **Ölçüm** (temiz tarayıcı, 1440×900, orta katman):
+  - IBL olmadan 2,5 s; IBL'in ilk hâliyle 6,3 s; ertelemeyle 4,5 s. Yüksek katman 6 s'dir.
+  - Hazır olduktan sonra ortam üretilirken bir kez yaklaşık 0,8 s'lik bir takılma olur.
+- **e2e:** Başlığın görünmesi ve kayıp bağlamdan dönüş artık sahne zaman aşımıyla beklenir. Geri dönüşte tüm programlar yeniden derlenir; yazılım GPU'sunda bu uzun sürer.

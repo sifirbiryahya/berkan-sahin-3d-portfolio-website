@@ -258,13 +258,9 @@ describe("texture memory", () => {
     expect(BUDGET.highTierMegabytes - total).toBeLessThan(BUDGET.textureMegabytes);
   });
 
-  it("the old 2048 shadow map would have been over budget (the reason for 1536)", () => {
-    const shadowMegabytes = (size: number) => (size * size * 4) / (1024 * 1024);
-    const withOld =
-      estimateTextureMegabytes("high") -
-      shadowMegabytes(QUALITY.high.shadowMapSize) +
-      shadowMegabytes(2048);
-    expect(withOld).toBeGreaterThan(BUDGET.textureMegabytes);
+  it("the high tier's soft shadows use the finer 2048 map and still fit (docs/adr/0017)", () => {
+    expect(QUALITY.high.shadowMapSize).toBe(2048);
+    expect(estimateTextureMegabytes("high")).toBeLessThanOrEqual(BUDGET.textureMegabytes);
   });
 
   it("the configured sizes match the files in public/textures", async () => {

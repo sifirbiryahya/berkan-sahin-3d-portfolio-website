@@ -34,6 +34,7 @@ import { Boats } from "./world/Boats";
 import { Clouds } from "./world/Clouds";
 import { Lighting } from "./world/Lighting";
 import { NightLights } from "./world/NightLights";
+import { SceneEnvironment } from "./world/SceneEnvironment";
 import { Sea } from "./world/Sea";
 import { Sky } from "./world/Sky";
 import { createDayState, hourForSetting } from "./world/timeOfDay";
@@ -112,6 +113,7 @@ export function Experience({ tier, view }: ExperienceProps) {
       <NavigationBridge sim={sim} squareShown={squareShown} />
       <TimeOfDayDriver day={day} materials={materials} squareShown={squareShown} />
       <Atmosphere mode={squareShown ? "square" : "room"} day={day} />
+      <SceneEnvironment day={day} tier={tier} mode={squareShown ? "square" : "room"} />
       <group ref={squareGroup} visible={squareShown}>
         <Lighting tier={tier} day={day} />
         <Sky day={day} />

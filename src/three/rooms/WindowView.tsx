@@ -7,6 +7,7 @@ import {
   HalfFloatType,
   MeshBasicMaterial,
   PlaneGeometry,
+  Texture,
   Vector3,
   WebGLCubeRenderTarget,
   type Group,
@@ -16,13 +17,14 @@ import {
 } from "three";
 
 import { ROOM_WINDOW_VIEW } from "@/config/interiorRooms";
-import { LIGHTING } from "@/config/lighting";
+import { ENVIRONMENT, LIGHTING } from "@/config/lighting";
 import type { QualityTier } from "@/config/quality";
 import type { HouseId } from "@/config/routes";
 import type { Vec3 } from "@/lib/geometry";
 import { useSettingsStore } from "@/store/settings";
 
 import { ROOM_ANCHORS, type WindowViewMarker } from "../builders/parts/room/kit";
+import { SQUARE_ENVIRONMENT_KEY } from "../world/SceneEnvironment";
 import type { DayState } from "../world/timeOfDay";
 import { windowViewPose } from "./windowViewPose";
 
@@ -81,15 +83,22 @@ function captureSquare(
   }
   const wasShown = squareGroup.visible;
   squareGroup.visible = true;
-  const { fog, background } = scene;
+  const { fog, background, environment, environmentIntensity } = scene;
   state.fog.color.copy(day.live.fog);
   scene.fog = state.fog;
   scene.background = state.fog.color;
+  const squareEnvironment: unknown = scene.userData[SQUARE_ENVIRONMENT_KEY];
+  if (squareEnvironment instanceof Texture) {
+    scene.environment = squareEnvironment;
+    scene.environmentIntensity = ENVIRONMENT.intensity.square;
+  }
   try {
     state.camera.update(gl, scene);
   } finally {
     scene.fog = fog;
     scene.background = background;
+    scene.environment = environment;
+    scene.environmentIntensity = environmentIntensity;
     squareGroup.visible = wasShown;
     for (const child of hidden) child.visible = true;
   }

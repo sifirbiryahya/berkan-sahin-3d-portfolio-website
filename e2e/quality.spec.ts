@@ -217,7 +217,11 @@ test.describe("quality tiers and post-processing", () => {
       setTimeout(() => extension?.restoreContext(), 300);
     });
     await expect.poll(() => page.evaluate(() => window.__scene?.contextLosses)).toBe(1);
-    await expect.poll(() => page.evaluate(() => window.__scene?.frameloop)).toBe("always");
+    // A restored context compiles every program again (the occlusion pass and the environment
+    // included): on a software GPU that takes a while.
+    await expect
+      .poll(() => page.evaluate(() => window.__scene?.frameloop), { timeout: SCENE_TIMEOUT_MS })
+      .toBe("always");
     await expectFramesAdvance(page);
   });
 });

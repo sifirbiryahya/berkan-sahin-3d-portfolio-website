@@ -2,6 +2,34 @@ import type { QualityTier } from "./quality";
 import { COAST_X } from "./world";
 
 /**
+ * Image-based light (docs/adr/0017): the sky and a warm ground filtered into a PMREM that lights
+ * every standard material from every side (`SceneEnvironment`). Made from a small copy of the sky
+ * (`sceneRadius` metres, inside the cube camera's `near`/`far`), at `size` per tier, again when
+ * the sky has changed by more than `changeThreshold` (a fingerprint of its colours) and at most every
+ * `regenerateS` seconds. Its strength on the square and in a room; with it the hemisphere fill is
+ * scaled by `hemisphereScale` (the environment does much of what the fill did).
+ */
+export const ENVIRONMENT = {
+  size: { low: 64, medium: 128, high: 128 },
+  sceneRadius: 50,
+  groundDepth: 2,
+  ground: "#6b5440",
+  near: 0.1,
+  far: 100,
+  changeThreshold: 0.004,
+  regenerateS: 2,
+  /**
+   * The filter's shader is heavy to compile (seconds on Windows' D3D): the scene loads with a plain
+   * stand-in of the same size, this colour (linear, about the sky's average), and the real
+   * environment is made this long after the scene is up.
+   */
+  deferS: 1.5,
+  placeholder: "#8fa2b0",
+  intensity: { square: 0.9, room: 0.22 },
+  hemisphereScale: 0.55,
+} as const;
+
+/**
  * Light, sky, fog and colour of the warm sunset atmosphere (docs/design/01). Plain data; the
  * starting values are tuned against screenshots. Angles in degrees, colours as hex strings.
  *
@@ -25,6 +53,11 @@ export const LIGHTING = {
     far: 140,
     bias: -0.0005,
     normalBias: 0.04,
+    /**
+     * Soft edges: three's PCF filter spreads its samples over this many texels (docs/adr/0017;
+     * 1 was the hard edge of the low-poly look).
+     */
+    radius: 3.5,
   },
 
   /** Exponential fog, tinted like the horizon so the far scenery melts into the sky. */

@@ -29,6 +29,20 @@ export const POSTFX = {
     levels: 5,
   },
 
+  /**
+   * Ambient occlusion (N8AO, docs/adr/0017): the creases where walls meet the ground, under eaves,
+   * between leaves and round the feet of things darken as they do in real light. World-space
+   * radius (metres), how fast it fades with depth difference, strength, the sample quality, and at
+   * half resolution (a quarter of the pixels; depth-aware upsampling keeps edges clean).
+   */
+  ao: {
+    radius: 1.6,
+    distanceFalloff: 1,
+    intensity: 2.2,
+    quality: "medium" as const,
+    halfRes: true,
+  },
+
   /** `offset` is where the darkening starts (0 centre .. 1 corner), `darkness` how strong it gets. */
   vignette: { offset: 0.22, darkness: 0.62 },
 
@@ -41,5 +55,10 @@ export const POSTFX = {
     depthBytes: 4,
     /** The bloom mip chain (all levels, down and up) in units of one full-resolution colour target. */
     bloomChainShare: 0.9,
+    /**
+     * The occlusion pass's own targets (its depth copy, the occlusion and the two denoise buffers,
+     * at half resolution) in units of one full-resolution colour target.
+     */
+    aoShare: 0.75,
   },
 } as const;

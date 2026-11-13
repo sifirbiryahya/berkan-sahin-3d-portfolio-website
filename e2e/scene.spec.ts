@@ -154,7 +154,10 @@ test.describe("the town square scene", () => {
   test("the heading stays readable above the scene", async ({ page }) => {
     await page.goto("/");
 
-    await expect(page.getByRole("heading", { level: 1, name: "Berkan Şahin" })).toBeVisible();
+    // The heading is shown once the loading screen has gone.
+    await expect(page.getByRole("heading", { level: 1, name: "Berkan Şahin" })).toBeVisible({
+      timeout: SCENE_TIMEOUT_MS,
+    });
     await expect(page.getByText("Kişisel Web Sitesi")).toBeVisible();
   });
 });

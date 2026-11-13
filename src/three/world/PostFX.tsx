@@ -1,5 +1,5 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { Bloom, EffectComposer, ToneMapping, Vignette } from "@react-three/postprocessing";
+import { Bloom, EffectComposer, N8AO, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { ToneMappingMode, type EffectComposer as ComposerImpl } from "postprocessing";
 import { useEffect, useState } from "react";
 import type { WebGLRenderer } from "three";
@@ -61,7 +61,7 @@ export interface PostFXProps {
 }
 
 /**
- * Bloom, vignette and tone mapping for the `high` tier. Loaded lazily (its own chunk, requested
+ * Ambient occlusion, bloom, vignette and tone mapping for the `high` tier. Loaded lazily (its own chunk, requested
  * only when the tier has it); the parent unmounts it when the tier drops or the visitor opts out,
  * which disposes the composer, its passes and its render targets and hands rendering back to R3F.
  *
@@ -82,7 +82,7 @@ export default function PostFX({ materials }: PostFXProps) {
 
   if (!ready || !canRenderHalfFloat(gl)) return null;
 
-  const { bloom, vignette } = POSTFX;
+  const { bloom, vignette, ao } = POSTFX;
   return (
     <>
       <EffectComposer
@@ -91,6 +91,14 @@ export default function PostFX({ materials }: PostFXProps) {
         renderPriority={FRAME_PRIORITY.postFx}
         multisampling={POSTFX.multisampling}
       >
+        <N8AO
+          aoRadius={ao.radius}
+          distanceFalloff={ao.distanceFalloff}
+          intensity={ao.intensity}
+          quality={ao.quality}
+          halfRes={ao.halfRes}
+          depthAwareUpsampling
+        />
         <Bloom
           mipmapBlur
           intensity={bloom.intensity}

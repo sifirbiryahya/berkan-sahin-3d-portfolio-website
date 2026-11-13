@@ -58,11 +58,11 @@ export const QUALITY: Record<QualityTier, QualitySettings> = {
     cloudCount: 9,
     postprocessing: false,
   },
-  // 1536 instead of 2048: with the frustum fitted to the plaza (LIGHTING.shadow.extent) the texel
-  // density is the same, and the shadow map costs 9 MB instead of 16 MB (see BUDGET).
+  // 2048 since the shadows are soft (docs/adr/0017): the wider PCF filter needs the finer map to
+  // keep the small shadows (lanterns, benches, roses) crisp at their cores.
   high: {
     dprMax: 1.5,
-    shadowMapSize: 1536,
+    shadowMapSize: 2048,
     anisotropy: 8,
     normalMaps: true,
     antialias: true,

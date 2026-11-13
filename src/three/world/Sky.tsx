@@ -14,8 +14,8 @@ const SEGMENTS = { width: 24, height: 12 } as const;
 /** Drawn before everything else. */
 const RENDER_ORDER = -1;
 
-/** The uniforms of the sky material (built once per dome). */
-function skyUniforms() {
+/** The uniforms of the sky material (built once per dome; the environment has its own copy). */
+export function createSkyUniforms() {
   const { sky } = LIGHTING;
   const { sun } = sky;
   return {
@@ -64,7 +64,7 @@ function setNumber(uniforms: Record<string, IUniform>, name: string, value: numb
  * material: R3F keeps its own uniform wrappers, so a number written to the original never arrives;
  * only shared colour objects would.)
  */
-function applyDay(uniforms: Record<string, IUniform>, live: LivePalette): void {
+export function applySkyDay(uniforms: Record<string, IUniform>, live: LivePalette): void {
   copyColor(uniforms, "uHorizon", live.skyHorizon);
   copyColor(uniforms, "uMiddle", live.skyMiddle);
   copyColor(uniforms, "uZenith", live.skyZenith);
@@ -91,12 +91,12 @@ export interface SkyProps {
 export function Sky({ day }: SkyProps) {
   const dome = useRef<Mesh>(null);
   const material = useRef<ShaderMaterial>(null);
-  const uniforms = useMemo(() => skyUniforms(), []);
+  const uniforms = useMemo(() => createSkyUniforms(), []);
 
   useFrame(({ camera }) => {
     dome.current?.position.copy(camera.position);
     const shader = material.current;
-    if (shader) applyDay(shader.uniforms, day.live);
+    if (shader) applySkyDay(shader.uniforms, day.live);
   });
 
   return (

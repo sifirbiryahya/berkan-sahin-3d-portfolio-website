@@ -2,7 +2,7 @@ import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import type { DirectionalLight, HemisphereLight } from "three";
 
-import { LIGHTING } from "@/config/lighting";
+import { ENVIRONMENT, LIGHTING } from "@/config/lighting";
 import { QUALITY, type QualityTier } from "@/config/quality";
 import { FRAME_PRIORITY } from "@/config/scene";
 
@@ -28,7 +28,8 @@ function applyDay(
   if (fill) {
     fill.color.copy(live.hemiSky);
     fill.groundColor.copy(live.hemiGround);
-    fill.intensity = live.hemiIntensity;
+    // The environment light does much of what the fill did (docs/adr/0017).
+    fill.intensity = live.hemiIntensity * ENVIRONMENT.hemisphereScale;
   }
 }
 
@@ -79,10 +80,15 @@ export function Lighting({ tier, day }: LightingProps) {
         shadow-camera-far={shadow.far}
         shadow-bias={shadow.bias}
         shadow-normalBias={shadow.normalBias}
+        shadow-radius={shadow.radius}
       />
       <hemisphereLight
         ref={fill}
-        args={[hemisphere.skyColor, hemisphere.groundColor, hemisphere.intensity]}
+        args={[
+          hemisphere.skyColor,
+          hemisphere.groundColor,
+          hemisphere.intensity * ENVIRONMENT.hemisphereScale,
+        ]}
       />
     </>
   );
