@@ -28,6 +28,20 @@ Bu iş tek seferde yapılamayacak kadar büyük. Önceki revizyonlarda olduğu g
 - `docs: plan for stage 12 (expanding world)` mesajıyla `stage-12` dalına commit'lenir.
 - Hafızaya bir proje notu yazılır: "Aşama 12 planı `docs/plans/stage-12-expanding-world.md` dosyasında; sıradaki alt aşama 12A". Böylece `/clear` sonrası yeni oturum planı bulur.
 
+## İlerleme
+
+- **12A tamamlandı (2026-11-13, ADR-0019).** Bölge kaydı, birleşik yürüme alanı ve A* tamponu, yollar ve kum sahil, tembel kurulum ve görünürlük, gölgenin yeniden ortalanması, WASD ve Shift ile koşu, uzun yürüyüşte koşu, "Bölgeler" listesi ve bölge etiketleri. Oyun köşesi parka, gül bahçesi bahçeye taşındı. Açık bölgeler: Bahçe ve Park.
+- Uygulanan yerleşim aşağıdaki çizimden şu noktalarda ayrılır:
+  - **Kıyı düz kaldı** (`COAST_X`). İletişim'in güneyinde rıhtım kum sahile döner, deniz shader'ı değişmedi.
+  - Bahçe meydanın batısında: x −92…−42, z −24…20.
+  - Promenad z 41–47'de.
+  - Park: x −128…−78, z 50…92.
+  - Lunapark: x −72…−8, z 50…124.
+  - Gym ve sahil: x −2…28, z 50…86.
+  - İskele: x 26…68, z 66…72.
+  - Kesin değerler `src/config/districts/*` dosyalarında.
+- **Sıradaki: 12B** (büyük bahçe).
+
 ## Yerleşim (varsayım: güneye ve batıya yayılan, yan yana bölgeler)
 
 Kamera kuzeye bakıyor. Bu yüzden güneye kurulan bölgeler açılış görüntüsüne girmez, meydan sade kalır. Bölgeler birbirine bitişik olacak ve bir **ana yol (promenad)** ile bağlanacak.
