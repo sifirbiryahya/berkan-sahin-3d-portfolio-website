@@ -1,9 +1,10 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resetWebgl2Cache } from "@/lib/webgl";
 import { holdPageInert } from "@/components/scene/pageInert";
+import { MUSIC, MUSIC_TEXT } from "@/config/audio";
 import { SETTINGS_STORAGE } from "@/config/settings";
 import { PAGE_CONTENT_ID } from "@/config/site";
 import { useSceneStore } from "@/store/scene";
@@ -65,7 +66,7 @@ describe("SettingsButton and SettingsPanel", () => {
     expect(dialog).toHaveFocus();
   });
 
-  it("lists the four settings with the right semantics, and no sound option", async () => {
+  it("lists the settings with the right semantics, the music among them", async () => {
     const user = userEvent.setup();
     renderInPage();
 
@@ -89,7 +90,39 @@ describe("SettingsButton and SettingsPanel", () => {
     expect(simple).toHaveAccessibleDescription(/3D meydan yerine/);
     const hints = within(dialog).getByRole("switch", { name: "Kontrol ipuçları" });
     expect(hints).toBeChecked();
-    expect(within(dialog).queryByText(/ses/i)).not.toBeInTheDocument();
+    const music = within(dialog).getByRole("switch", { name: MUSIC_TEXT.label });
+    expect(music).toBeChecked();
+    const volume = within(dialog).getByRole("slider", { name: MUSIC_TEXT.volume });
+    expect(volume).toHaveValue(String(MUSIC.defaultVolume));
+    expect(volume).toHaveAttribute("aria-valuetext", MUSIC_TEXT.volumeText(MUSIC.defaultVolume));
+  });
+
+  it("turns the music off and sets its volume, the slider resting while the music is off", async () => {
+    const user = userEvent.setup();
+    renderInPage();
+    await user.click(gear());
+    const dialog = screen.getByRole("dialog");
+    const volume = within(dialog).getByRole("slider", { name: MUSIC_TEXT.volume });
+
+    // jsdom does not move a range input with the arrow keys; the browser does (e2e).
+    fireEvent.change(volume, { target: { value: "65" } });
+    expect(useSettingsStore.getState().musicVolume).toBe(65);
+    expect(volume).toHaveAttribute("aria-valuetext", MUSIC_TEXT.volumeText(65));
+
+    await user.click(within(dialog).getByRole("switch", { name: MUSIC_TEXT.label }));
+    expect(useSettingsStore.getState().music).toBe(false);
+    expect(volume).toBeDisabled();
+  });
+
+  it("has a quick music switch beside the gear, named by what a press does", async () => {
+    const user = userEvent.setup();
+    renderInPage();
+
+    await user.click(screen.getByRole("button", { name: MUSIC_TEXT.mute }));
+    expect(useSettingsStore.getState().music).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: MUSIC_TEXT.unmute }));
+    expect(useSettingsStore.getState().music).toBe(true);
   });
 
   it("changes the store (and so the saved settings) with the controls", async () => {
@@ -248,14 +281,14 @@ describe("SettingsButton and SettingsPanel", () => {
     await user.click(gear());
     const dialog = screen.getByRole("dialog");
     const close = within(dialog).getByRole("button", { name: "Kapat" });
-    const hints = within(dialog).getByRole("switch", { name: "Kontrol ipuçları" });
+    const last = within(dialog).getByRole("slider", { name: MUSIC_TEXT.volume });
 
     await user.tab();
     expect(close).toHaveFocus();
 
     // Back from the first element wraps to the last one.
     await user.tab({ shift: true });
-    expect(hints).toHaveFocus();
+    expect(last).toHaveFocus();
 
     // Forward from the last element wraps to the first one.
     await user.tab();

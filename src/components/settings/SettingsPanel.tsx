@@ -7,12 +7,14 @@ import { focusWhenPageFree, holdPageInert } from "@/components/scene/pageInert";
 import { isSimpleModeReason, simpleReasonForMode } from "@/components/scene/simpleDecision";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { X } from "@/components/ui/icons";
+import { MUSIC, MUSIC_TEXT } from "@/config/audio";
 import { SETTINGS_TEXT } from "@/config/settings";
 import { trapTab } from "@/lib/focusTrap";
 import { useSceneStore } from "@/store/scene";
 import { useSettingsStore } from "@/store/settings";
 
 import { ChoiceGroup } from "./ChoiceGroup";
+import { RangeField } from "./RangeField";
 import { SwitchField } from "./SwitchField";
 
 const INERT_HOLDER = "settings";
@@ -39,7 +41,10 @@ export function SettingsPanel({ open, onClose, returnFocusRef }: SettingsPanelPr
   const mode = useSettingsStore((state) => state.mode);
   const hints = useSettingsStore((state) => state.hints);
   const timeOfDay = useSettingsStore((state) => state.timeOfDay);
-  const { setQuality, setMotion, setMode, setHints, setTimeOfDay } = useSettingsStore.getState();
+  const music = useSettingsStore((state) => state.music);
+  const musicVolume = useSettingsStore((state) => state.musicVolume);
+  const { setQuality, setMotion, setMode, setHints, setTimeOfDay, setMusic, setMusicVolume } =
+    useSettingsStore.getState();
 
   useEffect(() => {
     if (!open) return undefined;
@@ -172,6 +177,22 @@ export function SettingsPanel({ open, onClose, returnFocusRef }: SettingsPanelPr
             help={SETTINGS_TEXT.hints.help}
             checked={hints}
             onChange={setHints}
+          />
+          <SwitchField
+            label={MUSIC_TEXT.label}
+            help={MUSIC_TEXT.help}
+            checked={music}
+            onChange={setMusic}
+          />
+          <RangeField
+            label={MUSIC_TEXT.volume}
+            value={musicVolume}
+            min={MUSIC.minVolume}
+            max={MUSIC.maxVolume}
+            step={MUSIC.volumeStep}
+            valueText={MUSIC_TEXT.volumeText}
+            disabled={!music}
+            onChange={setMusicVolume}
           />
         </div>
       </GlassPanel>

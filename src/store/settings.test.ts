@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { MUSIC } from "@/config/audio";
+
 import { DEFAULT_SETTINGS, SETTINGS_STORAGE } from "@/config/settings";
 import { prefersReducedMotion } from "@/lib/reducedMotion";
 
@@ -35,14 +37,30 @@ describe("settings store", () => {
     expect(useSettingsStore.getState()).toMatchObject({ ...DEFAULT_SETTINGS, hydrated: false });
   });
 
-  it("has no sound option", () => {
+  it("has the music on, at its default volume, by default (docs/adr/0018)", () => {
     expect(Object.keys(DEFAULT_SETTINGS).sort()).toEqual([
       "hints",
       "mode",
       "motion",
+      "music",
+      "musicVolume",
       "quality",
       "timeOfDay",
     ]);
+    expect(DEFAULT_SETTINGS.music).toBe(true);
+    expect(DEFAULT_SETTINGS.musicVolume).toBe(MUSIC.defaultVolume);
+  });
+
+  it("turns the music off and sets its volume, kept whole and in range, and saves both", () => {
+    useSettingsStore.getState().setMusic(false);
+    useSettingsStore.getState().setMusicVolume(72.4);
+    expect(useSettingsStore.getState()).toMatchObject({ music: false, musicVolume: 72 });
+    expect(stored()).toMatchObject({ settings: { music: false, musicVolume: 72 } });
+
+    useSettingsStore.getState().setMusicVolume(500);
+    expect(useSettingsStore.getState().musicVolume).toBe(MUSIC.maxVolume);
+    useSettingsStore.getState().setMusicVolume(-3);
+    expect(useSettingsStore.getState().musicVolume).toBe(MUSIC.minVolume);
   });
 
   it("hydrate() loads the saved values once", () => {
@@ -100,7 +118,15 @@ describe("settings store", () => {
     });
     expect(stored()).toEqual({
       version: SETTINGS_STORAGE.version,
-      settings: { quality: "auto", motion: "reduce", mode: "3d", hints: false, timeOfDay: "auto" },
+      settings: {
+        quality: "auto",
+        motion: "reduce",
+        mode: "3d",
+        hints: false,
+        timeOfDay: "auto",
+        music: true,
+        musicVolume: MUSIC.defaultVolume,
+      },
     });
   });
 
@@ -117,6 +143,8 @@ describe("settings store", () => {
         mode: "auto",
         hints: false,
         timeOfDay: "auto",
+        music: true,
+        musicVolume: MUSIC.defaultVolume,
       },
     });
   });

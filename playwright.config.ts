@@ -37,7 +37,8 @@ export default defineConfig({
   use: {
     baseURL: BASE_URL,
     trace: "on-first-retry",
-    ...(useGpu ? { launchOptions: { args: gpuArgs } } : {}),
+    // The background music (docs/adr/0018) may play during a run: the browser's output is muted.
+    launchOptions: { args: ["--mute-audio", ...(useGpu ? gpuArgs : [])] },
   },
   projects: [
     { name: "desktop-chrome", use: { ...devices["Desktop Chrome"] } },

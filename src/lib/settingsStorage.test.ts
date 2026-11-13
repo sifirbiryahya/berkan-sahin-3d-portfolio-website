@@ -17,6 +17,8 @@ const CHOSEN: SettingsValues = {
   mode: "simple",
   hints: false,
   timeOfDay: "night",
+  music: false,
+  musicVolume: 65,
 };
 
 function memoryStorage(initial: Record<string, string> = {}): StorageLike & {
@@ -88,9 +90,34 @@ describe("parseStoredSettings", () => {
     const parsed = parseStoredSettings(raw);
 
     expect(parsed).toEqual({ ...DEFAULT_SETTINGS, quality: "low" });
-    expect(Object.keys(parsed).sort()).toEqual(["hints", "mode", "motion", "quality", "timeOfDay"]);
+    expect(Object.keys(parsed).sort()).toEqual(Object.keys(DEFAULT_SETTINGS).sort());
     expect(({} as { polluted?: boolean }).polluted).toBeUndefined();
   });
+});
+
+describe("the music settings (docs/adr/0018)", () => {
+  const wrap = (settings: Record<string, unknown>) =>
+    JSON.stringify({ version: SETTINGS_STORAGE.version, settings });
+
+  it("gives an older payload without them the defaults: music on, the default volume", () => {
+    const parsed = parseStoredSettings(wrap({ quality: "low" }));
+
+    expect(parsed.music).toBe(true);
+    expect(parsed.musicVolume).toBe(DEFAULT_SETTINGS.musicVolume);
+  });
+
+  it.each([[-1], [101], [42.5], ["40"], [null]])(
+    "falls back to the default volume for %j, keeping the rest",
+    (musicVolume) => {
+      const parsed = parseStoredSettings(wrap({ quality: "low", music: false, musicVolume }));
+
+      expect(parsed).toMatchObject({
+        quality: "low",
+        music: false,
+        musicVolume: DEFAULT_SETTINGS.musicVolume,
+      });
+    },
+  );
 });
 
 describe("loadSettings and saveSettings", () => {

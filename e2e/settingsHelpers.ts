@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { expect, type Locator, type Page } from "@playwright/test";
 
-import { SETTINGS_STORAGE, type SettingsValues } from "@/config/settings";
+import { DEFAULT_SETTINGS, SETTINGS_STORAGE, type SettingsValues } from "@/config/settings";
 
 /** Helpers of the stage 9 specs (settings, simple mode, responsive, keyboard, axe). */
 
@@ -31,14 +31,7 @@ export const INTERIOR_PATHS = [
  * changed afterwards (the seed is written only when nothing is saved yet).
  */
 export async function seedSettings(page: Page, patch: Partial<SettingsValues>): Promise<void> {
-  const settings: SettingsValues = {
-    quality: "auto",
-    motion: "system",
-    mode: "auto",
-    hints: true,
-    timeOfDay: "auto",
-    ...patch,
-  };
+  const settings: SettingsValues = { ...DEFAULT_SETTINGS, ...patch };
   await page.addInitScript(
     ([key, value]) => {
       try {

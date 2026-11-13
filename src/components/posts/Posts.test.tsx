@@ -1,7 +1,8 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { POSTS_TEXT } from "@/config/posts";
+import { musicDucked, useMusicStore } from "@/store/music";
 
 import { PostCard } from "./PostCard";
 import { PostGrid } from "./PostGrid";
@@ -72,6 +73,21 @@ describe("PostVideo", () => {
     expect(video).toHaveAttribute("poster", "/images/posts/kapak.jpg");
     expect(video).toHaveAttribute("src", VIDEO.src);
     expect(container.querySelector("track")).toBeNull();
+  });
+
+  it("rests the background music while it plays, and gives it back when it stops or is left", () => {
+    const { container, unmount } = render(<PostVideo video={VIDEO} />);
+    const video = container.querySelector("video");
+    if (video === null) throw new Error("the player is a video element");
+
+    fireEvent.play(video);
+    expect(musicDucked(useMusicStore.getState())).toBe(true);
+    fireEvent.pause(video);
+    expect(musicDucked(useMusicStore.getState())).toBe(false);
+
+    fireEvent.play(video);
+    unmount();
+    expect(musicDucked(useMusicStore.getState())).toBe(false);
   });
 
   it("offers Turkish captions when the post has them", () => {

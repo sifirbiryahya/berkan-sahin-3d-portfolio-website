@@ -1,0 +1,178 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { MUSIC, MUSIC_UNLOCK_EVENTS } from "@/config/audio";
+
+import { createMusicController, type GestureTarget, type MusicElement } from "./musicController";
+
+/** An audio element whose play() the test resolves or refuses. */
+class FakeAudio implements MusicElement {
+  src = "";
+  loop = false;
+  preload = "";
+  volume = 1;
+  paused = true;
+  refuse = false;
+  plays = 0;
+  private errorListeners: (() => void)[] = [];
+
+  play(): Promise<void> {
+    this.plays += 1;
+    if (this.refuse) return Promise.reject(new DOMException("no gesture", "NotAllowedError"));
+    this.paused = false;
+    return Promise.resolve();
+  }
+
+  pause(): void {
+    this.paused = true;
+  }
+
+  addEventListener(_type: "error", listener: () => void): void {
+    this.errorListeners.push(listener);
+  }
+
+  fail(): void {
+    for (const listener of this.errorListeners) listener();
+  }
+}
+
+/** The document's gestures: the test fires them. */
+function fakeGestures() {
+  const listeners = new Map<string, Set<() => void>>();
+  const target: GestureTarget = {
+    addEventListener: (type, listener) => {
+      const set = listeners.get(type) ?? new Set();
+      set.add(listener);
+      listeners.set(type, set);
+    },
+    removeEventListener: (type, listener) => listeners.get(type)?.delete(listener),
+  };
+  const fire = (type: string) => {
+    for (const listener of [...(listeners.get(type) ?? [])]) listener();
+  };
+  const count = () => [...listeners.values()].reduce((sum, set) => sum + set.size, 0);
+  return { target, fire, count };
+}
+
+const ON = { playing: true, volume: 0.4 };
+const OFF = { playing: false, volume: 0.4 };
+
+async function settle(ms = 0): Promise<void> {
+  await vi.advanceTimersByTimeAsync(ms);
+}
+
+let audio: FakeAudio;
+let created: number;
+let gestures: ReturnType<typeof fakeGestures>;
+
+function controller() {
+  return createMusicController({
+    createAudio: () => {
+      created += 1;
+      return audio;
+    },
+    gestures: gestures.target,
+  });
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  audio = new FakeAudio();
+  created = 0;
+  gestures = fakeGestures();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("createMusicController", () => {
+  it("makes no audio (downloads nothing) until the music has to play", () => {
+    const music = controller();
+    music.update(OFF);
+
+    expect(created).toBe(0);
+  });
+
+  it("plays the site's track on a loop and fades in to the chosen volume", async () => {
+    const music = controller();
+    music.update(ON);
+    await settle();
+
+    expect(audio.src).toBe(MUSIC.src);
+    expect(audio.loop).toBe(true);
+    expect(audio.paused).toBe(false);
+    expect(audio.volume).toBeLessThan(ON.volume);
+
+    await settle(MUSIC.fadeInMs);
+    expect(audio.volume).toBeCloseTo(ON.volume);
+  });
+
+  it("waits for the visitor's first gesture when the browser refuses sound", async () => {
+    audio.refuse = true;
+    const music = controller();
+    music.update(ON);
+    await settle();
+    expect(audio.paused).toBe(true);
+    expect(gestures.count()).toBe(MUSIC_UNLOCK_EVENTS.length);
+
+    audio.refuse = false;
+    gestures.fire("pointerdown");
+    await settle(MUSIC.fadeInMs);
+
+    expect(audio.paused).toBe(false);
+    expect(audio.volume).toBeCloseTo(ON.volume);
+    // It listened once: the gesture listeners are gone.
+    expect(gestures.count()).toBe(0);
+  });
+
+  it("fades out and pauses when turned off, and follows the volume at once while playing", async () => {
+    const music = controller();
+    music.update(ON);
+    await settle(MUSIC.fadeInMs);
+
+    music.update({ playing: true, volume: 0.8 });
+    expect(audio.volume).toBeCloseTo(0.8);
+
+    music.update(OFF);
+    expect(audio.paused).toBe(false);
+    await settle(MUSIC.fadeOutMs);
+    expect(audio.paused).toBe(true);
+    expect(audio.volume).toBe(0);
+  });
+
+  it("stops waiting for a gesture when it is turned off before one comes", async () => {
+    audio.refuse = true;
+    const music = controller();
+    music.update(ON);
+    await settle();
+
+    music.update(OFF);
+    expect(gestures.count()).toBe(0);
+  });
+
+  it("stays silent, without retrying, when the file cannot be played", async () => {
+    audio.refuse = true;
+    const music = controller();
+    music.update(ON);
+    await settle();
+    audio.fail();
+
+    expect(gestures.count()).toBe(0);
+    music.update(OFF);
+    music.update(ON);
+    await settle();
+    expect(audio.plays).toBe(1);
+  });
+
+  it("lets the audio go when disposed", async () => {
+    const music = controller();
+    music.update(ON);
+    await settle(MUSIC.fadeInMs);
+
+    music.dispose();
+    expect(audio.paused).toBe(true);
+    music.update(ON);
+    await settle();
+    expect(audio.paused).toBe(true);
+  });
+});

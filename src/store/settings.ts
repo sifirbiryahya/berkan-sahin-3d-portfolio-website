@@ -1,5 +1,6 @@
 import { create } from "zustand";
 
+import { MUSIC } from "@/config/audio";
 import {
   DEFAULT_SETTINGS,
   type ModeSetting,
@@ -32,6 +33,9 @@ export interface SettingsActions {
   setMode: (mode: ModeSetting) => void;
   setHints: (hints: boolean) => void;
   setTimeOfDay: (timeOfDay: TimeOfDaySetting) => void;
+  setMusic: (music: boolean) => void;
+  /** Kept a whole percentage within `MUSIC`'s range. */
+  setMusicVolume: (musicVolume: number) => void;
   /** Back to the defaults (and saved so). */
   reset: () => void;
 }
@@ -45,7 +49,14 @@ function valuesOf(state: SettingsValues): SettingsValues {
     mode: state.mode,
     hints: state.hints,
     timeOfDay: state.timeOfDay,
+    music: state.music,
+    musicVolume: state.musicVolume,
   };
+}
+
+function clampVolume(volume: number): number {
+  if (!Number.isFinite(volume)) return MUSIC.defaultVolume;
+  return Math.min(MUSIC.maxVolume, Math.max(MUSIC.minVolume, Math.round(volume)));
 }
 
 export const useSettingsStore = create<SettingsState & SettingsActions>()((set, get) => {
@@ -67,6 +78,8 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()((set, 
     setMode: (mode) => change({ mode }),
     setHints: (hints) => change({ hints }),
     setTimeOfDay: (timeOfDay) => change({ timeOfDay }),
+    setMusic: (music) => change({ music }),
+    setMusicVolume: (musicVolume) => change({ musicVolume: clampVolume(musicVolume) }),
     reset: () => {
       set({ ...DEFAULT_SETTINGS, hydrated: true });
       saveSettings({ ...DEFAULT_SETTINGS });

@@ -41,3 +41,6 @@ Thumbs.db
 
 # Written by `next dev` (agent rules for Next); not part of this project
 /AGENTS.md
+
+# Background music: a copyrighted track whose licence is not verified (public/audio/LICENSES.md)
+/public/audio/sirens.mp3

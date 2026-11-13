@@ -1,0 +1,23 @@
+"use client";
+
+import { IconButton } from "@/components/ui/IconButton";
+import { Volume2, VolumeX } from "@/components/ui/icons";
+import { MUSIC_TEXT } from "@/config/audio";
+import { useSettingsStore } from "@/store/settings";
+
+/**
+ * The quick music switch next to the settings button (docs/adr/0018): music that starts by itself
+ * must be easy to stop (WCAG 1.4.2). Its name says what a press does ("Müziği kapat" / "Müziği
+ * aç"), so it carries no pressed state; the icon shows the sound on or off.
+ */
+export function MusicToggle() {
+  const music = useSettingsStore((state) => state.music);
+  return (
+    <IconButton
+      icon={music ? Volume2 : VolumeX}
+      label={music ? MUSIC_TEXT.mute : MUSIC_TEXT.unmute}
+      data-music-toggle
+      onClick={() => useSettingsStore.getState().setMusic(!music)}
+    />
+  );
+}

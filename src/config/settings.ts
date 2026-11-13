@@ -1,10 +1,12 @@
+import { MUSIC } from "./audio";
 import type { HouseId } from "./routes";
 import type { TimeOfDaySetting } from "./timeOfDay";
 
 /**
  * Visitor settings (stage 9): keys, allowed values, defaults, the storage format and every Turkish
  * string of the settings panel and of the simple mode. Plain data, no React and no three types.
- * There is no sound option on purpose: the site has no sound.
+ * The background music's on/off and volume are settings too (docs/adr/0018; the music itself is
+ * `config/audio.ts`).
  */
 
 export const QUALITY_SETTING_VALUES = ["auto", "low", "medium", "high"] as const;
@@ -24,6 +26,10 @@ export interface SettingsValues {
   hints: boolean;
   /** The look of the square: the visitor's local clock, or one fixed moment (stage 11). */
   timeOfDay: TimeOfDaySetting;
+  /** The background music plays (docs/adr/0018). */
+  music: boolean;
+  /** Its volume, a whole percentage (`MUSIC.minVolume` to `MUSIC.maxVolume`). */
+  musicVolume: number;
 }
 
 export const DEFAULT_SETTINGS: SettingsValues = {
@@ -32,13 +38,16 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   mode: "auto",
   hints: true,
   timeOfDay: "auto",
+  music: true,
+  musicVolume: MUSIC.defaultVolume,
 };
 
 /**
  * localStorage entry. The key is fixed; the version lives in the stored payload only
  * (`{ version, settings }`): a format change bumps it and a payload of another version is then
  * ignored (the defaults apply) instead of being misread. A new field with a default (`timeOfDay`,
- * stage 11) needs no new version: a payload without it gets the default for that field alone.
+ * stage 11; `music` and `musicVolume`, docs/adr/0018) needs no new version: a payload without it
+ * gets the default for that field alone.
  */
 export const SETTINGS_STORAGE = {
   key: "berkan-portfolio:settings",

@@ -5,6 +5,7 @@ import type { CSSProperties, ReactNode } from "react";
 import "@/styles/globals.css";
 
 import { SkipLink } from "@/components/a11y/SkipLink";
+import { MusicPlayer } from "@/components/audio/MusicPlayer";
 import { NavigationSync } from "@/components/scene/NavigationSync";
 import { SceneHost } from "@/components/scene/SceneHost";
 import { TransitionDirector } from "@/components/scene/TransitionDirector";
@@ -74,6 +75,8 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
           <SceneHost />
           <NavigationSync />
           <TransitionDirector />
+          {/* The background music plays on across pages (docs/adr/0018). */}
+          <MusicPlayer />
           {/*
             `contents`: no box of its own, the pages lay out exactly as before. The skip link lives
             in it, so whatever makes the page inert (the loading screen, the door light) covers it too.

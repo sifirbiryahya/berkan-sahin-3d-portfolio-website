@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test";
 
+import { MUSIC, MUSIC_TEXT } from "@/config/audio";
 import { SETTINGS_STORAGE } from "@/config/settings";
 
 import {
@@ -86,7 +87,7 @@ test.describe("the settings dialog", () => {
     await expect(dialog).toBeHidden();
   });
 
-  test("has the four settings and no sound option", async ({ page }) => {
+  test("has the settings, the music on at its default volume among them", async ({ page }) => {
     await page.goto("/cv");
     const dialog = await openSettings(page);
 
@@ -96,7 +97,38 @@ test.describe("the settings dialog", () => {
     ).toHaveCount(2);
     await expect(dialog.getByRole("switch", { name: "Basit mod" })).not.toBeChecked();
     await expect(dialog.getByRole("switch", { name: "Kontrol ipuçları" })).toBeChecked();
-    await expect(dialog.getByText(/\bses\b/i)).toHaveCount(0);
+    await expect(dialog.getByRole("switch", { name: MUSIC_TEXT.label })).toBeChecked();
+    await expect(dialog.getByRole("slider", { name: MUSIC_TEXT.volume })).toHaveValue(
+      String(MUSIC.defaultVolume),
+    );
+  });
+
+  test("turns the music off from the quick switch, sets its volume, and keeps both after a reload", async ({
+    page,
+  }) => {
+    await page.goto("/cv");
+    await page.getByRole("button", { name: MUSIC_TEXT.mute }).click();
+    await expect(page.getByRole("button", { name: MUSIC_TEXT.unmute })).toBeVisible();
+
+    const dialog = await openSettings(page);
+    const music = dialog.getByRole("switch", { name: MUSIC_TEXT.label });
+    const slider = dialog.getByRole("slider", { name: MUSIC_TEXT.volume });
+    await expect(music).not.toBeChecked();
+    await expect(slider).toBeDisabled();
+
+    await music.focus();
+    await page.keyboard.press("Space");
+    await expect(music).toBeChecked();
+    await slider.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(slider).toHaveValue(String(MUSIC.defaultVolume + MUSIC.volumeStep));
+
+    await page.reload();
+    await expect(page.getByRole("button", { name: MUSIC_TEXT.mute })).toBeVisible();
+    const again = await openSettings(page);
+    await expect(again.getByRole("slider", { name: MUSIC_TEXT.volume })).toHaveValue(
+      String(MUSIC.defaultVolume + MUSIC.volumeStep),
+    );
   });
 
   test("works by keyboard alone: arrows choose a quality, Space flips a switch", async ({

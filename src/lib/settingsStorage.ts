@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { MUSIC } from "@/config/audio";
 import {
   DEFAULT_SETTINGS,
   MODE_SETTING_VALUES,
@@ -28,6 +29,13 @@ const settingsSchema = z.object({
   mode: z.enum(MODE_SETTING_VALUES).catch(DEFAULT_SETTINGS.mode),
   hints: z.boolean().catch(DEFAULT_SETTINGS.hints),
   timeOfDay: z.enum(TIME_OF_DAY_SETTING_VALUES).catch(DEFAULT_SETTINGS.timeOfDay),
+  music: z.boolean().catch(DEFAULT_SETTINGS.music),
+  musicVolume: z
+    .number()
+    .int()
+    .min(MUSIC.minVolume)
+    .max(MUSIC.maxVolume)
+    .catch(DEFAULT_SETTINGS.musicVolume),
 });
 
 const envelopeSchema = z.object({
