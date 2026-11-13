@@ -12,12 +12,15 @@ import {
   LANTERN,
   PLANTER,
   PROP_SOLID_RADIUS,
+  ROSE_BUSHES,
   TREE,
   TREES,
   WELLS,
   type PropSpot,
 } from "./props";
+import { gardenObstacles } from "./garden";
 import { PLAYGROUND_OBSTACLES } from "./playground";
+import { treehouseObstacle } from "./treehouse";
 import { PIER } from "./scenery";
 import type { SquareTarget } from "./squareLife";
 import {
@@ -141,7 +144,7 @@ export interface NavSource {
 }
 
 export const NAV_SOURCE: NavSource = {
-  base: [...OBSTACLES, ...PLAYGROUND_OBSTACLES],
+  base: [...OBSTACLES, ...PLAYGROUND_OBSTACLES, ...gardenObstacles(), treehouseObstacle()],
   pier: PIER,
   props: [
     { kind: "tree-round", spots: TREES.round, radiusM: TREE.trunk.radiusBottom, scaled: true },
@@ -149,6 +152,7 @@ export const NAV_SOURCE: NavSource = {
     { kind: "tree-pine", spots: TREES.pine, radiusM: TREE.trunk.radiusBottom, scaled: true },
     { kind: "bush", spots: BUSHES, radiusM: PROP_SOLID_RADIUS.bush, scaled: true },
     { kind: "flower-bush", spots: FLOWER_BUSHES, radiusM: PROP_SOLID_RADIUS.bush, scaled: true },
+    { kind: "rose-bush", spots: ROSE_BUSHES, radiusM: PROP_SOLID_RADIUS.rose, scaled: true },
     { kind: "bench", spots: BENCHES, radiusM: PROP_SOLID_RADIUS.bench, scaled: false },
     { kind: "well", spots: WELLS, radiusM: PROP_SOLID_RADIUS.well, scaled: true },
     { kind: "flower-bed", spots: FLOWER_BEDS, radiusM: PROP_SOLID_RADIUS.bed, scaled: true },

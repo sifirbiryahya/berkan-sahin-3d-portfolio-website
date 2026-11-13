@@ -25,7 +25,9 @@ import { createPier } from "./createPier";
 import { createPlanter } from "./createPlanter";
 import { createSailboat } from "./createSailboat";
 import { createFarTree, createTree } from "./createTree";
+import { createGarden } from "./garden/createGarden";
 import { createPlayground } from "./playground/createPlayground";
+import { createTreehouse } from "./treehouse/createTreehouse";
 import { countStats } from "./stats";
 import { meshesOf, positionHash } from "./testing";
 
@@ -82,6 +84,8 @@ const BUILDERS: Record<string, () => Group> = {
   mountains: () => createMountains(mats),
   ground: () => createGround(mats),
   playground: () => createPlayground(mats),
+  garden: () => createGarden(mats),
+  treehouse: () => createTreehouse(mats),
 };
 
 /** Where the sample room props (barrel, crate, stack, sack) of the clutter check stand. */
@@ -111,6 +115,8 @@ const BUILDER_TRIANGLE_CAP: Record<string, number> = {
   mountains: 6000,
   ground: 11000,
   playground: 2500,
+  garden: 9000,
+  treehouse: 3500,
 };
 
 describe("houses stay within the budget", () => {

@@ -1,0 +1,308 @@
+import { Group, type BufferGeometry } from "three";
+
+import {
+  BIRD_BATH,
+  GARDEN,
+  GARDEN_COLORS,
+  GARDEN_HEDGE,
+  GARDEN_PATH,
+  ROSE_ARCH,
+  ROSE_BEDS,
+  SUNFLOWERS,
+  roseBedCenters,
+} from "@/config/garden";
+import { degToRad } from "@/lib/geometry";
+
+import { paint } from "@/three/geometry/attributes";
+import { MeshBatch } from "@/three/geometry/batch";
+import { between, mulberry32, type Random } from "@/three/geometry/rng";
+import { cylinderGeometry, icosphereGeometry, place } from "@/three/geometry/shapes";
+import type { MaterialSet } from "@/three/materials/createMaterialSet";
+
+import { block, styled } from "../parts/style";
+import { bar } from "../playground/parts";
+import { roseBushParts } from "./roseBush";
+
+const SHADOWS = { cast: true, receive: true } as const;
+const LUMP_DETAIL = 0;
+const HALF = 0.5;
+
+/** The three batches the garden is merged into (one draw call each). */
+interface GardenBatches {
+  leaves: MeshBatch;
+  paint: MeshBatch;
+  stone: MeshBatch;
+}
+
+/** The box hedge round the inside square, cut into slightly uneven blocks; a gap at the front. */
+function addHedge(batches: GardenBatches, random: Random): void {
+  const { width, depth } = GARDEN;
+  const { height, thickness, gapWidth, blockLength, jitter } = GARDEN_HEDGE;
+  const runs: { from: number; to: number; fixed: number; alongX: boolean }[] = [
+    {
+      from: -width / 2 - thickness,
+      to: width / 2 + thickness,
+      fixed: -depth / 2 - thickness / 2,
+      alongX: true,
+    },
+    { from: -depth / 2, to: depth / 2, fixed: -width / 2 - thickness / 2, alongX: false },
+    { from: -depth / 2, to: depth / 2, fixed: width / 2 + thickness / 2, alongX: false },
+    {
+      from: -width / 2 - thickness,
+      to: -gapWidth / 2,
+      fixed: depth / 2 + thickness / 2,
+      alongX: true,
+    },
+    {
+      from: gapWidth / 2,
+      to: width / 2 + thickness,
+      fixed: depth / 2 + thickness / 2,
+      alongX: true,
+    },
+  ];
+  let index = 0;
+  for (const run of runs) {
+    const count = Math.max(1, Math.round((run.to - run.from) / blockLength));
+    const length = (run.to - run.from) / count;
+    for (let i = 0; i < count; i += 1) {
+      const middle = run.from + (i + HALF) * length;
+      const tall = height * (1 + (random() - HALF) * 2 * jitter);
+      const size = run.alongX
+        ? { x: length, y: tall, z: thickness }
+        : { x: thickness, y: tall, z: length };
+      const at = run.alongX
+        ? { x: middle, y: tall / 2, z: run.fixed }
+        : { x: run.fixed, y: tall / 2, z: middle };
+      const color = index % 2 === 0 ? GARDEN_COLORS.hedge : GARDEN_COLORS.hedgeLight;
+      batches.leaves.add(block({ size, at, surface: null, color, omit: ["ny"] }));
+      index += 1;
+    }
+  }
+}
+
+/** The four rose beds: a stone kerb, soil and rows of rose bushes in one colour each. */
+function addBeds(batches: GardenBatches): void {
+  const { width, depth, kerbHeight, rows, perRow, colors, soil, bushSpread } = ROSE_BEDS;
+  roseBedCenters().forEach((centre, bedIndex) => {
+    batches.stone.add(
+      block({
+        size: { x: width, y: kerbHeight, z: depth },
+        at: { x: centre.x, y: kerbHeight / 2, z: centre.z },
+        surface: "stone",
+        color: GARDEN_COLORS.stone,
+        omit: ["ny"],
+      }),
+    );
+    batches.paint.add(
+      block({
+        size: { x: width * soil.x, y: soil.thickness, z: depth * soil.z },
+        at: { x: centre.x, y: kerbHeight + soil.thickness / 2, z: centre.z },
+        surface: null,
+        color: GARDEN_COLORS.soil,
+        omit: ["ny"],
+      }),
+    );
+    const bloom = colors[bedIndex % colors.length] ?? colors[0];
+    for (let row = 0; row < rows; row += 1) {
+      for (let column = 0; column < perRow; column += 1) {
+        const x = centre.x + ((column + HALF) / perRow - HALF) * width * bushSpread.x;
+        const z = centre.z + ((row + HALF) / rows - HALF) * depth * bushSpread.z;
+        const { leaves, blossoms } = roseBushParts(
+          bedIndex * rows * perRow + row * perRow + column,
+          bloom,
+        );
+        const lift = { position: { x, y: kerbHeight, z } };
+        for (const part of leaves) batches.leaves.add(place(part, lift));
+        for (const part of blossoms) batches.paint.add(place(part, lift));
+      }
+    }
+  });
+}
+
+/** A climbing-rose lump with a few blossoms at a point. */
+function addClimbingRose(batches: GardenBatches, random: Random, x: number, y: number, z: number) {
+  const { radius } = ROSE_ARCH.lumps;
+  batches.leaves.add(
+    paint(
+      place(icosphereGeometry(radius, LUMP_DETAIL), { position: { x, y, z } }),
+      GARDEN_COLORS.leaf,
+    ),
+  );
+  const { blossoms } = ROSE_ARCH;
+  for (let i = 0; i < blossoms.count; i += 1) {
+    const offset = (): number => (random() - HALF) * radius * 2;
+    batches.paint.add(
+      paint(
+        place(icosphereGeometry(radius * blossoms.size, LUMP_DETAIL), {
+          position: { x: x + offset(), y: y + offset(), z: z + radius * blossoms.ahead },
+        }),
+        ROSE_ARCH.bloomColor,
+      ),
+    );
+  }
+}
+
+/** The arch over the way in: two posts and a curved top, wound with climbing roses. */
+function addArch(batches: GardenBatches, random: Random): void {
+  const { postSize, height, rise, pieces, depth, lumps } = ROSE_ARCH;
+  const half = GARDEN_HEDGE.gapWidth / 2 + postSize / 2;
+  const z = GARDEN.depth / 2 + GARDEN_HEDGE.thickness / 2;
+  for (const side of [-1, 1]) {
+    for (const dz of [-depth / 2, depth / 2]) {
+      batches.paint.add(
+        block({
+          size: { x: postSize, y: height, z: postSize },
+          at: { x: side * half, y: height / 2, z: z + dz },
+          surface: null,
+          color: GARDEN_COLORS.arch,
+          omit: ["ny"],
+        }),
+      );
+    }
+    for (let i = 0; i < lumps.perPost; i += 1) {
+      addClimbingRose(batches, random, side * half, ((i + 1) / (lumps.perPost + 1)) * height, z);
+    }
+  }
+  const curve = (t: number) => ({
+    x: -half + t * half * 2,
+    y: height + Math.sin(t * Math.PI) * rise,
+  });
+  for (let i = 0; i < pieces; i += 1) {
+    const a = curve(i / pieces);
+    const b = curve((i + 1) / pieces);
+    for (const dz of [-depth / 2, depth / 2]) {
+      batches.paint.add(
+        bar(
+          { x: a.x, y: a.y, z: z + dz },
+          { x: b.x, y: b.y, z: z + dz },
+          postSize,
+          GARDEN_COLORS.arch,
+          false,
+        ),
+      );
+    }
+  }
+  for (let i = 0; i < lumps.onTop; i += 1) {
+    const top = curve((i + HALF) / lumps.onTop);
+    addClimbingRose(batches, random, top.x, top.y, z);
+  }
+}
+
+/** Stepping stones along the cross path (through the way in), skipping the bird bath. */
+function addPath(batches: GardenBatches, random: Random): void {
+  const { stone, step } = GARDEN_PATH;
+  const clearOfBath = BIRD_BATH.bowl.radiusTop + stone.depth / 2;
+  const lay = (x: number, z: number, turned: boolean) => {
+    const grow = 1 + (random() - HALF) * 2 * stone.jitter;
+    const size = turned
+      ? { x: stone.depth * grow, y: stone.height, z: stone.width * grow }
+      : { x: stone.width * grow, y: stone.height, z: stone.depth * grow };
+    batches.stone.add(
+      block({
+        size,
+        at: { x, y: stone.height / 2, z },
+        surface: "stone",
+        color: random() < HALF ? GARDEN_COLORS.stone : GARDEN_COLORS.stoneDark,
+        omit: ["ny"],
+      }),
+    );
+  };
+  const reachZ = GARDEN.depth / 2 + GARDEN_HEDGE.thickness;
+  for (let z = -GARDEN.depth / 2 + step / 2; z <= reachZ; z += step) {
+    if (Math.abs(z) > clearOfBath) lay(0, z, false);
+  }
+  for (let x = -GARDEN.width / 2 + step / 2; x <= GARDEN.width / 2; x += step) {
+    if (Math.abs(x) > clearOfBath) lay(x, 0, true);
+  }
+}
+
+/** A stone bird bath with water in its bowl. */
+function addBirdBath(batches: GardenBatches): void {
+  const { base, pillar, bowl, water, segments } = BIRD_BATH;
+  const stone = (geometry: BufferGeometry, y: number) =>
+    batches.stone.add(
+      styled(place(geometry, { position: { x: 0, y, z: 0 } }), "stone", GARDEN_COLORS.stone),
+    );
+  stone(cylinderGeometry(base.radius, base.radius, base.height, segments), 0);
+  stone(cylinderGeometry(pillar.radius, pillar.radius, pillar.height, segments), base.height);
+  const bowlY = base.height + pillar.height;
+  stone(cylinderGeometry(bowl.radiusTop, bowl.radiusBottom, bowl.height, segments), bowlY);
+  batches.paint.add(
+    styled(
+      place(cylinderGeometry(water.radius, water.radius, water.thickness, segments), {
+        position: { x: 0, y: bowlY + bowl.height - water.below, z: 0 },
+      }),
+      null,
+      water.color,
+    ),
+  );
+}
+
+/** Sunflowers in a row along the back hedge, their heads turned to the way in. */
+function addSunflowers(batches: GardenBatches, random: Random): void {
+  const { count, height, stemRadius, head, leaf, backGap, rowShare, segments, heartAhead } =
+    SUNFLOWERS;
+  const z = -GARDEN.depth / 2 + head.radius + backGap;
+  const tilt = degToRad(head.tiltDeg);
+  for (let i = 0; i < count; i += 1) {
+    const x = ((i + HALF) / count - HALF) * GARDEN.width * rowShare;
+    const tall = between(random, height.min, height.max);
+    batches.paint.add(
+      styled(
+        place(cylinderGeometry(stemRadius, stemRadius, tall, segments.stem), {
+          position: { x, y: 0, z },
+        }),
+        null,
+        GARDEN_COLORS.stem,
+      ),
+    );
+    batches.paint.add(
+      block({
+        size: { x: leaf.size * 2, y: 0.02, z: leaf.size },
+        at: { x, y: tall * leaf.heightShare, z },
+        surface: null,
+        color: GARDEN_COLORS.leafLight,
+      }),
+    );
+    const disc = (radius: number, thickness: number, color: string, ahead: number) =>
+      styled(
+        place(cylinderGeometry(radius, radius, thickness, segments.head), {
+          rotation: { x: Math.PI / 2 - tilt, y: 0, z: 0 },
+          position: { x, y: tall, z: z + ahead },
+        }),
+        null,
+        color,
+      );
+    batches.paint.add(disc(head.radius, head.thickness, GARDEN_COLORS.sunflower, 0));
+    batches.paint.add(
+      disc(head.heart, head.thickness, GARDEN_COLORS.sunflowerHeart, head.thickness * heartAhead),
+    );
+  }
+}
+
+/**
+ * The rose garden (`GARDEN`), built in its own frame at the origin: the world build places it at
+ * `GARDEN.center`, turned by its yaw. Everything is merged into two static meshes: the leaves
+ * (hedge, rose bushes; the faceted foliage material) and the painted parts (blossoms, soil, the
+ * arch, the sunflowers, the water, the kerbs, stepping stones and the bird bath).
+ */
+export function createGarden(mats: MaterialSet): Group {
+  const random = mulberry32(GARDEN_HEDGE.seed);
+  // The stones share the painted batch (one draw call fewer; they keep their colours).
+  const painted = new MeshBatch();
+  const batches: GardenBatches = { leaves: new MeshBatch(), paint: painted, stone: painted };
+  addHedge(batches, random);
+  addBeds(batches);
+  addArch(batches, random);
+  addPath(batches, mulberry32(GARDEN_PATH.seed));
+  addBirdBath(batches);
+  addSunflowers(batches, mulberry32(SUNFLOWERS.seed));
+
+  const group = new Group();
+  group.name = "garden";
+  group.add(
+    batches.leaves.toMesh("garden:leaves", mats.foliage, SHADOWS),
+    batches.paint.toMesh("garden:paint", mats.flat, SHADOWS),
+  );
+  return group;
+}

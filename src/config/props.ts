@@ -1,7 +1,9 @@
 import { degToRad, groundDistance, pointAhead, type Vec3 } from "@/lib/geometry";
 
 import { HOUSE } from "./builders";
+import { GARDEN, GARDEN_KEEP_OUT_RADIUS, RIM_ROSES } from "./garden";
 import { PLAYGROUND_KEEP_OUT_RADIUS, playgroundPoint } from "./playground";
+import { TREEHOUSE_KEEP_OUT_RADIUS, treehousePosition } from "./treehouse";
 import { PIER } from "./scenery";
 import {
   COAST_X,
@@ -112,7 +114,8 @@ export const CLUTTER = {
   crate: { size: 0.8, wood: "#c99a5c", slat: "#946a3c", slatSize: 0.06 },
   bench: {
     length: 1.8,
-    seatHeight: 0.46,
+    /** About the knee height of the character (drawn 1.3 times life size), so a sitter's feet rest on the ground. */
+    seatHeight: 0.58,
     seatDepth: 0.46,
     seatThickness: 0.08,
     legSize: 0.09,
@@ -321,6 +324,7 @@ export const PROP_CLEARANCE = {
 /** Radius of the solid part of the free-standing props at scale 1, for the navigation obstacles. */
 export const PROP_SOLID_RADIUS = {
   bush: 0.75,
+  rose: 0.4,
   bench: 0.95,
   well: 0.95,
   bed: 0.95,
@@ -476,6 +480,10 @@ export const BACK_YARDS = WORLD_HOUSE_LIST.map((house) =>
 
 /** The middle of the playground corner: the dressing keeps out of the whole corner. */
 const PLAYGROUND_CENTER = playgroundPoint({ x: 0, z: 0 });
+/** The middle of the rose garden: the dressing keeps out of it too. */
+const GARDEN_CENTER: Vec3 = { x: GARDEN.center.x, y: 0, z: GARDEN.center.z };
+/** The treehouse's tree: nothing else grows into it. */
+const TREEHOUSE_SPOT = treehousePosition();
 
 const occupied: { spot: PropSpot; family: Family }[] = [];
 
@@ -496,6 +504,8 @@ function isFree(spot: PropSpot, family: Family, clearance: number): boolean {
   }
   if (spotDistance(spot, SPAWN_POINT) < PROP_CLEARANCE.spawn + clearance) return false;
   if (spotDistance(spot, PLAYGROUND_CENTER) < PLAYGROUND_KEEP_OUT_RADIUS + clearance) return false;
+  if (spotDistance(spot, GARDEN_CENTER) < GARDEN_KEEP_OUT_RADIUS + clearance) return false;
+  if (spotDistance(spot, TREEHOUSE_SPOT) < TREEHOUSE_KEEP_OUT_RADIUS + clearance) return false;
   for (const yard of BACK_YARDS) {
     if (spotDistance(spot, yard) < PROP_CLEARANCE.backYard.radius + clearance) return false;
   }
@@ -574,11 +584,11 @@ export const TREES: Record<TreeKind, readonly PropSpot[]> = {
 /* The foreground of the square: what the camera sees between itself and the fountain.        */
 /* ------------------------------------------------------------------------------------------ */
 
-/** The well in the front-right, a little in from the rim. */
+/** The well on the west side, between the playground and the "CV" house. */
 export const WELLS: readonly PropSpot[] = claim(
   "well",
   PROP_CLEARANCE.well,
-  [{ x: 7.6, z: 11.2, yawDeg: 20 }].map(scaled),
+  [{ x: -14, z: 1.4, yawDeg: 70 }].map(scaled),
 );
 
 /** Round flower beds in the front of the plaza, clear of the walking lanes. */
@@ -632,6 +642,23 @@ export const FLOWER_BUSHES: readonly PropSpot[] = claim(
       scale: [0.75, 1],
     },
     SALT.flowerBush,
+  ),
+);
+
+/** Rose bushes round the rim (the garden has its own): by the benches and between the houses. */
+export const ROSE_BUSHES: readonly PropSpot[] = claim(
+  "bush",
+  PROP_CLEARANCE.bush,
+  arcSpots(
+    {
+      rimOffset: RIM_ROSES.rimOffset,
+      fromDeg: RIM_ROSES.fromDeg,
+      toDeg: RIM_ROSES.toDeg,
+      count: RIM_ROSES.count,
+      angleJitter: RIM_ROSES.angleJitter,
+      scale: RIM_ROSES.scale,
+    },
+    RIM_ROSES.salt,
   ),
 );
 

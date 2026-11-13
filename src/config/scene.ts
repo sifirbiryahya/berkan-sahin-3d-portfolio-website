@@ -98,6 +98,8 @@ export const BUILD_STAGE_WEIGHTS = {
   props: 2,
   clutter: 1,
   playground: 1,
+  garden: 2,
+  treehouse: 1,
   pier: 1,
   lighthouse: 1,
   boat: 1,

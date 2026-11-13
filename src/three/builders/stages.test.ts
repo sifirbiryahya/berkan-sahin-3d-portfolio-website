@@ -26,6 +26,8 @@ const EXPECTED_CHILD_ORDER = [
   "fences",
   "clutter",
   "playground",
+  "garden",
+  "treehouse",
   "pier",
   "lighthouse",
   "sailboat:0",

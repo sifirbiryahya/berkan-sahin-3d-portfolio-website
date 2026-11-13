@@ -20,6 +20,7 @@ import {
   BUSHES,
   FLOWER_BEDS,
   FLOWER_BUSHES,
+  ROSE_BUSHES,
   TREE,
   TREES,
   WELLS,
@@ -102,11 +103,12 @@ describe("obstacles derived from the world layout", () => {
       ALL_LANTERNS.length +
       BUSHES.length +
       FLOWER_BUSHES.length +
+      ROSE_BUSHES.length +
       BENCHES.length +
       WELLS.length +
       FLOWER_BEDS.length;
     const circles = NAV_OBSTACLES.filter((obstacle) => obstacle.kind === "circle");
-    expect(circles).toHaveLength(spots + 1); // + the fountain
+    expect(circles).toHaveLength(spots + 2); // + the fountain and the treehouse's tree
     const bigTree = TREES.round.find((spot) => (spot.scale ?? 1) > 1);
     const index = TREES.round.findIndex((spot) => spot === bigTree);
     expect(find(`tree-round:${index}`)).toMatchObject({

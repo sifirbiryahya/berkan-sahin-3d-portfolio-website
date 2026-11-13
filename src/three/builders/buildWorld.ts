@@ -13,13 +13,16 @@ import {
   FLOWER_BEDS,
   FLOWER_BUSHES,
   PLANTER,
+  ROSE_BUSHES,
   TREE,
   TREES,
   WELLS,
   type PropSpot,
 } from "@/config/props";
+import { GARDEN } from "@/config/garden";
 import { PLAYGROUND } from "@/config/playground";
 import { BUILD_STAGE_WEIGHTS } from "@/config/scene";
+import { treehousePosition, treehouseYawDeg } from "@/config/treehouse";
 import { BOATS, CASTLE, LIGHTHOUSE, MOUNTAINS, PIER } from "@/config/scenery";
 import { FOUNTAIN, SEA_LEVEL, WORLD_HOUSE_LIST } from "@/config/world";
 import { degToRad } from "@/lib/geometry";
@@ -41,7 +44,9 @@ import { createLighthouse } from "./createLighthouse";
 import { assembleMountains, mountainLayerGeometry } from "./createMountains";
 import { createPier } from "./createPier";
 import { createPlanter } from "./createPlanter";
+import { createGarden } from "./garden/createGarden";
 import { createPlayground } from "./playground/createPlayground";
+import { createTreehouse } from "./treehouse/createTreehouse";
 import { createSailboat } from "./createSailboat";
 import { createFarTree, createTree } from "./createTree";
 import {
@@ -189,10 +194,15 @@ export function worldBuildStages(
         name: "bushes",
         tints: { foliage: BUSH.tints },
       }),
-      instantiate(createBush(SEEDS.flowerBush, true, mats), spotMatrices(FLOWER_BUSHES), {
-        name: "flower-bushes",
-        tints: { foliage: BUSH.tints, blossoms: BUSH.flowerTints },
-      }),
+      // The rim's rose bushes are more of the flowering bushes (one instanced mesh for both).
+      instantiate(
+        createBush(SEEDS.flowerBush, true, mats),
+        spotMatrices([...FLOWER_BUSHES, ...ROSE_BUSHES]),
+        {
+          name: "flower-bushes",
+          tints: { foliage: BUSH.tints, blossoms: BUSH.flowerTints },
+        },
+      ),
     );
   });
 
@@ -214,6 +224,16 @@ export function worldBuildStages(
   add("playground", weights.playground, (world) => {
     const { center, yawDeg } = PLAYGROUND;
     place(world, createPlayground(mats), center.x, 0, center.z, yawDeg);
+  });
+
+  add("garden", weights.garden, (world) => {
+    const { center, yawDeg } = GARDEN;
+    place(world, createGarden(mats), center.x, 0, center.z, yawDeg);
+  });
+
+  add("treehouse", weights.treehouse, (world) => {
+    const { x, z } = treehousePosition();
+    place(world, createTreehouse(mats), x, 0, z, treehouseYawDeg());
   });
 
   add("pier", weights.pier, (world) => place(world, createPier(mats), PIER.startX, 0, PIER.z));
