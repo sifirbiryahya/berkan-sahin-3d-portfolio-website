@@ -119,7 +119,7 @@
   - Composer bütçesi 112 MB'ta kaldı; yüksek katman tavanı 136'dan 152 MB'a, oda görünümü 48'den 60 MB'a çıktı.
 - **Yükleme maliyeti ve erteleme:**
   - PMREM süzgecinin shader'ı (GGX, 256 örnek) Windows'un D3D'sinde saniyelerce derlenir.
-  - Bu yüzden sahne, PMREM ile aynı boyutta tek renkli bir yer tutucuyla yüklenir. Yer tutucu, sahnenin ön derlemesinden önce () sahneye konur. Malzemelerin programları ortamın içeriğine değil boyutuna bağlıdır; gerçek ortam sahne hazır olduktan 1,5 s sonra üretilir ve yeniden derleme olmadan yerine geçer.
+  - Bu yüzden sahne, PMREM ile aynı boyutta tek renkli bir yer tutucuyla yüklenir. Yer tutucu, sahnenin ön derlemesinden önce (`useLayoutEffect`) sahneye konur. Malzemelerin programları ortamın içeriğine değil boyutuna bağlıdır; gerçek ortam sahne hazır olduktan 1,5 s sonra üretilir ve yeniden derleme olmadan yerine geçer.
   - Oda ortamı meydanda, karenin ortamından bir kare sonra ve aynı boyutta üretilir; bir oda hiçbir şey derlemeden açılır. Ortamın gök kopyasında güneş diski ve halesi yoktur; güneşin ışığı yönlü ışığındır.
   - Yarım kayan noktalı çizim desteklenmiyorsa sahne yer tutucuyla kalır, pencerenin küp haritası 8 bit olur.
   - Kayıp ve geri gelen bağlamda hedefler yalnızca bırakılır (silinmez) ve yeniden üretilir.
