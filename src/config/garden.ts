@@ -1,18 +1,23 @@
 import { degToRad, type Vec3 } from "@/lib/geometry";
 
+import { GARDEN_DISTRICT } from "./districts/garden";
 import { ROSE_COLORS } from "./flowers";
 import type { RectObstacle } from "./world";
 
 /**
- * The rose garden of the square (stage 11): a low box hedge round four rose beds, a rose arch over
- * the way in, a stepping-stone cross path, a stone bird bath in the middle and sunflowers along
- * the back. It sits in the front-right of the plaza, the counterpart of the playground on the left.
- * Plain data; metres, degrees, sRGB hex. Items are placed in the garden's own frame (x across, z
- * towards the way in at +z); `gardenPoint` turns such a point into world coordinates.
+ * The rose garden (stage 11): a low box hedge round four rose beds, a rose arch over the way in, a
+ * stepping-stone cross path, a stone bird bath in the middle and sunflowers along the back. Stage
+ * 12A moved it off the square into the middle of the garden district (docs/adr/0019), its way in
+ * turned east, towards the gate from the square. Plain data; metres, degrees, sRGB hex. Items are
+ * placed in the garden's own frame (x across, z towards the way in at +z); `gardenPoint` turns
+ * such a point into world coordinates.
  */
 export const GARDEN = {
-  center: { x: 8.6, z: 16.2 },
-  yawDeg: -22,
+  center: {
+    x: (GARDEN_DISTRICT.bounds.minX + GARDEN_DISTRICT.bounds.maxX) / 2,
+    z: (GARDEN_DISTRICT.bounds.minZ + GARDEN_DISTRICT.bounds.maxZ) / 2,
+  },
+  yawDeg: 90,
   /** Inside size of the hedged square (x across, z front to back). */
   width: 8,
   depth: 6,
@@ -145,9 +150,6 @@ export const RIM_ROSES = {
   scale: [0.9, 1.25] as const,
   salt: 97,
 } as const;
-
-/** The other props of the square keep this far from the garden's middle. */
-export const GARDEN_KEEP_OUT_RADIUS = 5.6;
 
 /** A point of the garden's frame in world coordinates (on the ground). */
 export function gardenPoint(local: { x: number; z: number }): Vec3 {

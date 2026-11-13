@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { NAV, NAV_OBSTACLES, NAV_SOURCE, WALK_AREA, type NavSource } from "@/config/navigation";
+import {
+  NAV,
+  NAV_OBSTACLES,
+  NAV_SOURCE,
+  PLAZA_WALK_AREA,
+  type NavSource,
+} from "@/config/navigation";
+import { DISTRICT_LIST, OPEN_DISTRICTS, mainGate, gatePose } from "@/config/districts";
 import { PIER } from "@/config/scenery";
 import { FOUNTAIN, SPAWN_POINT, WORLD_HOUSE_LIST, COAST_X } from "@/config/world";
 
@@ -41,7 +48,8 @@ const QUAY_CLEAR_INSET = 1;
 
 describe("the grid of the real world", () => {
   it("has a bounded cell count (a search stays cheap)", () => {
-    expect(grid.cols * grid.rows).toBeLessThan(40_000);
+    // The square, the paths and the open districts (docs/adr/0019): about 150 by 125 m.
+    expect(grid.cols * grid.rows).toBeLessThan(160_000);
     expect(grid.cellSize).toBe(NAV.cellSizeM);
   });
 
@@ -59,14 +67,15 @@ describe("the grid of the real world", () => {
     expect(isWalkable(grid, { x: COAST_X + 5, z: -8 })).toBe(false);
     // Right up to the shore margin the character may walk (somewhere along the quay: the dressing of
     // the square stands in places, so the test does not name one point).
-    const shore = WALK_AREA.maxX - NAV.cellSizeM * 2;
+    const shore = PLAZA_WALK_AREA.maxX - NAV.cellSizeM * 2;
     const quaySide = Array.from({ length: QUAY_SCAN }, (_, i) => i - QUAY_SCAN / 2);
     expect(quaySide.some((z) => isWalkable(grid, { x: shore, z }))).toBe(true);
     // And one known stretch of it, so the scan above cannot pass on a stray gap while the rest of
     // the quay is shut. If the dressing of the square ever stands on this strip, move the point.
     expect(isWalkable(grid, { x: shore, z: QUAY_CLEAR_Z })).toBe(true);
     expect(isWalkable(grid, { x: shore - QUAY_CLEAR_INSET, z: QUAY_CLEAR_Z })).toBe(true);
-    expect(isWalkable(grid, { x: 0, z: WALK_AREA.radius + 2 })).toBe(false);
+    // Beyond the square's rim, off the path to the promenade, is lawn.
+    expect(isWalkable(grid, { x: 8, z: PLAZA_WALK_AREA.radius + 2 })).toBe(false);
   });
 
   it("frees the spawn point and every door approach point, and joins them", () => {
@@ -94,6 +103,47 @@ describe("the grid of the real world", () => {
         expect(distanceToNearest(point, NAV_OBSTACLES)).toBeGreaterThanOrEqual(NAV.agent.radiusM);
       }
     }
+  });
+});
+
+describe("the districts on the grid (docs/adr/0019)", () => {
+  it("reaches every gate of every open district from the spawn point", () => {
+    for (const district of OPEN_DISTRICTS) {
+      for (const gate of district.gates) {
+        const { approach } = gatePose(district, gate);
+        expect(isWalkable(grid, approach), `${district.id}:${gate.id}`).toBe(true);
+        const route = planRoute(grid, SPAWN_POINT, approach);
+        expect(route?.exact, `${district.id}:${gate.id}`).toBe(true);
+      }
+    }
+  });
+
+  it("keeps the reserved districts shut", () => {
+    for (const district of DISTRICT_LIST.filter((d) => !d.open)) {
+      expect(isWalkable(grid, mainGate(district).approach), district.id).toBe(false);
+    }
+  });
+
+  it("plans the longest walk (spawn to the park) quickly", () => {
+    const park = OPEN_DISTRICTS.find((district) => district.id === "park");
+    if (!park) throw new Error("the park is open in stage 12A");
+    const goal = mainGate(park).approach;
+    planRoute(grid, SPAWN_POINT, goal); // warm up (the search arrays are made once per grid)
+    const started = performance.now();
+    const route = planRoute(grid, SPAWN_POINT, goal);
+    const ms = performance.now() - started;
+    expect(route?.exact).toBe(true);
+    // Generous for a slow CI machine; typically a few milliseconds.
+    expect(ms).toBeLessThan(150);
+  });
+
+  it("gives the same route on a repeated search (the reused arrays carry nothing over)", () => {
+    const [district] = OPEN_DISTRICTS;
+    if (!district) throw new Error("no open district");
+    const goal = mainGate(district).approach;
+    const first = planRoute(grid, SPAWN_POINT, goal);
+    planRoute(grid, { x: -10, z: 3 }, { x: 10, z: 3 });
+    expect(planRoute(grid, SPAWN_POINT, goal)).toEqual(first);
   });
 });
 

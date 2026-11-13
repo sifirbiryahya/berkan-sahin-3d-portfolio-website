@@ -1,6 +1,7 @@
 import { degToRad, type Vec3 } from "@/lib/geometry";
 
 import { HOUSE, HOUSE_VARIANTS } from "./builders";
+import { outdoorWalkBoxes, type WalkBox } from "./districts";
 import { isHouseId, type HouseId } from "./routes";
 import {
   ALL_LANTERNS,
@@ -59,7 +60,7 @@ export const NAV = {
   houseClickMarginM: 0.8,
 } as const;
 
-/** The walkable region: a disc around the plaza, cut off by the coast. */
+/** The walkable region of the square: a disc around the plaza, cut off by the coast. */
 export interface WalkArea {
   center: Vec3;
   radius: number;
@@ -79,11 +80,26 @@ export interface RectWalkArea {
   maxZ: number;
 }
 
+/**
+ * The walkable region of the outdoor world (docs/adr/0019): the square's disc and a set of boxes
+ * (the paths and the open districts). A point is walkable when it lies in any of them; the disc and
+ * every box that is not `overWater` stop at the disc's `maxX` (the coast).
+ */
+export interface UnionWalkArea {
+  kind: "union";
+  disc: WalkArea;
+  boxes: readonly WalkBox[];
+}
+
 /** Any region the grid can be built for. */
-export type AnyWalkArea = WalkArea | RectWalkArea;
+export type AnyWalkArea = WalkArea | RectWalkArea | UnionWalkArea;
 
 export function isRectArea(area: AnyWalkArea): area is RectWalkArea {
-  return "kind" in area;
+  return "kind" in area && area.kind === "rect";
+}
+
+export function isUnionArea(area: AnyWalkArea): area is UnionWalkArea {
+  return "kind" in area && area.kind === "union";
 }
 
 export function deriveWalkArea(
@@ -98,7 +114,15 @@ export function deriveWalkArea(
   };
 }
 
-export const WALK_AREA: WalkArea = deriveWalkArea(PLAZA, COAST_X);
+/** The square's own disc (the animals keep to it). */
+export const PLAZA_WALK_AREA: WalkArea = deriveWalkArea(PLAZA, COAST_X);
+
+/** Where the character may walk outdoors: the square, the paths and the open districts. */
+export const WALK_AREA: UnionWalkArea = {
+  kind: "union",
+  disc: PLAZA_WALK_AREA,
+  boxes: outdoorWalkBoxes(),
+};
 
 export interface WalkBounds {
   minX: number;
@@ -108,13 +132,26 @@ export interface WalkBounds {
 }
 
 /** The smallest rectangle that contains the walkable region (the grid covers exactly this). */
-export function walkBounds(area: WalkArea): WalkBounds {
-  return {
-    minX: area.center.x - area.radius,
-    maxX: Math.min(area.center.x + area.radius, area.maxX),
-    minZ: area.center.z - area.radius,
-    maxZ: area.center.z + area.radius,
-  };
+export function walkBounds(area: WalkArea | UnionWalkArea): WalkBounds {
+  if (!isUnionArea(area)) {
+    return {
+      minX: area.center.x - area.radius,
+      maxX: Math.min(area.center.x + area.radius, area.maxX),
+      minZ: area.center.z - area.radius,
+      maxZ: area.center.z + area.radius,
+    };
+  }
+  const bounds = walkBounds(area.disc);
+  for (const box of area.boxes) {
+    bounds.minX = Math.min(bounds.minX, box.minX);
+    bounds.maxX = Math.max(
+      bounds.maxX,
+      box.overWater ? box.maxX : Math.min(box.maxX, area.disc.maxX),
+    );
+    bounds.minZ = Math.min(bounds.minZ, box.minZ);
+    bounds.maxZ = Math.max(bounds.maxZ, box.maxZ);
+  }
+  return bounds;
 }
 
 export const WALK_BOUNDS: WalkBounds = walkBounds(WALK_AREA);

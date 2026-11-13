@@ -6,6 +6,7 @@ import {
   NAV,
   NAV_OBSTACLES,
   NAV_SOURCE,
+  PLAZA_WALK_AREA,
   WALK_AREA,
   WALK_BOUNDS,
   deriveNavObstacles,
@@ -25,6 +26,7 @@ import {
   TREES,
   WELLS,
 } from "./props";
+import { OPEN_DISTRICTS, outdoorWalkBoxes } from "./districts";
 import { PIER } from "./scenery";
 import { COAST_X, FOUNTAIN, PLAZA, WORLD_HOUSE_LIST } from "./world";
 
@@ -34,9 +36,14 @@ function find(id: string) {
 
 describe("walk area", () => {
   it("is a disc around the plaza, cut off short of the quay", () => {
-    expect(WALK_AREA.center).toEqual(PLAZA.center);
-    expect(WALK_AREA.radius).toBe(PLAZA.radius + NAV.walkMarginM);
-    expect(WALK_AREA.maxX).toBe(COAST_X - NAV.shoreMarginM);
+    expect(PLAZA_WALK_AREA.center).toEqual(PLAZA.center);
+    expect(PLAZA_WALK_AREA.radius).toBe(PLAZA.radius + NAV.walkMarginM);
+    expect(PLAZA_WALK_AREA.maxX).toBe(COAST_X - NAV.shoreMarginM);
+  });
+
+  it("joins the paths and the open districts to the square's disc (docs/adr/0019)", () => {
+    expect(WALK_AREA.disc).toBe(PLAZA_WALK_AREA);
+    expect(WALK_AREA.boxes).toEqual(outdoorWalkBoxes(OPEN_DISTRICTS));
   });
 
   it("follows the layout it is derived from", () => {
@@ -48,14 +55,29 @@ describe("walk area", () => {
   });
 
   it("has bounds that hold the disc, with the sea side cut at maxX", () => {
-    expect(WALK_BOUNDS).toEqual({
-      minX: -WALK_AREA.radius,
-      maxX: WALK_AREA.maxX,
-      minZ: -WALK_AREA.radius,
-      maxZ: WALK_AREA.radius,
+    expect(walkBounds(PLAZA_WALK_AREA)).toEqual({
+      minX: -PLAZA_WALK_AREA.radius,
+      maxX: PLAZA_WALK_AREA.maxX,
+      minZ: -PLAZA_WALK_AREA.radius,
+      maxZ: PLAZA_WALK_AREA.radius,
     });
     const inland = walkBounds({ center: { x: 0, y: 0, z: 0 }, radius: 5, maxX: 100 });
     expect(inland.maxX).toBe(5);
+  });
+
+  it("has outdoor bounds that hold every walkable box, the land ones cut at the coast", () => {
+    for (const box of WALK_AREA.boxes) {
+      expect(WALK_BOUNDS.minX, box.id).toBeLessThanOrEqual(box.minX);
+      expect(WALK_BOUNDS.minZ, box.id).toBeLessThanOrEqual(box.minZ);
+      expect(WALK_BOUNDS.maxZ, box.id).toBeGreaterThanOrEqual(box.maxZ);
+      if (!box.overWater) expect(WALK_BOUNDS.maxX).toBeLessThanOrEqual(PLAZA_WALK_AREA.maxX);
+    }
+    const wet = walkBounds({
+      kind: "union",
+      disc: PLAZA_WALK_AREA,
+      boxes: [{ id: "deck", overWater: true, minX: 0, maxX: 80, minZ: 0, maxZ: 2 }],
+    });
+    expect(wet.maxX).toBe(80);
   });
 });
 
@@ -91,7 +113,7 @@ describe("obstacles derived from the world layout", () => {
       depth: PIER.width,
     });
     // The pier starts on land, a little before the walk area ends.
-    expect(PIER.startX).toBeLessThan(WALK_AREA.maxX + NAV.shoreMarginM);
+    expect(PIER.startX).toBeLessThan(PLAZA_WALK_AREA.maxX + NAV.shoreMarginM);
   });
 
   it("has a circle for every tree trunk, bush, planter, lantern, bench, well and flower bed, scaled with the tree", () => {
@@ -144,7 +166,9 @@ describe("obstacles derived from the world layout", () => {
 
   it("keeps every house inside the walk area and the fountain at the centre", () => {
     for (const house of WORLD_HOUSE_LIST) {
-      expect(groundDistance(house.position, WALK_AREA.center)).toBeLessThan(WALK_AREA.radius);
+      expect(groundDistance(house.position, PLAZA_WALK_AREA.center)).toBeLessThan(
+        PLAZA_WALK_AREA.radius,
+      );
     }
   });
 });

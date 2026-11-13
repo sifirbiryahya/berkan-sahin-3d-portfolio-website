@@ -1,6 +1,7 @@
 import { Mesh } from "three";
 import { describe, expect, it } from "vitest";
 
+import { DISTRICTS, boxContains } from "@/config/districts";
 import { DOOR_LANES, PROP_CLEARANCE, distanceToSegment } from "@/config/props";
 import {
   PLAYGROUND_NAMES,
@@ -48,12 +49,13 @@ describe("createPlayground", () => {
   });
 });
 
-describe("the playground corner on the square", () => {
+describe("the playground corner in the park (docs/adr/0019)", () => {
   const points = PLAYGROUND_OBSTACLES.flatMap(corners);
 
-  it("lies on the plaza", () => {
+  it("lies in the park, off the plaza", () => {
     for (const point of points) {
-      expect(Math.hypot(point.x, point.z)).toBeLessThan(PLAZA.radius);
+      expect(boxContains(DISTRICTS.park.bounds, point)).toBe(true);
+      expect(Math.hypot(point.x, point.z)).toBeGreaterThan(PLAZA.radius);
     }
   });
 

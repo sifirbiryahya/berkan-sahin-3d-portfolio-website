@@ -1,4 +1,4 @@
-import { isRectArea, type AnyWalkArea, type NavObstacle } from "@/config/navigation";
+import { isRectArea, isUnionArea, type AnyWalkArea, type NavObstacle } from "@/config/navigation";
 
 import { BLOCKED, cellCenterX, cellCenterZ, createGrid, type NavGrid } from "./grid";
 import { keepLargestRegion } from "./regions";
@@ -10,10 +10,25 @@ export interface RasterizeOptions {
   clearance: number;
 }
 
-/** Is a point outside the walkable region? (a disc cut off at `maxX`, or the rectangle of a room) */
+/**
+ * Is a point outside the walkable region? (a disc cut off at `maxX`, the rectangle of a room, or
+ * the outdoor union of the square's disc and the boxes of the paths and districts, docs/adr/0019)
+ */
 export function isOutsideArea(area: AnyWalkArea, x: number, z: number): boolean {
   if (isRectArea(area)) {
     return x < area.minX || x > area.maxX || z < area.minZ || z > area.maxZ;
+  }
+  if (isUnionArea(area)) {
+    if (!isOutsideArea(area.disc, x, z)) return false;
+    const coast = area.disc.maxX;
+    return !area.boxes.some(
+      (box) =>
+        x >= box.minX &&
+        x <= box.maxX &&
+        z >= box.minZ &&
+        z <= box.maxZ &&
+        (box.overWater || x <= coast),
+    );
   }
   return Math.hypot(x - area.center.x, z - area.center.z) > area.radius || x > area.maxX;
 }

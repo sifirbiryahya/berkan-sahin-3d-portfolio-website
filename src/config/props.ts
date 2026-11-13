@@ -1,8 +1,8 @@
 import { degToRad, groundDistance, pointAhead, type Vec3 } from "@/lib/geometry";
 
 import { HOUSE } from "./builders";
-import { GARDEN, GARDEN_KEEP_OUT_RADIUS, RIM_ROSES } from "./garden";
-import { PLAYGROUND_KEEP_OUT_RADIUS, playgroundPoint } from "./playground";
+import { RESERVED_LAND, boxContains } from "./districts";
+import { RIM_ROSES } from "./garden";
 import { TREEHOUSE_KEEP_OUT_RADIUS, treehousePosition } from "./treehouse";
 import { PIER } from "./scenery";
 import {
@@ -372,6 +372,8 @@ export const PROP_CLEARANCE = {
   backYard: { distance: 3, radius: 2.4 },
   /** Nothing stands this close to where the character starts. */
   spawn: 3.2,
+  /** The paths out of the square (docs/adr/0019) stay this much wider than themselves. */
+  path: 0.8,
 } as const;
 
 /** Radius of the solid part of the free-standing props at scale 1, for the navigation obstacles. */
@@ -531,10 +533,6 @@ export const BACK_YARDS = WORLD_HOUSE_LIST.map((house) =>
   ),
 );
 
-/** The middle of the playground corner: the dressing keeps out of the whole corner. */
-const PLAYGROUND_CENTER = playgroundPoint({ x: 0, z: 0 });
-/** The middle of the rose garden: the dressing keeps out of it too. */
-const GARDEN_CENTER: Vec3 = { x: GARDEN.center.x, y: 0, z: GARDEN.center.z };
 /** The treehouse's tree: nothing else grows into it. */
 const TREEHOUSE_SPOT = treehousePosition();
 
@@ -556,8 +554,10 @@ function isFree(spot: PropSpot, family: Family, clearance: number): boolean {
     }
   }
   if (spotDistance(spot, SPAWN_POINT) < PROP_CLEARANCE.spawn + clearance) return false;
-  if (spotDistance(spot, PLAYGROUND_CENTER) < PLAYGROUND_KEEP_OUT_RADIUS + clearance) return false;
-  if (spotDistance(spot, GARDEN_CENTER) < GARDEN_KEEP_OUT_RADIUS + clearance) return false;
+  // The mouths of the paths out of the square stay open (and nothing stands on a path).
+  if (RESERVED_LAND.some((box) => boxContains(box, spot, PROP_CLEARANCE.path + clearance))) {
+    return false;
+  }
   if (spotDistance(spot, TREEHOUSE_SPOT) < TREEHOUSE_KEEP_OUT_RADIUS + clearance) return false;
   for (const yard of BACK_YARDS) {
     if (spotDistance(spot, yard) < PROP_CLEARANCE.backYard.radius + clearance) return false;
@@ -637,7 +637,7 @@ export const TREES: Record<TreeKind, readonly PropSpot[]> = {
 /* The foreground of the square: what the camera sees between itself and the fountain.        */
 /* ------------------------------------------------------------------------------------------ */
 
-/** The well on the west side, between the playground and the "CV" house. */
+/** The well on the west side, in front of the "CV" house. */
 export const WELLS: readonly PropSpot[] = claim(
   "well",
   PROP_CLEARANCE.well,

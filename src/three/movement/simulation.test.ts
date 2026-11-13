@@ -7,6 +7,7 @@ import { SPAWN_POINT, WORLD_HOUSE_LIST } from "@/config/world";
 import { between, mulberry32 } from "../geometry/rng";
 import { cellCenter, cellIndex, isFree } from "../navigation/grid";
 import { planRoute } from "../navigation/planner";
+import { isOutsideArea } from "../navigation/rasterize";
 import { distanceToNearest, type GroundPoint } from "../navigation/shapes";
 import { getWorldGrid } from "../navigation/worldGrid";
 import { createFollower, startPath, stepFollower } from "./follower";
@@ -39,6 +40,14 @@ function randomClick(random: () => number): GroundPoint {
   };
 }
 
+/** Inside the walkable region, or less than one cell away from it (a click point may stick out). */
+function nearWalkArea(point: GroundPoint): boolean {
+  const reach = NAV.cellSizeM;
+  return [-reach, 0, reach].some((dx) =>
+    [-reach, 0, reach].some((dz) => !isOutsideArea(WALK_AREA, point.x + dx, point.z + dz)),
+  );
+}
+
 function legLength(points: readonly GroundPoint[]): number {
   let total = 0;
   for (let i = 1; i < points.length; i += 1) {
@@ -67,10 +76,7 @@ function walkAndCheck(from: GroundPoint, click: GroundPoint, yaw: number, hz: nu
     // Clear of every obstacle by the body's radius, and inside the walkable region (the exact
     // click point may stick out of the area by less than one cell).
     expect(distanceToNearest(state, NAV_OBSTACLES)).toBeGreaterThanOrEqual(NAV.agent.radiusM);
-    expect(
-      Math.hypot(state.x - WALK_AREA.center.x, state.z - WALK_AREA.center.z),
-    ).toBeLessThanOrEqual(WALK_AREA.radius + NAV.cellSizeM);
-    expect(state.x).toBeLessThanOrEqual(WALK_AREA.maxX + NAV.cellSizeM);
+    expect(nearWalkArea(state)).toBe(true);
     if (time > limit)
       throw new Error(`stuck: ${time.toFixed(1)} s for ${legLength(route.waypoints).toFixed(1)} m`);
   }

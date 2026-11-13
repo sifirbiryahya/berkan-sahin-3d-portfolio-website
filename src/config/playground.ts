@@ -1,10 +1,11 @@
 import { degToRad, type Vec3 } from "@/lib/geometry";
 
+import { PARK_DISTRICT } from "./districts/park";
 import type { RectObstacle } from "./world";
 
 /**
- * The playground corner of the square (stage 11): a swing set, a slide, a seesaw and a sandbox in
- * the front-left of the plaza, in view of the opening camera. Plain data, metres, degrees, sRGB hex
+ * The playground corner (stage 11): a swing set, a slide, a seesaw and a sandbox. Stage 12A moved it
+ * off the square into the park district (docs/adr/0019), a little inside its gate. Plain data, metres, degrees, sRGB hex
  * colours. Every item is placed in the corner's own frame (x across, z towards the camera when the
  * corner's yaw is 0); `playgroundPoint` turns such a point into world coordinates.
  */
@@ -16,10 +17,16 @@ export interface PlaygroundItem {
   yawDeg: number;
 }
 
-/** The corner itself: its centre on the plaza and its turn. */
+/** How far behind the park's gate the corner's middle stands. */
+const BEHIND_GATE_M = 12;
+
+/** The corner itself: its centre (behind the park's gate) and its turn (built facing the camera). */
 export const PLAYGROUND = {
-  center: { x: -9.5, z: 12 },
-  yawDeg: 18,
+  center: {
+    x: PARK_DISTRICT.gates[0]?.at ?? (PARK_DISTRICT.bounds.minX + PARK_DISTRICT.bounds.maxX) / 2,
+    z: PARK_DISTRICT.bounds.minZ + BEHIND_GATE_M,
+  },
+  yawDeg: 0,
 } as const;
 
 /** Colours shared by the playground items. */
@@ -165,9 +172,6 @@ export function swingSeatOffsets(): number[] {
 export function playgroundYawDeg(item: PlaygroundItem): number {
   return PLAYGROUND.yawDeg + item.yawDeg;
 }
-
-/** Keep-out radius of the whole corner round its centre (other props of the square stay out). */
-export const PLAYGROUND_KEEP_OUT_RADIUS = 5.6;
 
 /** The playground items as rectangles for the navigation grid (world coordinates). */
 export const PLAYGROUND_OBSTACLES: readonly RectObstacle[] = (

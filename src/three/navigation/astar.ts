@@ -16,6 +16,37 @@ const DIAGONAL_COST = Math.SQRT2;
  */
 const TIE_BREAK = 1e-3;
 const NO_PARENT = -1;
+/** Stamps are restarted before they overflow a Uint32 (two per search). */
+const STAMP_LIMIT = 0x7fff_ffff;
+
+/**
+ * The working arrays of the searches on one grid, kept between searches (docs/adr/0019): the
+ * outdoor grid has well over 100k cells, and a fresh set of arrays per search (the animals plan
+ * often) would be megabytes of garbage each time. `stamp` tells which cells this search touched.
+ */
+interface SearchScratch {
+  cost: Float64Array;
+  parent: Int32Array;
+  stamp: Uint32Array;
+  search: number;
+}
+
+const scratches = new WeakMap<NavGrid, SearchScratch>();
+
+function scratchFor(grid: NavGrid): SearchScratch {
+  const total = grid.cols * grid.rows;
+  let scratch = scratches.get(grid);
+  if (scratch?.stamp.length !== total) {
+    scratch = {
+      cost: new Float64Array(total),
+      parent: new Int32Array(total),
+      stamp: new Uint32Array(total),
+      search: 0,
+    };
+    scratches.set(grid, scratch);
+  }
+  return scratch;
+}
 
 /** The 8 neighbours: [dCol, dRow, step cost]. Orthogonal first. */
 const MOVES: readonly (readonly [number, number, number])[] = [
@@ -50,20 +81,29 @@ export function findCellPath(grid: NavGrid, start: number, goal: number): CellPa
   const goalRow = cellRow(grid, goal);
   if (!isFree(grid, startCol, startRow) || !isFree(grid, goalCol, goalRow)) return null;
 
-  const total = grid.cols * grid.rows;
-  const cost = new Float64Array(total).fill(Infinity);
-  const parent = new Int32Array(total).fill(NO_PARENT);
-  const closed = new Uint8Array(total);
+  const scratch = scratchFor(grid);
+  const { cost, parent, stamp } = scratch;
+  // A new search gets two new stamps (seen, closed): a cell carrying neither is unvisited (cost
+  // Infinity, open), so nothing has to be cleared between searches.
+  scratch.search += 1;
+  if (scratch.search >= STAMP_LIMIT) {
+    stamp.fill(0);
+    scratch.search = 1;
+  }
+  const seen = scratch.search * 2;
+  const closed = seen + 1;
   const open = new MinHeap();
 
   cost[start] = 0;
+  parent[start] = NO_PARENT;
+  stamp[start] = seen;
   open.push(start, 0);
   let closest = start;
   let closestEstimate = octileDistance(startCol - goalCol, startRow - goalRow);
 
   for (let node = open.pop(); node !== undefined; node = open.pop()) {
-    if (closed[node] === 1) continue;
-    closed[node] = 1;
+    if (stamp[node] === closed) continue;
+    stamp[node] = closed;
     if (node === goal) return { cells: backtrack(parent, goal), reachedGoal: true };
 
     const col = cellCol(grid, node);
@@ -87,11 +127,13 @@ export function findCellPath(grid: NavGrid, start: number, goal: number): CellPa
         continue;
       }
       const next = cellIndex(grid, nextCol, nextRow);
-      if (closed[next] === 1) continue;
+      const nextStamp = stamp[next];
+      if (nextStamp === closed) continue;
       const nextCost = (cost[node] ?? Infinity) + step;
-      if (nextCost >= (cost[next] ?? Infinity)) continue;
+      if (nextStamp === seen && nextCost >= (cost[next] ?? Infinity)) continue;
       cost[next] = nextCost;
       parent[next] = node;
+      stamp[next] = seen;
       open.push(
         next,
         nextCost + octileDistance(nextCol - goalCol, nextRow - goalRow) * (1 + TIE_BREAK),

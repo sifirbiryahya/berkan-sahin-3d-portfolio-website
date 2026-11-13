@@ -5,6 +5,7 @@ import {
   deriveNavObstacles,
   walkBounds,
   type NavSource,
+  type UnionWalkArea,
   type WalkArea,
 } from "@/config/navigation";
 
@@ -14,11 +15,11 @@ import { rasterize } from "./rasterize";
 /**
  * The navigation grid of a world layout. Nothing here is typed in: the region and the obstacles come
  * from `config/navigation.ts`, which derives them from the house, fountain, pier and prop
- * placements. Move a house in `config/world.ts` and the next grid has the new footprint.
+ * placements and the district registry (docs/adr/0019). Move a house in `config/world.ts` and the next grid has the new footprint.
  */
 export function buildWorldGrid(
   source: NavSource = NAV_SOURCE,
-  area: WalkArea = WALK_AREA,
+  area: WalkArea | UnionWalkArea = WALK_AREA,
 ): NavGrid {
   return rasterize(area, walkBounds(area), deriveNavObstacles(source), {
     cellSize: NAV.cellSizeM,

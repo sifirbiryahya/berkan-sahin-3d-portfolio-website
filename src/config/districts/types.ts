@@ -1,0 +1,59 @@
+/**
+ * The districts of the expanding world (stage 12, docs/adr/0019): large walk-in areas next to the
+ * town square (a garden, a park, an open-air gym, a fun fair, a pier). Each one is plain data in its
+ * own file; adding a district is a new data file plus a builder. Metres; +x east (sea), +z south.
+ */
+
+/** An axis-aligned rectangle on the ground. */
+export interface GroundBox {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+export const DISTRICT_IDS = ["garden", "park", "lunapark", "gym", "pier"] as const;
+export type DistrictId = (typeof DISTRICT_IDS)[number];
+
+export type DistrictSide = "north" | "south" | "east" | "west";
+
+/**
+ * A way into a district: a gap in its fence on one side, and the path that leads up to it from the
+ * outside (`connector`, part of the walkable area while the district is open).
+ */
+export interface DistrictGate {
+  id: string;
+  side: DistrictSide;
+  /** Where along the side the gap is: x for a north or south side, z for an east or west one. */
+  at: number;
+  width: number;
+  connector: GroundBox;
+}
+
+export interface DistrictShellStyle {
+  /**
+   * The floor laid over the whole district. `flat`: plain vertex colour (lawn, rubber); `paving`:
+   * the cobble texture, tinted.
+   */
+  floor: { color: string; surface: "flat" | "paving" };
+  /** A fence round the district with gaps at the gates. */
+  fence: boolean;
+}
+
+export interface District {
+  id: DistrictId;
+  /** Turkish name shown on the sign, the label and in the menu. */
+  label: string;
+  /**
+   * False while the district is only reserved: it keeps its place in the layout (and in the
+   * overlap tests) but is not walkable, not listed and not built. Each sub-stage opens its own.
+   */
+  open: boolean;
+  bounds: GroundBox;
+  gates: readonly DistrictGate[];
+  /** True for a district that stands over the sea (the pier). */
+  overWater: boolean;
+  shell: DistrictShellStyle;
+  /** What its build may cost (unit-tested): draw calls and triangles. */
+  budget: { drawCalls: number; triangles: number };
+}
