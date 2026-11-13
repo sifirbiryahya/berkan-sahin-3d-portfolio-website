@@ -127,3 +127,31 @@
   - IBL olmadan 2,5 s; IBL'in ilk hâliyle 6,3 s; erteleme ve ön derlemeden önce konan yer tutucuyla 2,9 s. Yüksek katman 6,9 s'dir.
   - Hazır olduktan sonra ortam üretilirken bir kez yaklaşık 0,8 s'lik bir takılma olur.
 - **e2e:** Başlığın görünmesi ve kayıp bağlamdan dönüş artık sahne zaman aşımıyla beklenir. Geri dönüşte tüm programlar yeniden derlenir; yazılım GPU'sunda bu uzun sürer.
+
+## Karar 6 (11M): Doğal ağaçlar ve yumuşak biçimler
+
+- **Ağaç taçları** (`builders/trees/crown.ts`, `CROWN`):
+  - Yuvarlak taç, birleştirilmiş icosphere'lerden oluşur; yumuşak gürültüyle (çapraz sinüsler) itilmiş, pürüzsüz normalli, hafif yumrulu kütlelerdir.
+  - Yüzeylerine dağılmış yapraklar, silueti gerçek bir yaprak örtüsü gibi bozar.
+  - Selvi tek, uzun ve pürüzsüz bir taçtır. Çam katları, kenarı dalgalı ve sarkan eteklerdir.
+  - Ağaç ev tacı da aynı yolla kurulur. Uzak ormanlar daha kaba yapılır ve yaprağı yoktur.
+  - Düşük katman kaba ağaçları kurar (az yaprak); ağ sayısı aynı kalır.
+  - Taçlar için yeni `canopy` malzemesi vardır: pürüzsüz ve tek yüzlü.
+- **Çalılar** taçlarla aynı pürüzsüz kütlelerdir.
+- **Bulut** parçacıkları bir kez daha bölündü ve daha az sarsıldı: yuvarlaklar, köşeli değiller.
+- **Dağlar:**
+  - Her katman, paylaşılan köşeli tek bir yüzeydir; ızgara iki katına çıktı.
+  - Pürüzsüz normallerle boyanır, yamaçlar yumuşak gölgelenir.
+  - Kaya sarsıntısı ince ızgaraya göre küçültüldü, yüzler katlanmıyor.
+  - Işıksız ağ, yüzlerin kendi normallerini taşır; sarma sözleşmesi korunur.
+- **Uzak tepeler:** Her ızgara düğümü, yükseklik alanının eğiminden (merkezi farklar) bir normal alır. Tepeler yumuşak gölgelenir; ek üçgen yoktur.
+- **Bahçe çiti:** Kenarları yuvarlatılmış kutulardan oluşur (`RoundedBoxGeometry`). Pürüzsüz gölgelenir, bloklar hafifçe üst üste biner.
+- **Gül kemeri** biraz daha az beyaz oldu, çünkü yeni ortam ışığıyla bloom eşiğini geçiyordu.
+- **Bütçe:** Sahne yaklaşık 140k üçgendir; sabit bütçe 160k'dır, yumuşak hedef 140k'dır. Çizim çağrısı 98–100'dür; sabit bütçe 120'dir.
+
+## Açık kalan (11N)
+
+CC0 glTF modellerle oda eşyaları (Poly Haven: masa, sandalye, fıçı, fener) sahibin kararına bırakıldı.
+
+- **Neden:** Mobilyayı modele çevirmek odanın yerleşimini, gezinme engellerini ve çevrimdışı sayfa görsellerini etkiler. Modeller indirme boyutu da ekler (model başına 1k dokuyla yaklaşık 0,5 MB, küçültülerek yaklaşık 0,15 MB).
+- **Yol hazır:** Yeni bağımlılık gerekmez. Dokular projedeki `sharp` ile küçültülür, yükleme three'nin GLTFLoader'ıyla yapılır.

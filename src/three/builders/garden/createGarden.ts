@@ -1,4 +1,5 @@
 import { Group, type BufferGeometry } from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 import { SUNFLOWER_PETALS } from "@/config/flowers";
 import {
@@ -15,6 +16,7 @@ import {
 } from "@/config/garden";
 import { degToRad } from "@/lib/geometry";
 
+import { paint, prepare } from "@/three/geometry/attributes";
 import { MeshBatch } from "@/three/geometry/batch";
 import { between, mulberry32, spread, type Random } from "@/three/geometry/rng";
 import { cylinderGeometry, place } from "@/three/geometry/shapes";
@@ -79,7 +81,17 @@ function addHedge(batches: GardenBatches, random: Random): void {
         ? { x: middle, y: tall / 2, z: run.fixed }
         : { x: run.fixed, y: tall / 2, z: middle };
       const color = index % 2 === 0 ? GARDEN_COLORS.hedge : GARDEN_COLORS.hedgeLight;
-      batches.leaves.add(block({ size, at, surface: null, color, omit: ["ny"] }));
+      // A clipped box hedge: rounded edges, smooth shading (docs/adr/0017); the blocks overlap a
+      // little so the seams soften.
+      const grow = 1 + GARDEN_HEDGE.overlap;
+      const rounded = new RoundedBoxGeometry(
+        size.x * (run.alongX ? grow : 1),
+        size.y,
+        size.z * (run.alongX ? 1 : grow),
+        GARDEN_HEDGE.round.segments,
+        Math.min(GARDEN_HEDGE.round.radius, size.y / 2, thickness / 2),
+      );
+      batches.leaves.add(paint(place(prepare(rounded), { position: at }), color));
       index += 1;
     }
   }
@@ -334,7 +346,7 @@ export function createGarden(mats: MaterialSet): Group {
   const group = new Group();
   group.name = "garden";
   group.add(
-    batches.leaves.toMesh("garden:leaves", mats.foliage, SHADOWS),
+    batches.leaves.toMesh("garden:leaves", mats.canopy, SHADOWS),
     batches.paint.toMesh("garden:paint", mats.flat, SHADOWS),
     batches.roseLeaves.toMesh("garden:rose-leaves", mats.leaf, { receive: true }),
     batches.petals.toMesh("garden:petals", mats.petal, { receive: true }),

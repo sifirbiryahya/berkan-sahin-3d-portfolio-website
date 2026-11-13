@@ -41,6 +41,9 @@ export const GARDEN_HEDGE = {
   /** The hedge is cut into blocks this long (each a little uneven). */
   blockLength: 1,
   jitter: 0.06,
+  /** Rounded edges (radius in metres, bevel segments) and how much the blocks overlap. */
+  round: { radius: 0.12, segments: 2 },
+  overlap: 0.04,
   seed: 13,
 } as const;
 
