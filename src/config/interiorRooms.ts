@@ -474,6 +474,25 @@ export const ROOM_LIGHT = {
   background: "#150d09",
 } as const;
 
+/**
+ * The real view out of a walkable room's window (docs/adr/0017): the square is drawn once into a
+ * cube map from just outside the house's wall behind the window, at the window's height, when the
+ * room opens (and again when the time of day is changed); the glass shows it along the line of
+ * sight. Cube edge per tier (half-float, no mip maps), how far outside the wall and how much
+ * higher than the window the camera stands, its near and far planes, how long a change of the time
+ * of day blends before it is drawn again, and how bright the view is (the room's exposure differs
+ * from the square's).
+ */
+export const ROOM_WINDOW_VIEW = {
+  size: { low: 256, medium: 384, high: 384 },
+  outsideM: 1.8,
+  liftM: 0,
+  nearM: 0.2,
+  farM: 900,
+  recaptureDelayMs: 2600,
+  gain: 1,
+} as const;
+
 export const ROOM_INTERACTION = {
   /** A zone is left this far outside its edge (so standing on the edge does not flicker). */
   zoneHysteresisM: 0.2,

@@ -349,16 +349,26 @@ function buildView(kit: RoomKit, item: WindowItem, preset: RoomPreset, close: bo
 }
 
 /**
- * The window: frame, mullions, sill, curtains and the painted sea behind it. `closeView` hangs the
- * sea right behind the wall (the walkable room, docs/adr/0013) instead of far behind it.
+ * The window: frame, mullions, sill, curtains and what is seen through it. The offline page
+ * pictures get the painted sea far behind the wall; a walkable room (`walkable`) gets a marker
+ * instead, where its renderer puts glass that shows the real square outside (docs/adr/0017).
  */
 export function buildWindow(
   kit: RoomKit,
   item: WindowItem,
   preset: RoomPreset,
-  closeView = false,
+  walkable = false,
 ): void {
   buildFrame(kit, item);
   if (item.curtains) buildCurtains(kit, item);
-  buildView(kit, item, preset, closeView);
+  if (walkable) {
+    // Just behind the mullions, the size of the opening.
+    kit.windowView(
+      { x: 0, y: item.sill + item.height / HALF, z: -frameDepth / HALF - mullion * HALF },
+      item.width,
+      item.height,
+    );
+  } else {
+    buildView(kit, item, preset, false);
+  }
 }

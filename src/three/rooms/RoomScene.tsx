@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Vector3 } from "three";
+import { useEffect, useMemo, useState, type RefObject } from "react";
+import { Vector3, type Group } from "three";
 
 import { ROOM_CHARACTER, type WalkableRoom } from "@/config/interiorRooms";
 import type { QualityTier } from "@/config/quality";
@@ -26,12 +26,17 @@ import { RoomLighting } from "./RoomLighting";
 import { RoomReadySignal } from "./RoomReadySignal";
 import { useRoomProjection } from "./screenContent";
 import { walkPreset } from "./walkPreset";
+import { WindowView } from "./WindowView";
+import type { DayState } from "../world/timeOfDay";
 
 export interface RoomSceneProps {
   room: WalkableRoom;
   tier: QualityTier;
   /** The shared material set of the scene: the room and its character draw with it. */
   materials: MaterialSet;
+  /** The square's group and its time of day: the window shows the real square outside. */
+  square: RefObject<Group | null>;
+  day: DayState;
 }
 
 /**
@@ -42,7 +47,7 @@ export interface RoomSceneProps {
  * the room is on the screen and owns nothing but the character and where it looks: the room's
  * geometry belongs to `roomBuildCache`, the materials to the world resources.
  */
-export function RoomScene({ room, tier, materials }: RoomSceneProps) {
+export function RoomScene({ room, tier, materials, square, day }: RoomSceneProps) {
   const build = useMemo(() => acquireRoomBuild(room, materials), [room, materials]);
   // Frees the build one tick after the last release (cancelled when it is retained again).
   useEffect(() => build.retain(), [build]);
@@ -86,6 +91,7 @@ export function RoomScene({ room, tier, materials }: RoomSceneProps) {
       {/* The geometry belongs to the room build cache, not to this element. */}
       <primitive object={build.group} dispose={null} />
       <RoomLighting preset={preset} tier={tier} lamps={lamps} />
+      <WindowView group={build.group} houseId={room.id} square={square} day={day} tier={tier} />
       {room.screen !== null && projection?.kind === "document" ? (
         <ProjectionScreen
           screen={room.screen}

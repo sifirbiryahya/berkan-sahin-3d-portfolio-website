@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from "react";
+import type { Group } from "three";
 import { useThree } from "@react-three/fiber";
 
 import { roomFor } from "@/config/interiorRooms";
@@ -96,6 +97,8 @@ export function Experience({ tier, view }: ExperienceProps) {
   const [life] = useState(createSquareLife);
   // The time of day, read by the lights, sky, sea and fog every frame; it starts at the look the
   // visitor's setting asks for (the local clock by default), so the first frame is already right.
+  // The square's group: a room draws it once into the view out of its window (docs/adr/0017).
+  const squareGroup = useRef<Group>(null);
   const [day] = useState(() =>
     createDayState(hourForSetting(currentSettings().timeOfDay, new Date())),
   );
@@ -109,7 +112,7 @@ export function Experience({ tier, view }: ExperienceProps) {
       <NavigationBridge sim={sim} squareShown={squareShown} />
       <TimeOfDayDriver day={day} materials={materials} squareShown={squareShown} />
       <Atmosphere mode={squareShown ? "square" : "room"} day={day} />
-      <group visible={squareShown}>
+      <group ref={squareGroup} visible={squareShown}>
         <Lighting tier={tier} day={day} />
         <Sky day={day} />
         <Sea tier={tier} day={day} />
@@ -138,7 +141,14 @@ export function Experience({ tier, view }: ExperienceProps) {
       </group>
       {room !== null ? (
         // A new visit of a room is a new scene: the character appears on the threshold again.
-        <RoomScene key={room.id} room={room} tier={tier} materials={materials} />
+        <RoomScene
+          key={room.id}
+          room={room}
+          tier={tier}
+          materials={materials}
+          square={squareGroup}
+          day={day}
+        />
       ) : null}
       <RoomPrefetcher materials={materials} />
       {postFx ? (

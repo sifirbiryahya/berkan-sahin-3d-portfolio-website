@@ -82,3 +82,18 @@
   - Bir evin üçgen bütçesi 3500 oldu (pencere kutuları).
   - Yeni çizim çağrıları: bahçe taç yaprakları, tarhların yaprakları ve taç yaprakları, kenar güllerinin iki örneklenmiş ağı. Yumuşak hedef 96'dır, sabit bütçe 120'de kaldı.
   - Düşük katman isteğe bağlı bitki örtüsünün yarısını kurar.
+
+## Karar 4 (11K): Pencerede gerçek meydan
+
+> Sahibin isteği: CV evinin penceresindeki görüntü gerçekçi değil. Dış görüntüyü gerçekten versin.
+
+- **Gezilebilir odanın penceresinde boyalı manzara yoktur.** `buildWindow` boyalı deniz yerine bir işaretçi bırakır: `ROOM_ANCHORS.windowView`, camın konumu, yönü ve boyu. Çevrimdışı sayfa görselleri boyalı manzarayı korur.
+- **Küp haritası** (`WindowView`):
+  - Oda açılınca meydan, ekran dışında tek bir kez bir küp kameraya çizilir. Meydan zaten bellekte durur, yalnızca gizlidir.
+  - Kamera evin pencerenin olduğu duvarının 1,8 m dışında, pencerenin ortası yüksekliğinde durur (`windowViewPose`). Daha yakında evin üst katının çıkması ve saçağı görüntüyü kapatıyordu.
+  - Oda, onun ışıkları ve karakter bu çizim boyunca gizlenir. Meydanın kendi ışıkları, göğü, denizi ve günün saatinin sisi ve arka planı kullanılır.
+  - Günün saati değişince harita, geçiş bittikten sonra yeniden çizilir. Kare başına çizim yoktur.
+- **Cam:** Haritayı bakış yönünde örnekleyen bir düzlemdir. Kırılma oranı 1 olan kırılma eşlemesi, bakış yönünün kendisidir; özel shader gerekmez. Oda çerçevesinden meydanın çerçevesine dönüşü `envMapRotation` evin yönüyle verir. Ziyaretçi pencerenin önünden geçerken dışarının başka bir yerini görür, tıpkı gerçek bir pencerede olduğu gibi.
+- **Eşleme:** Oda, evinin içidir; kapı duvarı evin önüdür (iki çerçevede de +z). Odanın bir noktası, ölçeklenerek evin taban alanına düşer, çünkü iç mekân dışarıdan büyüktür.
+- **Bellek:** Harita yarım kayan noktalıdır ve mipmapsizdir. Kenarı düşük katmanda 256, orta ve yüksek katmanda 384'tür; yüksek katmanda yaklaşık 7 MB eder. Oda doku bütçesi 40'tan 48 MB'a çıktı; `estimateRoomTextureMegabytes` haritayı sayar.
+- **Sınır:** Küp haritası sonsuz uzaklık varsayar. Uzak sahne (ağaçlar, tepeler, dağ, gök) doğrudur; pencerenin hemen önündeki nesnelerde paralaks yoktur.

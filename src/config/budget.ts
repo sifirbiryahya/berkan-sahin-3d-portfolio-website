@@ -1,4 +1,4 @@
-import { ROOM_LIGHT } from "./interiorRooms";
+import { ROOM_LIGHT, ROOM_WINDOW_VIEW } from "./interiorRooms";
 import { QUALITY, type QualityTier } from "./quality";
 import { TEXTURES } from "./materials";
 import { ROOM_FEED, ROOM_SCREEN } from "./roomScreen";
@@ -34,9 +34,10 @@ export const BUDGET = {
    * geometry (triangles, meshes), the draw calls of the whole room view (room, character, screen,
    * beam, markers) and its lights (sky light, the window's sun, a few lamps without shadows).
    * `textureMegabytes` is the whole room view: the scene's textures stay resident (the square is
-   * hidden, not torn down), plus the projection's picture and the room's sun shadow (docs/adr/0014).
+   * hidden, not torn down), plus the projection's picture, the room's sun shadow (docs/adr/0014)
+   * and the window's view (docs/adr/0017).
    */
-  room: { triangles: 40_000, meshes: 24, drawCalls: 40, lights: 4, textureMegabytes: 40 },
+  room: { triangles: 40_000, meshes: 24, drawCalls: 40, lights: 4, textureMegabytes: 48 },
   /** One house, merged: triangles, meshes (= draw calls) and materials. */
   house: { triangles: 4000, meshes: 6, materials: 6 },
   /** Largest total size of the files in public/textures, in kilobytes. */
@@ -46,6 +47,8 @@ export const BUDGET = {
 } as const;
 
 const BYTES_PER_PIXEL = 4;
+const HALF_FLOAT_RGBA_BYTES = 8;
+const CUBE_FACES = 6;
 /** A full mip chain adds a third of the base level. */
 const MIP_CHAIN_FACTOR = 4 / 3;
 const BYTES_PER_MEGABYTE = 1024 * 1024;
@@ -72,7 +75,8 @@ export function estimateTextureMegabytes(tier: QualityTier): number {
 /**
  * GPU memory of the room view under a quality tier, in megabytes: the scene's textures (resident
  * while the square is hidden), the projection's picture (RGBA with mip maps) and, where the tier
- * draws shadows, the room's sun shadow map (docs/adr/0014). The posts room's picture is the feed's
+ * draws shadows, the room's sun shadow map (docs/adr/0014) and the cube map of the window's
+ * view (docs/adr/0017). The posts room's picture is the feed's
  * window, as tall as its picture however long the feed (docs/adr/0015); the covers it is drawn
  * from are decoded in the page's memory, not the GPU's.
  */
@@ -87,5 +91,7 @@ export function estimateRoomTextureMegabytes(
   );
   let bytes = width * height * BYTES_PER_PIXEL * MIP_CHAIN_FACTOR;
   if (QUALITY[tier].shadowMapSize > 0) bytes += ROOM_LIGHT.shadow.mapSize ** 2 * BYTES_PER_PIXEL;
+  // The real view out of the window (docs/adr/0017): a half-float cube map without mip maps.
+  bytes += ROOM_WINDOW_VIEW.size[tier] ** 2 * CUBE_FACES * HALF_FLOAT_RGBA_BYTES;
   return estimateTextureMegabytes(tier) + bytes / BYTES_PER_MEGABYTE;
 }

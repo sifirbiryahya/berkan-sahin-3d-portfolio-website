@@ -66,7 +66,17 @@ const BATCH_MATERIAL = {
 } as const satisfies Record<RoomBatchName, keyof MaterialSet>;
 
 /** Name of the empty objects that mark where a light belongs. */
-export const ROOM_ANCHORS = { lamp: "anchor:lamp" } as const;
+/**
+ * Named objects a room's group carries for its renderer: where a lamp's light goes, and where a
+ * window's glass is (the walkable room shows the real square behind it, docs/adr/0017).
+ */
+export const ROOM_ANCHORS = { lamp: "anchor:lamp", windowView: "anchor:window-view" } as const;
+
+/** What a window-view marker carries: the size of the glass (its object faces into the room, +z). */
+export interface WindowViewMarker {
+  width: number;
+  height: number;
+}
 
 export interface BoxSpec {
   size: Vec3;
@@ -122,6 +132,8 @@ export class RoomKit {
   frame = new Matrix4();
 
   private readonly scratch = new Vector3();
+
+  private readonly scratchMatrix = new Matrix4();
 
   /** Build with an extra transform applied after the item frame (a tilted picture, say). */
   withFrame(extra: Matrix4, build: () => void): void {
@@ -252,6 +264,22 @@ export class RoomKit {
     this.scratch.set(local.x, local.y, local.z).applyMatrix4(this.frame);
     anchor.position.copy(this.scratch);
     this.anchors.push(anchor);
+  }
+
+  /**
+   * Mark a window's glass: centred at `local` in the current item's frame, facing as the frame does
+   * (+z into the room), `width` by `height`.
+   */
+  windowView(local: Vec3, width: number, height: number): void {
+    const marker = new Object3D();
+    marker.name = ROOM_ANCHORS.windowView;
+    const data: WindowViewMarker = { width, height };
+    marker.userData = data;
+    this.frame
+      .clone()
+      .multiply(this.scratchMatrix.makeTranslation(local.x, local.y, local.z))
+      .decompose(marker.position, marker.quaternion, marker.scale);
+    this.anchors.push(marker);
   }
 
   /** Merge the batches into meshes (one draw call per material); the kit is spent afterwards. */
