@@ -3,21 +3,20 @@ import { Color, Group } from "three";
 import { BUILDER_COLORS } from "@/config/builders";
 import { BUSH } from "@/config/props";
 
-import { paint, paintBy } from "@/three/geometry/attributes";
+import { paintBy } from "@/three/geometry/attributes";
 import { MeshBatch } from "@/three/geometry/batch";
 import { between, mulberry32, spread } from "@/three/geometry/rng";
 import { icosphereGeometry, jitterVertices, place } from "@/three/geometry/shapes";
+import { roseBloom } from "./flowers/rose";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
 
-/** The blossoms are plain icosahedra: 20 triangles each. */
-const BLOSSOM_DETAIL = 0;
 /** Lumps after the first are plain icosahedra too (the biggest lump keeps the subdivision). */
 const SMALL_LUMP_DETAIL = 0;
 
 /**
  * A bush (meshes "foliage" and, for `flowering`, "blossoms"): a few jittered lumps shaded from dark
- * at the foot to light on top. The blossoms are white in the mesh and tinted per instance, so one
- * prototype blooms in several colours. Instanced across the square.
+ * at the foot to light on top. The blossoms are roses (config/flowers.ts), white in the mesh and
+ * tinted per instance, so one prototype blooms in several colours. Instanced across the square.
  */
 export function createBush(seed: number, flowering: boolean, mats: MaterialSet): Group {
   const random = mulberry32(seed);
@@ -57,16 +56,24 @@ export function createBush(seed: number, flowering: boolean, mats: MaterialSet):
       const height = main
         ? main.y + Math.sqrt(Math.max(0, main.radius ** 2 - (x - main.x) ** 2 - (z - main.z) ** 2))
         : top;
+      // Facing out of the bush: tilted from upright towards where it sits.
+      const tilt = Math.atan2(reach, main ? main.radius : 1);
       blossoms.add(
-        paint(
-          place(icosphereGeometry(flowers.radius, BLOSSOM_DETAIL), {
-            position: { x, y: height + spread(random, flowers.radius / 2), z },
+        place(
+          roseBloom({
+            radius: flowers.radius,
+            color: BUILDER_COLORS.white,
+            detail: "square",
+            phase: random() * Math.PI * 2,
           }),
-          BUILDER_COLORS.white,
+          {
+            rotation: { x: 0, y: -angle, z: -tilt },
+            position: { x, y: height + spread(random, flowers.radius / 2), z },
+          },
         ),
       );
     }
-    group.add(blossoms.toMesh("blossoms", mats.flat));
+    group.add(blossoms.toMesh("blossoms", mats.petal));
   }
   return group;
 }

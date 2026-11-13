@@ -14,6 +14,7 @@ import {
   WORLD_HOUSE_LIST,
   type WorldHouse,
 } from "./world";
+import { ROSE_COLORS } from "./flowers";
 
 /**
  * Small props of the square: dimensions of their builders and where they stand. Plain data. Layouts
@@ -74,11 +75,22 @@ export const FENCE = {
 } as const;
 
 export const PLANTER = {
-  pot: { radiusTop: 0.42, radiusBottom: 0.3, height: 0.5, segments: 8 },
-  bush: { radius: 0.5, detail: 1, jitter: 0.08, y: 0.65 },
-  /** Blossoms are white in the mesh and tinted per planter, so the pots bloom in several colours. */
-  flower: { radius: 0.11, count: 5, spread: 0.45 },
-  tints: ["#e8527a", "#f6c445", "#f4ede0", "#ff8a3d", "#a58be0", "#ff6f91"],
+  pot: { radiusTop: 0.42, radiusBottom: 0.3, height: 0.5, segments: 16, rim: 0.04 },
+  /** The soil in the pot: this far below its rim. */
+  soil: { below: 0.05, color: "#4a3426" },
+  /**
+   * A rose bush grows in the pot (config/flowers.ts), this large and with this many stems. Its
+   * blooms are white in the mesh and tinted per planter, so the pots bloom in several colours.
+   */
+  rose: { scale: 1.25, stems: 6 },
+  tints: [
+    ROSE_COLORS.red,
+    ROSE_COLORS.yellow,
+    ROSE_COLORS.white,
+    ROSE_COLORS.coral,
+    ROSE_COLORS.pink,
+    ROSE_COLORS.crimson,
+  ],
 } as const;
 
 /** A free-standing bush (instanced; the flowering kind adds tinted blossoms). */
@@ -90,9 +102,16 @@ export const BUSH = {
   ],
   detail: 1,
   jitter: 0.12,
-  flowers: { radius: 0.12, count: 6, spread: 0.7 },
+  /** Roses on the bush (config/flowers.ts): their radius, how many and how far round. */
+  flowers: { radius: 0.1, count: 7, spread: 0.7 },
   tints: ["#ffffff", "#e6efc2", "#cfe0a0", "#f2e6b0"],
-  flowerTints: ["#e8527a", "#f6c445", "#f4ede0", "#ff8a3d", "#a58be0"],
+  flowerTints: [
+    ROSE_COLORS.red,
+    ROSE_COLORS.yellow,
+    ROSE_COLORS.white,
+    ROSE_COLORS.coral,
+    ROSE_COLORS.pink,
+  ],
 } as const;
 
 /**
@@ -141,20 +160,20 @@ export const CLUTTER = {
     roof: { width: 2.0, depth: 1.9, rise: 0.55, thickness: 0.07, color: "#b8553a", lift: 2.15 },
     bucket: { radiusTop: 0.17, radiusBottom: 0.13, height: 0.24, y: 1.2, wood: "#8a5a34" },
   },
-  /** A round raised flower bed: a stone kerb, dark soil and a cushion of blossoms and leaves. */
+  /** A round raised flower bed: a stone kerb, dark soil and rose bushes (config/flowers.ts). */
   bed: {
     radius: 0.95,
     height: 0.34,
     segments: 10,
     stone: "#d3c19c",
     soil: { radius: 0.82, lift: 0.04, color: "#5a4030" },
-    leaf: { radius: 0.3, count: 5, spread: 0.5, y: 0.42, color: "#5f9a3a" },
-    bloom: { radius: 0.17, count: 9, spread: 0.68, y: 0.58 },
+    /** Rose bushes: how many, how far from the middle, their size and stems. */
+    roses: { count: 3, spread: 0.42, scale: 1.35, stems: 6 },
     palettes: [
-      ["#e8527a", "#ff8fa8", "#f4ede0"],
-      ["#f6c445", "#ff8a3d", "#f4ede0"],
-      ["#a58be0", "#d6c4ff", "#f4ede0"],
-      ["#ff6f91", "#f6c445", "#ff8a3d"],
+      [ROSE_COLORS.red, ROSE_COLORS.pink, ROSE_COLORS.white],
+      [ROSE_COLORS.yellow, ROSE_COLORS.coral, ROSE_COLORS.white],
+      [ROSE_COLORS.blush, ROSE_COLORS.pink, ROSE_COLORS.crimson],
+      [ROSE_COLORS.crimson, ROSE_COLORS.yellow, ROSE_COLORS.coral],
     ],
   },
   /** A grain sack: a squashed lump with a tied neck. */

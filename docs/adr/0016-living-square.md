@@ -149,7 +149,7 @@ Yerleşim, sıraya bağlı bir `claim()`/`isFree` zinciriydi: önce yerleşen gr
 - Çit, tarhlar ve kuş banyosu gezinme engelidir. Diğer süs eşyaları bahçenin çevresine giremez.
 - Kuyu bahçeye yer açmak için batı tarafına taşındı.
 
-**Kenardaki güller:** Meydanın kenarına gül çalıları eklendi (`ROSE_BUSHES`). Ayrı bir prototip değil, çiçekli çalı örneklerinin devamıdır, yani yeni çizim çağrısı yoktur.
+**Kenardaki güller:** Meydanın kenarına gül çalıları eklendi (`ROSE_BUSHES`). Ayrı bir prototip değil, çiçekli çalı örneklerinin devamıdır, yani yeni çizim çağrısı yoktur. (ADR-0017 Karar 3 ile değişti: kenar gülleri artık kendi gül çalısı prototipleridir.)
 
 **Ağaç ev:**
 

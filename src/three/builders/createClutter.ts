@@ -29,6 +29,9 @@ interface ClutterBatches {
   wood: MeshBatch;
   cloth: MeshBatch;
   stone: MeshBatch;
+  /** The flower beds' rose bushes: stems and leaves, and petals. */
+  leaves: MeshBatch;
+  petals: MeshBatch;
 }
 
 /** A barrel standing on y = 0: staves and two iron hoops. */
@@ -124,6 +127,8 @@ export function createClutter(spots: ClutterSpots, mats: MaterialSet): Group {
     wood: new MeshBatch(),
     cloth: new MeshBatch(),
     stone: new MeshBatch(),
+    leaves: new MeshBatch(),
+    petals: new MeshBatch(),
   };
   const matrixOf = (spot: PropSpot) =>
     instanceMatrix({ x: spot.x, y: 0, z: spot.z }, spot.yawDeg, spot.scale);
@@ -153,6 +158,8 @@ export function createClutter(spots: ClutterSpots, mats: MaterialSet): Group {
     const parts = flowerBedParts(index);
     for (const part of parts.cloth) batches.cloth.add(part, matrix);
     for (const part of parts.stone) batches.stone.add(part, matrix);
+    for (const part of parts.leaves) batches.leaves.add(part, matrix);
+    for (const part of parts.petals) batches.petals.add(part, matrix);
   });
 
   const group = new Group();
@@ -165,6 +172,12 @@ export function createClutter(spots: ClutterSpots, mats: MaterialSet): Group {
   }
   if (!batches.stone.isEmpty) {
     group.add(batches.stone.toMesh("stone", mats.stone, { cast: true, receive: true }));
+  }
+  if (!batches.leaves.isEmpty) {
+    group.add(batches.leaves.toMesh("leaves", mats.foliage, { receive: true }));
+  }
+  if (!batches.petals.isEmpty) {
+    group.add(batches.petals.toMesh("petals", mats.petal, { receive: true }));
   }
   return group;
 }

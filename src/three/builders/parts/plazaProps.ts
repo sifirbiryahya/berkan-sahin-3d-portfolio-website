@@ -3,9 +3,10 @@ import type { BufferGeometry } from "three";
 import { CLUTTER } from "@/config/props";
 import { degToRad } from "@/lib/geometry";
 
-import { between, mulberry32 } from "@/three/geometry/rng";
+import { mulberry32 } from "@/three/geometry/rng";
 import { boxGeometry, cylinderGeometry, icosphereGeometry, place } from "@/three/geometry/shapes";
 
+import { roseBushParts } from "../flowers/rose";
 import { block, styled } from "./style";
 
 /**
@@ -25,11 +26,14 @@ export interface PartLists {
   wood: BufferGeometry[];
   cloth: BufferGeometry[];
   stone: BufferGeometry[];
+  /** Stems and leaves (the foliage material) and petals (the two-sided petal material). */
+  leaves: BufferGeometry[];
+  petals: BufferGeometry[];
 }
 
 /** An empty list set. */
 export function emptyParts(): PartLists {
-  return { wood: [], cloth: [], stone: [] };
+  return { wood: [], cloth: [], stone: [], leaves: [], petals: [] };
 }
 
 /** Two crates side by side and a third on top, turned a little (`crate` builds one crate). */
@@ -111,9 +115,9 @@ export function wellParts(): PartLists {
   return parts;
 }
 
-/** A round flower bed (kerb in stone; soil, leaves and blossoms as coloured lumps). */
+/** A round flower bed: a stone kerb, soil and rose bushes in the colours of its palette. */
 export function flowerBedParts(index: number): PartLists {
-  const { radius, height, segments, stone, soil, leaf, bloom, palettes } = CLUTTER.bed;
+  const { radius, height, segments, stone, soil, roses, palettes } = CLUTTER.bed;
   const random = mulberry32(BED_SEED + index);
   const palette = palettes[index % palettes.length] ?? palettes[0] ?? [];
   const parts = emptyParts();
@@ -126,28 +130,22 @@ export function flowerBedParts(index: number): PartLists {
       soil.color,
     ),
   );
-  const lump = (size: number, reach: number, y: number, color: string): BufferGeometry => {
-    const angle = between(random, 0, Math.PI * 2);
-    const distance = reach * Math.sqrt(random());
-    return styled(
-      place(icosphereGeometry(size, LUMP_DETAIL), {
-        position: {
-          x: Math.cos(angle) * distance,
-          y: y + between(random, 0, size / 2),
-          z: Math.sin(angle) * distance,
-        },
-      }),
-      null,
-      color,
+  const top = height + soil.lift;
+  const turn = random() * Math.PI * 2;
+  for (let i = 0; i < roses.count; i += 1) {
+    const angle = turn + (i / roses.count) * Math.PI * 2;
+    const at = {
+      position: { x: Math.cos(angle) * roses.spread, y: top, z: Math.sin(angle) * roses.spread },
+    };
+    const bush = roseBushParts(
+      BED_SEED * (index + 1) + i,
+      palette[i % palette.length] ?? "#fff",
+      "square",
+      roses.scale,
+      roses.stems,
     );
-  };
-  for (let i = 0; i < leaf.count; i += 1) {
-    parts.cloth.push(lump(leaf.radius, leaf.spread, leaf.y, leaf.color));
-  }
-  for (let i = 0; i < bloom.count; i += 1) {
-    parts.cloth.push(
-      lump(bloom.radius, bloom.spread, bloom.y, palette[i % palette.length] ?? "#fff"),
-    );
+    for (const part of bush.leaves) parts.leaves.push(place(part, at));
+    for (const part of bush.blossoms) parts.petals.push(place(part, at));
   }
   return parts;
 }

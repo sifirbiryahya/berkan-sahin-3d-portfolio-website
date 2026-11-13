@@ -1,5 +1,6 @@
 import { LAND_RADIUS } from "./scenery";
 import { PLAZA } from "./world";
+import { ROSE_COLORS } from "./flowers";
 
 /**
  * Vegetation and landscape of the far land (plain data for `src/three/builders/terrain.ts`,
@@ -116,8 +117,8 @@ export const GROUND_COVER = {
     count: 120,
     radius: { min: PLAZA.radius + 1.6, max: 70 },
     colors: ["#f4ede0", "#f2c14e", "#e46a8a", "#a58be0", "#ff9a52"],
-    /** The head is a flattened ball: `squash` is its height as a share of its width. */
-    head: { radius: 0.14, y: 0.3, squash: 0.6 },
+    /** The head is a small open five-petalled flower (`smallFlower`) at the top of the stem. */
+    head: { radius: 0.12, y: 0.3 },
     stem: { radius: 0.025, height: 0.3, segments: 3 },
     stemColor: "#4f7d38",
   },
@@ -161,10 +162,18 @@ export const HOUSE_FLORA = {
     leaf: { height: 0.2, color: "#3f7d36", colorLight: "#6aa044" },
     /** The blossoms spread over this share of the box width. */
     blossomSpread: 0.75,
+    /** Roses along the box (config/flowers.ts), each turned a little out of the wall. */
     blossoms: {
-      count: 2,
-      radius: 0.075,
-      colors: ["#e8527a", "#f6c445", "#f4ede0", "#ff8a3d", "#a58be0"],
+      count: 3,
+      radius: 0.06,
+      tiltDeg: 35,
+      colors: [
+        ROSE_COLORS.red,
+        ROSE_COLORS.yellow,
+        ROSE_COLORS.white,
+        ROSE_COLORS.coral,
+        ROSE_COLORS.pink,
+      ],
     },
   },
 } as const;

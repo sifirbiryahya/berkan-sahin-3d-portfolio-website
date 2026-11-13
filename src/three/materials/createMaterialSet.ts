@@ -1,6 +1,17 @@
-import { MeshBasicMaterial, MeshStandardMaterial, type Material, type Texture } from "three";
+import {
+  DoubleSide,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  type Material,
+  type Texture,
+} from "three";
 
-import { FLAT_ROUGHNESS, MATERIAL_GAIN } from "@/config/builders";
+import {
+  FLAT_ROUGHNESS,
+  FOLIAGE_ROUGHNESS,
+  MATERIAL_GAIN,
+  PETAL_ROUGHNESS,
+} from "@/config/builders";
 import { TEXTURES, type TextureName } from "@/config/materials";
 import { CLOUDS } from "@/config/sky";
 
@@ -29,8 +40,10 @@ export interface MaterialSet {
   timber: MeshStandardMaterial;
   /** Warm emissive glass: windows and lanterns (unlit, so it needs no light). */
   glass: MeshBasicMaterial;
-  /** Leaves: faceted shading. */
+  /** Leaves and stems: the normals of the geometry (smooth on the roses' leaves). */
   foliage: MeshStandardMaterial;
+  /** Rose petals and other flower heads: thin, so both sides are drawn; a little satin. */
+  petal: MeshStandardMaterial;
   /** Plain vertex colours (sails, water, far land). */
   flat: MeshStandardMaterial;
   /** Unlit vertex colours, still fogged (mountains). */
@@ -84,9 +97,16 @@ export function createMaterialSet(textures: LoadedTextures = {}): MaterialSet {
     foliage: new MeshStandardMaterial({
       name: "foliage",
       vertexColors: true,
-      flatShading: true,
-      roughness: FLAT_ROUGHNESS,
+      roughness: FOLIAGE_ROUGHNESS,
       metalness: 0,
+      side: DoubleSide,
+    }),
+    petal: new MeshStandardMaterial({
+      name: "petal",
+      vertexColors: true,
+      roughness: PETAL_ROUGHNESS,
+      metalness: 0,
+      side: DoubleSide,
     }),
     flat: new MeshStandardMaterial({
       name: "flat",

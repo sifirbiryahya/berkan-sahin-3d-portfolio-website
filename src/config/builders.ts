@@ -22,6 +22,10 @@ export const MATERIAL_GAIN = {
 
 /** Roughness of the untextured materials. */
 export const FLAT_ROUGHNESS = 0.9;
+/** Leaves have a slight sheen. */
+export const FOLIAGE_ROUGHNESS = 0.75;
+/** Rose petals are satin: smoother than leaves, so a red reads red rather than brown. */
+export const PETAL_ROUGHNESS = 0.55;
 
 /** Brightness range of the glowing window panes (a random value in this range per pane). */
 export const GLASS_BRIGHTNESS = { min: 0.7, max: 1 } as const;

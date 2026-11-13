@@ -51,3 +51,34 @@
 
 - CV dokusu orta ve yüksek katmanda 2048×1170'tir. Oda doku bütçesi değişmeden içinde kalır; bunu `roomBuildCache.test` denetler.
 - e2e: Odada fare tıkları (sol ve sağ) yürütmez; araç çubuğu düğmesi okuma noktasına yürütür; yedek sürükleme bakışı döndürür.
+
+## Karar 3 (11J): Gerçek güller
+
+> Sahibin isteği: Tüm çiçekler browniye benziyor. Gerçek çiçeğe, güllere benzesin; ev içinde de meydanda da.
+
+- **Gül, taç yaprağı taç yaprağı kurulur** (`src/three/builders/flowers/rose.ts`, `src/config/flowers.ts`).
+  - Üç halka vardır. Her yaprak bir öncekinden altın açı (137,5°) kadar döner, böylece yapraklar gerçek bir gül gibi üst üste biner.
+  - Her taç yaprağı küçük, kıvrık bir ızgaradır: enine çanaklıdır, ucu dışa kıvrılır, dibe doğru rengi koyulaşır. Normaller pürüzsüzdür.
+  - Gonca, iç iki halkanın kapalı hâlidir.
+- **Ayrıntı düzeyleri:**
+  - `far`: 28 üçgen. Ev pencere kutuları.
+  - `square`: 72 üçgen. Meydan.
+  - `room`: 448 üçgen. Oda saksıları.
+- **Gül çalısı:** Ayaktan dışa eğilen saplar vardır; her sapın ucunda bir çiçek ya da gonca durur. Saplar boyunca yapraklar vardır. Çalının gövdesinde, sapları saran dik bir elipsoid içine dağılmış yapraklar bulunur; ayakta da bir halka yaprak vardır. Odada yapraklar bileşik yapraktır (bir çift ve uçta bir yaprakçık), meydanda tek yaprakçıktır.
+- **Nerede:**
+  - gül tarhları ve kemerdeki sarmaşık güller,
+  - kenar gülleri: artık genel çiçekli çalının kopyası değil, kendi örneklenmiş prototipleri (`createRoseBush`) ve kendi renkleri var,
+  - çiçekli çalıların çiçekleri,
+  - meydandaki yuvarlak tarhlar,
+  - verandalardaki ve odalardaki saksılar: daha çok parçalı, ağzı kalın bir saksı, toprak ve gül çalısı; odada `room` ayrıntısıyla,
+  - ev pencere kutuları.
+  - Çimdeki kır çiçekleri beş taç yapraklı küçük açık çiçek oldu, ayçiçeklerine taç yaprağı halkası eklendi.
+- **Malzeme:**
+  - Yeni `petal` malzemesi iki yüzlüdür, pürüzlülüğü 0,55'tir (saten görünüm).
+  - `foliage` artık `flatShading` kullanmaz ve iki yüzlüdür, çünkü gül yaprakları tek yüzeydir. Ağaçların köşeli görünümü kendi geometrilerinden gelir; o da 11L/11M'de değişir.
+  - Kırmızı, daha soğuk ve koyu bir tondur (`#b3122e`). Turuncu gün batımı ışığı sıcak bir kırmızıyı kahverengiye çevirir.
+- **Bütçe:**
+  - Sahnenin üçgen bütçesi 100k'dan 160k'ya çıktı. Bu, plandaki 11M yükseltmesinin ilk adımıdır; yumuşak hedef 120k'dır.
+  - Bir evin üçgen bütçesi 3500 oldu (pencere kutuları).
+  - Yeni çizim çağrıları: bahçe taç yaprakları, tarhların yaprakları ve taç yaprakları, kenar güllerinin iki örneklenmiş ağı. Yumuşak hedef 96'dır, sabit bütçe 120'de kaldı.
+  - Düşük katman isteğe bağlı bitki örtüsünün yarısını kurar.

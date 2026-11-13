@@ -21,6 +21,7 @@ const EXPECTED_CHILD_ORDER = [
   "trees:pine",
   "bushes",
   "flower-bushes",
+  "rose-bushes",
   "planters",
   "lanterns",
   "fences",

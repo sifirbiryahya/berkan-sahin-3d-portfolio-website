@@ -156,7 +156,12 @@ export const NAV_SOURCE: NavSource = {
     { kind: "bench", spots: BENCHES, radiusM: PROP_SOLID_RADIUS.bench, scaled: false },
     { kind: "well", spots: WELLS, radiusM: PROP_SOLID_RADIUS.well, scaled: true },
     { kind: "flower-bed", spots: FLOWER_BEDS, radiusM: PROP_SOLID_RADIUS.bed, scaled: true },
-    { kind: "planter", spots: ALL_PLANTERS, radiusM: PLANTER.bush.radius, scaled: false },
+    {
+      kind: "planter",
+      spots: ALL_PLANTERS,
+      radiusM: PLANTER.pot.radiusTop + PLANTER.pot.rim,
+      scaled: false,
+    },
     // The base is a square: its half diagonal reaches every corner.
     {
       kind: "lantern",

@@ -3,7 +3,6 @@ import { Color, Matrix4, Mesh, type BufferGeometry, type Group } from "three";
 import { ROOM_PROPS, ROOM_SHELL, type RoomItem, type RoomPreset } from "@/config/rooms";
 import type { PropSpot } from "@/config/props";
 
-import { paint } from "@/three/geometry/attributes";
 import { instanceMatrix } from "@/three/geometry/instantiate";
 import { mulberry32, type Random } from "@/three/geometry/rng";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
@@ -69,16 +68,25 @@ function scaleColors(geometry: BufferGeometry, gain: number): void {
   color.needsUpdate = true;
 }
 
+/** Multiply every vertex colour of a geometry by a tint (keeps the shading painted into it). */
+function tintColors(geometry: BufferGeometry, tint: Color): void {
+  const color = geometry.getAttribute("color");
+  for (let i = 0; i < color.count; i += 1) {
+    color.setXYZ(i, color.getX(i) * tint.r, color.getY(i) * tint.g, color.getZ(i) * tint.b);
+  }
+  color.needsUpdate = true;
+}
+
 function plantGroup(request: PlantRequest, index: number, mats: MaterialSet): Group {
-  const group = createPlanter(PLANT_SEED_BASE + index, mats);
-  // The blossoms are white in the prototype: paint them the colour this plant should have.
+  const group = createPlanter(PLANT_SEED_BASE + index, mats, "room");
+  // The roses are white (shaded) in the prototype: tint them the colour this plant should have.
   // Foliage and blossoms are darkened so the bloom of the lanterns and the window does not pick
   // them up (a lit leaf would otherwise glow neon).
   const { foliageGain, blossomGain } = ROOM_PROPS.plant;
   group.traverse((object) => {
     if (!(object instanceof Mesh)) return;
     if (object.name === "blossoms") {
-      paint(object.geometry, new Color(request.bloom).multiplyScalar(blossomGain));
+      tintColors(object.geometry, new Color(request.bloom).multiplyScalar(blossomGain));
     } else if (object.name === "foliage") {
       scaleColors(object.geometry, foliageGain);
     }

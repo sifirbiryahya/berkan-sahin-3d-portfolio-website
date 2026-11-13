@@ -1,78 +1,82 @@
-import { Color, Group } from "three";
+import { Group } from "three";
 
 import { BUILDER_COLORS } from "@/config/builders";
+import type { RoseDetail } from "@/config/flowers";
 import { PLANTER } from "@/config/props";
 
-import { paint, paintBy } from "@/three/geometry/attributes";
 import { MeshBatch } from "@/three/geometry/batch";
-import { between, mulberry32, spread } from "@/three/geometry/rng";
-import {
-  cylinderGeometry,
-  icosphereGeometry,
-  jitterVertices,
-  place,
-} from "@/three/geometry/shapes";
+import { cylinderGeometry, place } from "@/three/geometry/shapes";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
 
+import { roseBushParts } from "./flowers/rose";
 import { styled } from "./parts/style";
 
-const FLOWER_DETAIL = 0;
-
 /**
- * A terracotta pot with a bush and a few flowers (meshes "pot", "foliage" and "blossoms"); instanced.
- * The blossoms are white and tinted per instance (`PLANTER.tints`).
+ * A terracotta pot with a lip, soil and a rose bush growing in it (meshes "pot", "foliage" and
+ * "blossoms"): instanced on the square, built once per plant in a room (`detail` "room", finer).
+ * The roses are white in the mesh and tinted per instance (`PLANTER.tints`) or repainted per room
+ * plant.
  */
-export function createPlanter(seed: number, mats: MaterialSet): Group {
-  const random = mulberry32(seed);
-  const { pot, bush, flower } = PLANTER;
+export function createPlanter(
+  seed: number,
+  mats: MaterialSet,
+  detail: RoseDetail = "square",
+): Group {
+  const { pot, soil, rose } = PLANTER;
 
-  const potBatch = new MeshBatch().add(
-    styled(
-      cylinderGeometry(pot.radiusTop, pot.radiusBottom, pot.height, pot.segments),
-      "roof",
-      BUILDER_COLORS.terracotta,
-    ),
-  );
-
-  const foliage = new MeshBatch();
-  const bushGeometry = jitterVertices(
-    icosphereGeometry(bush.radius, bush.detail),
-    bush.jitter,
-    random,
-  );
-  place(bushGeometry, { position: { x: 0, y: bush.y, z: 0 } });
-  const dark = new Color(BUILDER_COLORS.foliageDark);
-  const light = new Color(BUILDER_COLORS.foliageLight);
-  foliage.add(
-    paintBy(bushGeometry, (position, out) =>
-      out.lerpColors(
-        dark,
-        light,
-        Math.min(1, Math.max(0, (position.y - bush.y) / bush.radius + 1 / 2)),
+  const potBatch = new MeshBatch()
+    .add(
+      styled(
+        cylinderGeometry(pot.radiusTop, pot.radiusBottom, pot.height, pot.segments),
+        "roof",
+        BUILDER_COLORS.terracotta,
       ),
-    ),
-  );
+    )
+    // The lip round the rim.
+    .add(
+      styled(
+        place(
+          cylinderGeometry(
+            pot.radiusTop + pot.rim,
+            pot.radiusTop + pot.rim,
+            pot.rim * 2,
+            pot.segments,
+          ),
+          { position: { x: 0, y: pot.height - pot.rim * 2, z: 0 } },
+        ),
+        "roof",
+        BUILDER_COLORS.terracotta,
+      ),
+    )
+    .add(
+      styled(
+        place(cylinderGeometry(pot.radiusTop, pot.radiusTop, soil.below, pot.segments), {
+          position: { x: 0, y: pot.height - soil.below * 2, z: 0 },
+        }),
+        null,
+        soil.color,
+      ),
+    );
 
-  const blossoms = new MeshBatch();
-  for (let i = 0; i < flower.count; i += 1) {
-    const angle = between(random, 0, Math.PI * 2);
-    const reach = flower.spread * random();
-    const blossom = place(icosphereGeometry(flower.radius, FLOWER_DETAIL), {
-      position: {
-        x: Math.cos(angle) * reach,
-        y: bush.y + bush.radius + spread(random, flower.radius),
-        z: Math.sin(angle) * reach,
-      },
-    });
-    blossoms.add(paint(blossom, BUILDER_COLORS.white));
-  }
+  const { leaves, blossoms } = roseBushParts(
+    seed,
+    BUILDER_COLORS.white,
+    detail,
+    rose.scale,
+    rose.stems,
+  );
+  const lift = { position: { x: 0, y: pot.height - soil.below, z: 0 } };
+  const foliage = new MeshBatch();
+  for (const part of leaves) foliage.add(place(part, lift));
+  const flowers = new MeshBatch();
+  for (const part of blossoms) flowers.add(place(part, lift));
 
   const group = new Group();
   group.name = "planter";
   group.add(
     potBatch.toMesh("pot", mats.roof, { cast: true, receive: true }),
     foliage.toMesh("foliage", mats.foliage, { receive: true }),
-    blossoms.toMesh("blossoms", mats.flat),
+    flowers.toMesh("blossoms", mats.petal),
   );
   return group;
 }

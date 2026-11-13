@@ -1,5 +1,6 @@
 import { degToRad, type Vec3 } from "@/lib/geometry";
 
+import { ROSE_COLORS } from "./flowers";
 import type { RectObstacle } from "./world";
 
 /**
@@ -51,11 +52,20 @@ export const ROSE_ARCH = {
   rise: 0.45,
   pieces: 6,
   depth: 0.35,
-  /** Climbing roses: leafy lumps along the posts and the top, with blossoms. */
-  lumps: { perPost: 4, onTop: 5, radius: 0.2 },
-  bloomColor: "#e8527a",
-  /** Blossoms per climbing lump, their size (share of the lump) and how far out in front. */
-  blossoms: { count: 2, size: 0.35, ahead: 0.6 },
+  /**
+   * Climbing roses: clusters along the posts and the top, each a few leaves round its point
+   * (`spread` metres) and blooms facing out of the arch, a little in front of it.
+   */
+  climbers: {
+    perPost: 4,
+    onTop: 5,
+    spread: 0.2,
+    leaves: 5,
+    blooms: 2,
+    bloomRadius: { min: 0.05, max: 0.065 },
+    ahead: 0.12,
+  },
+  bloomColor: ROSE_COLORS.pink,
 } as const;
 
 /** One rose bed: a raised kerb of soil, rose bushes in rows. */
@@ -68,24 +78,14 @@ export const ROSE_BEDS = {
   /** Bushes per bed (across x, along z). */
   rows: 2,
   perRow: 3,
-  colors: ["#d62839", "#ff8fab", "#f4ede0", "#f6c445"],
+  colors: [ROSE_COLORS.red, ROSE_COLORS.pink, ROSE_COLORS.white, ROSE_COLORS.yellow],
   /** The soil covers this share of the kerb; the bushes spread over this share of the bed. */
   soil: { x: 0.9, z: 0.86, thickness: 0.02 },
   bushSpread: { x: 0.8, z: 0.6 },
 } as const;
 
-/** A rose bush: leafy lumps and blossoms (built once, used in the beds and on the plaza rim). */
-export const ROSE_BUSH = {
-  lumps: [
-    { radius: 0.3, x: 0, y: 0.32, z: 0 },
-    { radius: 0.24, x: 0.18, y: 0.48, z: 0.08 },
-    { radius: 0.22, x: -0.16, y: 0.44, z: -0.1 },
-  ],
-  jitter: 0.05,
-  /** Blossoms: how many, their size, how far round the bush and how high. */
-  blossoms: { count: 7, radius: 0.075, spread: 0.32, minY: 0.35, maxY: 0.68 },
-  seed: 29,
-} as const;
+/** The rose bushes of the beds (`roseBushParts`, config/flowers.ts): their size and seed. */
+export const BED_ROSE = { scale: 1.15, seed: 29 } as const;
 
 /** The stepping stones of the cross path. */
 export const GARDEN_PATH = {
@@ -116,11 +116,24 @@ export const SUNFLOWERS = {
   segments: { stem: 5, head: 10 },
   /** The heart stands this share of the head's thickness in front of it. */
   heartAhead: 0.6,
+  /** The dark disc behind the petals: this share of the heart's radius (the petals ring it). */
+  discShare: 1.6,
   seed: 41,
 } as const;
 
-/** Extra rose bushes round the plaza rim (by the benches and between the houses). */
+/**
+ * Extra rose bushes round the plaza rim (by the benches and between the houses): one rose bush
+ * prototype (`prototype`: its scale and stems), instanced and tinted per bush (`tints`).
+ */
 export const RIM_ROSES = {
+  prototype: { scale: 1.8, stems: 8, seed: 61 },
+  tints: [
+    ROSE_COLORS.red,
+    ROSE_COLORS.pink,
+    ROSE_COLORS.white,
+    ROSE_COLORS.crimson,
+    ROSE_COLORS.blush,
+  ],
   count: 10,
   rimOffset: -0.9,
   fromDeg: 20,

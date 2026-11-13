@@ -1,3 +1,4 @@
+import { degToRad } from "@/lib/geometry";
 import type { BufferGeometry } from "three";
 
 import { HOUSE, type HousePalette } from "@/config/builders";
@@ -11,6 +12,7 @@ import { icosphereGeometry, place, placementMatrix } from "@/three/geometry/shap
 import { frontWallMatrix } from "./door";
 import { block } from "./style";
 import { windowCenters } from "./wall";
+import { roseBloom } from "../flowers/rose";
 
 /** Leaf lumps and blossoms are plain icosahedra: 20 triangles each. */
 const LUMP_DETAIL = 0;
@@ -142,14 +144,19 @@ export function addWindowBoxes(
           frame,
         ),
       );
-      const { count, radius, colors } = box.blossoms;
+      const { count, radius, colors, tiltDeg } = box.blossoms;
       for (let i = 0; i < count; i += 1) {
         const x = u + ((i + 1 / 2) / count - 1 / 2) * boxWidth * box.blossomSpread;
-        const blossom = place(icosphereGeometry(radius, LUMP_DETAIL), {
-          position: { x, y: top + box.leaf.height / 2 + radius / 2, z: box.depth / 2 },
-        });
         const color = colors[Math.floor(spec.random() * colors.length)] ?? colors[0];
-        leaves.push(paint(blossom, color).applyMatrix4(frame));
+        // A rose opens along +y: tipped towards +z it looks out of the wall.
+        const blossom = place(
+          roseBloom({ radius, color, detail: "far", phase: spec.random() * Math.PI * 2 }),
+          {
+            rotation: { x: degToRad(tiltDeg), y: 0, z: 0 },
+            position: { x, y: top + box.leaf.height * LEAF_RISE, z: box.depth / 2 },
+          },
+        );
+        leaves.push(blossom.applyMatrix4(frame));
       }
     }
   }

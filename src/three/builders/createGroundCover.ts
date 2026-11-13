@@ -6,10 +6,10 @@ import { GROUND_COVER } from "@/config/flora";
 import { paint, paintBy } from "@/three/geometry/attributes";
 import { MeshBatch } from "@/three/geometry/batch";
 import { between, mulberry32 } from "@/three/geometry/rng";
-import { cylinderGeometry, icosphereGeometry, place } from "@/three/geometry/shapes";
+import { cylinderGeometry, place } from "@/three/geometry/shapes";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
 
-const HEAD_DETAIL = 0;
+import { smallFlower } from "./flowers/rose";
 
 /**
  * A grass tuft (mesh "tuft"): a few thin pyramids leaning outwards, dark at the root and bright
@@ -42,23 +42,20 @@ export function createTuft(mats: MaterialSet): Group {
   return group;
 }
 
-/** A wild flower: a green stem ("stems") and a white head that is tinted per instance ("heads"). */
+/**
+ * A wild flower: a green stem ("stems") and a small open five-petalled head, white and tinted per
+ * instance ("heads").
+ */
 export function createWildflower(mats: MaterialSet): Group {
   const { head, stem, stemColor } = GROUND_COVER.flowers;
   const stems = new MeshBatch().add(
     paint(cylinderGeometry(stem.radius, stem.radius, stem.height, stem.segments, true), stemColor),
   );
   const heads = new MeshBatch().add(
-    paint(
-      place(icosphereGeometry(head.radius, HEAD_DETAIL), {
-        position: { x: 0, y: head.y, z: 0 },
-        scale: { x: 1, y: head.squash, z: 1 },
-      }),
-      BUILDER_COLORS.white,
-    ),
+    place(smallFlower(head.radius, BUILDER_COLORS.white), { position: { x: 0, y: head.y, z: 0 } }),
   );
   const group = new Group();
   group.name = "wildflower";
-  group.add(stems.toMesh("stems", mats.flat), heads.toMesh("heads", mats.flat));
+  group.add(stems.toMesh("stems", mats.flat), heads.toMesh("heads", mats.petal));
   return group;
 }

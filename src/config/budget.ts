@@ -10,8 +10,11 @@ import { ROOM_FEED, ROOM_SCREEN } from "./roomScreen";
 export const BUDGET = {
   /** Draw calls for the main pass of the whole scene (the shadow pass adds roughly a quarter). */
   drawCalls: 120,
-  /** Triangles in the whole scene. */
-  triangles: 100_000,
+  /**
+   * Triangles in the whole scene. 160k since the roses are built petal by petal (docs/adr/0017);
+   * the low tier builds half the optional vegetation.
+   */
+  triangles: 160_000,
   /** GPU memory for textures and the shadow map, including mip maps, in megabytes. */
   textureMegabytes: 24,
   /**
@@ -35,7 +38,7 @@ export const BUDGET = {
    */
   room: { triangles: 40_000, meshes: 24, drawCalls: 40, lights: 4, textureMegabytes: 40 },
   /** One house, merged: triangles, meshes (= draw calls) and materials. */
-  house: { triangles: 3000, meshes: 6, materials: 6 },
+  house: { triangles: 3500, meshes: 6, materials: 6 },
   /** Largest total size of the files in public/textures, in kilobytes. */
   textureFilesKilobytes: 1500,
   /** Compressed bytes the scene may cost on a cold load (chunk + textures), in megabytes. */

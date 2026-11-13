@@ -100,12 +100,13 @@ const BUILDER_TRIANGLE_CAP: Record<string, number> = {
   "far-tree:round": 100,
   "far-tree:pine": 100,
   bush: 300,
-  "flower-bush": 400,
+  // Roses built petal by petal (config/flowers.ts, docs/adr/0017).
+  "flower-bush": 700,
   tuft: 30,
-  wildflower: 60,
-  clutter: 6500,
+  wildflower: 80,
+  clutter: 7500,
   fence: 400,
-  planter: 400,
+  planter: 1200,
   lantern: 200,
   pier: 500,
   sailboat: 400,
@@ -115,7 +116,7 @@ const BUILDER_TRIANGLE_CAP: Record<string, number> = {
   mountains: 6000,
   ground: 11000,
   playground: 2500,
-  garden: 9000,
+  garden: 24000,
   treehouse: 3500,
 };
 

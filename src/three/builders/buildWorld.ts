@@ -19,7 +19,7 @@ import {
   WELLS,
   type PropSpot,
 } from "@/config/props";
-import { GARDEN } from "@/config/garden";
+import { GARDEN, RIM_ROSES } from "@/config/garden";
 import { PLAYGROUND } from "@/config/playground";
 import { BUILD_STAGE_WEIGHTS } from "@/config/scene";
 import { treehousePosition, treehouseYawDeg } from "@/config/treehouse";
@@ -32,6 +32,7 @@ import type { MaterialSet } from "@/three/materials/createMaterialSet";
 import type { BuildStage } from "@/three/world/stagedBuild";
 
 import { createBush } from "./createBush";
+import { createRoseBush } from "./flowers/createRoseBush";
 import { createCastleIsland } from "./createCastleIsland";
 import { createClutter } from "./createClutter";
 import { createFence } from "./createFence";
@@ -194,15 +195,15 @@ export function worldBuildStages(
         name: "bushes",
         tints: { foliage: BUSH.tints },
       }),
-      // The rim's rose bushes are more of the flowering bushes (one instanced mesh for both).
-      instantiate(
-        createBush(SEEDS.flowerBush, true, mats),
-        spotMatrices([...FLOWER_BUSHES, ...ROSE_BUSHES]),
-        {
-          name: "flower-bushes",
-          tints: { foliage: BUSH.tints, blossoms: BUSH.flowerTints },
-        },
-      ),
+      instantiate(createBush(SEEDS.flowerBush, true, mats), spotMatrices(FLOWER_BUSHES), {
+        name: "flower-bushes",
+        tints: { foliage: BUSH.tints, blossoms: BUSH.flowerTints },
+      }),
+      // The rim's rose bushes: real rose bushes, a colour each.
+      instantiate(createRoseBush(mats), spotMatrices(ROSE_BUSHES), {
+        name: "rose-bushes",
+        tints: { blossoms: RIM_ROSES.tints },
+      }),
     );
   });
 
