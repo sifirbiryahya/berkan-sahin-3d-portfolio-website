@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, Float32BufferAttribute } from "three";
+import { BufferGeometry, Color, Float32BufferAttribute, Vector3 } from "three";
 
 import { LAND_COLORS, LAND_HILLS } from "@/config/flora";
 import { GROUND } from "@/config/scenery";
@@ -93,8 +93,8 @@ export function axisStops(min: number, max: number, step: number, growth: number
 
 /**
  * The far land: a grid of triangles under the near land (just below the cobbles), displaced by
- * `landHeight` and painted by `landColor` (both evaluated once per grid node). Flat shaded, upward
- * facing.
+ * `landHeight` and painted by `landColor` (both evaluated once per grid node). Upward facing,
+ * smooth shaded (normals from the slope at every node).
  */
 export function farLandGeometry(): BufferGeometry {
   const { far } = GROUND;
@@ -107,10 +107,29 @@ export function farLandGeometry(): BufferGeometry {
     zs.map((z, j) => landColor(x, z, heights[i]?.[j] ?? 0, new Color())),
   );
 
+  // The slope at every node (central differences, one-sided at the edges): smooth normals, so
+  // the hills shade softly instead of facet by facet (docs/adr/0017).
+  const height = (i: number, j: number) =>
+    heights[Math.max(0, Math.min(xs.length - 1, i))]?.[Math.max(0, Math.min(rows - 1, j))] ?? 0;
+  const axis = (stops: readonly number[], k: number) =>
+    (stops[Math.min(stops.length - 1, k + 1)] ?? 0) - (stops[Math.max(0, k - 1)] ?? 0) || 1;
+  const normalAt = (i: number, j: number, out: Vector3) =>
+    out
+      .set(
+        -(height(i + 1, j) - height(i - 1, j)) / axis(xs, i),
+        1,
+        -(height(i, j + 1) - height(i, j - 1)) / axis(zs, j),
+      )
+      .normalize();
+  const normal = new Vector3();
+
   const positions: number[] = [];
+  const normals: number[] = [];
   const paint: number[] = [];
   const push = (i: number, j: number) => {
     positions.push(xs[i] ?? 0, far.y + (heights[i]?.[j] ?? 0), zs[j] ?? 0);
+    normalAt(i, j, normal);
+    normals.push(normal.x, normal.y, normal.z);
     const color = colors[i]?.[j];
     paint.push(color?.r ?? 0, color?.g ?? 0, color?.b ?? 0);
   };
@@ -137,6 +156,7 @@ export function farLandGeometry(): BufferGeometry {
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute(positions, COMPONENTS));
+  geometry.setAttribute("normal", new Float32BufferAttribute(normals, COMPONENTS));
   prepare(geometry);
   geometry.setAttribute("color", new Float32BufferAttribute(paint, COMPONENTS));
   return geometry;
