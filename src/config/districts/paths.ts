@@ -35,6 +35,13 @@ export const SOUTH_PATH_BOX: GroundBox = {
   maxZ: PROMENADE_BOX.maxZ,
 };
 
+/** How the paths look: a strip of the cobble texture, tinted, lying just above the lawn. */
+export const PATH_STYLE = {
+  color: "#e3cfa2",
+  /** Above the lawn and the plaza's own disc, below the door paths of the cobble inlay. */
+  lift: 0.015,
+} as const;
+
 /** The paths that are walkable whichever districts are open. */
 export const TRUNK_PATHS: readonly { id: string; box: GroundBox }[] = [
   { id: "path:south", box: SOUTH_PATH_BOX },

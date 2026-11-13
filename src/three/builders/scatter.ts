@@ -6,7 +6,7 @@ import { degToRad } from "@/lib/geometry";
 
 import { between, mulberry32, type Random } from "@/three/geometry/rng";
 
-import { landHeight, pathAmount } from "./terrain";
+import { distanceToReservedLand, landHeight, pathAmount } from "./terrain";
 
 /**
  * Seeded scatter of the generated vegetation: the far forests, the grass tufts and the wild flowers.
@@ -38,6 +38,7 @@ export function takeScaled<T>(items: readonly T[], scale: number): T[] {
 export function isCoverFree(x: number, z: number, minRadius: number): boolean {
   if (Math.hypot(x, z) < minRadius) return false;
   if (x > COAST_X - GROUND_COVER.quayMarginM) return false;
+  if (distanceToReservedLand(x, z) < GROUND_COVER.districtMarginM) return false;
   const point = { x, z };
   for (const house of WORLD_HOUSE_LIST) {
     if (insideHouseFootprint(point, house, GROUND_COVER.houseMarginM)) return false;
@@ -98,6 +99,7 @@ export function forestPlantings(): ForestTree[] {
       const yawDeg = random() * FULL_TURN_DEG;
       const scale = between(random, FOREST.scale.min, FOREST.scale.max);
       if (Math.hypot(x, z) < FOREST.minTreeRadius || x > COAST_X - FOREST.coastMarginM) continue;
+      if (distanceToReservedLand(x, z) < FOREST.districtMarginM) continue;
       if (pathAmount(x, z) > FOREST.pathAvoid) continue;
       trees.push({ x, y: landHeight(x, z) - FOREST.sinkM, z, yawDeg, scale, kind });
     }

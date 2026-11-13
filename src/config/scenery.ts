@@ -8,6 +8,12 @@ import { COAST_X, PLAZA, PLAZA_SCALE, SEA_LEVEL } from "./world";
  * camera). Starting values, tuned with screenshots.
  */
 
+/**
+ * South of the "İletişim" house the quay ends and the shore turns into a sand beach (stage 12A,
+ * docs/adr/0019). The coast stays the straight line `COAST_X`.
+ */
+const BEACH_START_Z = 34;
+
 export const GROUND = {
   seed: 5,
   plaza: {
@@ -57,10 +63,31 @@ export const GROUND = {
   },
   /** The far land: one flat quad, just below the cobbles. */
   far: { y: -0.04, color: "#97b84c", minX: -520, minZ: -520, maxZ: 130 },
-  /** The stone edge of the quay along `COAST_X`. */
-  quay: { thickness: 1, bottom: SEA_LEVEL - 1, zMin: -250, zMax: 70, color: "#cdbf9f" },
+  /** The stone edge of the quay along `COAST_X`; south of `BEACH_START_Z` the shore is sand. */
+  quay: { thickness: 1, bottom: SEA_LEVEL - 1, zMin: -250, zMax: BEACH_START_Z, color: "#cdbf9f" },
   /** The invisible ground-picking plane covers the walkable land (not the sea). */
   pickMargin: 0,
+} as const;
+
+/**
+ * The sand beach along the coast south of the quay: a flat strip of sand over the lawn out to the
+ * coast, then a slope that runs under the water (the sea's own shore foam lies along `COAST_X`).
+ */
+export const BEACH = {
+  startZ: BEACH_START_Z,
+  endZ: GROUND.far.maxZ,
+  /** The sand starts this far inland of the coast. */
+  widthM: 16,
+  /** It lies this far above the lawn (so it never flickers with it). */
+  lift: 0.008,
+  /** Under the water: the slope runs this far out from the coast, down to this depth below the sand. */
+  slope: { runM: 8, depthM: 1.8 },
+  color: "#ead7a4",
+  /** The sand is darker and greyer where it is wet (from the coast down the slope). */
+  wetColor: "#bfa877",
+  /** Its inland edge fades into the lawn: the last share of the strip is blended towards this. */
+  edgeColor: "#c9c27f",
+  edgeShare: 0.18,
 } as const;
 
 /** Furthest point of the near land from the plaza centre (also the size of the picking plane). */

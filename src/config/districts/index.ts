@@ -15,7 +15,7 @@ import {
 } from "./types";
 
 export * from "./types";
-export { PROMENADE, PROMENADE_BOX, SOUTH_PATH_BOX, TRUNK_PATHS } from "./paths";
+export { PATH_STYLE, PROMENADE, PROMENADE_BOX, SOUTH_PATH_BOX, TRUNK_PATHS } from "./paths";
 export { CONNECTOR_OVERLAP_M, CONNECTOR_WIDTH_M, DISTRICT_BUDGET } from "./shared";
 
 /**

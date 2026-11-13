@@ -1,5 +1,6 @@
 import { BufferGeometry, Color, Float32BufferAttribute, Vector3 } from "three";
 
+import { RESERVED_LAND, type GroundBox } from "@/config/districts";
 import { LAND_COLORS, LAND_HILLS } from "@/config/flora";
 import { GROUND } from "@/config/scenery";
 import { COAST_X } from "@/config/world";
@@ -21,7 +22,24 @@ const PATCH_PERSISTENCE = 0.5;
 /** Value noise sits around this level; the path is the line where it crosses it. */
 const PATH_LEVEL = 0.5;
 
-/** Height of the land at a ground point (0 on the near land, up to the far amplitude on the hills). */
+/** Distance from a ground point to a box (0 inside it). */
+export function distanceToBox(box: GroundBox, x: number, z: number): number {
+  const dx = Math.max(box.minX - x, 0, x - box.maxX);
+  const dz = Math.max(box.minZ - z, 0, z - box.maxZ);
+  return Math.hypot(dx, dz);
+}
+
+/** Distance to the nearest district or path box (docs/adr/0019), open or reserved. */
+export function distanceToReservedLand(x: number, z: number): number {
+  let nearest = Infinity;
+  for (const box of RESERVED_LAND) nearest = Math.min(nearest, distanceToBox(box, x, z));
+  return nearest;
+}
+
+/**
+ * Height of the land at a ground point (0 on the near land, up to the far amplitude on the hills).
+ * The districts and the paths stand on flat land: the hills rise again only beyond them.
+ */
 export function landHeight(x: number, z: number): number {
   const { seed, startRadius, fullRadius, wavelength, octaves, persistence, amplitude } = LAND_HILLS;
   const radius = Math.hypot(x, z);
@@ -32,8 +50,13 @@ export function landHeight(x: number, z: number): number {
   const noise = fbm2D(seed, x / wavelength, z / wavelength, octaves, persistence);
   const { low, high } = LAND_HILLS.shape;
   const shaped = clamp01((noise - low) / (high - low));
+  if (shaped <= 0) return 0;
+  const flat = smoothstep(0, LAND_HILLS.districtFlattenM, distanceToReservedLand(x, z));
+  if (flat <= 0) return 0;
   const reach = smoothstep(startRadius, fullRadius, radius);
-  return (amplitude.near + (amplitude.far - amplitude.near) * reach) * onset * coast * shaped;
+  return (
+    (amplitude.near + (amplitude.far - amplitude.near) * reach) * onset * coast * shaped * flat
+  );
 }
 
 /** How much of the ground is bare earth path (0..1) at a point. */

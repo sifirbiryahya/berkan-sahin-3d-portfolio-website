@@ -28,6 +28,11 @@ export const LAND_HILLS = {
   shape: { low: 0.3, high: 0.78 },
   /** Hills fade to flat over this many metres towards the coast (the quay and the beach stay level). */
   coastFadeM: 60,
+  /**
+   * The districts and paths stand on flat land (docs/adr/0019): the hills rise again over this many
+   * metres from the edge of their reserved boxes.
+   */
+  districtFlattenM: 24,
   /** The mesh grid: cell size at the plaza, growth per step outwards (cells get coarser far away). */
   grid: { nearStep: 5, growth: 1.07 },
 } as const;
@@ -69,6 +74,8 @@ export const FOREST = {
   minTreeRadius: PLAZA.radius + 18,
   /** Clumps keep this far from the coast (the quay) and from the plaza's walk area. */
   coastMarginM: 14,
+  /** No forest tree stands closer than this to a district or a path (docs/adr/0019). */
+  districtMarginM: 6,
   /** Share of the trees that are pines (the rest are round trees). */
   pineShare: 0.55,
   scale: { min: 1.3, max: 2.6 },
@@ -125,6 +132,8 @@ export const GROUND_COVER = {
   /** Ground cover keeps away from house footprints, door approach points and the quay edge. */
   houseMarginM: 1.2,
   quayMarginM: 3,
+  /** Nor on a district or a path (their builders dress them themselves). */
+  districtMarginM: 1,
   /** Placement tries per item before it is dropped. */
   attempts: 12,
 } as const;

@@ -3,6 +3,7 @@ import { Color, Group, Mesh, type BufferGeometry } from "three";
 import { AO, FOUNTAIN_BUILD, HOUSE } from "@/config/builders";
 import { LAND_COLORS } from "@/config/flora";
 import { TREES } from "@/config/props";
+import { WALK_BOUNDS } from "@/config/navigation";
 import { GROUND, LAND_RADIUS, QUAY_INNER_X } from "@/config/scenery";
 import { COAST_X, FOUNTAIN, PLAZA, WORLD_HOUSE_LIST } from "@/config/world";
 import { degToRad, type Vec3 } from "@/lib/geometry";
@@ -23,7 +24,9 @@ import { applyWorldUV } from "@/three/geometry/uv";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
 import { surfaceUV } from "@/three/materials/surfaces";
 
+import { beachGeometry } from "./createBeach";
 import { plazaInlayGeometry } from "./createInlay";
+import { pathGeometries } from "./createPaths";
 import { block } from "./parts/style";
 import { farLandGeometry, landColor } from "./terrain";
 
@@ -230,6 +233,24 @@ export interface GroundParts {
   inlay: BufferGeometry;
   land: BufferGeometry;
   far: BufferGeometry;
+  /** The paths to the districts (docs/adr/0019): merged with the cobbles. */
+  paths: readonly BufferGeometry[];
+  /** The sand beach south of the quay: merged with the far land. */
+  beach: BufferGeometry;
+}
+
+/**
+ * The invisible picking plane: the near land, grown to hold every walkable box of the outdoor world
+ * (docs/adr/0019), and never past the quay line (a click on the water is a click on the sea).
+ */
+export function pickPlaneBounds(): { minX: number; maxX: number; minZ: number; maxZ: number } {
+  const margin = GROUND.pickMargin;
+  return {
+    minX: Math.min(-LAND_RADIUS, WALK_BOUNDS.minX) - margin,
+    maxX: QUAY_INNER_X + margin,
+    minZ: Math.min(-LAND_RADIUS, WALK_BOUNDS.minZ) - margin,
+    maxZ: Math.max(LAND_RADIUS, WALK_BOUNDS.maxZ) + margin,
+  };
 }
 
 /**
@@ -251,11 +272,18 @@ export function assembleGround(parts: GroundParts, mats: MaterialSet): Group {
     }),
   );
 
-  const pickWidth = QUAY_INNER_X + LAND_RADIUS + GROUND.pickMargin * 2;
-  const pick = place(quadGeometry(pickWidth, LAND_RADIUS * 2), {
-    position: { x: (QUAY_INNER_X - LAND_RADIUS) / 2, y: 0, z: 0 },
-    rotation: { x: -QUARTER_TURN, y: 0, z: 0 },
-  });
+  const pickBounds = pickPlaneBounds();
+  const pick = place(
+    quadGeometry(pickBounds.maxX - pickBounds.minX, pickBounds.maxZ - pickBounds.minZ),
+    {
+      position: {
+        x: (pickBounds.minX + pickBounds.maxX) / 2,
+        y: 0,
+        z: (pickBounds.minZ + pickBounds.maxZ) / 2,
+      },
+      rotation: { x: -QUARTER_TURN, y: 0, z: 0 },
+    },
+  );
   // Never drawn (visible = false) but still hit by raycasts, so it costs no draw call.
   const picker = new Mesh(paint(pick, far.color), mats.flat);
   picker.name = "ground-pick";
@@ -264,13 +292,17 @@ export function assembleGround(parts: GroundParts, mats: MaterialSet): Group {
   const group = new Group();
   group.name = "ground";
   group.add(
-    new MeshBatch()
+    parts.paths
+      .reduce((batch, path) => batch.add(path), new MeshBatch())
       .add(parts.disc)
       .add(parts.inlay)
       .add(parts.land)
       .toMesh("plaza", mats.paving, { receive: true }),
     quayBatch.toMesh("quay", mats.rock, { receive: true }),
-    new MeshBatch().add(parts.far).toMesh("land-far", mats.flat, { receive: true }),
+    new MeshBatch()
+      .add(parts.far)
+      .add(parts.beach)
+      .toMesh("land-far", mats.flat, { receive: true }),
     picker,
   );
   return group;
@@ -284,6 +316,8 @@ export function createGround(mats: MaterialSet): Group {
       inlay: plazaInlay(),
       land: landRingGeometry(),
       far: farLandGeometry(),
+      paths: pathGeometries(),
+      beach: beachGeometry(),
     },
     mats,
   );

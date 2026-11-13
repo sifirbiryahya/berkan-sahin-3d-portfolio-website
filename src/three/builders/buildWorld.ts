@@ -31,6 +31,7 @@ import { instanceMatrix, instantiate } from "@/three/geometry/instantiate";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
 import type { BuildStage } from "@/three/world/stagedBuild";
 
+import { beachGeometry } from "./createBeach";
 import { createBush } from "./createBush";
 import { createRoseBush } from "./flowers/createRoseBush";
 import { createCastleIsland } from "./createCastleIsland";
@@ -43,6 +44,7 @@ import { startHouse } from "./createHouse";
 import { createLantern } from "./createLantern";
 import { createLighthouse } from "./createLighthouse";
 import { assembleMountains, mountainLayerGeometry } from "./createMountains";
+import { pathGeometries } from "./createPaths";
 import { createPier } from "./createPier";
 import { createPlanter } from "./createPlanter";
 import { createGarden } from "./garden/createGarden";
@@ -140,16 +142,18 @@ export function worldBuildStages(
   add("ground:land", weights.groundLand, () => {
     ground.land = landRingGeometry();
     ground.inlay = plazaInlay();
+    ground.paths = pathGeometries();
   });
   add("ground:far", weights.groundFar, () => {
     ground.far = farLandGeometry();
+    ground.beach = beachGeometry();
   });
   add("ground", weights.groundAssemble, (world) => {
-    const { disc, inlay, land, far } = ground;
-    if (!disc || !inlay || !land || !far) {
+    const { disc, inlay, land, far, paths, beach } = ground;
+    if (!disc || !inlay || !land || !far || !paths || !beach) {
       throw new Error("The ground pieces are built before the ground");
     }
-    world.add(assembleGround({ disc, inlay, land, far }, mats));
+    world.add(assembleGround({ disc, inlay, land, far, paths, beach }, mats));
   });
 
   for (const house of WORLD_HOUSE_LIST) {
