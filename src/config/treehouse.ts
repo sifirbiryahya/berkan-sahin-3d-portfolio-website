@@ -56,8 +56,8 @@ export const TREE_CROWN = {
     { x: 0.4, y: 6.4, z: -2, radius: 1.8 },
     { x: -0.6, y: 8.6, z: 0.6, radius: 1.6 },
   ],
-  detail: 1,
-  jitter: 0.25,
+  /** Leaves scattered over the crown (`crownLeaves`). */
+  leaves: 160,
   seed: 19,
 } as const;
 

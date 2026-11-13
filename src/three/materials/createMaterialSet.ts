@@ -44,6 +44,8 @@ export interface MaterialSet {
   foliage: MeshStandardMaterial;
   /** The roses' stems and thin leaves: smooth, both sides drawn. */
   leaf: MeshStandardMaterial;
+  /** Tree crowns: smooth closed masses (docs/adr/0017). */
+  canopy: MeshStandardMaterial;
   /** Rose petals and other flower heads: thin, so both sides are drawn; a little satin. */
   petal: MeshStandardMaterial;
   /** Plain vertex colours (sails, water, far land). */
@@ -109,6 +111,12 @@ export function createMaterialSet(textures: LoadedTextures = {}): MaterialSet {
       roughness: FOLIAGE_ROUGHNESS,
       metalness: 0,
       side: DoubleSide,
+    }),
+    canopy: new MeshStandardMaterial({
+      name: "canopy",
+      vertexColors: true,
+      roughness: FOLIAGE_ROUGHNESS,
+      metalness: 0,
     }),
     petal: new MeshStandardMaterial({
       name: "petal",

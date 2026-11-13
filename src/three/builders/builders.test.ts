@@ -94,9 +94,9 @@ const ROOM_PROP_SPOT = { x: 0, z: 0 } as const;
 /** Total triangle caps for the small builders (a regression alarm, not a design limit). */
 const BUILDER_TRIANGLE_CAP: Record<string, number> = {
   fountain: 1200,
-  "tree:round": 400,
-  "tree:cypress": 400,
-  "tree:pine": 400,
+  "tree:round": 5000,
+  "tree:cypress": 3000,
+  "tree:pine": 600,
   "far-tree:round": 100,
   "far-tree:pine": 100,
   bush: 300,

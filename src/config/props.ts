@@ -93,6 +93,40 @@ export const PLANTER = {
   ],
 } as const;
 
+/**
+ * Natural tree crowns (docs/adr/0017, `builders/trees/crown.ts`): smooth, softly lumpy masses with
+ * leaves over their surface, pines as drooping skirts. `full` is the near trees on the medium and
+ * high tiers, `light` the low tier and the far forests (no leaves, coarser).
+ */
+export const CROWN = {
+  /** Lumps: crossed sine waves on the sphere (frequency, weight), pushing it out by `amount`. */
+  noise: {
+    amount: 0.16,
+    waves: [
+      { frequency: 3.1, weight: 0.6 },
+      { frequency: 6.7, weight: 0.3 },
+      { frequency: 11.3, weight: 0.15 },
+    ],
+  },
+  /** How much darker the hollows get (per share of the radius they sink in). */
+  hollowDarkening: 0.5,
+  /** Icosphere subdivision of a blob, and leaves per round tree. */
+  detail: { full: 3, light: 1 },
+  leaves: { full: 90, light: 24 },
+  /** Leaf size (`roseLeaf` scale), its spread, how far out of the blob (shares of its radius). */
+  leafScale: 2.4,
+  leafScaleJitter: { min: 0.8, max: 1.3 },
+  leafReach: { min: 0.92, max: 1.06 },
+  /** Lowest point a leaf sits at on its blob (sine of the elevation), and its tilt. */
+  leafFromY: -0.25,
+  leafPitchDeg: { min: -30, max: 50 },
+  leafColor: { dark: "#3d6e2c", light: "#7aa84a" },
+  /** A pine tier: sides round, how far its rim sags (share of its radius) and waves in and out. */
+  pine: { segments: { full: 18, light: 8 }, sag: 0.14, wave: 0.07, waves: 7 },
+  /** The cypress: one tall smooth blob (radius, height share), standing on the trunk. */
+  cypress: { radius: 0.95, stretch: 2.6, baseY: 1 },
+} as const;
+
 /** A free-standing bush (instanced; the flowering kind adds tinted blossoms). */
 export const BUSH = {
   lumps: [

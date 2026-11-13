@@ -49,7 +49,7 @@ import { createGarden } from "./garden/createGarden";
 import { createPlayground } from "./playground/createPlayground";
 import { createTreehouse } from "./treehouse/createTreehouse";
 import { createSailboat } from "./createSailboat";
-import { createFarTree, createTree } from "./createTree";
+import { createFarTree, createTree, type TreeDetail } from "./createTree";
 import {
   flowerPlantings,
   forestPlantings,
@@ -125,6 +125,8 @@ export function worldBuildStages(
 ): BuildStage<Group>[] {
   const weights = BUILD_STAGE_WEIGHTS;
   const foliageScale = options.foliageScale ?? 1;
+  // The low tier (a share of the vegetation) gets the coarser trees too (docs/adr/0017).
+  const treeDetail: TreeDetail = foliageScale < 1 ? "light" : "full";
   const stages: BuildStage<Group>[] = [];
   const add = (name: string, weight: number, run: (world: Group) => void) => {
     stages.push({ name, weight, run });
@@ -173,19 +175,23 @@ export function worldBuildStages(
   add("trees", weights.trees, (world) => {
     world.add(
       instantiate(
-        createTree({ kind: "round", seed: SEEDS.roundTree }, mats),
+        createTree({ kind: "round", seed: SEEDS.roundTree, detail: treeDetail }, mats),
         spotMatrices(TREES.round),
         { name: "trees:round", tints: { foliage: TREE.tints } },
       ),
       instantiate(
-        createTree({ kind: "cypress", seed: SEEDS.cypress }, mats),
+        createTree({ kind: "cypress", seed: SEEDS.cypress, detail: treeDetail }, mats),
         spotMatrices(TREES.cypress),
         { name: "trees:cypress", tints: { foliage: TREE.tints } },
       ),
-      instantiate(createTree({ kind: "pine", seed: SEEDS.pine }, mats), spotMatrices(TREES.pine), {
-        name: "trees:pine",
-        tints: { foliage: TREE.tints },
-      }),
+      instantiate(
+        createTree({ kind: "pine", seed: SEEDS.pine, detail: treeDetail }, mats),
+        spotMatrices(TREES.pine),
+        {
+          name: "trees:pine",
+          tints: { foliage: TREE.tints },
+        },
+      ),
     );
   });
 

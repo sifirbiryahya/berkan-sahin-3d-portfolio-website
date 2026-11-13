@@ -1,6 +1,7 @@
-import { Color, Group, type BufferGeometry } from "three";
+import { Color, Group, Vector3, type BufferGeometry } from "three";
 
 import { BUILDER_COLORS } from "@/config/builders";
+import { CROWN } from "@/config/props";
 import {
   TREEHOUSE_CABIN,
   TREEHOUSE_COLORS,
@@ -14,17 +15,12 @@ import { degToRad } from "@/lib/geometry";
 import { paintBy } from "@/three/geometry/attributes";
 import { MeshBatch } from "@/three/geometry/batch";
 import { mulberry32 } from "@/three/geometry/rng";
-import {
-  boxGeometry,
-  cylinderGeometry,
-  icosphereGeometry,
-  jitterVertices,
-  place,
-} from "@/three/geometry/shapes";
+import { boxGeometry, cylinderGeometry, place } from "@/three/geometry/shapes";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
 
 import { block, styled } from "../parts/style";
 import { bar } from "../playground/parts";
+import { crownLeaves, smoothBlob } from "../trees/crown";
 
 const SHADOWS = { cast: true, receive: true } as const;
 const HALF = 0.5;
@@ -34,6 +30,8 @@ interface TreehouseBatches {
   wood: MeshBatch;
   roof: MeshBatch;
   leaves: MeshBatch;
+  /** The leaves scattered over the crown (two-sided leaf material). */
+  crownLeaves: MeshBatch;
   glass: MeshBatch;
   paint: MeshBatch;
 }
@@ -75,27 +73,31 @@ function addTree(batches: TreehouseBatches): void {
   }
 }
 
-/** The crown: jittered lumps shaded dark below and light on top. */
+/**
+ * The crown: smooth, softly lumpy masses shaded dark below and light on top, with leaves over their
+ * surface (docs/adr/0017).
+ */
 function addCrown(batches: TreehouseBatches): void {
-  const { lumps, detail, jitter, seed } = TREE_CROWN;
+  const { lumps, seed } = TREE_CROWN;
   const random = mulberry32(seed);
-  const dark = new Color(TREEHOUSE_COLORS.leafDark);
-  const light = new Color(TREEHOUSE_COLORS.leafLight);
-  const bottom = Math.min(...lumps.map((lump) => lump.y - lump.radius));
-  const top = Math.max(...lumps.map((lump) => lump.y + lump.radius));
-  for (const lump of lumps) {
-    const sphere = jitterVertices(icosphereGeometry(lump.radius, detail), jitter, random);
-    place(sphere, { position: { x: lump.x, y: lump.y, z: lump.z } });
-    batches.leaves.add(
-      paintBy(sphere, (position, out) =>
-        out.lerpColors(
-          dark,
-          light,
-          Math.min(1, Math.max(0, (position.y - bottom) / (top - bottom))),
-        ),
-      ),
-    );
+  const low = Math.min(...lumps.map((lump) => lump.y - lump.radius));
+  const high = Math.max(...lumps.map((lump) => lump.y + lump.radius));
+  const colors = { dark: TREEHOUSE_COLORS.leafDark, light: TREEHOUSE_COLORS.leafLight, low, high };
+  const blobs = lumps.map((lump) => ({
+    center: new Vector3(lump.x, lump.y, lump.z),
+    radius: lump.radius,
+  }));
+  for (const blob of blobs) {
+    batches.leaves.add(smoothBlob(blob.radius, CROWN.detail.full, random, colors, blob.center));
   }
+  const { dark, light } = CROWN.leafColor;
+  const from = new Color(dark);
+  const to = new Color(light);
+  batches.crownLeaves.add(
+    paintBy(crownLeaves(blobs, TREE_CROWN.leaves, CROWN.leafScale, random), (position, out) =>
+      out.lerpColors(from, to, Math.min(1, Math.max(0, (position.y - low) / (high - low)))),
+    ),
+  );
 }
 
 /** The platform round the trunk: posts to the ground, the deck and a railing open at the ladder. */
@@ -276,6 +278,7 @@ export function createTreehouse(mats: MaterialSet): Group {
     wood: new MeshBatch(),
     roof: new MeshBatch(),
     leaves: new MeshBatch(),
+    crownLeaves: new MeshBatch(),
     glass: new MeshBatch(),
     paint: new MeshBatch(),
   };
@@ -290,7 +293,8 @@ export function createTreehouse(mats: MaterialSet): Group {
   group.add(
     batches.wood.toMesh("treehouse:wood", mats.timber, SHADOWS),
     batches.roof.toMesh("treehouse:roof", mats.roof, SHADOWS),
-    batches.leaves.toMesh("treehouse:leaves", mats.foliage, SHADOWS),
+    batches.leaves.toMesh("treehouse:leaves", mats.canopy, SHADOWS),
+    batches.crownLeaves.toMesh("treehouse:crown-leaves", mats.leaf, { receive: true }),
     batches.glass.toMesh("treehouse:glass", mats.glass),
     batches.paint.toMesh("treehouse:paint", mats.flat, SHADOWS),
   );

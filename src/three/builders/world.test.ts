@@ -53,7 +53,7 @@ const world = buildWorld(mats);
 /** Draw calls reserved for the parts that are not built here (sea plane, sky dome and clouds). */
 const RESERVED_DRAW_CALLS = 5;
 /** The whole scene should stay close to this many draw calls (the budget is the hard limit). */
-const DRAW_CALL_TARGET = 96;
+const DRAW_CALL_TARGET = 100;
 const TRIANGLE_TARGET = 120_000;
 
 describe("buildWorld totals", () => {
@@ -64,7 +64,7 @@ describe("buildWorld totals", () => {
     expect(stats.triangles).toBeLessThanOrEqual(BUDGET.triangles);
   });
 
-  it("stays near the planned size (at most 96 draw calls, 120k triangles)", () => {
+  it("stays near the planned size (at most 100 draw calls, 120k triangles)", () => {
     expect(stats.meshes).toBeLessThanOrEqual(DRAW_CALL_TARGET);
     expect(stats.triangles).toBeLessThanOrEqual(TRIANGLE_TARGET);
   });
