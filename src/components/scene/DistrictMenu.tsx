@@ -94,18 +94,22 @@ export function DistrictMenu() {
   if (!walks || OPEN_DISTRICTS.length === 0) return null;
 
   return (
-    <li ref={item} className="relative flex min-w-0 flex-1">
+    // Below 400 px the bar has six entries in little room: this one shows its icon only.
+    <li
+      ref={item}
+      className="relative flex w-12 flex-none min-[400px]:w-auto min-[400px]:min-w-0 min-[400px]:flex-1"
+    >
       <button
         ref={toggle}
         type="button"
         aria-expanded={shown}
         aria-controls={listId}
         data-district-menu
-        className={BAR_ITEM_CLASS}
+        className={`${BAR_ITEM_CLASS} aria-expanded:border-border-strong aria-expanded:bg-secondary/10`}
         onClick={() => setOpen((value) => !value)}
       >
         <Signpost aria-hidden className="size-5 shrink-0 text-secondary" />
-        <span>{DISTRICT_TEXT.menuLabel}</span>
+        <span className="max-[399px]:sr-only">{DISTRICT_TEXT.menuLabel}</span>
       </button>
       <GlassPanel
         padding="none"

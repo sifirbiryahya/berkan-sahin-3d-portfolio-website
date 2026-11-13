@@ -38,10 +38,12 @@ function place(
 ): void {
   for (const [id, element] of elements) {
     const placement = frame[id];
-    const visible = placement?.visible === true;
+    // A focused label stays where it was last seen: hiding it would drop the focus to the page.
+    const focused = element === document.activeElement;
+    const visible = placement?.visible === true || focused;
     // Hidden labels leave the tab order too (visibility, not opacity).
     element.style.visibility = visible ? "visible" : "hidden";
-    if (!placement || !visible) continue;
+    if (!placement?.visible) continue;
     // The text never changes: its width is measured once (not every frame).
     let width = widths.get(id) ?? 0;
     if (width === 0) {
@@ -86,11 +88,9 @@ export function DistrictLabels() {
   if (!shown || OPEN_DISTRICTS.length === 0) return null;
 
   return (
-    <section
-      aria-label={DISTRICT_TEXT.labelsRegion}
-      className="pointer-events-none fixed inset-0 z-(--z-raised) overflow-hidden"
-    >
-      <ul className="contents">
+    // A plain container, not a landmark: most of the time every label is hidden.
+    <div className="pointer-events-none fixed inset-0 z-(--z-raised) overflow-hidden">
+      <ul aria-label={DISTRICT_TEXT.labelsRegion} className="contents">
         {OPEN_DISTRICTS.map((district) => {
           const Icon = DISTRICT_ICONS[district.id];
           return (
@@ -115,6 +115,6 @@ export function DistrictLabels() {
           );
         })}
       </ul>
-    </section>
+    </div>
   );
 }

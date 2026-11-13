@@ -46,13 +46,17 @@ export function Districts({ world, materials, state }: DistrictsProps) {
       getProbe().districtsBuilt = state.groups.size;
       gl.shadowMap.needsUpdate = true;
     });
-    const cancelIdle = whenIdle(() => {
-      runStagedBuild(container, stages, { signal: controller.signal }).catch((error: unknown) => {
-        // A district that cannot be built leaves the square as it is; say why in the console.
-        console.error("[districts] The district build failed.", error);
-      });
-    }, DISTRICT_SHELL.buildIdleTimeoutMs);
+    let cancelIdle: () => void = () => undefined;
+    const delay = window.setTimeout(() => {
+      cancelIdle = whenIdle(() => {
+        runStagedBuild(container, stages, { signal: controller.signal }).catch((error: unknown) => {
+          // A district that cannot be built leaves the square as it is; say why in the console.
+          console.error("[districts] The district build failed.", error);
+        });
+      }, DISTRICT_SHELL.buildIdleTimeoutMs);
+    }, DISTRICT_SHELL.buildDelayMs);
     return () => {
+      window.clearTimeout(delay);
       cancelIdle();
       controller.abort();
       world.remove(container);

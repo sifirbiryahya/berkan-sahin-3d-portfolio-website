@@ -40,6 +40,7 @@ describe("settings store", () => {
   it("has the music on, at its default volume, by default (docs/adr/0018)", () => {
     expect(Object.keys(DEFAULT_SETTINGS).sort()).toEqual([
       "hints",
+      "letterKeys",
       "mode",
       "motion",
       "music",
@@ -123,11 +124,19 @@ describe("settings store", () => {
         motion: "reduce",
         mode: "3d",
         hints: false,
+        letterKeys: true,
         timeOfDay: "auto",
         music: true,
         musicVolume: MUSIC.defaultVolume,
       },
     });
+  });
+
+  it("setLetterKeys turns the walking letters off and saves it (WCAG 2.1.4, docs/adr/0019)", () => {
+    expect(DEFAULT_SETTINGS.letterKeys).toBe(true);
+    useSettingsStore.getState().setLetterKeys(false);
+    expect(useSettingsStore.getState().letterKeys).toBe(false);
+    expect(stored()).toMatchObject({ settings: { letterKeys: false } });
   });
 
   it("a change before hydration does not wipe the other saved values", () => {
@@ -142,6 +151,7 @@ describe("settings store", () => {
         motion: "system",
         mode: "auto",
         hints: false,
+        letterKeys: true,
         timeOfDay: "auto",
         music: true,
         musicVolume: MUSIC.defaultVolume,

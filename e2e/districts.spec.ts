@@ -113,6 +113,23 @@ test.describe("the districts", () => {
     await page.keyboard.up("ArrowDown");
   });
 
+  test("the letters can be turned off in the settings; the arrows still walk (WCAG 2.1.4)", async ({
+    page,
+  }) => {
+    await seedSettings(page, { hints: false, letterKeys: false });
+    await openSquare(page);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.down("KeyW");
+    await page.waitForTimeout(400);
+    await page.keyboard.up("KeyW");
+    expect((await scene(page, (probe) => probe.player)).z).toBeCloseTo(SPAWN_POINT.z, 3);
+    await page.keyboard.down("ArrowUp");
+    await expect
+      .poll(() => scene(page, (probe) => probe.player.z), { timeout: WALK_TIMEOUT_MS })
+      .toBeLessThan(SPAWN_POINT.z - 1);
+    await page.keyboard.up("ArrowUp");
+  });
+
   test("the open list passes axe", async ({ page }) => {
     await seedSettings(page, { hints: false, motion: "reduce" });
     await openSquare(page);

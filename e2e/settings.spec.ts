@@ -174,6 +174,7 @@ test.describe("persistence", () => {
         motion: "system",
         mode: "auto",
         hints: false,
+        letterKeys: true,
         timeOfDay: "auto",
         music: true,
         musicVolume: MUSIC.defaultVolume,

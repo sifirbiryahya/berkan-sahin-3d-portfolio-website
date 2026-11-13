@@ -24,6 +24,11 @@ export interface SettingsValues {
   mode: ModeSetting;
   /** Show the control hints ("Sağ tık → Hedef seç"). */
   hints: boolean;
+  /**
+   * W A S D walk the character (outdoors and in the rooms; the arrows always do). A visitor whose
+   * speech input types letters can turn them off (WCAG 2.1.4, docs/adr/0019).
+   */
+  letterKeys: boolean;
   /** The look of the square: the visitor's local clock, or one fixed moment (stage 11). */
   timeOfDay: TimeOfDaySetting;
   /** The background music plays (docs/adr/0018). */
@@ -37,6 +42,7 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   motion: "system",
   mode: "auto",
   hints: true,
+  letterKeys: true,
   timeOfDay: "auto",
   music: true,
   musicVolume: MUSIC.defaultVolume,
@@ -46,7 +52,8 @@ export const DEFAULT_SETTINGS: SettingsValues = {
  * localStorage entry. The key is fixed; the version lives in the stored payload only
  * (`{ version, settings }`): a format change bumps it and a payload of another version is then
  * ignored (the defaults apply) instead of being misread. A new field with a default (`timeOfDay`,
- * stage 11; `music` and `musicVolume`, docs/adr/0018) needs no new version: a payload without it
+ * stage 11; `music` and `musicVolume`, docs/adr/0018; `letterKeys`, docs/adr/0019) needs no new
+ * version: a payload without it
  * gets the default for that field alone.
  */
 export const SETTINGS_STORAGE = {
@@ -114,6 +121,10 @@ export const SETTINGS_TEXT = {
   hints: {
     label: "Kontrol ipuçları",
     help: "Meydanda kısa kullanım ipuçlarını gösterir.",
+  },
+  letterKeys: {
+    label: "Harf tuşlarıyla yürü",
+    help: "W, A, S ve D karakteri yürütür. Kapalıyken yalnızca ok tuşları yürütür.",
   },
   timeOfDay: {
     legend: "Günün saati",

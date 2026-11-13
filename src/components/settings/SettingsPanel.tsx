@@ -45,13 +45,22 @@ export function SettingsPanel({ open, onClose, returnFocusRef }: SettingsPanelPr
   const motion = useSettingsStore((state) => state.motion);
   const mode = useSettingsStore((state) => state.mode);
   const hints = useSettingsStore((state) => state.hints);
+  const letterKeys = useSettingsStore((state) => state.letterKeys);
   const timeOfDay = useSettingsStore((state) => state.timeOfDay);
   const music = useSettingsStore((state) => state.music);
   const musicVolume = useSettingsStore((state) => state.musicVolume);
   const musicUnavailable = useMusicStore((state) => state.unavailable);
   const fixedVolume = useMusicStore((state) => state.fixedVolume);
-  const { setQuality, setMotion, setMode, setHints, setTimeOfDay, setMusic, setMusicVolume } =
-    useSettingsStore.getState();
+  const {
+    setQuality,
+    setMotion,
+    setMode,
+    setHints,
+    setLetterKeys,
+    setTimeOfDay,
+    setMusic,
+    setMusicVolume,
+  } = useSettingsStore.getState();
 
   useEffect(() => {
     if (!open) return undefined;
@@ -184,6 +193,12 @@ export function SettingsPanel({ open, onClose, returnFocusRef }: SettingsPanelPr
             help={SETTINGS_TEXT.hints.help}
             checked={hints}
             onChange={setHints}
+          />
+          <SwitchField
+            label={SETTINGS_TEXT.letterKeys.label}
+            help={SETTINGS_TEXT.letterKeys.help}
+            checked={letterKeys}
+            onChange={setLetterKeys}
           />
           {/* Music that cannot play here (its file is missing) is not offered (docs/adr/0018). */}
           {musicUnavailable ? null : (

@@ -67,6 +67,11 @@ export interface NavigationState {
   targetHouseId: HouseId | null;
   /** The district being walked to (docs/adr/0019); null otherwise. */
   targetDistrictId: DistrictId | null;
+  /**
+   * The district the last walk arrived in (or the character was placed in), for the status
+   * message; null once any other walk starts.
+   */
+  arrivedDistrictId: DistrictId | null;
   destination: NavigationDestination | null;
   /** The house the visitor was last at the door of or inside: where the square starts again. */
   lastHouseId: HouseId | null;
@@ -124,6 +129,7 @@ export const INITIAL_NAVIGATION_STATE: NavigationState = {
   phase: "idle",
   targetHouseId: null,
   targetDistrictId: null,
+  arrivedDistrictId: null,
   destination: null,
   lastHouseId: null,
   requestId: 0,
@@ -315,6 +321,7 @@ export function transition(state: NavigationState, event: NavigationEvent): Navi
         phase: "moving",
         targetHouseId: event.houseId,
         targetDistrictId: null,
+        arrivedDistrictId: null,
         destination: "house",
         requestId: state.requestId + 1,
       };
@@ -325,6 +332,7 @@ export function transition(state: NavigationState, event: NavigationEvent): Navi
             phase: "moving",
             targetHouseId: null,
             targetDistrictId: null,
+            arrivedDistrictId: null,
             destination: "home",
             requestId: state.requestId + 1,
           }
@@ -344,6 +352,7 @@ export function transition(state: NavigationState, event: NavigationEvent): Navi
         phase: "moving",
         targetHouseId: null,
         targetDistrictId: event.districtId,
+        arrivedDistrictId: null,
         destination: "district",
         requestId: state.requestId + 1,
       };
@@ -356,6 +365,7 @@ export function transition(state: NavigationState, event: NavigationEvent): Navi
         phase: "moving",
         targetHouseId: null,
         targetDistrictId: null,
+        arrivedDistrictId: null,
         destination: "ground",
       };
     case "QUEUE_REQUEST":
@@ -364,9 +374,10 @@ export function transition(state: NavigationState, event: NavigationEvent): Navi
       return { ...state, queued: event.request };
     case "ARRIVED":
       if (state.phase !== "moving") return state;
-      return state.destination === "house" && state.targetHouseId !== null
-        ? { ...state, phase: "approachingDoor" }
-        : toIdle(state);
+      if (state.destination === "house" && state.targetHouseId !== null) {
+        return { ...state, phase: "approachingDoor" };
+      }
+      return { ...toIdle(state), arrivedDistrictId: state.targetDistrictId };
     case "PATH_FAILED":
       return state.phase === "moving" ? toIdle(state) : state;
     case "CANCEL":
@@ -468,6 +479,7 @@ function stateOf(all: NavigationState): NavigationState {
     phase: all.phase,
     targetHouseId: all.targetHouseId,
     targetDistrictId: all.targetDistrictId,
+    arrivedDistrictId: all.arrivedDistrictId,
     destination: all.destination,
     lastHouseId: all.lastHouseId,
     requestId: all.requestId,

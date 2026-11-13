@@ -5,6 +5,7 @@ import { ROOM_FPS } from "@/config/interiorRooms";
 import { FRAME_PRIORITY, MAX_FRAME_DT_S } from "@/config/scene";
 import { roomAcceptsInput, useRoomStore } from "@/store/room";
 import { useSceneStore } from "@/store/scene";
+import { currentSettings } from "@/store/settings";
 
 import {
   createMoveKeys,
@@ -21,7 +22,7 @@ import {
 } from "../camera/fpsMath";
 import { cancelTurn, stepPlayerTo, stopPlayer, type PlayerSim } from "../character/playerSim";
 import { isWalkable, type NavGrid } from "../navigation/grid";
-import { letterOnControl, typesText } from "./keyTargets";
+import { letterBlocked, typesText } from "./keyTargets";
 
 /**
  * Walking a room with the keyboard (docs/adr/0014): W A S D (or the up and down arrows) walk from
@@ -60,7 +61,7 @@ export function RoomKeyboardInput({
       if (pressed) {
         if (event.ctrlKey || event.altKey || event.metaKey) return;
         if (event.defaultPrevented || typesText(event.target)) return;
-        if (letterOnControl(event.code, event.target)) return;
+        if (letterBlocked(event.code, event.target, currentSettings().letterKeys)) return;
         if (useSceneStore.getState().paused || !roomAcceptsInput(useRoomStore.getState())) return;
         // The arrows would scroll whatever scrolls; here they walk and turn.
         event.preventDefault();

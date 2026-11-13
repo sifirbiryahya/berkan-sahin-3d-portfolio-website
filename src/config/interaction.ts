@@ -125,6 +125,11 @@ export const DISTRICT_TEXT = {
   labelsRegion: "Bölgelerin girişleri",
 } as const;
 
+/** Said once the character has arrived in a district (WCAG 4.1.3). */
+export function districtArrivalText(label: string): string {
+  return `${label} bölgesine varıldı.`;
+}
+
 /**
  * Accessible name of a button that walks the character to a district's gate and in: it starts with
  * the visible name (WCAG 2.5.3), like the house links.

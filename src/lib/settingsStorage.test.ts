@@ -16,6 +16,7 @@ const CHOSEN: SettingsValues = {
   motion: "reduce",
   mode: "simple",
   hints: false,
+  letterKeys: false,
   timeOfDay: "night",
   music: false,
   musicVolume: 65,

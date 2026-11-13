@@ -5,7 +5,7 @@ import { useEffect } from "react";
 
 import { Button } from "@/components/ui/Button";
 import { GlassPanel } from "@/components/ui/GlassPanel";
-import { INTERACTION_TEXT } from "@/config/interaction";
+import { INTERACTION_TEXT, districtArrivalText } from "@/config/interaction";
 import { HOUSES } from "@/config/routes";
 import { MAIN_CONTENT_ID } from "@/config/site";
 import { TRANSITION_TEXT } from "@/config/transition";
@@ -51,12 +51,14 @@ export function WalkStatus() {
   const phase = useNavigationStore((state) => state.phase);
   const targetHouseId = useNavigationStore((state) => state.targetHouseId);
   const targetDistrictId = useNavigationStore((state) => state.targetDistrictId);
+  const arrivedDistrictId = useNavigationStore((state) => state.arrivedDistrictId);
   const queued = useNavigationStore((state) => state.queued !== null);
   const walking = ready && (phase === "moving" || phase === "approachingDoor");
   // Escape also drops a request that waits for the exit to end (it has no button: the next click replaces it).
   const waiting = ready && phase === "exiting" && queued;
   const cancellable = walking || waiting;
-  const button = walking && targetHouseId !== null;
+  // Houses and districts (the longest walks) can be given up with a button too.
+  const button = walking && (targetHouseId !== null || targetDistrictId !== null);
 
   useEffect(() => {
     if (!cancellable) return undefined;
@@ -78,10 +80,15 @@ export function WalkStatus() {
     HOUSES.find((house) => house.id === targetHouseId)?.label ??
     (targetDistrictId === null ? undefined : DISTRICTS[targetDistrictId].label);
   const announced = cancellable;
+  // After a walk into a district (or a placement there) the arrival is said once.
+  const arrival =
+    ready && !cancellable && arrivedDistrictId !== null
+      ? districtArrivalText(DISTRICTS[arrivedDistrictId].label)
+      : "";
   return (
     <>
       <div aria-live="polite" aria-atomic="true" data-testid="walk-status" className="sr-only">
-        {announced ? walkStatusText(phase, label, queued) : ""}
+        {announced ? walkStatusText(phase, label, queued) : arrival}
       </div>
       {button ? (
         // Always under the gear of the square (a 44 px button at the top right; docs/adr/0012): below

@@ -234,3 +234,17 @@ describe("WalkStatus", () => {
     expect(useNavigationStore.getState()).toBe(before);
   });
 });
+
+describe("WalkStatus and the districts (docs/adr/0019)", () => {
+  it("offers Vazgeç on a walk to a district and says when the character has arrived", () => {
+    useSceneStore.getState().setStatus("ready");
+    render(<WalkStatus />);
+    act(() => useNavigationStore.getState().dispatch({ type: "GO_DISTRICT", districtId: "park" }));
+    expect(screen.getByTestId("walk-status")).toHaveTextContent("Park");
+    expect(screen.getByRole("button", { name: /Vazgeç/ })).toBeInTheDocument();
+
+    act(() => useNavigationStore.getState().dispatch({ type: "ARRIVED" }));
+    expect(screen.getByTestId("walk-status")).toHaveTextContent("Park bölgesine varıldı.");
+    expect(screen.queryByRole("button", { name: /Vazgeç/ })).toBeNull();
+  });
+});

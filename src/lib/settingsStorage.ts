@@ -28,6 +28,7 @@ const settingsSchema = z.object({
   motion: z.enum(MOTION_SETTING_VALUES).catch(DEFAULT_SETTINGS.motion),
   mode: z.enum(MODE_SETTING_VALUES).catch(DEFAULT_SETTINGS.mode),
   hints: z.boolean().catch(DEFAULT_SETTINGS.hints),
+  letterKeys: z.boolean().catch(DEFAULT_SETTINGS.letterKeys),
   timeOfDay: z.enum(TIME_OF_DAY_SETTING_VALUES).catch(DEFAULT_SETTINGS.timeOfDay),
   music: z.boolean().catch(DEFAULT_SETTINGS.music),
   musicVolume: z

@@ -99,6 +99,7 @@ describe("navigation phases and the start state", () => {
       phase: "idle",
       targetHouseId: null,
       targetDistrictId: null,
+      arrivedDistrictId: null,
       destination: null,
       lastHouseId: null,
       requestId: 0,
@@ -184,11 +185,16 @@ describe("walking to a house", () => {
       targetDistrictId: "garden",
       requestId: 2,
     });
-    expect(transition(park, { type: "ARRIVED" })).toMatchObject({
+    const arrived = transition(park, { type: "ARRIVED" });
+    expect(arrived).toMatchObject({
       phase: "idle",
       destination: null,
       targetDistrictId: null,
+      arrivedDistrictId: "park",
     });
+    // The arrival is announced until another walk starts.
+    expect(transition(arrived, { type: "CLICK_GROUND" }).arrivedDistrictId).toBeNull();
+    expect(transition(park, { type: "CANCEL" }).arrivedDistrictId).toBeNull();
     // A house or a ground click drops the district.
     expect(transition(park, { type: "NAV_CLICKED", houseId: "cv" })).toMatchObject({
       targetDistrictId: null,
@@ -201,6 +207,25 @@ describe("walking to a house", () => {
       targetHouseId: null,
       targetDistrictId: "garden",
     });
+  });
+
+  it("a district walk cut short (a key walk cancels it, or Ana Sayfa replaces it) never comes back", () => {
+    const park = transition(INITIAL_NAVIGATION_STATE, { type: "GO_DISTRICT", districtId: "park" });
+    const cancelled = transition(park, { type: "CANCEL" });
+    expect(cancelled).toMatchObject({ phase: "idle", destination: null, targetDistrictId: null });
+    expect(cancelled.requestId).toBe(park.requestId);
+    // Whatever comes next is a request of its own, never the park again.
+    for (const event of [
+      { type: "CLICK_GROUND" },
+      { type: "ARRIVED" },
+      { type: "PATH_FAILED" },
+      { type: "GO_HOME" },
+    ] as const) {
+      expect(transition(cancelled, event).targetDistrictId).toBeNull();
+    }
+    const home = transition(park, { type: "GO_HOME" });
+    expect(home).toMatchObject({ destination: "home", targetDistrictId: null });
+    expect(transition(home, { type: "ARRIVED" }).targetDistrictId).toBeNull();
   });
 
   it("PATH_FAILED ends a walk that has no route", () => {

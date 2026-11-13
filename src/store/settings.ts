@@ -32,6 +32,7 @@ export interface SettingsActions {
   setMotion: (motion: MotionSetting) => void;
   setMode: (mode: ModeSetting) => void;
   setHints: (hints: boolean) => void;
+  setLetterKeys: (letterKeys: boolean) => void;
   setTimeOfDay: (timeOfDay: TimeOfDaySetting) => void;
   setMusic: (music: boolean) => void;
   /** Kept a whole percentage within `MUSIC`'s range. */
@@ -48,6 +49,7 @@ function valuesOf(state: SettingsValues): SettingsValues {
     motion: state.motion,
     mode: state.mode,
     hints: state.hints,
+    letterKeys: state.letterKeys,
     timeOfDay: state.timeOfDay,
     music: state.music,
     musicVolume: state.musicVolume,
@@ -77,6 +79,7 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()((set, 
     setMotion: (motion) => change({ motion }),
     setMode: (mode) => change({ mode }),
     setHints: (hints) => change({ hints }),
+    setLetterKeys: (letterKeys) => change({ letterKeys }),
     setTimeOfDay: (timeOfDay) => change({ timeOfDay }),
     setMusic: (music) => change({ music }),
     setMusicVolume: (musicVolume) => change({ musicVolume: clampVolume(musicVolume) }),

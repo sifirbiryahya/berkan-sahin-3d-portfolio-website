@@ -82,12 +82,12 @@ export const BEACH = {
   lift: 0.008,
   /** Under the water: the slope runs this far out from the coast, down to this depth below the sand. */
   slope: { runM: 8, depthM: 1.8 },
-  color: "#ead7a4",
+  color: "#dfc28c",
   /** The sand is darker and greyer where it is wet (from the coast down the slope). */
-  wetColor: "#bfa877",
+  wetColor: "#b39668",
   /** Its inland edge fades into the lawn: the last share of the strip is blended towards this. */
-  edgeColor: "#c9c27f",
-  edgeShare: 0.18,
+  edgeColor: "#b4b26c",
+  edgeShare: 0.3,
 } as const;
 
 /** Furthest point of the near land from the plaza centre (also the size of the picking plane). */

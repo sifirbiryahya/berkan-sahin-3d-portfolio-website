@@ -5,6 +5,7 @@ import { CHARACTER } from "@/config/character";
 import { FRAME_PRIORITY, MAX_FRAME_DT_S } from "@/config/scene";
 import { canWalk, useNavigationStore } from "@/store/navigation";
 import { useSceneStore } from "@/store/scene";
+import { currentSettings } from "@/store/settings";
 
 import { stepFloorWalk, syncFloorMotion, type FloorMotion } from "../camera/fpsMath";
 import { cancelTurn, stepPlayerTo, stopPlayer, type PlayerSim } from "../character/playerSim";
@@ -13,7 +14,7 @@ import { endActivity, type SquareLife } from "../life/squareLife";
 import { turnToward } from "../movement/steering";
 import { isWalkable } from "../navigation/grid";
 import { getWorldGrid } from "../navigation/worldGrid";
-import { letterOnControl, typesText } from "./keyTargets";
+import { letterBlocked, typesText } from "./keyTargets";
 import {
   cameraForwardYaw,
   createSquareKeys,
@@ -103,7 +104,7 @@ export function SquareKeyboardInput({
       if (pressed) {
         if (event.ctrlKey || event.altKey || event.metaKey) return;
         if (event.defaultPrevented || typesText(event.target)) return;
-        if (letterOnControl(event.code, event.target)) return;
+        if (letterBlocked(event.code, event.target, currentSettings().letterKeys)) return;
         if (!keysWalk()) return;
         // The arrows would scroll the page; here they walk.
         event.preventDefault();

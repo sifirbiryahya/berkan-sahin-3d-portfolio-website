@@ -19,10 +19,15 @@ export function onControl(target: EventTarget | null): boolean {
 const LETTER_PREFIX = "Key";
 
 /**
- * A letter key (W A S D) walks only while no control has the focus: a single-character shortcut
- * must not act on a focused button or link (WCAG 2.1.4). The arrows walk wherever the focus is,
- * unless a control used them itself (it calls `preventDefault`).
+ * A letter key (W A S D) that must not walk: on a focused control (a single-character shortcut must
+ * not act on a focused button or link), or anywhere while the visitor turned the letters off in the
+ * settings (`letterKeys`; WCAG 2.1.4: a single-key shortcut can be turned off). The arrows are not
+ * letters: they walk wherever the focus is, unless a control used them itself (`preventDefault`).
  */
-export function letterOnControl(code: string, target: EventTarget | null): boolean {
-  return code.startsWith(LETTER_PREFIX) && onControl(target);
+export function letterBlocked(
+  code: string,
+  target: EventTarget | null,
+  lettersOn: boolean,
+): boolean {
+  return code.startsWith(LETTER_PREFIX) && (!lettersOn || onControl(target));
 }
