@@ -135,58 +135,53 @@ test.describe("every house opens its room", () => {
 test.describe("the posts room: a feed on the wall", () => {
   test.setTimeout(SCENE_TIMEOUT_MS + WALK_TIMEOUT_MS * 3);
 
-  const openLink = (page: Page, title: string) =>
-    page.getByRole("link", { name: ROOM_TEXT.feed.open(title) });
+  const announcer = (page: Page) => page.getByTestId("room-announcer");
 
-  /** The posts room with the feed laid out: the link to the newest post is there. */
+  /** The posts room with the feed laid out: the toolbar knows the selected post. */
   async function enterPostsRoom(page: Page): Promise<void> {
     await enterRoom(page, "posts");
-    await expect(openLink(page, NEWEST_TITLE)).toBeVisible({ timeout: SCENE_TIMEOUT_MS });
+    await expect(toolbar(page)).toHaveAttribute("data-feed-slug", /.+/, {
+      timeout: SCENE_TIMEOUT_MS,
+    });
   }
 
-  test("Page Down and the 'next' button step through the posts and announce each one", async ({
-    page,
-  }) => {
+  test("the toolbar has only the way out and the page view", async ({ page }) => {
     await enterPostsRoom(page);
-    await expect(openLink(page, SECOND_TITLE)).toHaveCount(0);
+
+    await expect(toolbar(page).getByRole("button")).toHaveText([
+      ROOM_TEXT.leave,
+      ROOM_TEXT.pageView,
+    ]);
+    await expect(toolbar(page).getByRole("link")).toHaveCount(0);
+  });
+
+  test("Page Down and Page Up step through the posts and announce each one", async ({ page }) => {
+    await enterPostsRoom(page);
 
     await page.keyboard.press("PageDown");
-    await expect(openLink(page, SECOND_TITLE)).toBeVisible({ timeout: SEQUENCE_TIMEOUT_MS });
-    await expect(openLink(page, NEWEST_TITLE)).toHaveCount(0);
-    await expect(page.getByTestId("room-announcer")).toHaveText(
+    await expect(announcer(page)).toHaveText(
       ROOM_TEXT.announce.feedItem(2, POST_TITLES.length, SECOND_TITLE),
       { timeout: SEQUENCE_TIMEOUT_MS },
     );
 
     await page.keyboard.press("PageUp");
-    await expect(openLink(page, NEWEST_TITLE)).toBeVisible({ timeout: SEQUENCE_TIMEOUT_MS });
-    await expect(page.getByTestId("room-announcer")).toHaveText(
+    await expect(announcer(page)).toHaveText(
       ROOM_TEXT.announce.feedItem(1, POST_TITLES.length, NEWEST_TITLE),
       { timeout: SEQUENCE_TIMEOUT_MS },
     );
+  });
 
-    await page.getByRole("button", { name: ROOM_TEXT.feed.next }).click();
-    await expect(openLink(page, SECOND_TITLE)).toBeVisible({ timeout: SEQUENCE_TIMEOUT_MS });
-    await expect(page.getByTestId("room-announcer")).toHaveText(
+  test("Enter opens the selected post as its page: the room is gone", async ({ page }) => {
+    await enterPostsRoom(page);
+    await page.keyboard.press("PageDown");
+    await expect(announcer(page)).toHaveText(
       ROOM_TEXT.announce.feedItem(2, POST_TITLES.length, SECOND_TITLE),
       { timeout: SEQUENCE_TIMEOUT_MS },
     );
 
-    await page.getByRole("button", { name: ROOM_TEXT.feed.previous }).click();
-    await expect(openLink(page, NEWEST_TITLE)).toBeVisible({ timeout: SEQUENCE_TIMEOUT_MS });
-  });
+    await page.keyboard.press("Enter");
 
-  test("the link opens the selected post as its page: the room is gone", async ({ page }) => {
-    await enterPostsRoom(page);
-    await page.keyboard.press("PageDown");
-    const link = openLink(page, SECOND_TITLE);
-    await expect(link).toBeVisible({ timeout: SEQUENCE_TIMEOUT_MS });
-    const href = await link.getAttribute("href");
-    expect(href).toMatch(/^\/paylasimlar\/[^/]+$/);
-
-    await link.click();
-
-    await expect(page).toHaveURL(new RegExp(`${href}$`), { timeout: WALK_TIMEOUT_MS });
+    await expect(page).toHaveURL(/\/paylasimlar\/[^/]+$/, { timeout: WALK_TIMEOUT_MS });
     await expect(page.locator("#post-title")).toBeVisible({ timeout: SEQUENCE_TIMEOUT_MS });
     await expect(page.locator("#post-title")).toHaveText(SECOND_TITLE);
     // A post is a page, not a room: no toolbar, and no way to walk it.

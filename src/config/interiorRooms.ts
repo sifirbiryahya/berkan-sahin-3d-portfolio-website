@@ -4,6 +4,7 @@ import { CHARACTER } from "./character";
 import type { RectWalkArea } from "./navigation";
 import { ROOM_SHELL, type RoomId, type RoomItem, type RoomItemKind, type Wall } from "./rooms";
 import type { HouseId } from "./routes";
+import { CV_DOWNLOAD } from "./site";
 
 /**
  * The walkable interiors (docs/adr/0013): which houses have a room the character can walk in, where
@@ -73,8 +74,18 @@ export interface RoomText {
   entered: string;
   /** For screen readers: the projection is a picture, its text is the page view. */
   textAlternative: string;
-  /** The toolbar button that walks to the projection. */
-  goToScreen: string;
+  /**
+   * The toolbar button that walks to the projection; null: the room has none (the posts room, whose
+   * feed is used from wherever the visitor stands).
+   */
+  goToScreen: string | null;
+}
+
+/** A file the room offers in its toolbar (the CV room: the CV as a PDF). */
+export interface RoomDownload {
+  label: string;
+  href: string;
+  fileName: string;
 }
 
 /**
@@ -94,6 +105,7 @@ export interface WalkableRoom {
   label: string;
   text: RoomText;
   panel: RoomPanel | null;
+  download: RoomDownload | null;
   /** Where the character appears (on the threshold) and where it then walks to. */
   entry: RoomPose;
   spawn: RoomPose;
@@ -215,6 +227,8 @@ export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
       goToScreen: "Projeksiyona git",
     },
     panel: null,
+    // The room shows the CV on the wall but not the page: the PDF is offered in the toolbar.
+    download: { label: "CV'yi İndir", ...CV_DOWNLOAD },
     entry: ENTRY,
     // A few steps in, turned to the projection: the CV is on the screen as soon as the room is.
     spawn: { ...SPAWN_AT, yawDeg: faceBackWall(SPAWN_AT, CV_DOCUMENT.at) },
@@ -272,6 +286,7 @@ export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
       goToScreen: "Projeksiyona git",
     },
     panel: null,
+    download: null,
     entry: ENTRY,
     spawn: { ...SPAWN_AT, yawDeg: faceBackWall(SPAWN_AT, DOCUMENT_AT) },
     exit: EXIT,
@@ -302,11 +317,14 @@ export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
     presetId: "posts",
     label: "Paylaşımlar Odası",
     text: {
-      entered: `içindesiniz. Yazılar duvarda alt alta bir akış olarak yansıtılıyor. Önceki yazı ve Sonraki yazı düğmeleriyle ya da Page Up ve Page Down tuşlarıyla akışta gezinebilir, Yazıyı aç ile seçili yazıyı okuyabilirsiniz. ${WALK_HINT}`,
-      textAlternative: "Duvardaki akışın metin hâli, yazıların listesiyle, Sayfa görünümündedir.",
-      goToScreen: "Akışa git",
+      entered: `içindesiniz. Paylaşımlar duvardaki ekranda alt alta bir akış olarak gösteriliyor. Page Up ve Page Down tuşlarıyla akışta gezinebilir, Enter ile seçili paylaşımı açabilirsiniz. ${WALK_HINT}`,
+      textAlternative:
+        "Duvardaki akışın metin hâli, paylaşımların listesiyle, Sayfa görünümündedir.",
+      // The feed is scrolled and opened from wherever the visitor stands: no walk to it.
+      goToScreen: null,
     },
     panel: null,
+    download: null,
     entry: ENTRY,
     spawn: { ...SPAWN_AT, yawDeg: faceBackWall(SPAWN_AT, FEED_AT) },
     exit: EXIT,
@@ -342,6 +360,7 @@ export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
       goToScreen: "Projeksiyona git",
     },
     panel: { openLabel: "Mesaj yaz", closeLabel: "Formu kapat" },
+    download: null,
     entry: ENTRY,
     spawn: { ...SPAWN_AT, yawDeg: faceBackWall(SPAWN_AT, DOCUMENT_AT) },
     exit: EXIT,
@@ -519,16 +538,10 @@ export const ROOM_TEXT = {
   lockedPrompt: "Esc: imleci serbest bırak",
   touchHint: "Bakmak için sürükleyin; yürümek için zemine dokunun.",
   /** Added to the hint in a room whose wall shows the feed. */
-  feedHint: "Akışı perdenin üstünde tekerlekle ya da Page Up / Page Down ile kaydırın.",
-  feedTouchHint: "Akışı perdenin üstünde yukarı aşağı sürükleyin; açmak için yazıya dokunun.",
+  feedHint:
+    "Akışı ekranın üstünde tekerlekle ya da Page Up / Page Down ile kaydırın; açmak için tıklayın ya da Enter'a basın.",
+  feedTouchHint: "Akışı ekranın üstünde yukarı aşağı sürükleyin; açmak için paylaşıma dokunun.",
   enterKey: "Enter",
-  /** The feed's toolbar (the posts room). */
-  feed: {
-    previous: "Önceki yazı",
-    next: "Sonraki yazı",
-    openShort: "Yazıyı aç",
-    open: (title: string) => `Yazıyı aç: ${title}`,
-  },
   announce: {
     atExit: "Kapının önündesiniz. Enter ile dışarı çıkabilirsiniz.",
     leaving: "Dışarı çıkılıyor.",

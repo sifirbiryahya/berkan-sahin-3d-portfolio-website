@@ -18,6 +18,10 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 const CV_ROOM = INTERIOR_ROOMS.cv as WalkableRoom;
 const CONTACT_ROOM = INTERIOR_ROOMS.contact as WalkableRoom;
+const CV_SCREEN_BUTTON = CV_ROOM.text.goToScreen;
+const CV_DOWNLOAD_LINK = CV_ROOM.download;
+if (CV_SCREEN_BUTTON === null || CV_DOWNLOAD_LINK === null)
+  throw new Error("the CV room has a projection button and a download");
 const FEED: FeedProjection = {
   heading: "Paylaşımlar",
   subtitle: "Yazılar",
@@ -215,11 +219,21 @@ describe("InteriorStage as the room", () => {
     expect(screen.getByTestId("room-prompt")).toHaveTextContent(ROOM_TEXT.hint);
   });
 
+  it("offers the CV as a PDF download in the toolbar", () => {
+    renderStage();
+    sceneUp();
+    room(OPEN, READY);
+
+    const link = screen.getByRole("link", { name: CV_DOWNLOAD_LINK.label });
+    expect(link).toHaveAttribute("href", CV_DOWNLOAD_LINK.href);
+    expect(link).toHaveAttribute("download", CV_DOWNLOAD_LINK.fileName);
+  });
+
   it("walks to the projection on request, and keeps the focus on the button", () => {
     renderStage();
     sceneUp();
     room(OPEN, READY);
-    const button = screen.getByRole("button", { name: CV_ROOM.text.goToScreen });
+    const button = screen.getByRole("button", { name: CV_SCREEN_BUTTON });
     button.focus();
 
     fireEvent.click(button);
@@ -454,17 +468,32 @@ describe("InteriorStage in the posts room (docs/adr/0015)", () => {
     room({ type: "ROOM_OPENED", houseId: "posts" }, READY);
   }
 
-  it("steps through the feed from the toolbar once it is laid out", () => {
+  it("has no feed buttons: only the way out and the page view, and a prompt that names the keys", () => {
     inPosts();
-    const next = screen.getByRole("button", { name: ROOM_TEXT.feed.next });
-    expect(next).toBeDisabled();
+    room({ type: "FEED_CHANGED", feed: SELECTED });
+
+    const toolbar = screen.getByTestId("room-toolbar");
+    const names = Array.from(toolbar.querySelectorAll("button, a")).map((el) => el.textContent);
+    expect(names).toEqual([ROOM_TEXT.leave, ROOM_TEXT.pageView]);
+    expect(screen.getByTestId("room-prompt")).toHaveTextContent(ROOM_TEXT.feedHint);
+  });
+
+  it("opens the selected post with Enter, but not from a control or in front of the door", () => {
+    inPosts();
+    fireEvent.keyDown(document.body, { key: "Enter" });
+    expect(router.push).not.toHaveBeenCalled();
 
     room({ type: "FEED_CHANGED", feed: SELECTED });
-    fireEvent.click(next);
-    expect(useRoomStore.getState().feedRequest).toMatchObject({ delta: 1 });
-    fireEvent.click(screen.getByRole("button", { name: ROOM_TEXT.feed.previous }));
-    expect(useRoomStore.getState().feedRequest).toMatchObject({ delta: -1 });
-    expect(screen.getByTestId("room-prompt")).toHaveTextContent(ROOM_TEXT.feedHint);
+    fireEvent.keyDown(screen.getByRole("button", { name: ROOM_TEXT.pageView }), { key: "Enter" });
+    expect(router.push).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(document.body, { key: "Enter" });
+    expect(router.push).toHaveBeenCalledWith(postHref("bir"));
+    router.push.mockClear();
+
+    room({ type: "ZONE_CHANGED", zone: "exit" });
+    fireEvent.keyDown(document.body, { key: "Enter" });
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it("does not open a post again that was asked for before the toolbar came up", () => {
@@ -480,33 +509,8 @@ describe("InteriorStage in the posts room (docs/adr/0015)", () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  it("says when the feed is at its first or its last post, and keeps both steps focusable", () => {
+  it("opens a post chosen on the wall", () => {
     inPosts();
-    const previous = screen.getByRole("button", { name: ROOM_TEXT.feed.previous });
-    const next = screen.getByRole("button", { name: ROOM_TEXT.feed.next });
-
-    room({ type: "FEED_CHANGED", feed: SELECTED });
-    expect(previous).toHaveAttribute("aria-disabled", "true");
-    expect(next).not.toHaveAttribute("aria-disabled");
-
-    room({ type: "FEED_CHANGED", feed: { ...SELECTED, index: 1, slug: "iki", title: "İki" } });
-    expect(previous).not.toHaveAttribute("aria-disabled");
-    expect(next).toHaveAttribute("aria-disabled", "true");
-    expect(next).toBeEnabled();
-  });
-
-  it("links to the selected post, and opens a post chosen on the wall", () => {
-    inPosts();
-    expect(
-      screen.queryByRole("link", { name: ROOM_TEXT.feed.open("Bir") }),
-    ).not.toBeInTheDocument();
-
-    room({ type: "FEED_CHANGED", feed: SELECTED });
-    expect(screen.getByRole("link", { name: ROOM_TEXT.feed.open("Bir") })).toHaveAttribute(
-      "href",
-      postHref("bir"),
-    );
-
     room({ type: "POST_OPEN_REQUESTED", slug: "bir" });
     expect(router.push).toHaveBeenCalledWith(postHref("bir"));
   });

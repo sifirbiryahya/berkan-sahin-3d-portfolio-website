@@ -28,6 +28,12 @@ const room = INTERIOR_ROOMS.cv;
 if (room === undefined) throw new Error("the CV house has a walkable room");
 const screenSpec = room.screen;
 if (screenSpec === null) throw new Error("the CV room has a projection screen");
+const screenButton = room.text.goToScreen;
+if (screenButton === null) throw new Error("the CV room walks to its projection");
+const cvDownload = room.download;
+if (cvDownload === null) throw new Error("the CV room offers the CV");
+/** The real CV is tens of kilobytes; the old placeholder was under one. */
+const MIN_CV_BYTES = 10_000;
 
 /** How near a walk has to end to where it was sent. */
 const ARRIVE_TOLERANCE_M = 0.6;
@@ -147,6 +153,14 @@ test.describe("the walkable CV room", () => {
     // There is no panel: the CV is on the wall, its text is the page view.
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByText(room.text.textAlternative)).toBeAttached();
+
+    // The CV itself is one link away: the real PDF, not a placeholder.
+    const download = page.getByRole("link", { name: cvDownload.label });
+    await expect(download).toHaveAttribute("download", cvDownload.fileName);
+    const pdf = await page.request.get((await download.getAttribute("href")) ?? "");
+    expect(pdf.status()).toBe(200);
+    expect(pdf.headers()["content-type"]).toContain("application/pdf");
+    expect((await pdf.body()).byteLength).toBeGreaterThan(MIN_CV_BYTES);
 
     // The scene really draws the room, and the projection is in view on arrival.
     expect(await scene(page, (probe) => probe.view)).toBe("room");
@@ -270,7 +284,7 @@ test.describe("the walkable CV room", () => {
     await expectRoomMode(page, "exploring");
 
     // The button walks to the reading spot; keys take the visitor away; the button brings them back.
-    await page.getByRole("button", { name: room.text.goToScreen }).click();
+    await page.getByRole("button", { name: screenButton }).click();
     await expect
       .poll(() => distanceTo(page, screenSpec.approach), { timeout: WALK_TIMEOUT_MS })
       .toBeLessThan(ARRIVE_TOLERANCE_M);
@@ -286,7 +300,7 @@ test.describe("the walkable CV room", () => {
         .poll(() => distanceTo(page, screenSpec.approach), { timeout: WALK_TIMEOUT_MS })
         .toBeGreaterThan(ARRIVE_TOLERANCE_M);
     });
-    await page.getByRole("button", { name: room.text.goToScreen }).click();
+    await page.getByRole("button", { name: screenButton }).click();
     await expect
       .poll(() => distanceTo(page, screenSpec.approach), { timeout: WALK_TIMEOUT_MS })
       .toBeLessThan(ARRIVE_TOLERANCE_M);
@@ -327,7 +341,7 @@ test.describe("the walkable CV room", () => {
   }) => {
     await enterRoom(page);
 
-    const goToScreen = page.getByRole("button", { name: room.text.goToScreen });
+    const goToScreen = page.getByRole("button", { name: screenButton });
     const leave = page.getByRole("button", { name: ROOM_TEXT.leave });
     await goToScreen.focus();
     await page.keyboard.press("Tab");
@@ -358,7 +372,7 @@ test.describe("the walkable CV room", () => {
   }) => {
     await enterRoom(page);
 
-    await page.getByRole("button", { name: room.text.goToScreen }).focus();
+    await page.getByRole("button", { name: screenButton }).focus();
     const start = await scene(page, (probe) => probe.player);
     await holdingKey(page, "KeyW", () => page.waitForTimeout(KEY_HOLD_MS));
     const idle = await scene(page, (probe) => probe.player);
@@ -458,7 +472,7 @@ test.describe("the walkable room under reduced motion", () => {
     expect(await scene(page, (probe) => probe.roomScreen.screen.visible)).toBe(true);
 
     const moves = await scene(page, (probe) => probe.player.moves);
-    await page.getByRole("button", { name: room.text.goToScreen }).click();
+    await page.getByRole("button", { name: screenButton }).click();
     await expect
       .poll(() => scene(page, (probe) => probe.player.moves), { timeout: WALK_TIMEOUT_MS })
       .toBeGreaterThan(moves);

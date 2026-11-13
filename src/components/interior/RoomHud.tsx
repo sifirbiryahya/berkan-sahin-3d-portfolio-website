@@ -5,22 +5,15 @@ import { useEffect, useRef } from "react";
 
 import { useCoarsePointer } from "@/components/scene/useCoarsePointer";
 import { Button } from "@/components/ui/Button";
-import { ButtonLink } from "@/components/ui/ButtonLink";
+import { buttonStyles } from "@/components/ui/buttonStyles";
 import { GlassPanel } from "@/components/ui/GlassPanel";
-import { ChevronDown, ChevronUp } from "@/components/ui/icons";
+import { Download } from "@/components/ui/icons";
 import { ROOM_TEXT, type WalkableRoom } from "@/config/interiorRooms";
 import { postHref } from "@/config/routes";
 import { roomAcceptsInput, roomMode, useRoomStore } from "@/store/room";
 import { useSceneStore } from "@/store/scene";
 
-import {
-  goToProjection,
-  leaveRoom,
-  nextPost,
-  openPanel,
-  previousPost,
-  showPage,
-} from "./roomActions";
+import { goToProjection, leaveRoom, openPanel, showPage } from "./roomActions";
 import { RoomLookOverlay } from "./RoomLookOverlay";
 
 /** Controls that take Enter themselves: the room's own Enter shortcut leaves them alone. */
@@ -34,13 +27,15 @@ const TAKES_ENTER =
  * here, so it can be used without a pointer and by a screen reader, for which the canvas does not
  * exist:
  *
- * - "Projeksiyona git" ("Akışa git" in the posts room) walks to where the wall is read from;
- * - in the posts room (docs/adr/0015), "Önceki yazı" and "Sonraki yazı" step through the feed on
- *   the wall and "Yazıyı aç" is a link to the selected post; a post clicked on the wall opens too;
+ * - "Projeksiyona git" walks to where the wall is read from (not in the posts room);
+ * - in the posts room (docs/adr/0015, docs/adr/0018) the feed on the wall has no buttons: the
+ *   wheel, a drag or Page Up / Page Down scroll it, and a click on a post or Enter opens it;
+ * - in the CV room, "CV'yi İndir" downloads the CV as a PDF;
  * - in a room with a dialog (the contact form), its button opens it;
  * - "Dışarı çık" leaves for the square; "Sayfa görünümü" shows the 2D page, which is also the
  *   wall's text for anyone who cannot read the picture (said to screen readers here);
- * - Enter in front of the door leaves, unless the focus is on a control that takes Enter itself.
+ * - Enter in front of the door leaves, and elsewhere in the posts room opens the selected post,
+ *   unless the focus is on a control that takes Enter itself.
  *
  * The layout is the part of the window the page's menu leaves free: the room above (measured and
  * reported to the 3D side, which centres the view there), the toolbar below it.
@@ -100,29 +95,33 @@ export function RoomHud({ room }: { room: WalkableRoom }) {
     router.push(postHref(openRequest.slug));
   }, [openRequest, router]);
 
-  // Enter in front of the door: leave. Only while the room takes commands.
+  // Enter: in front of the door, leave; elsewhere in the posts room, open the selected post. Only
+  // while the room takes commands.
+  const atExit = zone === "exit";
+  const feedSlug = hasFeed ? (feed?.slug ?? null) : null;
   useEffect(() => {
-    if (!active || zone !== "exit") return undefined;
+    if (!active || (!atExit && feedSlug === null)) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.repeat || event.key !== "Enter") return;
       // A dialog on top (the settings) has the keyboard: what is behind it does not act.
       if (useSceneStore.getState().paused) return;
       if (event.target instanceof Element && event.target.closest(TAKES_ENTER) !== null) return;
       event.preventDefault();
-      leaveRoom();
+      if (atExit) leaveRoom();
+      else if (feedSlug !== null)
+        useRoomStore.getState().dispatch({ type: "POST_OPEN_REQUESTED", slug: feedSlug });
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [active, zone]);
+  }, [active, atExit, feedSlug]);
 
   const walkHint = coarse ? ROOM_TEXT.touchHint : ROOM_TEXT.hint;
   const feedHint = coarse ? ROOM_TEXT.feedTouchHint : ROOM_TEXT.feedHint;
-  const prompt =
-    zone === "exit"
-      ? `${ROOM_TEXT.enterKey}: ${ROOM_TEXT.leave}`
-      : hasFeed
-        ? `${walkHint} ${feedHint}`
-        : walkHint;
+  const prompt = atExit
+    ? `${ROOM_TEXT.enterKey}: ${ROOM_TEXT.leave}`
+    : hasFeed
+      ? `${walkHint} ${feedHint}`
+      : walkHint;
 
   return (
     <div
@@ -149,13 +148,14 @@ export function RoomHud({ room }: { room: WalkableRoom }) {
           data-testid="room-toolbar"
           data-room-mode={mode ?? ""}
           data-room-zone={zone ?? ""}
+          data-feed-slug={feedSlug ?? ""}
           className="pointer-events-auto flex max-w-full flex-col items-center gap-2 p-2"
         >
           <p className="px-2 text-center text-xs text-foreground" data-testid="room-prompt">
             {prompt}
           </p>
           <div className="flex flex-wrap justify-center gap-2">
-            {room.screen !== null ? (
+            {room.screen !== null && room.text.goToScreen !== null ? (
               <Button
                 variant="secondary"
                 size="md"
@@ -166,44 +166,17 @@ export function RoomHud({ room }: { room: WalkableRoom }) {
                 {room.text.goToScreen}
               </Button>
             ) : null}
-            {hasFeed ? (
-              <>
-                {/* On a phone the steps are chevrons (their names stay); at the ends of the feed they
-                    say so (aria-disabled keeps the focus where a disabled button would drop it). */}
-                <Button
-                  variant="secondary"
-                  size="md"
-                  disabled={!active || feed === null}
-                  aria-disabled={feed !== null && feed.index === 0 ? true : undefined}
-                  leadingIcon={<ChevronUp aria-hidden className="size-4" />}
-                  onClick={previousPost}
-                >
-                  <span className="sr-only sm:not-sr-only">{ROOM_TEXT.feed.previous}</span>
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="md"
-                  disabled={!active || feed === null}
-                  aria-disabled={feed !== null && feed.index === feed.count - 1 ? true : undefined}
-                  leadingIcon={<ChevronDown aria-hidden className="size-4" />}
-                  onClick={nextPost}
-                >
-                  <span className="sr-only sm:not-sr-only">{ROOM_TEXT.feed.next}</span>
-                </Button>
-                {feed !== null && active ? (
-                  // A fixed visible label (the toolbar does not shift with each title); the name
-                  // carries the title, and starts with the visible words (WCAG 2.5.3).
-                  <ButtonLink
-                    href={postHref(feed.slug)}
-                    variant="primary"
-                    size="md"
-                    data-room-open-post
-                    aria-label={ROOM_TEXT.feed.open(feed.title)}
-                  >
-                    {ROOM_TEXT.feed.openShort}
-                  </ButtonLink>
-                ) : null}
-              </>
+            {room.download !== null ? (
+              // A plain anchor: the PDF is a static file, not a route (like the CV page's own).
+              <a
+                href={room.download.href}
+                download={room.download.fileName}
+                data-room-download
+                className={buttonStyles({ variant: "secondary", size: "md" })}
+              >
+                <Download aria-hidden className="size-4" />
+                {room.download.label}
+              </a>
             ) : null}
             {room.panel !== null ? (
               <Button
@@ -217,7 +190,7 @@ export function RoomHud({ room }: { room: WalkableRoom }) {
               </Button>
             ) : null}
             <Button
-              variant={zone === "exit" ? "primary" : "secondary"}
+              variant={atExit ? "primary" : "secondary"}
               size="md"
               disabled={!active}
               onClick={leaveRoom}

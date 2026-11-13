@@ -10,8 +10,8 @@ const FEED_KEYS: Readonly<Record<string, number>> = { PageDown: 1, PageUp: -1 };
 
 /**
  * The keyboard's way through the feed on the wall of the posts room: Page Up and Page Down step
- * through the posts, like the toolbar's "Önceki yazı" and "Sonraki yazı" (and through the same
- * request of the room machine). The arrows keep walking and turning. Ignored in a text field, with
+ * through the posts (a request of the room machine; Enter opens the selected one, in the room's
+ * toolbar). The arrows keep walking and turning. Ignored in a text field, with
  * a modifier held, while a dialog rests the scene, and while the room takes no commands.
  */
 export function FeedKeyboardInput() {

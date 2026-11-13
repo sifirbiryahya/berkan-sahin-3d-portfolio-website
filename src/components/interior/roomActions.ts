@@ -36,15 +36,6 @@ export function goToProjection(): void {
   useRoomStore.getState().dispatch({ type: "WALK_REQUESTED", target: "screen" });
 }
 
-/** The toolbar's steps through the feed on the wall (the posts room, docs/adr/0015). */
-export function previousPost(): void {
-  useRoomStore.getState().dispatch({ type: "FEED_STEP_REQUESTED", delta: -1 });
-}
-
-export function nextPost(): void {
-  useRoomStore.getState().dispatch({ type: "FEED_STEP_REQUESTED", delta: 1 });
-}
-
 /** The room's dialog (the contact form): opened from the toolbar, closed by its button or Escape. */
 export function openPanel(): void {
   useRoomStore.getState().dispatch({ type: "PANEL_OPENED" });
