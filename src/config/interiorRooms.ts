@@ -573,7 +573,7 @@ export const ROOM_TEXT = {
     leaving: "Dışarı çıkılıyor.",
     /** The post the feed has come to (its place in the feed and its title). */
     feedItem: (position: number, count: number, title: string) =>
-      `Yazı ${position}/${count}: ${title}`,
+      `Paylaşım ${position}/${count}: ${title}`,
     panelOpened: "Form açıldı.",
     panelClosed: "Form kapandı.",
   },

@@ -223,6 +223,8 @@ export function holdFeedView(view: FeedView): void {
   view.held = true;
   if (view.scroll.target === view.scroll.offset) return;
   view.scroll = { ...view.scroll, target: view.scroll.offset };
+  // Stopped between two stops (an ease cut short): it settles again once let go.
+  view.idleS = 0;
 }
 
 /** The drag let go: the feed settles on a stop once it has been still for a moment. */

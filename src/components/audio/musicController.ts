@@ -11,6 +11,17 @@ export interface MusicElement {
   pause: () => void;
   /** `error`: the file is missing or cannot be played. */
   addEventListener: (type: "error", listener: () => void) => void;
+  /** Letting the file go: the source is dropped and the element reset (frees what it buffered). */
+  removeAttribute: (name: "src") => void;
+  load: () => void;
+}
+
+/** What the controls must know about the music: it cannot play here, or its volume is fixed. */
+export interface MusicStatus {
+  /** The file is missing or cannot be played: the site is silent, the controls say nothing. */
+  unavailable: boolean;
+  /** The device sets the volume itself (iOS ignores `volume`): no slider, no fades. */
+  fixedVolume: boolean;
 }
 
 /** Where the controller listens for the visitor's first gesture (the document). */
@@ -29,11 +40,12 @@ export interface MusicWish {
 export interface MusicControllerOptions {
   createAudio: () => MusicElement;
   gestures: GestureTarget;
-  /** One step of a fade (tests pass fake timers' setInterval). */
-  fadeStepMs?: number;
+  /** Told when the status changes (the controls hide or rest). */
+  onStatus?: (status: MusicStatus) => void;
 }
 
-const FADE_STEP_MS = 50;
+/** A volume the element is asked to take to find out whether it takes one at all. */
+const PROBE_VOLUME = 0.5;
 
 export interface MusicController {
   /** Applies what should be heard now; safe to call as often as anything changes. */
@@ -52,8 +64,9 @@ export interface MusicController {
 export function createMusicController({
   createAudio,
   gestures,
-  fadeStepMs = FADE_STEP_MS,
+  onStatus,
 }: MusicControllerOptions): MusicController {
+  const { fadeStepMs } = MUSIC;
   let audio: MusicElement | null = null;
   let wish: MusicWish = { playing: false, volume: 0 };
   let fade: ReturnType<typeof setInterval> | null = null;
@@ -61,6 +74,9 @@ export function createMusicController({
   let disposed = false;
   /** The file cannot be played (missing, unsupported): the site stays silent, without retrying. */
   let failed = false;
+  /** The element ignores `volume` (iOS): it plays at the device's volume, without fades. */
+  let fixedVolume = false;
+  const report = () => onStatus?.({ unavailable: failed, fixedVolume });
 
   const stopFade = () => {
     if (fade !== null) clearInterval(fade);
@@ -70,6 +86,10 @@ export function createMusicController({
   /** Moves the volume to `to` over `ms`, then calls `done`. */
   const fadeTo = (element: MusicElement, to: number, ms: number, done?: () => void) => {
     stopFade();
+    if (fixedVolume) {
+      done?.();
+      return;
+    }
     const from = element.volume;
     const steps = Math.max(1, Math.round(ms / fadeStepMs));
     let step = 0;
@@ -106,7 +126,11 @@ export function createMusicController({
       audio.addEventListener("error", () => {
         failed = true;
         stopWaiting();
+        report();
       });
+      audio.volume = PROBE_VOLUME;
+      fixedVolume = audio.volume !== PROBE_VOLUME;
+      if (fixedVolume) report();
       audio.loop = MUSIC.loop;
       audio.preload = "none";
       audio.src = MUSIC.src;
@@ -116,12 +140,14 @@ export function createMusicController({
     if (element.paused) element.volume = 0;
     element.play().then(
       () => {
-        if (!wish.playing) return;
+        if (disposed || !wish.playing) return;
         fadeTo(element, wish.volume, MUSIC.fadeInMs);
       },
       () => {
-        // Refused (no gesture yet): try again on the visitor's next gesture.
-        if (!failed) waitForGesture();
+        // Refused (no gesture yet): try again on the visitor's next gesture. A start cut short
+        // because the music was turned off (or let go) meanwhile waits for nothing.
+        if (disposed || failed || !wish.playing) return;
+        waitForGesture();
       },
     );
   };
@@ -154,7 +180,11 @@ export function createMusicController({
       disposed = true;
       stopFade();
       stopWaiting();
-      audio?.pause();
+      if (audio !== null) {
+        audio.pause();
+        audio.removeAttribute("src");
+        audio.load();
+      }
       audio = null;
     },
   };

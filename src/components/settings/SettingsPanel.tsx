@@ -3,13 +3,18 @@
 import { useEffect, useId, useRef, type KeyboardEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
-import { focusWhenPageFree, holdPageInert } from "@/components/scene/pageInert";
+import {
+  focusWhenPageFree,
+  holdPageInert,
+  SETTINGS_INERT_HOLDER,
+} from "@/components/scene/pageInert";
 import { isSimpleModeReason, simpleReasonForMode } from "@/components/scene/simpleDecision";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { X } from "@/components/ui/icons";
 import { MUSIC, MUSIC_TEXT } from "@/config/audio";
 import { SETTINGS_TEXT } from "@/config/settings";
 import { trapTab } from "@/lib/focusTrap";
+import { useMusicStore } from "@/store/music";
 import { useSceneStore } from "@/store/scene";
 import { useSettingsStore } from "@/store/settings";
 
@@ -17,7 +22,7 @@ import { ChoiceGroup } from "./ChoiceGroup";
 import { RangeField } from "./RangeField";
 import { SwitchField } from "./SwitchField";
 
-const INERT_HOLDER = "settings";
+const INERT_HOLDER = SETTINGS_INERT_HOLDER;
 
 export interface SettingsPanelProps {
   open: boolean;
@@ -43,6 +48,8 @@ export function SettingsPanel({ open, onClose, returnFocusRef }: SettingsPanelPr
   const timeOfDay = useSettingsStore((state) => state.timeOfDay);
   const music = useSettingsStore((state) => state.music);
   const musicVolume = useSettingsStore((state) => state.musicVolume);
+  const musicUnavailable = useMusicStore((state) => state.unavailable);
+  const fixedVolume = useMusicStore((state) => state.fixedVolume);
   const { setQuality, setMotion, setMode, setHints, setTimeOfDay, setMusic, setMusicVolume } =
     useSettingsStore.getState();
 
@@ -178,22 +185,30 @@ export function SettingsPanel({ open, onClose, returnFocusRef }: SettingsPanelPr
             checked={hints}
             onChange={setHints}
           />
-          <SwitchField
-            label={MUSIC_TEXT.label}
-            help={MUSIC_TEXT.help}
-            checked={music}
-            onChange={setMusic}
-          />
-          <RangeField
-            label={MUSIC_TEXT.volume}
-            value={musicVolume}
-            min={MUSIC.minVolume}
-            max={MUSIC.maxVolume}
-            step={MUSIC.volumeStep}
-            valueText={MUSIC_TEXT.volumeText}
-            disabled={!music}
-            onChange={setMusicVolume}
-          />
+          {/* Music that cannot play here (its file is missing) is not offered (docs/adr/0018). */}
+          {musicUnavailable ? null : (
+            <SwitchField
+              label={MUSIC_TEXT.label}
+              help={MUSIC_TEXT.help}
+              checked={music}
+              onChange={setMusic}
+            />
+          )}
+          {musicUnavailable ? null : fixedVolume ? (
+            // The device sets the volume itself (iOS ignores it): a slider would do nothing.
+            <p className="text-sm text-foreground-muted">{MUSIC_TEXT.fixedVolume}</p>
+          ) : (
+            <RangeField
+              label={MUSIC_TEXT.volume}
+              value={musicVolume}
+              min={MUSIC.minVolume}
+              max={MUSIC.maxVolume}
+              step={MUSIC.volumeStep}
+              valueText={MUSIC_TEXT.volumeText}
+              disabled={!music}
+              onChange={setMusicVolume}
+            />
+          )}
         </div>
       </GlassPanel>
     </div>,

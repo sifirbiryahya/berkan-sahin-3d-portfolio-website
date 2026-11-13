@@ -24,6 +24,8 @@ class FakeAudio {
     this.paused = true;
   });
   addEventListener = vi.fn();
+  removeAttribute = vi.fn();
+  load = vi.fn();
 
   constructor() {
     made.push(this);
@@ -34,7 +36,7 @@ beforeEach(() => {
   made.length = 0;
   window.localStorage.clear();
   resetSettingsStoreForTests();
-  useMusicStore.setState({ duckedBy: [] });
+  useMusicStore.setState({ duckedBy: [], unavailable: false, fixedVolume: false });
   vi.stubGlobal("Audio", FakeAudio);
   vi.useFakeTimers();
 });

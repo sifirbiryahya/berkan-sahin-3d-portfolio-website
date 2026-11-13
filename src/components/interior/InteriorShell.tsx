@@ -15,6 +15,9 @@ import { InteriorNav } from "./InteriorNav";
 export function InteriorShell({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <>
+      {/* First in the DOM (it is fixed, nothing moves): the music's switch is among the first
+          stops of the page, as WCAG 1.4.2 advises for audio that starts by itself. */}
+      <SettingsButton className="fixed top-[max(0.75rem,var(--safe-top))] right-[max(0.75rem,var(--safe-right))] z-(--z-sticky) sm:top-[max(1rem,var(--safe-top))] sm:right-[max(1rem,var(--safe-right))]" />
       <header
         // Out of reach (inert) behind a walkable room's dialog (the contact form, docs/adr/0015).
         data-modal-inert
@@ -25,7 +28,6 @@ export function InteriorShell({ children }: Readonly<{ children: ReactNode }>) {
         </div>
         <InteriorNav />
       </header>
-      <SettingsButton className="fixed top-[max(0.75rem,var(--safe-top))] right-[max(0.75rem,var(--safe-right))] z-(--z-sticky) sm:top-[max(1rem,var(--safe-top))] sm:right-[max(1rem,var(--safe-right))]" />
       <main
         id={MAIN_CONTENT_ID}
         tabIndex={-1}

@@ -15,10 +15,18 @@ export const MUSIC = {
   /** The music comes in softly and leaves quickly (milliseconds). */
   fadeInMs: 1500,
   fadeOutMs: 400,
+  /** One step of a fade. */
+  fadeStepMs: 50,
 } as const;
 
 /** The events after which a browser lets a page play sound (its autoplay rule). */
-export const MUSIC_UNLOCK_EVENTS = ["pointerdown", "keydown", "touchend"] as const;
+export const MUSIC_UNLOCK_EVENTS = [
+  "pointerdown",
+  "pointerup",
+  "click",
+  "keydown",
+  "touchend",
+] as const;
 
 export const MUSIC_TEXT = {
   /** The quick toggle next to the settings button (its name says what a press does). */
@@ -28,6 +36,8 @@ export const MUSIC_TEXT = {
   label: "Müzik",
   help: "Site açılınca arka planda müzik çalar. Tarayıcılar sesi ilk tıklamanızdan ya da tuşa basmanızdan sonra başlatır.",
   volume: "Müzik sesi",
+  /** Where the device sets the volume itself (iOS): the slider gives way to this line. */
+  fixedVolume: "Bu cihazda müziğin sesini cihazın ses düğmeleriyle ayarlayabilirsiniz.",
   /** The slider's value, read out ("%40"). */
   volumeText: (percent: number) => `%${percent}`,
 } as const;

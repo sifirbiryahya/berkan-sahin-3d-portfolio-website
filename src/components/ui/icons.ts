@@ -8,7 +8,6 @@ export {
   Briefcase,
   Check,
   ChevronDown,
-  ChevronUp,
   CircleAlert,
   CircleCheck,
   Download,

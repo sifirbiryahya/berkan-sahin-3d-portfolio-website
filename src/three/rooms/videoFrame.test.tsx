@@ -40,7 +40,7 @@ describe("captureVideoFrame", () => {
 
     expect(video.muted).toBe(true);
     expect(video.getAttribute("src")).toBe(SRC);
-    video.dispatchEvent(new Event("loadeddata"));
+    video.dispatchEvent(new Event("loadedmetadata"));
     expect(video.currentTime).toBeCloseTo(0.1);
     video.dispatchEvent(new Event("seeked"));
 
@@ -51,6 +51,21 @@ describe("captureVideoFrame", () => {
     // The video is let go once the frame is taken.
     expect(video.hasAttribute("src")).toBe(false);
     expect(load).toHaveBeenCalled();
+  });
+
+  it("keeps a large video's frame no wider than the cover needs", async () => {
+    const { video } = fakeVideo();
+    const { canvas } = fakeCanvas();
+    const request = captureVideoFrame(SRC, {
+      maxWidth: 320,
+      createVideo: () => video,
+      createCanvas: () => canvas,
+    });
+    video.dispatchEvent(new Event("loadedmetadata"));
+    video.dispatchEvent(new Event("seeked"));
+
+    await request.frame;
+    expect([canvas.width, canvas.height]).toEqual([320, 180]);
   });
 
   it("gives nothing for a video that fails or takes too long, and lets it go", async () => {
@@ -76,7 +91,7 @@ describe("captureVideoFrame", () => {
     });
 
     request.cancel();
-    video.dispatchEvent(new Event("loadeddata"));
+    video.dispatchEvent(new Event("loadedmetadata"));
     video.dispatchEvent(new Event("seeked"));
 
     await expect(request.frame).resolves.toBeNull();

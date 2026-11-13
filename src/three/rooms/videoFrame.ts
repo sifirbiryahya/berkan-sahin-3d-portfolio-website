@@ -13,6 +13,7 @@ export interface VideoFrameRequest {
 export interface VideoFrameOptions {
   atS?: number;
   timeoutMs?: number;
+  maxWidth?: number;
   /** Makes the elements (tests pass fakes). */
   createVideo?: () => HTMLVideoElement;
   createCanvas?: () => HTMLCanvasElement;
@@ -28,6 +29,7 @@ export function captureVideoFrame(src: string, options: VideoFrameOptions = {}):
   const {
     atS = ROOM_FEED.video.firstFrameS,
     timeoutMs = ROOM_FEED.video.timeoutMs,
+    maxWidth = ROOM_FEED.video.maxFrameWidth,
     createVideo = () => document.createElement("video"),
     createCanvas = () => document.createElement("canvas"),
   } = options;
@@ -51,9 +53,9 @@ export function captureVideoFrame(src: string, options: VideoFrameOptions = {}):
 
   video.muted = true;
   video.playsInline = true;
-  video.preload = "auto";
+  video.preload = "metadata";
   video.addEventListener(
-    "loadeddata",
+    "loadedmetadata",
     () => {
       if (done) return;
       // A video shorter than the wanted time gives its first frame.
@@ -66,8 +68,9 @@ export function captureVideoFrame(src: string, options: VideoFrameOptions = {}):
     () => {
       if (done) return;
       const canvas = createCanvas();
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
+      const scale = Math.min(1, maxWidth / Math.max(1, video.videoWidth));
+      canvas.width = Math.round(video.videoWidth * scale);
+      canvas.height = Math.round(video.videoHeight * scale);
       const context = canvas.getContext("2d");
       if (context === null || canvas.width === 0 || canvas.height === 0) {
         finish(null);

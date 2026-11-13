@@ -33,7 +33,7 @@ export default function SquarePage() {
           {/* pointer-events-auto: a click on the panel is a click on the panel, not on the scene behind it. */}
           <GlassPanel
             padding="md"
-            className="pointer-events-auto flex w-fit max-w-[calc(100%-4.25rem)] items-center gap-3 sm:max-w-none"
+            className="pointer-events-auto flex w-fit max-w-[calc(100%-7.75rem)] items-center gap-3 sm:max-w-none"
           >
             <CompassLogo className="size-11 shrink-0 text-secondary" />
             <div className="flex flex-col leading-tight">

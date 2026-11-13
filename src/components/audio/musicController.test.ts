@@ -2,7 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MUSIC, MUSIC_UNLOCK_EVENTS } from "@/config/audio";
 
-import { createMusicController, type GestureTarget, type MusicElement } from "./musicController";
+import {
+  createMusicController,
+  type GestureTarget,
+  type MusicElement,
+  type MusicStatus,
+} from "./musicController";
 
 /** An audio element whose play() the test resolves or refuses. */
 class FakeAudio implements MusicElement {
@@ -13,6 +18,7 @@ class FakeAudio implements MusicElement {
   paused = true;
   refuse = false;
   plays = 0;
+  loads = 0;
   private errorListeners: (() => void)[] = [];
 
   play(): Promise<void> {
@@ -28,6 +34,14 @@ class FakeAudio implements MusicElement {
 
   addEventListener(_type: "error", listener: () => void): void {
     this.errorListeners.push(listener);
+  }
+
+  removeAttribute(name: "src"): void {
+    if (name === "src") this.src = "";
+  }
+
+  load(): void {
+    this.loads += 1;
   }
 
   fail(): void {
@@ -64,6 +78,8 @@ let audio: FakeAudio;
 let created: number;
 let gestures: ReturnType<typeof fakeGestures>;
 
+let statuses: MusicStatus[];
+
 function controller() {
   return createMusicController({
     createAudio: () => {
@@ -71,6 +87,7 @@ function controller() {
       return audio;
     },
     gestures: gestures.target,
+    onStatus: (status) => statuses.push(status),
   });
 }
 
@@ -79,6 +96,7 @@ beforeEach(() => {
   audio = new FakeAudio();
   created = 0;
   gestures = fakeGestures();
+  statuses = [];
 });
 
 afterEach(() => {
@@ -150,6 +168,29 @@ describe("createMusicController", () => {
     expect(gestures.count()).toBe(0);
   });
 
+  it("waits for no gesture when a refused start was turned off meanwhile", async () => {
+    audio.refuse = true;
+    const music = controller();
+    music.update(ON);
+    music.update(OFF);
+    await settle();
+
+    expect(gestures.count()).toBe(0);
+  });
+
+  it("plays at the device's volume, without fades, where the element ignores volume (iOS)", async () => {
+    Object.defineProperty(audio, "volume", { get: () => 1, set: () => undefined });
+    const music = controller();
+    music.update(ON);
+    await settle();
+
+    expect(statuses.at(-1)).toEqual({ unavailable: false, fixedVolume: true });
+    expect(audio.paused).toBe(false);
+    music.update(OFF);
+    await settle();
+    expect(audio.paused).toBe(true);
+  });
+
   it("stays silent, without retrying, when the file cannot be played", async () => {
     audio.refuse = true;
     const music = controller();
@@ -157,6 +198,7 @@ describe("createMusicController", () => {
     await settle();
     audio.fail();
 
+    expect(statuses.at(-1)).toEqual({ unavailable: true, fixedVolume: false });
     expect(gestures.count()).toBe(0);
     music.update(OFF);
     music.update(ON);
@@ -171,6 +213,9 @@ describe("createMusicController", () => {
 
     music.dispose();
     expect(audio.paused).toBe(true);
+    // What it buffered is let go.
+    expect(audio.src).toBe("");
+    expect(audio.loads).toBe(1);
     music.update(ON);
     await settle();
     expect(audio.paused).toBe(true);

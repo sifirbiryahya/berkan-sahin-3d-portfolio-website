@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: PostPageProps): Promise<Metad
     title: post.title,
     description: post.excerpt,
     path: postHref(post.slug),
-    // A video post without a cover shares no picture (the site's default one is used).
+    // A video post without a cover shares no picture (a link preview shows the title alone).
     ...(post.cover === undefined
       ? {}
       : {

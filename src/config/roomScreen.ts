@@ -175,7 +175,11 @@ export const ROOM_FEED = {
     /** The "Yer tutucu" tag on the cover of a sample post: its text size, padding and inset. */
     tag: { size: 0.016, padX: 0.01, padY: 0.007, inset: 0.014 },
     /** The play sign on the cover of a video post: its radius (share of the width). */
-    play: { radius: 0.03 },
+    play: {
+      radius: 0.03,
+      /** The triangle: its width as a share of the radius, its nudge right, its half height. */
+      icon: { width: 0.9, shift: 0.12, halfHeight: 0.58 },
+    },
     /** Shown at the end of a cut excerpt or title. */
     ellipsis: "…",
     /** A display has crisp edges: nothing fades. */
@@ -213,9 +217,10 @@ export const ROOM_FEED = {
 
   /**
    * A video post without a cover shows its video's frame at `firstFrameS` (seconds). A video that
-   * has not given that frame after `timeoutMs` keeps the quiet block.
+   * has not given that frame after `timeoutMs` keeps the quiet block. The frame is kept at most
+   * `maxFrameWidth` pixels wide (a 4K video would hold 30 MB of page memory for a cover).
    */
-  video: { firstFrameS: 0.1, timeoutMs: 8000 },
+  video: { firstFrameS: 0.1, timeoutMs: 8000, maxFrameWidth: 1280 },
 
   /**
    * The room's warm tones (cream, walnut, terracotta), not the site's night blue. Every text colour

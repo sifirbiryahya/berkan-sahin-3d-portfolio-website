@@ -63,6 +63,8 @@ export const INTERACTION = {
     obstacleSelectors: [
       "main > header > *",
       'button[aria-haspopup="dialog"]',
+      // The quick music switch beside the gear (docs/adr/0018).
+      "[data-music-toggle]",
       // The "Vazgeç" button of a walk (it appears and goes away with the walk).
       "[data-walk-cancel] > *",
       `#${SQUARE_MENU_ID} > *`,

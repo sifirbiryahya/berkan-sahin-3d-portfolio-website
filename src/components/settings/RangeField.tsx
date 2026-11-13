@@ -37,7 +37,8 @@ export function RangeField({
         <label id={labelId} htmlFor={id} className="font-medium text-foreground">
           {label}
         </label>
-        <output htmlFor={id} className="text-sm text-foreground-muted tabular-nums">
+        {/* Shown, not announced: the slider says its value itself (aria-valuetext). */}
+        <output htmlFor={id} aria-hidden className="text-sm text-foreground-muted tabular-nums">
           {text}
         </output>
       </div>

@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import { INTERIOR_ROOMS, ROOM_TEXT } from "@/config/interiorRooms";
-import type { HouseId } from "@/config/routes";
+import { postHref, type HouseId } from "@/config/routes";
 
 import {
   SCENE_TIMEOUT_MS,
@@ -179,9 +179,15 @@ test.describe("the posts room: a feed on the wall", () => {
       { timeout: SEQUENCE_TIMEOUT_MS },
     );
 
+    // The selected post's own page, not just any post.
+    const slug = await toolbar(page).getAttribute("data-feed-slug");
+    expect(slug).toBeTruthy();
+
     await page.keyboard.press("Enter");
 
-    await expect(page).toHaveURL(/\/paylasimlar\/[^/]+$/, { timeout: WALK_TIMEOUT_MS });
+    await expect(page).toHaveURL(new RegExp(`${postHref(slug ?? "")}$`), {
+      timeout: WALK_TIMEOUT_MS,
+    });
     await expect(page.locator("#post-title")).toBeVisible({ timeout: SEQUENCE_TIMEOUT_MS });
     await expect(page.locator("#post-title")).toHaveText(SECOND_TITLE);
     // A post is a page, not a room: no toolbar, and no way to walk it.

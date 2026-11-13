@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,6 +7,7 @@ import { holdPageInert } from "@/components/scene/pageInert";
 import { MUSIC, MUSIC_TEXT } from "@/config/audio";
 import { SETTINGS_STORAGE } from "@/config/settings";
 import { PAGE_CONTENT_ID } from "@/config/site";
+import { useMusicStore } from "@/store/music";
 import { useSceneStore } from "@/store/scene";
 import { resetSettingsStoreForTests, useSettingsStore } from "@/store/settings";
 
@@ -30,6 +31,7 @@ afterEach(() => {
   useSceneStore.getState().reset();
   window.localStorage.clear();
   resetSettingsStoreForTests();
+  useMusicStore.setState({ unavailable: false, fixedVolume: false });
   vi.unstubAllGlobals();
 });
 
@@ -112,6 +114,21 @@ describe("SettingsButton and SettingsPanel", () => {
     await user.click(within(dialog).getByRole("switch", { name: MUSIC_TEXT.label }));
     expect(useSettingsStore.getState().music).toBe(false);
     expect(volume).toBeDisabled();
+  });
+
+  it("offers no music controls where the music cannot play, and no slider where the device sets the volume", async () => {
+    const user = userEvent.setup();
+    useMusicStore.setState({ unavailable: true, fixedVolume: false });
+    renderInPage();
+    expect(screen.queryByRole("button", { name: MUSIC_TEXT.mute })).not.toBeInTheDocument();
+    await user.click(gear());
+    expect(screen.queryByRole("switch", { name: MUSIC_TEXT.label })).not.toBeInTheDocument();
+    expect(screen.queryByRole("slider")).not.toBeInTheDocument();
+
+    act(() => useMusicStore.setState({ unavailable: false, fixedVolume: true }));
+    expect(screen.getByRole("switch", { name: MUSIC_TEXT.label })).toBeInTheDocument();
+    expect(screen.queryByRole("slider")).not.toBeInTheDocument();
+    expect(screen.getByText(MUSIC_TEXT.fixedVolume)).toBeInTheDocument();
   });
 
   it("has a quick music switch beside the gear, named by what a press does", async () => {

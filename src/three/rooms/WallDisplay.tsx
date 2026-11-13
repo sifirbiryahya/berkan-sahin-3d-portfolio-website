@@ -9,6 +9,7 @@ import { degToRad } from "@/lib/geometry";
 import { wallPoint, wallU, wallYawDeg } from "../builders/roomLayout";
 
 const HALF = 2;
+const BOTH_SIDES = 2;
 
 export interface WallDisplayProps {
   screen: ScreenSpec;
@@ -40,7 +41,9 @@ export function WallDisplay({ screen, texture }: WallDisplayProps) {
         castShadow={false}
         receiveShadow
       >
-        <boxGeometry args={[screen.width + bezelM * HALF, screen.height + bezelM * HALF, depthM]} />
+        <boxGeometry
+          args={[screen.width + bezelM * BOTH_SIDES, screen.height + bezelM * BOTH_SIDES, depthM]}
+        />
         <meshStandardMaterial
           color={frame.color}
           roughness={frame.roughness}

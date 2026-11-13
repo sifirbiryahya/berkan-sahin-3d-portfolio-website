@@ -9,10 +9,7 @@ import { drawText, fadeEdges, type ScreenFonts } from "./screenPaint";
 export type FeedCovers = ReadonlyMap<string, CanvasImageSource & { width: number; height: number }>;
 
 const HALF = 2;
-/** The play triangle: its width as a share of the disc's radius, its nudge right, its half height. */
-const PLAY_ICON_SHARE = 0.9;
-const PLAY_ICON_SHIFT = 0.12;
-const PLAY_ICON_HALF_HEIGHT = 0.58;
+
 /** Both side margins of the column. */
 const BOTH_SIDES = 2;
 
@@ -45,13 +42,14 @@ function drawPlay(context: CanvasRenderingContext2D, op: FeedPlay, dy: number): 
   context.arc(op.cx, cy, op.radius, 0, Math.PI * HALF);
   context.fill();
   // The triangle sits a little right of the centre, where the eye expects it.
-  const size = op.radius * PLAY_ICON_SHARE;
-  const shift = size * PLAY_ICON_SHIFT;
+  const { icon } = ROOM_FEED.layout.play;
+  const size = op.radius * icon.width;
+  const shift = size * icon.shift;
   context.fillStyle = op.iconColor;
   context.beginPath();
-  context.moveTo(op.cx - size / HALF + shift, cy - size * PLAY_ICON_HALF_HEIGHT);
+  context.moveTo(op.cx - size / HALF + shift, cy - size * icon.halfHeight);
   context.lineTo(op.cx + size / HALF + shift, cy);
-  context.lineTo(op.cx - size / HALF + shift, cy + size * PLAY_ICON_HALF_HEIGHT);
+  context.lineTo(op.cx - size / HALF + shift, cy + size * icon.halfHeight);
   context.closePath();
   context.fill();
 }

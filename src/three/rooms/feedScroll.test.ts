@@ -214,6 +214,16 @@ describe("FeedView", () => {
     expect(view.scroll.target).not.toBe(1.4);
   });
 
+  it("settles again after a press that stops an ease between two stops", () => {
+    const view = viewOf({ offset: 0.9, target: 1.7 - ROOM_FEED.scroll.snapMargin, selected: 1 });
+    holdFeedView(view);
+    releaseFeedView(view);
+    settleFeedView(view, ROOM_FEED.scroll.snapDelayS);
+
+    expect(view.scroll.target).not.toBe(0.9);
+    expect(view.idleS).toBeNull();
+  });
+
   it("has the top of the feed as a stop too, and a step needs no settling", () => {
     expect(snapScroll({ offset: 0.1, target: 0.1, selected: 0 }, geometry).target).toBe(0);
 

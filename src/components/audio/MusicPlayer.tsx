@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+
+import {
+  pageHeldByOthers,
+  SETTINGS_INERT_HOLDER,
+  subscribePageInert,
+} from "@/components/scene/pageInert";
 
 import { MUSIC } from "@/config/audio";
 import { musicDucked, useMusicStore } from "@/store/music";
@@ -21,10 +27,24 @@ function usePageVisible(): boolean {
 }
 
 /**
+ * The page is out of reach behind the loading screen or the door transition (not behind the
+ * settings dialog, which holds the music's own controls). Music must not start then: its switch
+ * could not be reached to stop it (WCAG 1.4.2), and the scene's download comes first.
+ */
+function usePageBlocked(): boolean {
+  return useSyncExternalStore(
+    subscribePageInert,
+    () => pageHeldByOthers(SETTINGS_INERT_HOLDER),
+    () => true,
+  );
+}
+
+/**
  * The site's background music (docs/adr/0018). Mounted once in the root layout, so it plays on
  * across every page and the square. It draws nothing: the controls are the quick toggle and the
  * settings panel. It waits for the saved settings (a visitor who turned it off never hears it
- * start), then plays at the chosen volume, rests while a post's video plays or the tab is hidden.
+ * start), waits for the page to be free (`usePageBlocked`), then plays at the chosen volume, and
+ * rests while a post's video plays or the tab is hidden.
  */
 export function MusicPlayer() {
   const hydrated = useSettingsStore((state) => state.hydrated);
@@ -32,6 +52,7 @@ export function MusicPlayer() {
   const musicVolume = useSettingsStore((state) => state.musicVolume);
   const ducked = useMusicStore(musicDucked);
   const visible = usePageVisible();
+  const blocked = usePageBlocked();
   const controller = useRef<MusicController | null>(null);
 
   // Declared first, so it exists before the wish below is first applied.
@@ -39,6 +60,7 @@ export function MusicPlayer() {
     const created = createMusicController({
       createAudio: () => new Audio(),
       gestures: document,
+      onStatus: (status) => useMusicStore.getState().setStatus(status),
     });
     controller.current = created;
     return () => {
@@ -49,10 +71,10 @@ export function MusicPlayer() {
 
   useEffect(() => {
     controller.current?.update({
-      playing: hydrated && music && !ducked && visible,
+      playing: hydrated && music && !ducked && visible && !blocked,
       volume: musicVolume / MUSIC.maxVolume,
     });
-  }, [hydrated, music, musicVolume, ducked, visible]);
+  }, [hydrated, music, musicVolume, ducked, visible, blocked]);
 
   return null;
 }
