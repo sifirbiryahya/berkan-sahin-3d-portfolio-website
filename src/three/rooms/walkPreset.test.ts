@@ -49,11 +49,24 @@ describe("every room's spawn", () => {
 });
 
 describe("walkPreset", () => {
-  it.each(ROOMS)("$id: hangs the projector from the ceiling, in line with the picture", (room) => {
-    const projector = walkPreset(room).items.find((item) => item.kind === "projector");
-    expect(projector).toMatchObject({ mount: "ceiling" });
-    if (projector?.kind !== "projector" || room.screen === null) return;
-    expect(projector.place.x).toBe(room.screen.at);
+  it.each(ROOMS)(
+    "$id: hangs a projector from the ceiling in line with a projected picture, none for a display",
+    (room) => {
+      const projector = walkPreset(room).items.find((item) => item.kind === "projector");
+      if (room.screen?.look === "display") {
+        expect(projector).toBeUndefined();
+        return;
+      }
+      expect(projector).toMatchObject({ mount: "ceiling" });
+      if (projector?.kind !== "projector" || room.screen === null) return;
+      expect(projector.place.x).toBe(room.screen.at);
+    },
+  );
+
+  it("posts: shows the feed on a display in the picture's own shape", () => {
+    const screen = ROOMS.find((room) => room.id === "posts")?.screen;
+    expect(screen?.look).toBe("display");
+    expect((screen?.width ?? 0) / (screen?.height ?? 1)).toBeCloseTo(ROOM_FEED.aspect, 1);
   });
 
   it.each(ROOMS)("$id: every item it leaves out is one of the preset's", (room) => {

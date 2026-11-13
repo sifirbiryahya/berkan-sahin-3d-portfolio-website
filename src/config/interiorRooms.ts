@@ -43,6 +43,11 @@ export type RoomZoneId = "exit";
  */
 export interface ProjectionScreen {
   kind: "document" | "feed";
+  /**
+   * How the picture is on the wall: thrown by the ceiling projector, or shown on a flat display
+   * hung there (the posts room, docs/adr/0018).
+   */
+  look: "projection" | "display";
   wall: Wall;
   /** Along the wall (x on the back wall, z on the side walls) and the height of its centre. */
   at: number;
@@ -183,10 +188,26 @@ const ROOM_BLOOMS = {
  * Everything keeps clear of the threshold, the spawn point, the sample spot, the reading spot in
  * front of the projection and the walk to the door.
  */
-function cozyLeftSide(blooms: readonly [string, string], painting: number): RoomItem[] {
+function cozyLeftSide(
+  blooms: readonly [string, string],
+  painting: number,
+  { backCorner = true }: { backCorner?: boolean } = {},
+): RoomItem[] {
+  // The back corner's plant would stand in front of a display that covers the back wall's left half.
+  const back: RoomItem[] = backCorner
+    ? [
+        {
+          kind: "plant",
+          place: { x: -4.05, z: -3.5, yawDeg: 30 },
+          y: 0,
+          scale: 0.8,
+          bloom: blooms[1],
+        },
+      ]
+    : [];
   return [
     { kind: "plant", place: { x: -4.0, z: 3.35, yawDeg: 0 }, y: 0, scale: 0.95, bloom: blooms[0] },
-    { kind: "plant", place: { x: -4.05, z: -3.5, yawDeg: 30 }, y: 0, scale: 0.8, bloom: blooms[1] },
+    ...back,
     { kind: "floorLantern", place: { x: -4.05, z: -0.4, yawDeg: 0 } },
     { kind: "wallLantern", place: { wall: "left", at: 1.7 }, y: 2.0 },
     {
@@ -212,9 +233,12 @@ const CV_DOCUMENT = { at: -2.15, y: 1.55, width: 4.2, height: 2.4 } as const;
 /** The About and Contact pages say less than the CV: a smaller picture is as easy to read. */
 const SHORT_DOCUMENT = { width: 3.4, height: 1.7 } as const;
 
-/** The posts' feed: a tall picture (`ROOM_FEED.aspect`) on the bare left of the back wall. */
-const FEED_AT = -2.4;
-const FEED = { y: 1.58, width: 1.68, height: 2.4 } as const;
+/**
+ * The posts' feed: a wide display (its picture is `ROOM_FEED.aspect`, 4.0 / 2.28) over most of the
+ * bare left half of the back wall; with its frame it stays clear of the skirting and the top rail.
+ */
+const FEED_AT = -2.2;
+const FEED = { y: 1.55, width: 4.0, height: 2.28 } as const;
 
 export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
   cv: {
@@ -238,6 +262,7 @@ export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
     // rail; its picture takes the screen's own shape.
     screen: {
       kind: "document",
+      look: "projection",
       wall: "back",
       ...CV_DOCUMENT,
       // Close enough to read: the picture fills most of a desktop window from here.
@@ -293,6 +318,7 @@ export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
     door: DOOR,
     screen: {
       kind: "document",
+      look: "projection",
       wall: "back",
       at: DOCUMENT_AT,
       y: DOCUMENT_Y,
@@ -329,9 +355,10 @@ export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
     spawn: { ...SPAWN_AT, yawDeg: faceBackWall(SPAWN_AT, FEED_AT) },
     exit: EXIT,
     door: DOOR,
-    // A tall picture on the bare left of the back wall, clear of the photo board on the right.
+    // A wide display on the bare left of the back wall, clear of the photo board on the right.
     screen: {
       kind: "feed",
+      look: "display",
       wall: "back",
       at: FEED_AT,
       ...FEED,
@@ -344,10 +371,8 @@ export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
       { kind: "banner", wall: "back", at: -3.4 },
       { kind: "frame", wall: "back", at: -1.15 },
     ],
-    extraItems: [
-      ceilingProjector(FEED_AT),
-      ...cozyLeftSide([ROOM_BLOOMS.gold, ROOM_BLOOMS.cream], 1),
-    ],
+    // No projector: the feed is on a display of its own (docs/adr/0018).
+    extraItems: [...cozyLeftSide([ROOM_BLOOMS.gold, ROOM_BLOOMS.cream], 1, { backCorner: false })],
   },
   contact: {
     id: "contact",
@@ -367,6 +392,7 @@ export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
     door: DOOR,
     screen: {
       kind: "document",
+      look: "projection",
       wall: "back",
       at: DOCUMENT_AT,
       y: DOCUMENT_Y,

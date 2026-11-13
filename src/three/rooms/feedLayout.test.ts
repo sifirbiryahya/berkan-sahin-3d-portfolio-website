@@ -49,25 +49,52 @@ describe("layoutFeed", () => {
   const texts = layout.ops.filter((op): op is ScreenText => op.kind === "text");
   const images = layout.ops.filter((op): op is FeedImage => op.kind === "image");
 
-  it("puts the posts under each other, in order, each with its cover on top", () => {
+  const pictureHeight = WIDTH / ROOM_FEED.aspect;
+  const pad = WIDTH * ROOM_FEED.layout.padding;
+
+  it("puts the posts under each other, in order, each card most of the picture tall", () => {
     expect(layout.boxes.map((box) => box.slug)).toEqual(["bir", "iki", "uc"]);
     layout.boxes.forEach((box, index) => {
       const next = layout.boxes[index + 1];
-      expect(box.bottom).toBeGreaterThan(box.top);
+      expect(box.bottom - box.top).toBeCloseTo(pictureHeight * ROOM_FEED.layout.cardShare);
+      // A card and the edge of the next one fit in the picture together: the feed shows it goes on.
+      expect(box.bottom - box.top).toBeLessThan(pictureHeight);
       if (next !== undefined) expect(next.top).toBeGreaterThan(box.bottom);
-      expect(images[index]?.y).toBe(box.top);
       expect(images[index]?.src).toBe(feed.items[index]?.coverSrc);
     });
     expect(layout.height).toBeGreaterThan(layout.boxes.at(-1)?.bottom ?? Infinity);
   });
 
-  it("gives the covers the covers' own shape and the width of the column less its margins", () => {
+  it("shows the heading and the whole first post in the picture at the top of the feed", () => {
+    expect(layout.boxes[0]?.bottom).toBeLessThanOrEqual(pictureHeight);
+  });
+
+  it("fills the card's height with the cover on the left, in the cover's shape", () => {
     const margin = WIDTH * ROOM_FEED.layout.marginX;
-    for (const image of images) {
-      expect(image.x).toBeCloseTo(margin);
-      expect(image.width).toBeCloseTo(WIDTH - margin * 2);
+    images.forEach((image, index) => {
+      const box = layout.boxes[index];
+      expect(image.x).toBeCloseTo(margin + pad);
+      expect(image.y).toBeCloseTo((box?.top ?? 0) + pad);
+      expect(image.height).toBeCloseTo((box?.bottom ?? 0) - (box?.top ?? 0) - pad * 2);
       expect(image.width / image.height).toBeCloseTo(ROOM_FEED.layout.coverAspect);
-    }
+      // Wider than half the column: the picture leads, the text sits beside it.
+      expect(image.width).toBeGreaterThan((WIDTH - margin * 2) / 2);
+    });
+  });
+
+  it("sets the text beside the cover and keeps it inside its card", () => {
+    layout.boxes.forEach((box, index) => {
+      const cover = images[index];
+      // The sample tag is on the cover; every other line is the post's text.
+      const lines = texts.filter(
+        (text) => text.text !== UI_TEXT.placeholderBadge && text.y > box.top && text.y < box.bottom,
+      );
+      expect(lines.length).toBeGreaterThan(0);
+      for (const line of lines) {
+        expect(line.x).toBeGreaterThan((cover?.x ?? 0) + (cover?.width ?? 0));
+        expect(line.y).toBeLessThanOrEqual(box.bottom - pad);
+      }
+    });
   });
 
   it("keeps every line inside its card and inside the column", () => {

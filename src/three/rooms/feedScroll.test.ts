@@ -17,13 +17,23 @@ import {
   scrollBy,
   scrollFeedView,
   selectItem,
+  settleFeedView,
+  releaseFeedView,
+  snapScroll,
+  stepFeedView,
   type FeedGeometry,
+  type FeedScroll,
+  type FeedView,
 } from "./feedScroll";
 
-/** Four posts one width tall, a fifth of a width apart, under a heading half a width tall. */
+/**
+ * Four posts one width tall, a fifth of a width apart, under a heading half a width tall, seen
+ * through a window taller than a post (the scroll logic does not depend on the picture's shape).
+ */
+const WINDOW = 1 / 0.7;
 const geometry: FeedGeometry = {
   height: 5.3,
-  window: 1 / ROOM_FEED.aspect,
+  window: WINDOW,
   boxes: [0, 1, 2, 3].map((index) => ({ top: 0.5 + index * 1.2, bottom: 1.5 + index * 1.2 })),
   slugs: ["a", "b", "c", "d"],
 };
@@ -140,6 +150,8 @@ describe("easeOffset", () => {
 });
 
 describe("FeedView", () => {
+  const viewOf = (scroll: FeedScroll): FeedView => ({ ...createFeedView(), geometry, scroll });
+
   it("does not scroll before the feed is laid out", () => {
     const view = createFeedView();
     scrollFeedView(view, 1);
@@ -152,14 +164,14 @@ describe("FeedView", () => {
   });
 
   it("stops an ease where it is when a drag takes over", () => {
-    const view = { geometry, scroll: { offset: 0.2, target: 1, selected: 0 } };
+    const view = viewOf({ offset: 0.2, target: 1, selected: 0 });
     holdFeedView(view);
 
     expect(view.scroll).toEqual({ offset: 0.2, target: 0.2, selected: 0 });
   });
 
   it("drags the feed at once, without easing", () => {
-    const view = { geometry, scroll: start };
+    const view = viewOf(start);
     dragFeedView(view, 0.4);
 
     expect(view.scroll.offset).toBe(0.4);
@@ -167,10 +179,47 @@ describe("FeedView", () => {
   });
 
   it("names the post under a point of the picture", () => {
-    const view = { geometry, scroll: start };
+    const view = viewOf(start);
 
     expect(feedSlugAt(view, 0.5)).toBe("a");
     expect(feedSlugAt(view, 0.02)).toBeNull();
     expect(feedSlugAt(createFeedView(), 0.5)).toBeNull();
+  });
+
+  it("settles a free scroll on the nearest post once it has been still for a moment", () => {
+    const { snapDelayS, snapMargin } = ROOM_FEED.scroll;
+    const view = viewOf(start);
+    scrollFeedView(view, 1.4);
+    settleFeedView(view, snapDelayS / 2);
+    expect(view.scroll.target).toBe(1.4);
+
+    settleFeedView(view, snapDelayS);
+    // The second post's stop (1.7 less the margin) is nearer than the first's.
+    expect(view.scroll.target).toBeCloseTo(1.7 - snapMargin);
+    expect(view.scroll.selected).toBe(1);
+    expect(view.idleS).toBeNull();
+  });
+
+  it("does not settle while a drag holds the feed, and does once it lets go", () => {
+    const { snapDelayS } = ROOM_FEED.scroll;
+    const view = viewOf(start);
+    holdFeedView(view);
+    dragFeedView(view, 1.4);
+    settleFeedView(view, snapDelayS * 2);
+    expect(view.scroll.target).toBe(1.4);
+
+    releaseFeedView(view);
+    settleFeedView(view, snapDelayS * 2);
+    expect(view.scroll.selected).toBe(1);
+    expect(view.scroll.target).not.toBe(1.4);
+  });
+
+  it("has the top of the feed as a stop too, and a step needs no settling", () => {
+    expect(snapScroll({ offset: 0.1, target: 0.1, selected: 0 }, geometry).target).toBe(0);
+
+    const view = viewOf(start);
+    scrollFeedView(view, 0.3);
+    stepFeedView(view, 1);
+    expect(view.idleS).toBeNull();
   });
 });

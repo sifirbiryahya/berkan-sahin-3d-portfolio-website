@@ -139,6 +139,28 @@ export function relayout(
 }
 
 /**
+ * Where a free scroll comes to rest (docs/adr/0018): the nearest of the feed's stops, which are
+ * its top (the heading, with the first post selected) and each post scrolled to as a step would.
+ */
+export function snapScroll(
+  state: FeedScroll,
+  geometry: FeedGeometry,
+  margin: number = ROOM_FEED.scroll.snapMargin,
+): FeedScroll {
+  const { boxes } = geometry;
+  if (boxes.length === 0) return state;
+  const max = maxOffset(geometry);
+  let best = { target: 0, selected: 0 };
+  boxes.forEach((box, index) => {
+    const target = clamp(box.top - margin, 0, max);
+    if (Math.abs(target - state.target) < Math.abs(best.target - state.target))
+      best = { target, selected: index };
+  });
+  if (best.target === state.target && best.selected === state.selected) return state;
+  return { ...state, ...best };
+}
+
+/**
  * The next offset on the way to the target: an ease that slows down as it arrives (exponential,
  * frame-rate independent), there at once under reduced motion or when it is close enough.
  */
@@ -172,10 +194,14 @@ export function itemAtPicture(geometry: FeedGeometry, offset: number, v: number)
 export interface FeedView {
   geometry: FeedGeometry | null;
   scroll: FeedScroll;
+  /** A drag holds the feed: it does not settle until the drag ends. */
+  held: boolean;
+  /** Seconds since the last free scroll, while it has still to settle on a stop; null: settled. */
+  idleS: number | null;
 }
 
 export function createFeedView(): FeedView {
-  return { geometry: null, scroll: { ...FEED_TOP } };
+  return { geometry: null, scroll: { ...FEED_TOP }, held: false, idleS: null };
 }
 
 /** The slug of the post at a point of the picture (see `itemAtPicture`), or null. */
@@ -185,16 +211,41 @@ export function feedSlugAt(view: FeedView, v: number): string | null {
   return view.geometry.slugs[index] ?? null;
 }
 
-/** Scrolls a feed view (nothing before it is laid out). */
+/** Scrolls a feed view freely (nothing before it is laid out); it settles on a stop later. */
 export function scrollFeedView(view: FeedView, delta: number): void {
   if (view.geometry === null) return;
   view.scroll = scrollBy(view.scroll, view.geometry, delta);
+  view.idleS = 0;
 }
 
-/** The feed stops where it is now (a drag takes over from an ease in progress). */
+/** A drag takes the feed: it stops where it is now (an ease in progress does not jump on). */
 export function holdFeedView(view: FeedView): void {
+  view.held = true;
   if (view.scroll.target === view.scroll.offset) return;
   view.scroll = { ...view.scroll, target: view.scroll.offset };
+}
+
+/** The drag let go: the feed settles on a stop once it has been still for a moment. */
+export function releaseFeedView(view: FeedView): void {
+  if (!view.held) return;
+  view.held = false;
+  if (view.idleS !== null) view.idleS = 0;
+}
+
+/**
+ * One frame of waiting after a free scroll: once it has been still for `delayS` (and no drag holds
+ * it), the feed is sent to the nearest stop (`snapScroll`) and eases there.
+ */
+export function settleFeedView(
+  view: FeedView,
+  dt: number,
+  delayS: number = ROOM_FEED.scroll.snapDelayS,
+): void {
+  if (view.idleS === null || view.held || view.geometry === null) return;
+  view.idleS += dt;
+  if (view.idleS < delayS) return;
+  view.idleS = null;
+  view.scroll = snapScroll(view.scroll, view.geometry);
 }
 
 /** A drag moves the feed at once, with no ease: the point under the pointer stays under it. */
@@ -214,6 +265,8 @@ export function layOutFeedView(view: FeedView, geometry: FeedGeometry): void {
 export function stepFeedView(view: FeedView, delta: number): void {
   if (view.geometry === null) return;
   view.scroll = selectItem(view.scroll, view.geometry, view.scroll.selected + delta);
+  // A step lands on a stop itself.
+  view.idleS = null;
 }
 
 /** One frame of the scroll's ease towards its target; returns the offset it has reached. */

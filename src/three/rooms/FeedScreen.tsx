@@ -17,10 +17,12 @@ import {
   easeFeedView,
   feedGeometry,
   layOutFeedView,
+  settleFeedView,
   stepFeedView,
   type FeedView,
 } from "./feedScroll";
 import { ProjectedPicture } from "./ProjectionScreen";
+import { WallDisplay } from "./WallDisplay";
 import { canvasMeasure, fontsToLoad, readScreenFonts } from "./screenPaint";
 
 type Cover = HTMLImageElement;
@@ -47,8 +49,9 @@ function reportSelection(layout: FeedLayout, selected: number): void {
 }
 
 /**
- * The posts' feed on the wall of the posts room (docs/adr/0015): the posts under each other in a
- * tall picture, scrolled by the wheel, a drag or the toolbar, the selected post framed. The feed
+ * The posts' feed on the wall display of the posts room (docs/adr/0015, docs/adr/0018): the posts
+ * under each other, a card at a time, scrolled by the wheel, a drag or Page Up / Page Down and
+ * settling on the nearest post when it comes to rest, the selected post framed. The feed
  * is laid out once (again when the site's fonts arrive) as one long column; the picture is a
  * window onto it, drawn again only when the scroll, the selection or a cover changes, so the
  * texture stays the size of the picture however many posts there are.
@@ -156,7 +159,10 @@ export function FeedScreen({ screen, feed, tier, lens, view }: FeedScreenProps) 
       lastRequest.current = request.id;
       stepFeedView(view, request.delta);
     }
-    const offset = easeFeedView(view, Math.min(delta, MAX_FRAME_DT_S), reducedMotion);
+    const dt = Math.min(delta, MAX_FRAME_DT_S);
+    // A free scroll that has come to rest settles on the nearest post, like a phone's reels.
+    settleFeedView(view, dt);
+    const offset = easeFeedView(view, dt, reducedMotion);
     // Whole pixels: the text stays crisp and a sub-pixel step is not worth an upload.
     const offsetPx = Math.round(offset * width);
     const { selected } = view.scroll;
@@ -185,5 +191,9 @@ export function FeedScreen({ screen, feed, tier, lens, view }: FeedScreenProps) 
     dirty.current = false;
   });
 
-  return <ProjectedPicture screen={screen} texture={picture.texture} lens={lens} />;
+  return screen.look === "display" ? (
+    <WallDisplay screen={screen} texture={picture.texture} />
+  ) : (
+    <ProjectedPicture screen={screen} texture={picture.texture} lens={lens} />
+  );
 }

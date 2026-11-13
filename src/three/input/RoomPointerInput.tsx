@@ -18,6 +18,7 @@ import {
   dragFeedView,
   feedSlugAt,
   holdFeedView,
+  releaseFeedView,
   scrollFeedView,
   type FeedView,
 } from "../rooms/feedScroll";
@@ -162,6 +163,8 @@ export function RoomPointerInput({
     let feedDrag = false;
     let feedDragV: number | null = null;
     const endFeedDrag = () => {
+      // Let go of the feed: it settles on the nearest post (docs/adr/0018).
+      if (feedDrag && feed !== null) releaseFeedView(feed);
       feedDrag = false;
       feedDragV = null;
     };

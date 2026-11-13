@@ -11,9 +11,10 @@ import {
 } from "./screenLayout";
 
 /**
- * The feed on the wall of the posts room (docs/adr/0015) as a list of things to draw: pure, so it
- * is unit-tested without a canvas. The page's heading and subtitle on top, then every post under
- * the one before like a phone's feed: its cover, its title, its date and its excerpt on a card.
+ * The feed on the wall display of the posts room (docs/adr/0015, docs/adr/0018) as a list of things
+ * to draw: pure, so it is unit-tested without a canvas. The page's heading and subtitle on top,
+ * then every post under the one before like a social feed: a card most of the picture tall, its
+ * cover filling the card's height on the left, its title, date and excerpt beside it.
  *
  * The feed is laid out once, as one long column `width` pixels wide; the picture on the wall is a
  * window onto it that scrolls (`feedScroll`), and the painter draws what is in the window. Pixels
@@ -31,7 +32,17 @@ export interface FeedImage {
   placeholder: string;
 }
 
-export type FeedOp = ScreenRect | ScreenText | FeedImage;
+/** The play sign on a video post's cover: a disc with a triangle in it. */
+export interface FeedPlay {
+  kind: "play";
+  cx: number;
+  cy: number;
+  radius: number;
+  color: string;
+  iconColor: string;
+}
+
+export type FeedOp = ScreenRect | ScreenText | FeedImage | FeedPlay;
 
 /** Where a post is in the column (its card), for selecting and clicking it. */
 export interface FeedBox {
@@ -66,6 +77,7 @@ export function clampLines(
   maxLines: number,
   ellipsis: string = ROOM_FEED.layout.ellipsis,
 ): string[] {
+  if (maxLines <= 0) return [];
   const lines = wrapText(text, maxWidth, font, measure);
   if (lines.length <= maxLines) return lines;
   const kept = lines.slice(0, maxLines);
@@ -117,7 +129,41 @@ function pushLines(
   return top + lines.length * step;
 }
 
-/** Lays the feed out in a column `width` pixels wide. */
+/** The "Yer tutucu" tag in the top left corner of a sample post's cover. */
+function pushTag(
+  ops: FeedOp[],
+  coverX: number,
+  coverY: number,
+  px: (share: number) => number,
+  measure: MeasureText,
+): void {
+  const { layout, colors } = ROOM_FEED;
+  const tagFont: ScreenFont = { family: "sans", weight: WEIGHT_BOLD, size: px(layout.tag.size) };
+  const tagWidth = measure(UI_TEXT.placeholderBadge, tagFont) + px(layout.tag.padX) * 2;
+  const tagHeight = tagFont.size + px(layout.tag.padY) * 2;
+  const tagX = coverX + px(layout.tag.inset);
+  const tagY = coverY + px(layout.tag.inset);
+  ops.push({
+    kind: "rect",
+    x: tagX,
+    y: tagY,
+    width: tagWidth,
+    height: tagHeight,
+    color: colors.tag,
+  });
+  ops.push(
+    textOp(
+      UI_TEXT.placeholderBadge,
+      tagX + px(layout.tag.padX),
+      tagY + px(layout.tag.padY) + tagFont.size * TAG_BASELINE,
+      tagFont,
+      colors.tagText,
+      tagWidth,
+    ),
+  );
+}
+
+/** Lays the feed out in a column `width` pixels wide (the picture's width). */
 export function layoutFeed(feed: FeedProjection, width: number, measure: MeasureText): FeedLayout {
   const { layout, colors } = ROOM_FEED;
   const px = (share: number) => width * share;
@@ -129,12 +175,17 @@ export function layoutFeed(feed: FeedProjection, width: number, measure: Measure
   const left = px(layout.marginX);
   const inner = width - left * 2;
   const pad = px(layout.padding);
-  const textWidth = inner - pad * 2;
   const headingFont = font(layout.headingSize, "serif", WEIGHT_BOLD);
   const subtitleFont = font(layout.subtitleSize, "sans", WEIGHT_REGULAR);
   const titleFont = font(layout.titleSize, "serif", WEIGHT_BOLD);
   const dateFont = font(layout.dateSize, "sans", WEIGHT_REGULAR);
   const excerptFont = font(layout.excerptSize, "sans", WEIGHT_REGULAR);
+  // A card is a share of the picture's height; the cover fills it less the padding.
+  const cardHeight = (width / ROOM_FEED.aspect) * layout.cardShare;
+  const coverHeight = cardHeight - pad * 2;
+  const coverWidth = coverHeight * layout.coverAspect;
+  const textX = left + pad + coverWidth + px(layout.columnGap);
+  const textWidth = left + inner - pad - textX;
 
   const ops: FeedOp[] = [];
   const boxes: FeedBox[] = [];
@@ -163,77 +214,60 @@ export function layoutFeed(feed: FeedProjection, width: number, measure: Measure
   feed.items.forEach((item, index) => {
     if (index > 0) y += px(layout.itemGap);
     const top = y;
-    // The card goes under everything else of the post: its height is known at the end.
-    const card: ScreenRect = {
+    const bottom = top + cardHeight;
+    ops.push({
       kind: "rect",
       x: left,
       y: top,
       width: inner,
-      height: 0,
+      height: cardHeight,
       color: colors.card,
-    };
-    ops.push(card);
-    const coverHeight = inner / layout.coverAspect;
+    });
+    const coverX = left + pad;
+    const coverY = top + pad;
     ops.push({
       kind: "image",
       src: item.coverSrc,
-      x: left,
-      y: top,
-      width: inner,
+      x: coverX,
+      y: coverY,
+      width: coverWidth,
       height: coverHeight,
       placeholder: colors.coverPlaceholder,
     });
-    if (item.placeholder) {
-      // The same tag the page's card carries: a picture on a wall must say it too.
-      const tagFont = font(layout.tag.size, "sans", WEIGHT_BOLD);
-      const tagWidth = measure(UI_TEXT.placeholderBadge, tagFont) + px(layout.tag.padX) * 2;
-      const tagHeight = tagFont.size + px(layout.tag.padY) * 2;
-      const tagX = left + px(layout.tag.inset);
-      const tagY = top + px(layout.tag.inset);
-      ops.push({
-        kind: "rect",
-        x: tagX,
-        y: tagY,
-        width: tagWidth,
-        height: tagHeight,
-        color: colors.tag,
-      });
-      ops.push(
-        textOp(
-          UI_TEXT.placeholderBadge,
-          tagX + px(layout.tag.padX),
-          tagY + px(layout.tag.padY) + tagFont.size * TAG_BASELINE,
-          tagFont,
-          colors.tagText,
-          tagWidth,
-        ),
-      );
-    }
-    let text = top + coverHeight + px(layout.textGap);
-    const x = left + pad;
+    // The same tag the page's card carries: a picture on a wall must say it too.
+    if (item.placeholder) pushTag(ops, coverX, coverY, px, measure);
+
+    let text = coverY + px(layout.textTop);
     text = pushLines(
       ops,
       clampLines(item.title, textWidth, titleFont, measure, layout.titleMaxLines),
       text,
-      x,
+      textX,
       titleFont,
       colors.title,
       textWidth,
     );
     text += px(layout.lineGap);
-    text = pushLines(ops, [item.date], text, x, dateFont, colors.date, textWidth);
+    text = pushLines(ops, [item.date], text, textX, dateFont, colors.date, textWidth);
     text += px(layout.lineGap);
-    text = pushLines(
+    // As many excerpt lines as the card still holds, up to the most a post shows.
+    const step = excerptFont.size * layout.lineHeight;
+    const room = Math.max(0, Math.floor((bottom - pad - text) / step));
+    pushLines(
       ops,
-      clampLines(item.excerpt, textWidth, excerptFont, measure, layout.excerptMaxLines),
+      clampLines(
+        item.excerpt,
+        textWidth,
+        excerptFont,
+        measure,
+        Math.min(layout.excerptMaxLines, room),
+      ),
       text,
-      x,
+      textX,
       excerptFont,
       colors.excerpt,
       textWidth,
     );
-    const bottom = text + pad;
-    card.height = bottom - top;
     boxes.push({ slug: item.slug, title: item.title, top, bottom });
     y = bottom;
   });

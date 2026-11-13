@@ -124,68 +124,84 @@ export const ROOM_SCREEN_TEXT = {
 } as const;
 
 /**
- * The posts' feed on the wall of the posts room (docs/adr/0015): the posts under each other like a
- * phone's feed, in a tall picture that scrolls. Horizontal sizes and every size of the layout are
- * shares of the picture's width (the feed is a column: its width sets the scale); the scroll is
- * measured in picture widths too, so it does not depend on the texture's size.
+ * The posts' feed on the wall display of the posts room (docs/adr/0015, docs/adr/0018): the posts
+ * under each other like a social feed, one post card at a time, scrolled up from below. The
+ * picture is wide (the display covers the left half of the back wall); every size of the layout is
+ * a share of the picture's width, and the scroll is measured in picture widths too, so it does not
+ * depend on the texture's size.
  */
 export const ROOM_FEED = {
-  /** Width over height of the picture (the screen on the wall has the same shape). */
-  aspect: 0.7,
+  /** Width over height of the picture (the display on the wall has the same shape). */
+  aspect: 1.75,
   /** Width of the picture's texture per quality tier (its height follows the aspect). */
-  textureWidth: { low: 768, medium: 1024, high: 1024 },
+  textureWidth: { low: 1536, medium: 2048, high: 2048 },
 
   layout: {
-    marginX: 0.07,
+    marginX: 0.035,
     /** The page's heading and subtitle at the top of the feed (they scroll away with it). */
-    headingTop: 0.07,
-    headingSize: 0.085,
-    subtitleSize: 0.04,
-    subtitleGap: 0.02,
+    headingTop: 0.022,
+    headingSize: 0.032,
+    subtitleSize: 0.016,
+    subtitleGap: 0.006,
     /** Under the subtitle, before the first post. */
-    headerGap: 0.06,
-    /** One post: its cover (16:9 like the covers), then the title, the date and the excerpt. */
-    coverAspect: 16 / 9,
-    titleSize: 0.058,
-    titleMaxLines: 2,
-    dateSize: 0.036,
-    excerptSize: 0.044,
-    excerptMaxLines: 4,
-    /** Between the cover and the title, and between the text lines' blocks. */
-    textGap: 0.03,
-    lineGap: 0.012,
+    headerGap: 0.016,
+    /**
+     * One post is a card this share of the picture's height tall: under the heading at the top of
+     * the feed it is whole, and further down the next one peeks in below it.
+     * its cover fills the card's height on the left (cropped to this shape), the title, the date
+     * and the excerpt beside it.
+     */
+    cardShare: 0.76,
+    coverAspect: 4 / 3,
+    /** Between the cover and the text column. */
+    columnGap: 0.028,
+    titleSize: 0.03,
+    titleMaxLines: 3,
+    dateSize: 0.019,
+    excerptSize: 0.024,
+    excerptMaxLines: 9,
+    /** Above the title, and between the text lines' blocks. */
+    textTop: 0.008,
+    lineGap: 0.01,
     lineHeight: 1.3,
-    /** Inside a post's card, around its text. */
-    padding: 0.04,
+    /** Inside a post's card, around its cover and its text. */
+    padding: 0.018,
     /** Between two posts. */
-    itemGap: 0.07,
+    itemGap: 0.025,
     /** Below the last post. */
-    bottomGap: 0.12,
+    bottomGap: 0.06,
     /** The frame around the selected post. */
-    highlightWidth: 0.008,
+    highlightWidth: 0.004,
     /** The "Yer tutucu" tag on the cover of a sample post: its text size, padding and inset. */
-    tag: { size: 0.034, padX: 0.022, padY: 0.014, inset: 0.03 },
+    tag: { size: 0.016, padX: 0.01, padY: 0.007, inset: 0.014 },
+    /** The play sign on the cover of a video post: its radius (share of the width). */
+    play: { radius: 0.03 },
     /** Shown at the end of a cut excerpt or title. */
     ellipsis: "…",
-    /** The picture fades out over this share of its width at every edge. */
-    edgeFade: 0.035,
+    /** A display has crisp edges: nothing fades. */
+    edgeFade: 0,
     /** A single word too long for its line is drawn smaller, down to this share of its size. */
     minShrink: 0.6,
   },
 
   scroll: {
     /** Feed widths per pixel of a mouse wheel's `deltaY` (a notch is about 100 pixels). */
-    wheelWidthsPerPx: 0.0018,
+    wheelWidthsPerPx: 0.0012,
     /** A wheel that counts in lines or pages: pixels per line, and a page is the picture. */
     wheelLinePx: 16,
     /** A drag that leaves the picture keeps scrolling by this much per pixel. */
-    dragWidthsPerPx: 0.004,
+    dragWidthsPerPx: 0.003,
     /** The scroll eases to where it was sent at this rate (per second). */
     easeRate: 12,
     /** Closer than this (feed widths) it simply arrives. */
     settle: 0.0005,
     /** A selected post is scrolled to this far below the top of the picture. */
-    snapMargin: 0.06,
+    snapMargin: 0.025,
+    /**
+     * After this long without a wheel turn or a drag (seconds), the feed settles on the nearest
+     * post (or on its top), like a phone's reels.
+     */
+    snapDelayS: 0.18,
     /**
      * While the visitor scrolls freely, the selected post is the one under a line that runs from
      * this share of the picture's height (at the top of the feed) to the other (at its end), so the
@@ -195,18 +211,39 @@ export const ROOM_FEED = {
     focusTo: 0.75,
   },
 
-  /** Every text colour is checked against the card and the background for AA contrast. */
+  /**
+   * The room's warm tones (cream, walnut, terracotta), not the site's night blue. Every text colour
+   * is checked against the card and the background for AA contrast.
+   */
   colors: {
-    background: "#0b1220",
-    card: "#131c2e",
-    coverPlaceholder: "#22304a",
-    heading: "#f2c14e",
-    subtitle: "#aab6cc",
-    title: "#e8edf7",
-    date: "#aab6cc",
-    excerpt: "#e8edf7",
-    highlight: "#f2c14e",
-    tag: "#e8edf7",
-    tagText: "#0b1220",
+    background: "#efe4d2",
+    card: "#fbf6ee",
+    coverPlaceholder: "#d9c7ad",
+    heading: "#8a3f17",
+    subtitle: "#6e4f33",
+    title: "#3a2a1c",
+    date: "#6e4f33",
+    excerpt: "#3a2a1c",
+    highlight: "#b8612a",
+    tag: "#3a2a1c",
+    tagText: "#fbf6ee",
+    /** The play sign: a dark disc with a light triangle. */
+    play: "rgba(30, 20, 12, 0.62)",
+    playIcon: "#fbf6ee",
   },
+} as const;
+
+/**
+ * The wall display the posts room shows its feed on (docs/adr/0018): a large flat screen in a thin
+ * black frame, hung on the bare plaster. Metres and sRGB colours.
+ */
+export const ROOM_DISPLAY = {
+  /** The frame around the picture: its width on every side and how far it stands off the wall. */
+  bezelM: 0.035,
+  depthM: 0.045,
+  /** The picture sits this far in front of the frame's face (no z-fighting). */
+  faceOutM: 0.002,
+  frame: { color: "#141414", roughness: 0.35, metalness: 0.25 },
+  /** The picture is unlit: this scales its brightness (a screen is not a white sheet in the sun). */
+  brightness: 0.94,
 } as const;
