@@ -344,6 +344,9 @@ test.describe("the walkable CV room", () => {
     const goToScreen = page.getByRole("button", { name: screenButton });
     const leave = page.getByRole("button", { name: ROOM_TEXT.leave });
     await goToScreen.focus();
+    // The CV's download sits between them (docs/adr/0018).
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: cvDownload.label })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(leave).toBeFocused();
 

@@ -175,6 +175,8 @@ test.describe("persistence", () => {
         mode: "auto",
         hints: false,
         timeOfDay: "auto",
+        music: true,
+        musicVolume: MUSIC.defaultVolume,
       },
     });
   });

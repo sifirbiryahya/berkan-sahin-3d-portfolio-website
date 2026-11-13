@@ -234,7 +234,12 @@ export async function expectBackOnSquare(page: Page, id: HouseId): Promise<void>
 
 /** Console messages that are neither ours nor the browser's report-only CSP noise. */
 export function isRealProblem(problem: string): boolean {
-  return !/unsafe-eval|Content Security Policy|GL Driver Message/i.test(problem);
+  if (/unsafe-eval|Content Security Policy|GL Driver Message/i.test(problem)) return false;
+  // On the GPU (E2E_GPU=1, ANGLE on Direct3D) the HLSL compiler logs harmless precision warnings
+  // (X4122, X4008) for shaders that compile and link fine; an actual error still counts.
+  const shaderWarningsOnly =
+    /THREE\.WebGLProgram: Program Info Log/.test(problem) && !/\berror\b/i.test(problem);
+  return !shaderWarningsOnly;
 }
 
 /** Collects console errors and warnings, and uncaught page errors, from now on. */

@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
 
+import { MUSIC_TEXT } from "@/config/audio";
+
 const SCENE_TIMEOUT_MS = 120_000;
 const WALK_TIMEOUT_MS = 90_000;
 const FRAME_SAMPLE_MS = 600;
@@ -70,9 +72,12 @@ test.describe("the town square scene", () => {
     await expect(menu.getByRole("link")).toHaveCount(5);
     await page.keyboard.press("Tab");
     await expect(page.getByRole("link", { name: "İçeriğe geç" })).toBeFocused();
-    // Then the second skip link, the gear (docs/adr/0012), the plaques above the houses and the bar.
+    // Then the second skip link, the music switch and the gear (docs/adr/0012, docs/adr/0018), the
+    // plaques above the houses and the bar.
     await page.keyboard.press("Tab");
     await expect(page.getByRole("link", { name: "3D meydanı atla → menüye geç" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: MUSIC_TEXT.mute })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: "Ayarlar" })).toBeFocused();
     // The plaques are in the order of the picture, west to east.

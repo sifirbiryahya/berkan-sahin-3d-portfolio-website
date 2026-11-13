@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { MUSIC_TEXT } from "@/config/audio";
+
 const DESKTOP = { width: 1440, height: 900 } as const;
 const PHONE = { width: 390, height: 844 } as const;
 const MENU = ["Hakkımda", "CV", "Paylaşımlar", "İletişim"] as const;
@@ -26,8 +28,15 @@ for (const path of ["/hakkimda", "/cv"] as const) {
       await page.setViewportSize(DESKTOP);
       await page.goto(path);
 
-      const expected = ["İçeriğe geç", ...MENU, "Meydana Dön"];
-      for (const name of expected) {
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("link", { name: "İçeriğe geç", exact: true })).toBeFocused();
+      // The music switch and the gear come first (docs/adr/0018: audio that starts by itself is
+      // stopped from one of the first stops of the page).
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: MUSIC_TEXT.mute })).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: "Ayarlar" })).toBeFocused();
+      for (const name of [...MENU, "Meydana Dön"]) {
         await page.keyboard.press("Tab");
         await expect(page.getByRole("link", { name, exact: true })).toBeFocused();
       }
