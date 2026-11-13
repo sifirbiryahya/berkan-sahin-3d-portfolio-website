@@ -51,7 +51,7 @@ export function Districts({ world, materials, state }: DistrictsProps) {
         // A district that cannot be built leaves the square as it is; say why in the console.
         console.error("[districts] The district build failed.", error);
       });
-    });
+    }, DISTRICT_SHELL.buildIdleTimeoutMs);
     return () => {
       cancelIdle();
       controller.abort();

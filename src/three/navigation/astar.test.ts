@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { findCellPath, octileDistance } from "./astar";
+import { STAMP_LIMIT, findCellPath, octileDistance, scratchFor } from "./astar";
 import { cellCenter, cellIndex, isFree } from "./grid";
 import { gridFromMap } from "./gridFixtures";
 
@@ -87,5 +87,19 @@ describe("findCellPath", () => {
     expect(pathLength(forward?.cells ?? [], grid)).toBeCloseTo(
       pathLength(backward?.cells ?? [], grid),
     );
+  });
+});
+
+describe("the reused search arrays (docs/adr/0019)", () => {
+  it("restart their stamps before they overflow and still find the same path", () => {
+    const grid = gridFromMap(["....", ".##.", "...."]);
+    const start = cellIndex(grid, 0, 0);
+    const goal = cellIndex(grid, 3, 2);
+    const before = findCellPath(grid, start, goal);
+    const scratch = scratchFor(grid);
+    scratch.search = STAMP_LIMIT - 1;
+    expect(findCellPath(grid, start, goal)).toEqual(before);
+    expect(scratch.search).toBe(1);
+    expect(findCellPath(grid, start, goal)).toEqual(before);
   });
 });

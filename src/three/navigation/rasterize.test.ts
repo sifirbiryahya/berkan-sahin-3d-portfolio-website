@@ -48,3 +48,26 @@ describe("rasterize", () => {
     expect(isWalkable(grid, { x: 5, z: 5 })).toBe(true);
   });
 });
+
+describe("isOutsideArea on the outdoor union (docs/adr/0019)", () => {
+  const union = {
+    kind: "union",
+    disc: { center: { x: 0, y: 0, z: 0 }, radius: 10, maxX: 8 },
+    boxes: [
+      { id: "path", overWater: false, minX: -2, maxX: 20, minZ: 12, maxZ: 14 },
+      { id: "deck", overWater: true, minX: 15, maxX: 30, minZ: 20, maxZ: 22 },
+    ],
+  } as const;
+
+  it("is inside anywhere in the disc or in a box", () => {
+    expect(isOutsideArea(union, 0, 0)).toBe(false);
+    expect(isOutsideArea(union, 0, 13)).toBe(false);
+    expect(isOutsideArea(union, 0, 16)).toBe(true);
+  });
+
+  it("cuts the disc and the land boxes at the coast, but not a box over the water", () => {
+    expect(isOutsideArea(union, 9, 0)).toBe(true);
+    expect(isOutsideArea(union, 12, 13)).toBe(true);
+    expect(isOutsideArea(union, 25, 21)).toBe(false);
+  });
+});

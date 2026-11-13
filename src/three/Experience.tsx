@@ -130,7 +130,7 @@ export function Experience({ tier, view }: ExperienceProps) {
         <HouseHighlight world={world} />
         <DoorController world={world} sim={sim} openings={openings} />
         <DoorLight openings={openings} />
-        <LabelProjector world={world} sim={sim} enabled={squareShown} />
+        <LabelProjector world={world} sim={sim} districts={districts} enabled={squareShown} />
         <Boats world={world} />
         <WorldMotion world={world} districts={districts} />
         <NightLights day={day} tier={buildTier} />

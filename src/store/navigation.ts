@@ -42,7 +42,7 @@ export type NavigationPhase = (typeof NAVIGATION_PHASES)[number];
 
 /**
  * What the current walk is for. The input plans ground walks itself; the bridge plans the others
- * (a house, the middle of the square, the gate of a district: docs/adr/0019).
+ * (a house, the middle of the square, a district's arrival point: docs/adr/0019).
  */
 export type NavigationDestination = "house" | "home" | "ground" | "district";
 
@@ -88,7 +88,7 @@ export type NavigationEvent =
   | { type: "NAV_CLICKED"; houseId: HouseId }
   /** "Ana Sayfa" in the bar: walk to the middle of the square. */
   | { type: "GO_HOME" }
-  /** "Go to the district" (the menu or a district's label): walk to its gate (docs/adr/0019). */
+  /** "Go to the district" (the menu or a district's label): walk into it (docs/adr/0019). */
   | { type: "GO_DISTRICT"; districtId: DistrictId }
   /** The ground was clicked or tapped (already planned by the input). */
   | { type: "CLICK_GROUND" }

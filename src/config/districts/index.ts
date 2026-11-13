@@ -15,8 +15,8 @@ import {
 } from "./types";
 
 export * from "./types";
-export { PATH_STYLE, PROMENADE, PROMENADE_BOX, SOUTH_PATH_BOX, TRUNK_PATHS } from "./paths";
-export { CONNECTOR_OVERLAP_M, CONNECTOR_WIDTH_M, DISTRICT_BUDGET } from "./shared";
+export { PATH_STYLE, PROMENADE_BOX, TRUNK_PATHS } from "./paths";
+export { CONNECTOR_OVERLAP_M, DISTRICT_BUDGET, GATE_CLEARANCE_M } from "./shared";
 export { DISTRICT_SHELL } from "./shell";
 
 /**
@@ -36,10 +36,6 @@ export const DISTRICT_LIST: readonly District[] = DISTRICT_IDS.map((id) => DISTR
 
 /** The districts that are walkable, listed and built (the others are only reserved). */
 export const OPEN_DISTRICTS: readonly District[] = DISTRICT_LIST.filter((d) => d.open);
-
-export function isDistrictId(value: string): value is DistrictId {
-  return (DISTRICT_IDS as readonly string[]).includes(value);
-}
 
 /** Gate and walking numbers shared by every district. */
 export const DISTRICT_GATE = {
@@ -101,6 +97,13 @@ export function boxContains(box: GroundBox, point: { x: number; z: number }, mar
     point.z >= box.minZ - margin &&
     point.z <= box.maxZ + margin
   );
+}
+
+/** Distance on the ground from a point to a box (0 inside it). */
+export function distanceToBox(box: GroundBox, x: number, z: number): number {
+  const dx = Math.max(box.minX - x, 0, x - box.maxX);
+  const dz = Math.max(box.minZ - z, 0, z - box.maxZ);
+  return Math.hypot(dx, dz);
 }
 
 /** The district a ground point is in (open or not), or null. */

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-import { OPEN_DISTRICTS } from "@/config/districts";
+import { OPEN_DISTRICTS, type DistrictId } from "@/config/districts";
 import { DISTRICT_TEXT, INTERACTION, districtLinkLabel } from "@/config/interaction";
 import {
   getDistrictLabelFrame,
@@ -32,12 +32,12 @@ export function clampLabelX(x: number, width: number, screenWidth: number, margi
 
 /** Writes one frame of placements into the label elements (position and visibility only). */
 function place(
-  elements: Map<string, HTMLButtonElement>,
-  widths: Map<string, number>,
+  elements: Map<DistrictId, HTMLButtonElement>,
+  widths: Map<DistrictId, number>,
   frame: DistrictLabelFrame,
 ): void {
   for (const [id, element] of elements) {
-    const placement = frame[id as keyof DistrictLabelFrame];
+    const placement = frame[id];
     const visible = placement?.visible === true;
     // Hidden labels leave the tab order too (visibility, not opacity).
     element.style.visibility = visible ? "visible" : "hidden";
@@ -70,8 +70,8 @@ export function DistrictLabels() {
   const phase = useNavigationStore((state) => state.phase);
   const covered = phase === "entering" || phase === "exiting";
   const shown = ready && !covered;
-  const elements = useRef(new Map<string, HTMLButtonElement>());
-  const widths = useRef(new Map<string, number>());
+  const elements = useRef(new Map<DistrictId, HTMLButtonElement>());
+  const widths = useRef(new Map<DistrictId, number>());
 
   useEffect(() => {
     if (!shown) return undefined;

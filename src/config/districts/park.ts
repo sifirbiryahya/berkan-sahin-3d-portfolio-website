@@ -7,6 +7,7 @@ import type { District, GroundBox } from "./types";
  * moves the square's playground corner into it. One gate, on the promenade side.
  */
 const BOUNDS: GroundBox = { minX: -128, maxX: -78, minZ: 50, maxZ: 92 };
+const GATE_WIDTH_M = 4;
 const GATE_X = -103;
 
 export const PARK_DISTRICT: District = {
@@ -19,8 +20,14 @@ export const PARK_DISTRICT: District = {
       id: "north",
       side: "north",
       at: GATE_X,
-      width: 4,
-      connector: gateConnector(BOUNDS, "north", GATE_X, PROMENADE_BOX.maxZ - CONNECTOR_OVERLAP_M),
+      width: GATE_WIDTH_M,
+      connector: gateConnector(
+        BOUNDS,
+        "north",
+        GATE_X,
+        GATE_WIDTH_M,
+        PROMENADE_BOX.maxZ - CONNECTOR_OVERLAP_M,
+      ),
     },
   ],
   // Behind the playground (it stands 12 m inside the gate), which then lies ahead of the camera.

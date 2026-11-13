@@ -27,9 +27,10 @@ const OPTION_CLASS =
 
 /**
  * "Bölgeler" in the square's bar (docs/adr/0019): a button that opens a list of the open districts
- * above the bar; choosing one walks the character to its gate. A disclosure, not an ARIA menu: the
+ * above the bar; choosing one walks the character into it. A disclosure, not an ARIA menu: the
  * list holds ordinary buttons that Tab reaches, the arrows (and Home/End) move between them as a
- * convenience, Escape or a click elsewhere closes it and the focus goes back to the button. Only
+ * convenience, Escape, a click elsewhere or Tab out of it closes it (after Escape the focus goes back
+ * to the button). Only
  * while the 3D scene runs: without it there are no districts to walk to.
  */
 export function DistrictMenu() {
@@ -66,11 +67,29 @@ export function DistrictMenu() {
       event.preventDefault();
       buttons.current[next]?.focus();
     };
+    // Tab out of the list (or the button) closes it too.
+    const onFocusOut = (event: FocusEvent) => {
+      const next = event.relatedTarget;
+      if (next instanceof Node && item.current?.contains(next)) return;
+      setOpen(false);
+    };
     document.addEventListener("pointerdown", onPointerDown, { signal: controller.signal });
-    document.addEventListener("keydown", onKeyDown, { signal: controller.signal });
+    item.current?.addEventListener("focusout", onFocusOut, { signal: controller.signal });
+    // In the capture phase: the walk status also listens for Escape (it stops a walk), and the
+    // Escape that closes the list must not stop the walk too.
+    document.addEventListener("keydown", onKeyDown, { capture: true, signal: controller.signal });
     list.current?.addEventListener("keydown", onListKeyDown, { signal: controller.signal });
     return () => controller.abort();
   }, [shown]);
+
+  // The scene stopped: the list is closed for when it comes back.
+  useEffect(
+    () =>
+      useSceneStore.subscribe((state) => {
+        if (state.status !== "ready") setOpen(false);
+      }),
+    [],
+  );
 
   if (!walks || OPEN_DISTRICTS.length === 0) return null;
 

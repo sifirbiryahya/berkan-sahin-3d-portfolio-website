@@ -26,7 +26,7 @@ import {
   TREES,
   WELLS,
 } from "./props";
-import { OPEN_DISTRICTS, outdoorWalkBoxes } from "./districts";
+import { GATE_CLEARANCE_M, OPEN_DISTRICTS, outdoorWalkBoxes } from "./districts";
 import { PIER } from "./scenery";
 import { COAST_X, FOUNTAIN, PLAZA, WORLD_HOUSE_LIST } from "./world";
 
@@ -39,6 +39,10 @@ describe("walk area", () => {
     expect(PLAZA_WALK_AREA.center).toEqual(PLAZA.center);
     expect(PLAZA_WALK_AREA.radius).toBe(PLAZA.radius + NAV.walkMarginM);
     expect(PLAZA_WALK_AREA.maxX).toBe(COAST_X - NAV.shoreMarginM);
+  });
+
+  it("narrows the gates' paths by the agent's own clearance (docs/adr/0019)", () => {
+    expect(GATE_CLEARANCE_M).toBe(NAV.agent.radiusM + NAV.agent.skinM);
   });
 
   it("joins the paths and the open districts to the square's disc (docs/adr/0019)", () => {

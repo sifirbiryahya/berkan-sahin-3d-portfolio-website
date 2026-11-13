@@ -27,7 +27,13 @@ export const GARDEN_DISTRICT: District = {
       at: EAST_GATE_Z,
       width: GATE_WIDTH_M,
       // Into the cobbles a little, so the path starts on the square.
-      connector: gateConnector(BOUNDS, "east", EAST_GATE_Z, -(PLAZA.radius - CONNECTOR_OVERLAP_M)),
+      connector: gateConnector(
+        BOUNDS,
+        "east",
+        EAST_GATE_Z,
+        GATE_WIDTH_M,
+        -(PLAZA.radius - CONNECTOR_OVERLAP_M),
+      ),
     },
     {
       id: "south",
@@ -38,6 +44,7 @@ export const GARDEN_DISTRICT: District = {
         BOUNDS,
         "south",
         SOUTH_GATE_X,
+        GATE_WIDTH_M,
         PROMENADE_BOX.minZ + CONNECTOR_OVERLAP_M,
       ),
     },

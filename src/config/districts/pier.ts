@@ -6,6 +6,7 @@ import type { District, GroundBox } from "./types";
  * The long pier out into the sea from the beach, a small boat at its end. Reserved until stage 12E.
  */
 const BOUNDS: GroundBox = { minX: COAST_X - 4, maxX: COAST_X + 38, minZ: 66, maxZ: 72 };
+const GATE_WIDTH_M = 3;
 const GATE_Z = 69;
 
 export const PIER_DISTRICT: District = {
@@ -18,9 +19,15 @@ export const PIER_DISTRICT: District = {
       id: "west",
       side: "west",
       at: GATE_Z,
-      width: 3,
+      width: GATE_WIDTH_M,
       // From the gym's sand, a few metres inland.
-      connector: gateConnector(BOUNDS, "west", GATE_Z, BOUNDS.minX - CONNECTOR_OVERLAP_M * 2),
+      connector: gateConnector(
+        BOUNDS,
+        "west",
+        GATE_Z,
+        GATE_WIDTH_M,
+        BOUNDS.minX - CONNECTOR_OVERLAP_M * 2,
+      ),
     },
   ],
   arrival: { x: BOUNDS.minX + 6, z: GATE_Z },

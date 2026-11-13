@@ -169,7 +169,7 @@ describe("walking to a house", () => {
     });
   });
 
-  it("GO_DISTRICT walks to a district's gate; arriving there ends idle (docs/adr/0019)", () => {
+  it("GO_DISTRICT walks into a district; arriving there ends idle (docs/adr/0019)", () => {
     const park = transition(INITIAL_NAVIGATION_STATE, { type: "GO_DISTRICT", districtId: "park" });
     expect(park).toMatchObject({
       phase: "moving",

@@ -1,6 +1,6 @@
 import { BufferGeometry, Color, Float32BufferAttribute, Vector3 } from "three";
 
-import { RESERVED_LAND, type GroundBox } from "@/config/districts";
+import { RESERVED_LAND, distanceToBox } from "@/config/districts";
 import { LAND_COLORS, LAND_HILLS } from "@/config/flora";
 import { GROUND } from "@/config/scenery";
 import { COAST_X } from "@/config/world";
@@ -21,13 +21,6 @@ const PATCH_OCTAVES = 3;
 const PATCH_PERSISTENCE = 0.5;
 /** Value noise sits around this level; the path is the line where it crosses it. */
 const PATH_LEVEL = 0.5;
-
-/** Distance from a ground point to a box (0 inside it). */
-export function distanceToBox(box: GroundBox, x: number, z: number): number {
-  const dx = Math.max(box.minX - x, 0, x - box.maxX);
-  const dz = Math.max(box.minZ - z, 0, z - box.maxZ);
-  return Math.hypot(dx, dz);
-}
 
 /** Distance to the nearest district or path box (docs/adr/0019), open or reserved. */
 export function distanceToReservedLand(x: number, z: number): number {
@@ -51,7 +44,10 @@ export function landHeight(x: number, z: number): number {
   const { low, high } = LAND_HILLS.shape;
   const shaped = clamp01((noise - low) / (high - low));
   if (shaped <= 0) return 0;
-  const flat = smoothstep(0, LAND_HILLS.districtFlattenM, distanceToReservedLand(x, z));
+  // Flat for a margin past the boxes too: the far land's mesh is coarse there (cells of 8-12 m),
+  // and a triangle across a box's edge must not rise over the district's floor or a path.
+  const { districtFlatMarginM: margin, districtFlattenM: ramp } = LAND_HILLS;
+  const flat = smoothstep(margin, margin + ramp, distanceToReservedLand(x, z));
   if (flat <= 0) return 0;
   const reach = smoothstep(startRadius, fullRadius, radius);
   return (

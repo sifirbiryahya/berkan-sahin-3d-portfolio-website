@@ -13,7 +13,7 @@ import { endActivity, type SquareLife } from "../life/squareLife";
 import { turnToward } from "../movement/steering";
 import { isWalkable } from "../navigation/grid";
 import { getWorldGrid } from "../navigation/worldGrid";
-import { onControl, typesText } from "./keyTargets";
+import { letterOnControl, typesText } from "./keyTargets";
 import {
   cameraForwardYaw,
   createSquareKeys,
@@ -56,9 +56,9 @@ function stepCharacter(sim: PlayerSim, motion: FloorMotion, dt: number): void {
  * that walks ends a click walk, a walk to a house (the navigation machine is told) and sitting or
  * petting. The character slides along what it bumps into (the walkable grid decides).
  *
- * Keys are ignored in a text field, on a focused control (a link or a button handles its own keys,
- * WCAG 2.1.4; the house labels use the arrows), with Ctrl, Alt or Meta held, while a dialog rests
- * the scene and during a door transition.
+ * Keys are ignored in a text field, the letters on a focused control (WCAG 2.1.4: the arrows still
+ * walk there, unless the control used them, as the house plaques and the districts list do), with
+ * Ctrl, Alt or Meta held, while a dialog rests the scene and during a door transition.
  */
 export function SquareKeyboardInput({
   sim,
@@ -92,7 +92,8 @@ export function SquareKeyboardInput({
       if (direction === null) return;
       if (pressed) {
         if (event.ctrlKey || event.altKey || event.metaKey) return;
-        if (event.defaultPrevented || typesText(event.target) || onControl(event.target)) return;
+        if (event.defaultPrevented || typesText(event.target)) return;
+        if (letterOnControl(event.code, event.target)) return;
         if (!keysWalk()) return;
         // The arrows would scroll the page; here they walk.
         event.preventDefault();
@@ -110,13 +111,22 @@ export function SquareKeyboardInput({
     };
   }, [enabled, keys]);
 
+  // Leaving (a room is shown, or the scene goes): a key walk must not leave its speed behind, or
+  // the body would keep its gait on the spot.
+  useEffect(() => {
+    if (enabled) return undefined;
+    haltKeyWalk(sim, motion);
+    return undefined;
+  }, [enabled, sim, motion]);
+  useEffect(() => () => haltKeyWalk(sim, motion), [sim, motion]);
+
   useFrame((_, delta) => {
     if (!enabled) return;
     const dt = Math.min(delta, MAX_FRAME_DT_S);
     const { follower } = sim;
     if (!keysWalk() || sim.hidden) {
       releaseSquareKeys(keys);
-      syncFloorMotion(motion, follower.x, follower.z, true);
+      haltKeyWalk(sim, motion);
       return;
     }
     const walking = walksWithSquareKeys(keys);
@@ -143,15 +153,28 @@ export function SquareKeyboardInput({
   return null;
 }
 
-/** A key walks: whatever the character was doing (a walk, a seat, petting) ends. */
+/**
+ * Stops a key walk where it is: the motion and, unless a route walk owns the character, its speed
+ * (the body's gait reads it; only a route walk zeroes it by itself).
+ */
+function haltKeyWalk(sim: PlayerSim, motion: FloorMotion): void {
+  const { follower } = sim;
+  syncFloorMotion(motion, follower.x, follower.z, true);
+  if (!follower.moving) follower.speed = 0;
+}
+
+/**
+ * A key walks: whatever the character was doing ends. A walk in progress stops; a walk to a house
+ * or a district is cancelled in the navigation machine, even when the character already stands at
+ * the door (`approachingDoor`: the follower has stopped there, but the door would still open and
+ * pull it in). Sitting and petting end too.
+ */
 function takeOver(sim: PlayerSim, life: SquareLife, reducedMotion: boolean): void {
   if (sim.activity.kind !== "none") endActivity(sim, life, reducedMotion);
-  if (sim.follower.moving) {
-    stopPlayer(sim);
-    const navigation = useNavigationStore.getState();
-    if (navigation.phase === "moving" || navigation.phase === "approachingDoor") {
-      navigation.dispatch({ type: "CANCEL" });
-    }
+  if (sim.follower.moving) stopPlayer(sim);
+  const navigation = useNavigationStore.getState();
+  if (navigation.phase === "moving" || navigation.phase === "approachingDoor") {
+    navigation.dispatch({ type: "CANCEL" });
   }
   cancelTurn(sim);
 }

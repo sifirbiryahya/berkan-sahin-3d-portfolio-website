@@ -17,14 +17,14 @@ const DIAGONAL_COST = Math.SQRT2;
 const TIE_BREAK = 1e-3;
 const NO_PARENT = -1;
 /** Stamps are restarted before they overflow a Uint32 (two per search). */
-const STAMP_LIMIT = 0x7fff_ffff;
+export const STAMP_LIMIT = 0x7fff_ffff;
 
 /**
  * The working arrays of the searches on one grid, kept between searches (docs/adr/0019): the
  * outdoor grid has well over 100k cells, and a fresh set of arrays per search (the animals plan
  * often) would be megabytes of garbage each time. `stamp` tells which cells this search touched.
  */
-interface SearchScratch {
+export interface SearchScratch {
   cost: Float64Array;
   parent: Int32Array;
   stamp: Uint32Array;
@@ -33,7 +33,8 @@ interface SearchScratch {
 
 const scratches = new WeakMap<NavGrid, SearchScratch>();
 
-function scratchFor(grid: NavGrid): SearchScratch {
+/** The search arrays of a grid (exported for the test of the stamp restart). */
+export function scratchFor(grid: NavGrid): SearchScratch {
   const total = grid.cols * grid.rows;
   let scratch = scratches.get(grid);
   if (scratch?.stamp.length !== total) {

@@ -19,4 +19,6 @@ export const DISTRICT_SHELL = {
    * the hysteresis), on top of three's own frustum culling.
    */
   view: { hideBeyondM: 140, hysteresisM: 10 },
+  /** The build waits for an idle moment after the scene is ready, but not longer than this. */
+  buildIdleTimeoutMs: 3000,
 } as const;

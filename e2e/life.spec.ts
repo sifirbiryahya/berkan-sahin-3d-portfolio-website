@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { TIME_OF_DAY_PRESET_HOURS } from "@/config/timeOfDay";
 
-import { SCENE_TIMEOUT_MS, WALK_TIMEOUT_MS, openSquare, scene } from "./helpers";
+import { SCENE_TIMEOUT_MS, WALK_TIMEOUT_MS, bar, openSquare, scene } from "./helpers";
 import { openSettings, seedSettings } from "./settingsHelpers";
 
 /**
@@ -12,14 +12,28 @@ import { openSettings, seedSettings } from "./settingsHelpers";
 test.describe("the living square", () => {
   test.setTimeout(SCENE_TIMEOUT_MS + WALK_TIMEOUT_MS);
 
-  test("a click on a swing walks the character there and seats it; a ground click stands it up", async ({
+  test("in the park, a click on a swing seats the character; a key walk stands it up", async ({
     page,
     isMobile,
   }) => {
-    await seedSettings(page, { hints: false });
+    // The swings stand in the park (stage 12A, docs/adr/0019): the character is placed there from
+    // the bar's district list (reduced motion: no long walk), once the park has been built.
+    await seedSettings(page, { hints: false, motion: "reduce" });
     await openSquare(page);
+    await expect
+      .poll(() => scene(page, (probe) => probe.districtsBuilt), { timeout: SCENE_TIMEOUT_MS })
+      .toBeGreaterThan(0);
+    await bar(page).getByRole("button", { name: "Bölgeler" }).click();
+    await bar(page).locator('[data-district="park"]').click();
+    await expect
+      .poll(() => scene(page, (probe) => probe.player.district), { timeout: WALK_TIMEOUT_MS })
+      .toBe("park");
+    await expect
+      .poll(() => scene(page, (probe) => probe.life.swingScreen.visible), {
+        timeout: WALK_TIMEOUT_MS,
+      })
+      .toBe(true);
     const swing = await scene(page, (probe) => probe.life.swingScreen);
-    expect(swing.visible).toBe(true);
     if (isMobile) await page.touchscreen.tap(swing.x, swing.y);
     else await page.mouse.click(swing.x, swing.y);
     await expect
@@ -27,10 +41,11 @@ test.describe("the living square", () => {
       .toBe("seated");
     expect(await scene(page, (probe) => probe.life.seat)).toMatch(/^swing:/);
 
-    const ground = await scene(page, (probe) => probe.groundScreen.plazaEast);
-    if (isMobile) await page.touchscreen.tap(ground.x, ground.y);
-    else await page.mouse.click(ground.x, ground.y, { button: "right" });
+    // A key walk ends sitting (off the controls: a letter on a focused button is the button's).
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.down("KeyS");
     await expect.poll(() => scene(page, (probe) => probe.life.activity)).toBe("none");
+    await page.keyboard.up("KeyS");
   });
 
   test("a click on an animal walks over and pets it", async ({ page, isMobile }) => {

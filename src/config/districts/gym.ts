@@ -7,6 +7,7 @@ import type { District, GroundBox } from "./types";
  * stage 12D (the beach itself is part of the ground from stage 12A on).
  */
 const BOUNDS: GroundBox = { minX: -2, maxX: 28, minZ: 50, maxZ: 86 };
+const GATE_WIDTH_M = 4;
 const GATE_X = 13;
 
 export const GYM_DISTRICT: District = {
@@ -19,8 +20,14 @@ export const GYM_DISTRICT: District = {
       id: "north",
       side: "north",
       at: GATE_X,
-      width: 4,
-      connector: gateConnector(BOUNDS, "north", GATE_X, PROMENADE_BOX.maxZ - CONNECTOR_OVERLAP_M),
+      width: GATE_WIDTH_M,
+      connector: gateConnector(
+        BOUNDS,
+        "north",
+        GATE_X,
+        GATE_WIDTH_M,
+        PROMENADE_BOX.maxZ - CONNECTOR_OVERLAP_M,
+      ),
     },
   ],
   arrival: { x: GATE_X, z: BOUNDS.minZ + 16 },

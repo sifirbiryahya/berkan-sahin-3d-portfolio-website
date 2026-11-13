@@ -6,7 +6,11 @@
  * macOS).
  *
  *   node scripts/measure-scene-budget.mjs [--label before] [--runs 3] [--write file.md]
- *       [--query "quality=high"] [--uncapped]
+ *       [--query "quality=high"] [--uncapped] [--viewpoints]
+ *
+ * --viewpoints also measures the draw calls and triangles where the visitor can stand (docs/adr/0019:
+ * the budget holds for the scene seen from any point): the spawn point and every open district,
+ * reached through the bar's "Bölgeler" list under reduced motion (placed, not walked).
  *
  * --query appends a query string to the measured URL (for example the `?quality=high` override of
  * docs/adr/0011, so the high tier can be measured deterministically). --uncapped (with --headed)
@@ -43,6 +47,17 @@ const outFile = option("write", "");
 const headed = args.includes("--headed");
 const query = option("query", "");
 const uncapped = args.includes("--uncapped");
+const viewpoints = args.includes("--viewpoints");
+/** The budget of the scene seen from any point: keep in step with BUDGET in src/config/budget.ts. */
+const BUDGET_CALLS = 120;
+const BUDGET_TRIANGLES = 160_000;
+/** Time to wait between checks at a viewpoint. */
+const SETTLE_MS = 1500;
+/**
+ * The probe samples the renderer's counters every PROBE_RENDER_EVERY_FRAMES (src/config/scene.ts,
+ * 30) frames: a viewpoint is read once two samples have been taken there (slow on software GL).
+ */
+const SAMPLE_FRAMES = 2 * 30;
 const SCENE_URL = query ? `${BASE}/?${query}` : BASE;
 const UNCAPPED_ARGS = ["--disable-frame-rate-limit", "--disable-gpu-vsync"];
 
@@ -190,6 +205,56 @@ async function coldLoad(browser, shared) {
   };
 }
 
+/** Draw calls and triangles at the spawn point and in every open district (docs/adr/0019). */
+async function measureViewpoints(browser) {
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    reducedMotion: "reduce",
+  });
+  const page = await context.newPage();
+  await page.goto(SCENE_URL);
+  await page.waitForSelector('[data-scene-status="ready"]', {
+    state: "attached",
+    timeout: SCENE_TIMEOUT_MS,
+  });
+  const read = () =>
+    page.evaluate(() => ({
+      calls: window.__scene?.render?.calls ?? 0,
+      triangles: window.__scene?.render?.triangles ?? 0,
+      district: window.__scene?.player?.district ?? null,
+      built: window.__scene?.districtsBuilt ?? 0,
+      frames: window.__scene?.frames ?? 0,
+    }));
+  /** Waits until enough frames have been drawn here for fresh counters, then reads them. */
+  const settled = async () => {
+    const from = (await read()).frames;
+    const deadline = Date.now() + SCENE_TIMEOUT_MS;
+    while ((await read()).frames < from + SAMPLE_FRAMES && Date.now() < deadline) {
+      await page.waitForTimeout(SETTLE_MS);
+    }
+    const { calls, triangles } = await read();
+    return { calls, triangles };
+  };
+  // The districts are built after the square is ready.
+  const until = Date.now() + SCENE_TIMEOUT_MS;
+  const districts = await page
+    .locator("[data-district]")
+    .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-district")));
+  while ((await read()).built < districts.length && Date.now() < until) {
+    await page.waitForTimeout(SETTLE_MS);
+  }
+  const rows = [{ name: "spawn", ...(await settled()) }];
+  for (const id of districts) {
+    await page.locator("[data-district-menu]").click();
+    await page.locator(`[data-district="${id}"]`).click();
+    const arrival = Date.now() + SCENE_TIMEOUT_MS;
+    while ((await read()).district !== id && Date.now() < arrival) await page.waitForTimeout(250);
+    rows.push({ name: id, ...(await settled()) });
+  }
+  await context.close();
+  return rows;
+}
+
 await waitForServer();
 const browser = await chromium.launch({
   headless: !headed,
@@ -201,9 +266,11 @@ const browser = await chromium.launch({
   ],
 });
 const results = [];
+let viewpointRows = null;
 try {
   const shared = await sharedScripts(browser);
   for (let run = 0; run < runs; run += 1) results.push(await coldLoad(browser, shared));
+  if (viewpoints) viewpointRows = await measureViewpoints(browser);
 } finally {
   await browser.close();
   stop();
@@ -249,6 +316,23 @@ const out = [
     `${ms(first?.timing?.buildMs ?? 0)} / ${ms(first?.timing?.compileMs ?? 0)}`,
   ]),
   "",
+  ...(viewpointRows
+    ? [
+        `### Seen from where the visitor can stand (budget ${BUDGET_CALLS} calls, ${BUDGET_TRIANGLES} triangles)`,
+        "",
+        line(["viewpoint", "draw calls", "triangles", "within budget"]),
+        line(["---", "---", "---", "---"]),
+        ...viewpointRows.map((row) =>
+          line([
+            row.name,
+            String(row.calls),
+            String(row.triangles),
+            row.calls <= BUDGET_CALLS && row.triangles <= BUDGET_TRIANGLES ? "ok" : "OVER",
+          ]),
+        ),
+        "",
+      ]
+    : []),
 ];
 
 process.stdout.write(`${out.join("\n")}\n`);

@@ -33,6 +33,8 @@ export const LAND_HILLS = {
    * metres from the edge of their reserved boxes.
    */
   districtFlattenM: 24,
+  /** ...after staying flat for this far beyond them (more than the far land's mesh cells there). */
+  districtFlatMarginM: 14,
   /** The mesh grid: cell size at the plaza, growth per step outwards (cells get coarser far away). */
   grid: { nearStep: 5, growth: 1.07 },
 } as const;

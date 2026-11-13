@@ -21,17 +21,7 @@ import {
 } from "../camera/fpsMath";
 import { cancelTurn, stepPlayerTo, stopPlayer, type PlayerSim } from "../character/playerSim";
 import { isWalkable, type NavGrid } from "../navigation/grid";
-import { onControl, typesText } from "./keyTargets";
-
-const LETTER_PREFIX = "Key";
-
-/**
- * A letter key (W A S D) walks only while no control has the focus: a single-character shortcut
- * must not act on a focused button or link (WCAG 2.1.4). The arrows walk wherever the focus is.
- */
-function letterOnControl(code: string, target: EventTarget | null): boolean {
-  return code.startsWith(LETTER_PREFIX) && onControl(target);
-}
+import { letterOnControl, typesText } from "./keyTargets";
 
 /**
  * Walking a room with the keyboard (docs/adr/0014): W A S D (or the up and down arrows) walk from

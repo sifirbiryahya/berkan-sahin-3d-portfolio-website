@@ -15,3 +15,14 @@ const CONTROLS =
 export function onControl(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(CONTROLS) !== null;
 }
+
+const LETTER_PREFIX = "Key";
+
+/**
+ * A letter key (W A S D) walks only while no control has the focus: a single-character shortcut
+ * must not act on a focused button or link (WCAG 2.1.4). The arrows walk wherever the focus is,
+ * unless a control used them itself (it calls `preventDefault`).
+ */
+export function letterOnControl(code: string, target: EventTarget | null): boolean {
+  return code.startsWith(LETTER_PREFIX) && onControl(target);
+}

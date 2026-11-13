@@ -136,6 +136,24 @@ describe("the districts on the grid (docs/adr/0019)", () => {
     }
   });
 
+  it("keeps the character's body clear of the gate posts", () => {
+    for (const district of OPEN_DISTRICTS) {
+      for (const gate of district.gates) {
+        const { point } = gatePose(district, gate);
+        const alongX = gate.side === "north" || gate.side === "south";
+        // At the gap's edge (where the post stands) less the body's radius: still blocked.
+        const edge = gate.width / 2 - NAV.agent.radiusM + NAV.cellSizeM / 2;
+        for (const sign of [-1, 1]) {
+          const at = alongX
+            ? { x: point.x + sign * edge, z: point.z }
+            : { x: point.x, z: point.z + sign * edge };
+          expect(isWalkable(grid, at), `${district.id}:${gate.id}`).toBe(false);
+        }
+        expect(isWalkable(grid, point), `${district.id}:${gate.id}`).toBe(true);
+      }
+    }
+  });
+
   it("keeps the reserved districts shut", () => {
     for (const district of DISTRICT_LIST.filter((d) => !d.open)) {
       expect(isWalkable(grid, mainGate(district).approach), district.id).toBe(false);

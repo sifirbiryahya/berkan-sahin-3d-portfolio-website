@@ -1,13 +1,6 @@
 import type { Group } from "three";
 
-import { DISTRICTS, type DistrictId, type GroundBox } from "@/config/districts";
-
-/** Distance on the ground from a point to a box (0 inside it). */
-export function groundDistanceToBox(box: GroundBox, x: number, z: number): number {
-  const dx = Math.max(box.minX - x, 0, x - box.maxX);
-  const dz = Math.max(box.minZ - z, 0, z - box.maxZ);
-  return Math.hypot(dx, dz);
-}
+import { DISTRICTS, distanceToBox, type DistrictId, type GroundBox } from "@/config/districts";
 
 /**
  * Is a district drawn, seen from a camera at (x, z)? It is hidden beyond `hideBeyondM` and shown
@@ -21,7 +14,7 @@ export function districtVisible(
   wasVisible: boolean,
   view: { hideBeyondM: number; hysteresisM: number },
 ): boolean {
-  const distance = groundDistanceToBox(box, x, z);
+  const distance = distanceToBox(box, x, z);
   return wasVisible
     ? distance <= view.hideBeyondM
     : distance <= view.hideBeyondM - view.hysteresisM;

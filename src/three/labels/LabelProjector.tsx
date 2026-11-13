@@ -20,6 +20,7 @@ import {
 import { ANCHORS, houseGroupName } from "../builders/contract";
 import { houseCorners } from "../camera/framing";
 import type { PlayerSim } from "../character/playerSim";
+import type { DistrictState } from "../world/districtState";
 import { getProbe, type HouseScreen } from "../core/probe";
 import { writeScreen } from "./projectLabel";
 
@@ -112,11 +113,14 @@ function writeBounds(
 export function LabelProjector({
   world,
   sim,
+  districts,
   enabled = true,
 }: {
   world: Group;
   /** The player: the house plaques show only while it is near the square (docs/adr/0019). */
   sim: PlayerSim;
+  /** The districts built so far: a district's label waits for it (it is built after the square). */
+  districts: DistrictState;
   /** False while a walkable room is shown: the plaques belong to the square (docs/adr/0013). */
   enabled?: boolean;
 }) {
@@ -202,6 +206,7 @@ export function LabelProjector({
     for (const anchor of DISTRICT_ANCHORS) {
       const placement = districtLabelPlacement(anchor.id);
       placement.visible =
+        districts.groups.has(anchor.id) &&
         project(anchor.point, camera, size, placed) &&
         districtLabelShown(anchor.point, camera, size);
       if (placement.visible) {

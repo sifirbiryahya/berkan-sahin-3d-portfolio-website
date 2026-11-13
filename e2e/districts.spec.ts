@@ -1,0 +1,123 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+import { CHARACTER } from "@/config/character";
+import { DISTRICTS, OPEN_DISTRICTS, type DistrictId } from "@/config/districts";
+import { SPAWN_POINT } from "@/config/world";
+
+import { SCENE_TIMEOUT_MS, WALK_TIMEOUT_MS, bar, openSquare, scene } from "./helpers";
+import { AXE_TAGS, seedSettings } from "./settingsHelpers";
+
+/**
+ * The districts of the expanding world (stage 12A, docs/adr/0019): the "Bölgeler" list in the bar
+ * takes the character to every open district, from the mouse and from the keyboard, the keys walk
+ * it outdoors, and the districts are built after the square.
+ */
+
+const menuButton = (page: Page) => bar(page).getByRole("button", { name: "Bölgeler" });
+
+/** The districts are built after the square is ready: wait for all of them. */
+async function waitForDistricts(page: Page): Promise<void> {
+  await expect
+    .poll(() => scene(page, (probe) => probe.districtsBuilt), { timeout: SCENE_TIMEOUT_MS })
+    .toBe(OPEN_DISTRICTS.length);
+}
+
+async function expectInDistrict(page: Page, id: DistrictId): Promise<void> {
+  await expect
+    .poll(() => scene(page, (probe) => probe.player.district), { timeout: WALK_TIMEOUT_MS })
+    .toBe(id);
+}
+
+test.describe("the districts", () => {
+  test.setTimeout(SCENE_TIMEOUT_MS + WALK_TIMEOUT_MS * 2);
+
+  test("the list in the bar walks the character into each open district", async ({ page }) => {
+    // Placed, not walked, under reduced motion: the long walks would only slow the test down.
+    await seedSettings(page, { hints: false, motion: "reduce" });
+    await openSquare(page);
+    await waitForDistricts(page);
+    for (const district of OPEN_DISTRICTS) {
+      await menuButton(page).click();
+      await expect(menuButton(page)).toHaveAttribute("aria-expanded", "true");
+      await bar(page).locator(`[data-district="${district.id}"]`).click();
+      await expectInDistrict(page, district.id);
+      const { x, z } = await scene(page, (probe) => probe.player);
+      expect(x).toBeCloseTo(DISTRICTS[district.id].arrival.x, 1);
+      expect(z).toBeCloseTo(DISTRICTS[district.id].arrival.z, 1);
+      await expect(menuButton(page)).toHaveAttribute("aria-expanded", "false");
+    }
+  });
+
+  test("a walk to a district runs there along the paths", async ({ page }) => {
+    await seedSettings(page, { hints: false });
+    await openSquare(page);
+    await waitForDistricts(page);
+    await menuButton(page).click();
+    await bar(page).locator('[data-district="garden"]').click();
+    // A long walk is run: faster than the top walking speed at some point.
+    await expect
+      .poll(() => scene(page, (probe) => probe.player.speed), { timeout: WALK_TIMEOUT_MS })
+      .toBeGreaterThan(CHARACTER.motion.maxSpeedMps + 0.5);
+    await expectInDistrict(page, "garden");
+  });
+
+  test("the keyboard opens the list, moves in it, chooses, and Escape closes it", async ({
+    page,
+  }) => {
+    await seedSettings(page, { hints: false, motion: "reduce" });
+    await openSquare(page);
+    await waitForDistricts(page);
+    await menuButton(page).focus();
+    await page.keyboard.press("Enter");
+    const first = OPEN_DISTRICTS[0];
+    const second = OPEN_DISTRICTS[1];
+    if (!first || !second) throw new Error("two districts are open in stage 12A");
+    await expect(page.locator(`[data-district="${first.id}"]`)).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menuButton(page)).toBeFocused();
+    await expect(menuButton(page)).toHaveAttribute("aria-expanded", "false");
+
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("ArrowDown");
+    await expect(page.locator(`[data-district="${second.id}"]`)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expectInDistrict(page, second.id);
+    await expect(menuButton(page)).toBeFocused();
+  });
+
+  test("the keys walk the character; a letter on a focused button does not", async ({ page }) => {
+    await seedSettings(page, { hints: false });
+    await openSquare(page);
+    // A letter while a bar entry has the focus is the entry's (WCAG 2.1.4): nothing walks.
+    await menuButton(page).focus();
+    await page.keyboard.down("KeyW");
+    await page.waitForTimeout(400);
+    await page.keyboard.up("KeyW");
+    expect((await scene(page, (probe) => probe.player)).z).toBeCloseTo(SPAWN_POINT.z, 3);
+
+    // Off the controls W walks away from the camera (north, -z) and S back towards it.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.down("KeyW");
+    await expect
+      .poll(() => scene(page, (probe) => probe.player.z), { timeout: WALK_TIMEOUT_MS })
+      .toBeLessThan(SPAWN_POINT.z - 1);
+    await page.keyboard.up("KeyW");
+    // The arrows walk on a focused control (it does not use them itself).
+    await menuButton(page).focus();
+    const before = (await scene(page, (probe) => probe.player)).z;
+    await page.keyboard.down("ArrowDown");
+    await expect
+      .poll(() => scene(page, (probe) => probe.player.z), { timeout: WALK_TIMEOUT_MS })
+      .toBeGreaterThan(before + 0.5);
+    await page.keyboard.up("ArrowDown");
+  });
+
+  test("the open list passes axe", async ({ page }) => {
+    await seedSettings(page, { hints: false, motion: "reduce" });
+    await openSquare(page);
+    await menuButton(page).click();
+    const results = await new AxeBuilder({ page }).withTags([...AXE_TAGS]).analyze();
+    expect(results.violations).toEqual([]);
+  });
+});
