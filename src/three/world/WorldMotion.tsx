@@ -11,10 +11,13 @@ import { CASTLE_FLAGS_MESH, castleFlagAmplitude } from "../builders/createCastle
 import { FOUNTAIN_JETS_MESH } from "../builders/createFountain";
 import { updateFlagWave } from "../builders/parts/waveFlag";
 import { useReducedMotion } from "../core/useReducedMotion";
+import type { DistrictState } from "./districtState";
 
 export interface WorldMotionProps {
   /** The built world: its castle flags and fountain jets are animated. */
   world: Group;
+  /** The districts built so far: the swings stand in the park, built after the square. */
+  districts: DistrictState;
 }
 
 /** The swing seats of the playground (pivots), in seat order. */
@@ -51,18 +54,19 @@ function swaySwings(seats: readonly Object3D[], time: number | null, dt: number)
  * each). Own accumulated time, nothing allocated per frame, nothing at all under reduced motion
  * (the flags keep the wave they were built with, the swings hang still). Renders nothing.
  */
-export function WorldMotion({ world }: WorldMotionProps) {
+export function WorldMotion({ world, districts }: WorldMotionProps) {
   const flags = useRef<BufferGeometry | null>(null);
   const jets = useRef<Object3D | null>(null);
   const swings = useRef<Object3D[]>([]);
   const time = useRef(0);
+  const seenRevision = useRef(-1);
   const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     const castle = world.getObjectByName(CASTLE_FLAGS_MESH);
     flags.current = castle ? (castle as Mesh).geometry : null;
     jets.current = world.getObjectByName(FOUNTAIN_JETS_MESH) ?? null;
-    swings.current = findSwingSeats(world);
+    seenRevision.current = -1;
     return () => {
       flags.current = null;
       jets.current = null;
@@ -71,6 +75,11 @@ export function WorldMotion({ world }: WorldMotionProps) {
   }, [world]);
 
   useFrame((_, delta) => {
+    // A district was built or torn down: its swings may have come or gone.
+    if (seenRevision.current !== districts.revision) {
+      seenRevision.current = districts.revision;
+      swings.current = findSwingSeats(world);
+    }
     if (reducedMotion) {
       // Swings hang still (a seat may have been mid-sway when the setting changed).
       swaySwings(swings.current, null, 0);

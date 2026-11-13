@@ -61,6 +61,8 @@ export const FRAME_PRIORITY = {
   body: -2,
   transition: -1.5,
   camera: -1,
+  /** The districts are shown or hidden by the camera's new position (docs/adr/0019). */
+  districts: -0.75,
   labels: -0.5,
   postFxReset: 0.5,
   holdRender: 1,
@@ -97,8 +99,6 @@ export const BUILD_STAGE_WEIGHTS = {
   bushes: 2,
   props: 2,
   clutter: 1,
-  playground: 1,
-  garden: 2,
   treehouse: 1,
   pier: 1,
   lighthouse: 1,
@@ -109,6 +109,9 @@ export const BUILD_STAGE_WEIGHTS = {
   mountainLayer: 1,
   mountainAssemble: 1,
 } as const;
+
+/** Relative cost of the district build stages (docs/adr/0019), built after the square is shown. */
+export const DISTRICT_BUILD_WEIGHTS = { shell: 1, content: 1 } as const;
 
 /**
  * A finished world build that no mounted component has claimed within this time is dropped and

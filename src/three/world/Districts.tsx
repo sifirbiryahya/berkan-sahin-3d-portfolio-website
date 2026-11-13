@@ -1,0 +1,73 @@
+import { useFrame, useThree } from "@react-three/fiber";
+import { useEffect } from "react";
+import type { Group } from "three";
+
+import { DISTRICT_SHELL } from "@/config/districts";
+import { FRAME_PRIORITY } from "@/config/scene";
+import { useSceneStore } from "@/store/scene";
+
+import { createDistrictsGroup, districtBuildStages } from "../builders/buildDistricts";
+import { whenIdle } from "../core/whenIdle";
+import { disposeObject3D } from "../geometry/dispose";
+import { allMaterials, type MaterialSet } from "../materials/createMaterialSet";
+import { clearDistricts, recordDistrict, type DistrictState } from "./districtState";
+import { updateDistrictVisibility } from "./districtVisibility";
+import { runStagedBuild } from "./stagedBuild";
+
+export interface DistrictsProps {
+  /** The built square: the districts are added to it (so lookups by name find them too). */
+  world: Group;
+  materials: MaterialSet;
+  state: DistrictState;
+}
+
+/**
+ * The districts of the expanding world (docs/adr/0019), built after the square is on the screen:
+ * once the scene is ready and the browser idle, in small stages (`runStagedBuild`), so neither the
+ * cold load nor its blocking time grows. Each finished district is added to the world, recorded in
+ * `state` and the static shadow is drawn again. A rebuilt world (a tier change) or an unmount
+ * aborts the build and frees what was built (not the shared materials).
+ *
+ * Every frame each district is hidden when the camera is far from it (`districtVisible`); three
+ * culls what lies outside the view on top of that.
+ */
+export function Districts({ world, materials, state }: DistrictsProps) {
+  const gl = useThree((three) => three.gl);
+  const ready = useSceneStore((scene) => scene.status === "ready");
+
+  useEffect(() => {
+    if (!ready) return undefined;
+    const container = createDistrictsGroup();
+    world.add(container);
+    const controller = new AbortController();
+    const stages = districtBuildStages(materials, (district, group) => {
+      recordDistrict(state, district.id, group);
+      gl.shadowMap.needsUpdate = true;
+    });
+    const cancelIdle = whenIdle(() => {
+      runStagedBuild(container, stages, { signal: controller.signal }).catch((error: unknown) => {
+        // A district that cannot be built leaves the square as it is; say why in the console.
+        console.error("[districts] The district build failed.", error);
+      });
+    });
+    return () => {
+      cancelIdle();
+      controller.abort();
+      world.remove(container);
+      disposeObject3D(container, new Set(allMaterials(materials)));
+      clearDistricts(state);
+      gl.shadowMap.needsUpdate = true;
+    };
+  }, [ready, world, materials, state, gl]);
+
+  useFrame(({ camera }) => {
+    updateDistrictVisibility(
+      state.groups,
+      camera.position.x,
+      camera.position.z,
+      DISTRICT_SHELL.view,
+    );
+  }, FRAME_PRIORITY.districts);
+
+  return null;
+}

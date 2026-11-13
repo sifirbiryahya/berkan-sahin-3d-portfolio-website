@@ -32,6 +32,8 @@ import { createTransitionState } from "./transition/state";
 import { Atmosphere } from "./world/Atmosphere";
 import { Boats } from "./world/Boats";
 import { Clouds } from "./world/Clouds";
+import { createDistrictState } from "./world/districtState";
+import { Districts } from "./world/Districts";
 import { Lighting } from "./world/Lighting";
 import { NightLights } from "./world/NightLights";
 import { SceneEnvironment } from "./world/SceneEnvironment";
@@ -96,6 +98,7 @@ export function Experience({ tier, view }: ExperienceProps) {
   const [openings] = useState(createDoorOpenings);
   // Seats and animals of the square, and what the character does with them (stage 11).
   const [life] = useState(createSquareLife);
+  const [districts] = useState(createDistrictState);
   // The time of day, read by the lights, sky, sea and fog every frame; it starts at the look the
   // visitor's setting asks for (the local clock by default), so the first frame is already right.
   // The square's group: a room draws it once into the view out of its window (docs/adr/0017).
@@ -115,20 +118,27 @@ export function Experience({ tier, view }: ExperienceProps) {
       <Atmosphere mode={squareShown ? "square" : "room"} day={day} />
       <SceneEnvironment day={day} tier={tier} mode={squareShown ? "square" : "room"} />
       <group ref={squareGroup} visible={squareShown}>
-        <Lighting tier={tier} day={day} />
+        <Lighting tier={tier} day={day} sim={sim} />
         <Sky day={day} />
         <Sea tier={tier} day={day} />
         <Clouds tier={buildTier} materials={materials} />
         {/* The shared geometry and materials belong to useWorldResources, not to this element. */}
         <primitive object={world} dispose={null} />
+        <Districts world={world} materials={materials} state={districts} />
         <HouseHighlight world={world} />
         <DoorController world={world} sim={sim} openings={openings} />
         <DoorLight openings={openings} />
         <LabelProjector world={world} enabled={squareShown} />
         <Boats world={world} />
-        <WorldMotion world={world} />
+        <WorldMotion world={world} districts={districts} />
         <NightLights day={day} tier={buildTier} />
-        <SquareLifeDriver life={life} sim={sim} world={world} active={squareShown} />
+        <SquareLifeDriver
+          life={life}
+          sim={sim}
+          world={world}
+          districts={districts}
+          active={squareShown}
+        />
         <Animals
           materials={materials}
           tier={buildTier}

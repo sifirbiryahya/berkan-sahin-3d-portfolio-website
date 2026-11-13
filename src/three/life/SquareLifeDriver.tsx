@@ -17,6 +17,7 @@ import { LIFE_PROBE_HEIGHT_M, PETTING } from "@/config/squareLife";
 import type { PlayerSim } from "../character/playerSim";
 import { useReducedMotion } from "../core/useReducedMotion";
 import { getProbe, type SceneProbe } from "../core/probe";
+import type { DistrictState } from "../world/districtState";
 import { stepActivity, type SquareLife } from "./squareLife";
 
 const HALF = 0.5;
@@ -122,11 +123,29 @@ function markOccupied(life: SquareLife, seatId: string): void {
   if (pivot) pivot.userData.occupied = true;
 }
 
+/**
+ * Finds the pivot of every swing seat in the world (the swings stand in the park, which is built
+ * after the square, so a seat may have none yet: it cannot be ridden until it has).
+ */
+function resolvePivots(life: SquareLife, world: Group, sim: PlayerSim): void {
+  life.pivots.clear();
+  for (const seat of life.seats) {
+    if (!seat.swing) continue;
+    const pivot = world.getObjectByName(seat.swing.pivotName);
+    if (pivot) life.pivots.set(seat.id, pivot);
+  }
+  // A rebuilt world (a tier change) while the character rides: the new seat is still taken.
+  const { activity } = sim;
+  if (activity.kind === "seated") markOccupied(life, activity.seatId);
+}
+
 export interface SquareLifeDriverProps {
   life: SquareLife;
   sim: PlayerSim;
   /** The built world: the swing seats' pivots are found in it. */
   world: Group;
+  /** The districts built so far: the swings stand in the park, built after the square. */
+  districts: DistrictState;
   /** The square is on the screen (a room pauses it). */
   active: boolean;
 }
@@ -136,7 +155,7 @@ export interface SquareLifeDriverProps {
  * sitting, swinging, petting; `squareLife.ts`) before the character is moved, so a seated body
  * follows its swing in the same frame. It also draws the heart over a petted animal.
  */
-export function SquareLifeDriver({ life, sim, world, active }: SquareLifeDriverProps) {
+export function SquareLifeDriver({ life, sim, world, districts, active }: SquareLifeDriverProps) {
   const reducedMotion = useReducedMotion();
   const heart = useMemo(() => {
     const material = new MeshBasicMaterial({
@@ -150,16 +169,10 @@ export function SquareLifeDriver({ life, sim, world, active }: SquareLifeDriverP
     return { mesh, material };
   }, []);
   const root = useRef<Group>(null);
+  const seenRevision = useRef(-1);
 
   useEffect(() => {
-    for (const seat of life.seats) {
-      if (!seat.swing) continue;
-      const pivot = world.getObjectByName(seat.swing.pivotName);
-      if (pivot) life.pivots.set(seat.id, pivot);
-    }
-    // A rebuilt world (a tier change) while the character rides: the new seat is still taken.
-    const { activity } = sim;
-    if (activity.kind === "seated") markOccupied(life, activity.seatId);
+    seenRevision.current = -1;
     return () => life.pivots.clear();
   }, [life, world, sim]);
 
@@ -174,6 +187,11 @@ export function SquareLifeDriver({ life, sim, world, active }: SquareLifeDriverP
   }, [heart]);
 
   useFrame(({ camera, size }, delta) => {
+    // A district was built or torn down (or the world rebuilt): find the swings' pivots again.
+    if (seenRevision.current !== districts.revision) {
+      seenRevision.current = districts.revision;
+      resolvePivots(life, world, sim);
+    }
     if (!active) return;
     stepActivity(sim, life, Math.min(delta, MAX_FRAME_DT_S), reducedMotion);
     placeHeart(heart.mesh, heart.material, life, camera, reducedMotion);

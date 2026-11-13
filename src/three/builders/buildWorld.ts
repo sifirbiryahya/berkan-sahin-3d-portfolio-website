@@ -19,8 +19,7 @@ import {
   WELLS,
   type PropSpot,
 } from "@/config/props";
-import { GARDEN, RIM_ROSES } from "@/config/garden";
-import { PLAYGROUND } from "@/config/playground";
+import { RIM_ROSES } from "@/config/garden";
 import { BUILD_STAGE_WEIGHTS } from "@/config/scene";
 import { treehousePosition, treehouseYawDeg } from "@/config/treehouse";
 import { BOATS, CASTLE, LIGHTHOUSE, MOUNTAINS, PIER } from "@/config/scenery";
@@ -47,8 +46,6 @@ import { assembleMountains, mountainLayerGeometry } from "./createMountains";
 import { pathGeometries } from "./createPaths";
 import { createPier } from "./createPier";
 import { createPlanter } from "./createPlanter";
-import { createGarden } from "./garden/createGarden";
-import { createPlayground } from "./playground/createPlayground";
 import { createTreehouse } from "./treehouse/createTreehouse";
 import { createSailboat } from "./createSailboat";
 import { createFarTree, createTree, type TreeDetail } from "./createTree";
@@ -119,7 +116,9 @@ function place(world: Group, object: Object3D, x: number, y: number, z: number, 
  * trees, bushes and props, the merged clutter, the ground cover and the far forests, the pier,
  * lighthouse, sailboats, castle island and mountains (one stage per layer). Nothing is built until
  * a stage runs, so a scheduler can spread the work over many short tasks (`runStagedBuild`): a
- * stage should stay around 25 ms or less. Pure: it only needs the shared materials.
+ * stage should stay around 25 ms or less. Pure: it only needs the shared materials. The districts
+ * (with the playground corner and the rose garden) are built later, after the square is shown
+ * (`buildDistricts.ts`, docs/adr/0019).
  */
 export function worldBuildStages(
   mats: MaterialSet,
@@ -230,16 +229,6 @@ export function worldBuildStages(
 
   add("clutter", weights.clutter, (world) => {
     world.add(createClutter({ benches: BENCHES, wells: WELLS, beds: FLOWER_BEDS }, mats));
-  });
-
-  add("playground", weights.playground, (world) => {
-    const { center, yawDeg } = PLAYGROUND;
-    place(world, createPlayground(mats), center.x, 0, center.z, yawDeg);
-  });
-
-  add("garden", weights.garden, (world) => {
-    const { center, yawDeg } = GARDEN;
-    place(world, createGarden(mats), center.x, 0, center.z, yawDeg);
   });
 
   add("treehouse", weights.treehouse, (world) => {

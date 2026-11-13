@@ -32,3 +32,11 @@ export function createAnchor(name: string, position: Vec3): Object3D {
 export function houseGroupName(id: string): string {
   return `house:${id}`;
 }
+
+/** Name of the group of one district (docs/adr/0019): "district:<id>". */
+export function districtGroupName(id: string): string {
+  return `district:${id}`;
+}
+
+/** Name of the group that holds every district built after the square (docs/adr/0019). */
+export const DISTRICTS_GROUP_NAME = "districts";

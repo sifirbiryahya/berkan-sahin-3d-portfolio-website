@@ -63,6 +63,11 @@ export const LIGHTING = {
   shadow: {
     /** Half-width of the orthographic shadow frustum in metres: the plaza and the quay. */
     extent: COAST_X + 4,
+    /**
+     * In a district the frustum is centred on it instead and reaches its half diagonal plus this
+     * (docs/adr/0019); the map is drawn once more whenever the player changes region.
+     */
+    districtMarginM: 4,
     lightDistance: 80,
     near: 1,
     far: 140,

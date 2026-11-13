@@ -17,6 +17,7 @@ import {
 export * from "./types";
 export { PATH_STYLE, PROMENADE, PROMENADE_BOX, SOUTH_PATH_BOX, TRUNK_PATHS } from "./paths";
 export { CONNECTOR_OVERLAP_M, CONNECTOR_WIDTH_M, DISTRICT_BUDGET } from "./shared";
+export { DISTRICT_SHELL } from "./shell";
 
 /**
  * The district registry (docs/adr/0019). Everything the rest of the world needs to know about the
