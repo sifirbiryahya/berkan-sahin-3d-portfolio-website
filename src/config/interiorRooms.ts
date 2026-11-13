@@ -155,6 +155,37 @@ function ceilingProjector(at: number): RoomItem {
 
 const WALK_HINT = "W A S D veya ok tuşlarıyla yürüyebilirsiniz.";
 
+/** Blossom colours of the potted plants the walkable rooms add (the presets have their own). */
+const ROOM_BLOOMS = {
+  rose: "#e8527a",
+  gold: "#f6c445",
+  cream: "#f4ede0",
+  lilac: "#a58be0",
+} as const;
+
+/**
+ * Homely things for the bare left side of a walkable room (stage 11): a big potted plant in both
+ * left corners, a standing lantern by the left wall, and a wall lantern and a painting on it.
+ * Everything keeps clear of the threshold, the spawn point, the sample spot, the reading spot in
+ * front of the projection and the walk to the door.
+ */
+function cozyLeftSide(blooms: readonly [string, string], painting: number): RoomItem[] {
+  return [
+    { kind: "plant", place: { x: -4.0, z: 3.35, yawDeg: 0 }, y: 0, scale: 0.95, bloom: blooms[0] },
+    { kind: "plant", place: { x: -4.05, z: -3.5, yawDeg: 30 }, y: 0, scale: 0.8, bloom: blooms[1] },
+    { kind: "floorLantern", place: { x: -4.05, z: -0.4, yawDeg: 0 } },
+    { kind: "wallLantern", place: { wall: "left", at: 1.7 }, y: 2.0 },
+    {
+      kind: "frame",
+      place: { wall: "left", at: -1.9 },
+      y: 1.85,
+      width: 0.75,
+      height: 0.95,
+      painting,
+    },
+  ];
+}
+
 /** The document walls: centred on the left half of the back wall, 2:1 like their picture. */
 const DOCUMENT_AT = -2.3;
 const DOCUMENT_Y = 1.675;
@@ -221,6 +252,15 @@ export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
       { kind: "shipWheel", place: { wall: "right", at: 1.7 }, y: 1.95, radius: 0.42 },
       { kind: "globe", place: { x: -3.45, z: 2.5, yawDeg: 0 } },
       { kind: "banner", place: { wall: "left", at: 0.6 }, y: 1.8, width: 0.6, height: 1.6 },
+      // The globe takes the front-left corner; a plant and a standing lantern at the back.
+      {
+        kind: "plant",
+        place: { x: -4.05, z: -3.5, yawDeg: 30 },
+        y: 0,
+        scale: 0.8,
+        bloom: ROOM_BLOOMS.gold,
+      },
+      { kind: "floorLantern", place: { x: -4.05, z: -1.5, yawDeg: 0 } },
     ],
   },
   about: {
@@ -253,7 +293,10 @@ export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
       { kind: "frame", wall: "back", at: -1.2 },
       { kind: "banner", wall: "back", at: -0.5 },
     ],
-    extraItems: [ceilingProjector(DOCUMENT_AT)],
+    extraItems: [
+      ceilingProjector(DOCUMENT_AT),
+      ...cozyLeftSide([ROOM_BLOOMS.rose, ROOM_BLOOMS.lilac], 0),
+    ],
   },
   posts: {
     id: "posts",
@@ -284,7 +327,10 @@ export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
       { kind: "banner", wall: "back", at: -3.4 },
       { kind: "frame", wall: "back", at: -1.15 },
     ],
-    extraItems: [ceilingProjector(FEED_AT)],
+    extraItems: [
+      ceilingProjector(FEED_AT),
+      ...cozyLeftSide([ROOM_BLOOMS.gold, ROOM_BLOOMS.cream], 1),
+    ],
   },
   contact: {
     id: "contact",
@@ -316,7 +362,10 @@ export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
       { kind: "frame", wall: "back", at: -3.3 },
       { kind: "frame", wall: "back", at: -1.2 },
     ],
-    extraItems: [ceilingProjector(DOCUMENT_AT)],
+    extraItems: [
+      ceilingProjector(DOCUMENT_AT),
+      ...cozyLeftSide([ROOM_BLOOMS.lilac, ROOM_BLOOMS.rose], 2),
+    ],
   },
 };
 
