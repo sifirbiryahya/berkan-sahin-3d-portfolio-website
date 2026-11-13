@@ -23,6 +23,7 @@ export const GYM_DISTRICT: District = {
       connector: gateConnector(BOUNDS, "north", GATE_X, PROMENADE_BOX.maxZ - CONNECTOR_OVERLAP_M),
     },
   ],
+  arrival: { x: GATE_X, z: BOUNDS.minZ + 16 },
   overWater: false,
   shell: { floor: { color: "#e8d39a", surface: "flat" }, fence: false },
   budget: DISTRICT_BUDGET,

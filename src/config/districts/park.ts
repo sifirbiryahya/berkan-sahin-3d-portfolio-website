@@ -23,7 +23,10 @@ export const PARK_DISTRICT: District = {
       connector: gateConnector(BOUNDS, "north", GATE_X, PROMENADE_BOX.maxZ - CONNECTOR_OVERLAP_M),
     },
   ],
+  // Behind the playground (it stands 12 m inside the gate), which then lies ahead of the camera.
+  arrival: { x: GATE_X, z: BOUNDS.minZ + 22 },
   overWater: false,
-  shell: { floor: { color: "#c9744f", surface: "flat" }, fence: true },
+  // A lawn: stage 12C lays rubber under the play equipment.
+  shell: { floor: { color: "#93b85a", surface: "flat" }, fence: true },
   budget: DISTRICT_BUDGET,
 };

@@ -20,6 +20,7 @@ export const LUNAPARK_DISTRICT: District = {
       connector: gateConnector(BOUNDS, "north", GATE_X, PROMENADE_BOX.maxZ - CONNECTOR_OVERLAP_M),
     },
   ],
+  arrival: { x: GATE_X, z: BOUNDS.minZ + 20 },
   overWater: false,
   shell: { floor: { color: "#d9c9a3", surface: "paving" }, fence: true },
   budget: DISTRICT_BUDGET,

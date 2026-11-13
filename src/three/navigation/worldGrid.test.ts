@@ -115,6 +115,8 @@ describe("the districts on the grid (docs/adr/0019)", () => {
         const route = planRoute(grid, SPAWN_POINT, approach);
         expect(route?.exact, `${district.id}:${gate.id}`).toBe(true);
       }
+      // And the place a walk "to the district" ends.
+      expect(planRoute(grid, SPAWN_POINT, district.arrival)?.exact, district.id).toBe(true);
     }
   });
 

@@ -71,6 +71,12 @@ export const INTERACTION = {
     ] as readonly string[],
     /** At most this many covered boxes are taken into account (the plaques are placed around them). */
     maxObstacles: 8,
+    /**
+     * The house plaques show only while the character is within this distance of the square's
+     * centre: from a district the houses are far away, and their plaques would pile up at the
+     * screen's edge (docs/adr/0019).
+     */
+    houseRangeM: 46,
   },
   /**
    * The ring on the ground for a walk that waits for the exit to end (docs/adr/0010): the same ring
@@ -108,6 +114,22 @@ export const INTERACTION_TEXT = {
   labelsKeys:
     "Evler arasında gezinmek için sol ve sağ ok tuşlarını, ilk ve son ev için Home ve End tuşlarını kullanın. Enter karakteri eve yürütür, Esc yürüyüşü iptal eder.",
 } as const;
+
+/** The districts menu and labels (stage 12A, docs/adr/0019). */
+export const DISTRICT_TEXT = {
+  menuLabel: "Bölgeler",
+  /** Names the list the menu opens. */
+  listLabel: "Gidilecek bölgeler",
+  labelsRegion: "Bölgelerin girişleri",
+} as const;
+
+/**
+ * Accessible name of a button that walks the character to a district's gate and in: it starts with
+ * the visible name (WCAG 2.5.3), like the house links.
+ */
+export function districtLinkLabel(label: string): string {
+  return `${label}: karakteri bölgeye yürüt`;
+}
 
 /** Accessible name of a link that walks the character to a house and in. */
 export function houseLinkLabel(label: string): string {

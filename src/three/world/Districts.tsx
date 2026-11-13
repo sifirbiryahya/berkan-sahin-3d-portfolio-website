@@ -7,6 +7,7 @@ import { FRAME_PRIORITY } from "@/config/scene";
 import { useSceneStore } from "@/store/scene";
 
 import { createDistrictsGroup, districtBuildStages } from "../builders/buildDistricts";
+import { getProbe } from "../core/probe";
 import { whenIdle } from "../core/whenIdle";
 import { disposeObject3D } from "../geometry/dispose";
 import { allMaterials, type MaterialSet } from "../materials/createMaterialSet";
@@ -42,6 +43,7 @@ export function Districts({ world, materials, state }: DistrictsProps) {
     const controller = new AbortController();
     const stages = districtBuildStages(materials, (district, group) => {
       recordDistrict(state, district.id, group);
+      getProbe().districtsBuilt = state.groups.size;
       gl.shadowMap.needsUpdate = true;
     });
     const cancelIdle = whenIdle(() => {
@@ -56,6 +58,7 @@ export function Districts({ world, materials, state }: DistrictsProps) {
       world.remove(container);
       disposeObject3D(container, new Set(allMaterials(materials)));
       clearDistricts(state);
+      getProbe().districtsBuilt = 0;
       gl.shadowMap.needsUpdate = true;
     };
   }, [ready, world, materials, state, gl]);

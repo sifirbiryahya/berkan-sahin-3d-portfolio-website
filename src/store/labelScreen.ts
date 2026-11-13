@@ -1,3 +1,4 @@
+import type { DistrictId } from "@/config/districts";
 import { mapHouses, type HouseId } from "@/config/routes";
 
 /**
@@ -46,4 +47,46 @@ export function subscribeLabelFrame(listener: LabelListener): () => void {
 export function hideLabels(): void {
   for (const placement of Object.values(frame)) placement.visible = false;
   publishLabelFrame();
+}
+
+/**
+ * Where each open district's label belongs on screen (docs/adr/0019): written by the scene with the
+ * house labels, read by `components/scene/DistrictLabels`. A district's label is visible only while
+ * its gate is in front of the camera, on the screen and not too far away.
+ */
+export type DistrictLabelFrame = Partial<Record<DistrictId, LabelPlacement>>;
+export type DistrictLabelListener = (frame: DistrictLabelFrame) => void;
+
+const districtFrame: DistrictLabelFrame = {};
+const districtListeners = new Set<DistrictLabelListener>();
+
+/** The placement of one district's label (created on first use; the same object every time). */
+export function districtLabelPlacement(id: DistrictId): LabelPlacement {
+  let placement = districtFrame[id];
+  if (!placement) {
+    placement = { x: 0, y: 0, visible: false };
+    districtFrame[id] = placement;
+  }
+  return placement;
+}
+
+export function getDistrictLabelFrame(): DistrictLabelFrame {
+  return districtFrame;
+}
+
+export function publishDistrictLabelFrame(): void {
+  for (const listener of districtListeners) listener(districtFrame);
+}
+
+export function subscribeDistrictLabelFrame(listener: DistrictLabelListener): () => void {
+  districtListeners.add(listener);
+  return () => {
+    districtListeners.delete(listener);
+  };
+}
+
+/** Hides every district label (the scene stopped drawing) and tells the listeners. */
+export function hideDistrictLabels(): void {
+  for (const placement of Object.values(districtFrame)) placement.visible = false;
+  publishDistrictLabelFrame();
 }

@@ -1,6 +1,7 @@
 import { MenuSkipLink } from "@/components/a11y/MenuSkipLink";
 import { CompassLogo } from "@/components/brand/CompassLogo";
 import { ControlHint } from "@/components/scene/ControlHint";
+import { DistrictLabels } from "@/components/scene/DistrictLabels";
 import { HouseLabels } from "@/components/scene/HouseLabels";
 import { HomeMenu } from "@/components/scene/HomeMenu";
 import { SquareRegion } from "@/components/scene/SquareRegion";
@@ -50,6 +51,7 @@ export default function SquarePage() {
         */}
         <SettingsButton className="pointer-events-none fixed top-[max(1rem,var(--safe-top))] right-[max(1rem,var(--safe-right))] z-(--z-raised) sm:top-[max(1.5rem,var(--safe-top))] sm:right-[max(1.5rem,var(--safe-right))]" />
         <HouseLabels />
+        <DistrictLabels />
         <ControlHint />
         <WalkStatus />
         <HomeMenu />

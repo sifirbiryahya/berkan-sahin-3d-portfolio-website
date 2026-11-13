@@ -1,5 +1,6 @@
 import type { NavigationState } from "@/store/navigation";
 import { CHARACTER } from "@/config/character";
+import { DISTRICTS } from "@/config/districts";
 import { SPAWN_POINT, WORLD_HOUSES } from "@/config/world";
 
 import type { GroundPoint } from "../navigation/shapes";
@@ -18,7 +19,7 @@ export type WalkPlan =
 
 /** The plan for the current request of the navigation machine. */
 export function planWalk(
-  navigation: Pick<NavigationState, "destination" | "targetHouseId">,
+  navigation: Pick<NavigationState, "destination" | "targetHouseId" | "targetDistrictId">,
   reducedMotion: boolean,
 ): WalkPlan {
   if (navigation.destination === "house" && navigation.targetHouseId !== null) {
@@ -29,6 +30,14 @@ export function planWalk(
     }
     const { doorApproachPoint } = WORLD_HOUSES[id];
     return { kind: "walk", point: { x: doorApproachPoint.x, z: doorApproachPoint.z } };
+  }
+  if (navigation.destination === "district" && navigation.targetDistrictId !== null) {
+    // Into the district, to where what it holds lies ahead of the camera (docs/adr/0019); placed
+    // there under reduced motion, facing away from the camera like at the start.
+    const point = { ...DISTRICTS[navigation.targetDistrictId].arrival };
+    return reducedMotion
+      ? { kind: "place", point, yawDeg: CHARACTER.spawnYawDeg }
+      : { kind: "walk", point };
   }
   if (navigation.destination === "home") {
     const point = { x: SPAWN_POINT.x, z: SPAWN_POINT.z };
@@ -46,7 +55,7 @@ export function hasNewRequest(
 ): boolean {
   return (
     next.requestId !== previous.requestId &&
-    (next.destination === "house" || next.destination === "home")
+    (next.destination === "house" || next.destination === "home" || next.destination === "district")
   );
 }
 

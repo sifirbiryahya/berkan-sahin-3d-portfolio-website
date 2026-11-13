@@ -69,6 +69,14 @@ describe("the district registry", () => {
     expect(mainGate(DISTRICTS.garden).yawDeg).toBe(-90);
   });
 
+  it("ends a walk to a district inside it, clear of its fence", () => {
+    for (const district of DISTRICT_LIST) {
+      const floor = districtWalkBoxes(district)[0];
+      if (!floor) throw new Error("no floor");
+      expect(boxContains(floor, district.arrival), district.id).toBe(true);
+    }
+  });
+
   it("finds the district a point is in", () => {
     expect(districtAt(mainGate(DISTRICTS.park).approach)?.id).toBe("park");
     expect(districtAt(PLAZA.center)).toBeNull();

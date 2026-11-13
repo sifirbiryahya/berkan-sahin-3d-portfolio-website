@@ -51,6 +51,11 @@ export interface District {
   open: boolean;
   bounds: GroundBox;
   gates: readonly DistrictGate[];
+  /**
+   * Where "go to the district" ends: inside, on the camera's side of what the district holds, so
+   * the camera (behind the character, looking north) has it in view (docs/adr/0019).
+   */
+  arrival: { x: number; z: number };
   /** True for a district that stands over the sea (the pier). */
   overWater: boolean;
   shell: DistrictShellStyle;

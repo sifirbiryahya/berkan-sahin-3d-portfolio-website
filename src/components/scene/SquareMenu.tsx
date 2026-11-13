@@ -14,10 +14,9 @@ import { SQUARE_MENU_ID } from "@/config/settings";
 import { useSceneStore } from "@/store/scene";
 import { cx } from "@/lib/cx";
 
+import { DistrictMenu } from "./DistrictMenu";
+import { BAR_ITEM_CLASS } from "./squareMenuStyle";
 import { useHouseLink, type WalkTarget } from "./useHouseLink";
-
-const ITEM_CLASS =
-  "flex min-h-14 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-lg border border-transparent px-1 py-2 text-center text-[0.6875rem] break-words min-[360px]:px-2 min-[360px]:text-xs text-foreground transition-[background-color,border-color] duration-(--duration-base) ease-out-soft hover:border-border-strong hover:bg-secondary/10 data-[highlighted=true]:border-border-strong data-[highlighted=true]:bg-secondary/10 sm:flex-row sm:gap-2 sm:text-sm";
 
 interface BarItemProps {
   target: WalkTarget;
@@ -42,7 +41,7 @@ function BarItem({ target, href, label, walkLabel, Icon, current = false }: BarI
         aria-current={current ? "page" : undefined}
         data-highlighted={highlighted}
         data-target={target}
-        className={cx(ITEM_CLASS)}
+        className={cx(BAR_ITEM_CLASS)}
         {...handlers}
       >
         <Icon aria-hidden className="size-5 shrink-0 text-secondary" />
@@ -59,6 +58,7 @@ const ICON_BY_HOUSE: Record<HouseId, LucideIcon> = HOUSE_ICONS;
  * are real links, always present, so the site works without WebGL, without a pointer and for
  * screen readers. While the 3D scene runs, a plain click walks the character to the house (or to
  * the middle of the square) and in, instead of jumping to the page; Tab and Enter do the same.
+ * While the scene runs the bar also holds "Bölgeler", the way to the districts (docs/adr/0019).
  */
 export function SquareMenu() {
   const pathname = usePathname();
@@ -93,6 +93,7 @@ export function SquareMenu() {
               Icon={ICON_BY_HOUSE[house.id]}
             />
           ))}
+          <DistrictMenu />
         </ul>
       </GlassPanel>
     </nav>

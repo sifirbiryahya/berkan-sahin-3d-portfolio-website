@@ -1,3 +1,4 @@
+import { districtAt, type DistrictId } from "@/config/districts";
 import { DEFAULT_QUALITY, type QualityTier } from "@/config/quality";
 import type { HouseId } from "@/config/routes";
 import type { SceneView } from "@/config/scene";
@@ -36,7 +37,11 @@ export interface SceneProbe {
     targetX: number;
     targetZ: number;
     moves: number;
+    /** The district the character stands in (docs/adr/0019), or null on the square and the paths. */
+    district: DistrictId | null;
   };
+  /** How many districts have been built (they come after the square is ready, docs/adr/0019). */
+  districtsBuilt: number;
   /** Camera orbit distance after smoothing (the wheel zooms between the configured limits). */
   zoom: number;
   /** The navigation phase and the house the pointer or focus lights up (stage 6). */
@@ -44,7 +49,7 @@ export interface SceneProbe {
   /** The running door sequence, if any (stage names as in `store/sequence`). */
   sequence: { kind: "enter" | "exit"; stage: string } | null;
   /** The kind of walk request waiting for the exit to end, if any (docs/adr/0010). */
-  queued: "ground" | "house" | "home" | null;
+  queued: "ground" | "house" | "home" | "district" | null;
   /** How far the camera has dollied towards a door, 0..1. */
   dolly: number;
   highlighted: HouseId | null;
@@ -112,7 +117,17 @@ export function getProbe(): SceneProbe {
     frames: 0,
     frameloop: "never",
     contextLosses: 0,
-    player: { x: 0, z: 0, speed: 0, moving: false, targetX: 0, targetZ: 0, moves: 0 },
+    player: {
+      x: 0,
+      z: 0,
+      speed: 0,
+      moving: false,
+      targetX: 0,
+      targetZ: 0,
+      moves: 0,
+      district: null,
+    },
+    districtsBuilt: 0,
     zoom: 0,
     phase: "idle",
     sequence: null,
@@ -171,6 +186,7 @@ export function publishPlayer(
   probe.player.targetX = player.target.x;
   probe.player.targetZ = player.target.z;
   probe.player.moves = player.moveVersion;
+  probe.player.district = districtAt(player.follower)?.id ?? null;
 }
 
 export function publishZoom(probe: SceneProbe, zoom: number): void {

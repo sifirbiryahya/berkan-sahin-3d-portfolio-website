@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { CHARACTER } from "@/config/character";
+import { DISTRICTS } from "@/config/districts";
 import { SPAWN_POINT, WORLD_HOUSES } from "@/config/world";
 
 import { handedOverGroundPoint, hasNewRequest, mustReturnToDoor, planWalk } from "./walkPlan";
@@ -9,7 +10,9 @@ import { doorEntryPose } from "./spawn";
 describe("planWalk", () => {
   it("walks to the door-front point of the chosen house", () => {
     const { doorApproachPoint } = WORLD_HOUSES.cv;
-    expect(planWalk({ destination: "house", targetHouseId: "cv" }, false)).toEqual({
+    expect(
+      planWalk({ destination: "house", targetHouseId: "cv", targetDistrictId: null }, false),
+    ).toEqual({
       kind: "walk",
       point: { x: doorApproachPoint.x, z: doorApproachPoint.z },
     });
@@ -17,7 +20,9 @@ describe("planWalk", () => {
 
   it("places the character at the door, facing it, under reduced motion", () => {
     const { point, yawDeg } = doorEntryPose("posts");
-    expect(planWalk({ destination: "house", targetHouseId: "posts" }, true)).toEqual({
+    expect(
+      planWalk({ destination: "house", targetHouseId: "posts", targetDistrictId: null }, true),
+    ).toEqual({
       kind: "place",
       point,
       yawDeg,
@@ -26,11 +31,15 @@ describe("planWalk", () => {
 
   it("walks home to the middle of the square, or is placed there under reduced motion", () => {
     const point = { x: SPAWN_POINT.x, z: SPAWN_POINT.z };
-    expect(planWalk({ destination: "home", targetHouseId: null }, false)).toEqual({
+    expect(
+      planWalk({ destination: "home", targetHouseId: null, targetDistrictId: null }, false),
+    ).toEqual({
       kind: "walk",
       point,
     });
-    expect(planWalk({ destination: "home", targetHouseId: null }, true)).toEqual({
+    expect(
+      planWalk({ destination: "home", targetHouseId: null, targetDistrictId: null }, true),
+    ).toEqual({
       kind: "place",
       point,
       yawDeg: CHARACTER.spawnYawDeg,
@@ -38,14 +47,41 @@ describe("planWalk", () => {
   });
 
   it("plans nothing for ground walks and for idle (the input plans ground walks itself)", () => {
-    expect(planWalk({ destination: "ground", targetHouseId: null }, false)).toEqual({
+    expect(
+      planWalk({ destination: "ground", targetHouseId: null, targetDistrictId: null }, false),
+    ).toEqual({
       kind: "none",
     });
-    expect(planWalk({ destination: null, targetHouseId: null }, true)).toEqual({ kind: "none" });
+    expect(
+      planWalk({ destination: null, targetHouseId: null, targetDistrictId: null }, true),
+    ).toEqual({ kind: "none" });
     // A house destination without a house is not a request either.
-    expect(planWalk({ destination: "house", targetHouseId: null }, false)).toEqual({
+    expect(
+      planWalk({ destination: "house", targetHouseId: null, targetDistrictId: null }, false),
+    ).toEqual({
       kind: "none",
     });
+  });
+});
+
+describe("planWalk to a district (docs/adr/0019)", () => {
+  it("walks to the district's arrival point, or is placed there facing north under reduced motion", () => {
+    const point = { ...DISTRICTS.park.arrival };
+    const request = {
+      destination: "district",
+      targetHouseId: null,
+      targetDistrictId: "park",
+    } as const;
+    expect(planWalk(request, false)).toEqual({ kind: "walk", point });
+    expect(planWalk(request, true)).toEqual({
+      kind: "place",
+      point,
+      yawDeg: CHARACTER.spawnYawDeg,
+    });
+  });
+
+  it("is a new request the bridge plans", () => {
+    expect(hasNewRequest({ requestId: 3, destination: "district" }, { requestId: 2 })).toBe(true);
   });
 });
 

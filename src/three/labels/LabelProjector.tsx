@@ -2,14 +2,24 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { Vector3, type Camera, type Group } from "three";
 
+import { DISTRICT_SHELL, OPEN_DISTRICTS, mainGate, type DistrictId } from "@/config/districts";
 import { houseClickHeightM } from "@/config/navigation";
 import { HOUSES, type HouseId } from "@/config/routes";
 import { FRAME_PRIORITY } from "@/config/scene";
-import { GROUND_SAMPLES, WORLD_HOUSES, type GroundSampleName } from "@/config/world";
-import { getLabelFrame, hideLabels, publishLabelFrame } from "@/store/labelScreen";
+import { INTERACTION } from "@/config/interaction";
+import { GROUND_SAMPLES, PLAZA, WORLD_HOUSES, type GroundSampleName } from "@/config/world";
+import {
+  districtLabelPlacement,
+  getLabelFrame,
+  hideDistrictLabels,
+  hideLabels,
+  publishDistrictLabelFrame,
+  publishLabelFrame,
+} from "@/store/labelScreen";
 
 import { ANCHORS, houseGroupName } from "../builders/contract";
 import { houseCorners } from "../camera/framing";
+import type { PlayerSim } from "../character/playerSim";
 import { getProbe, type HouseScreen } from "../core/probe";
 import { writeScreen } from "./projectLabel";
 
@@ -46,6 +56,28 @@ function project(
 
 const placed = { x: 0, y: 0 };
 
+/** Over the main gate of every open district: where its label floats (docs/adr/0019). */
+const DISTRICT_ANCHORS: readonly { id: DistrictId; point: Vector3 }[] = OPEN_DISTRICTS.map(
+  (district) => {
+    const { point } = mainGate(district);
+    return { id: district.id, point: new Vector3(point.x, DISTRICT_SHELL.labelHeightM, point.z) };
+  },
+);
+
+/**
+ * Is a projected point a place for a district's label? In front of the camera (checked by
+ * `project`), on the screen and not farther than the district is drawn.
+ */
+function districtLabelShown(
+  point: Vector3,
+  camera: Camera,
+  size: { width: number; height: number },
+): boolean {
+  const onScreen =
+    placed.x >= 0 && placed.x <= size.width && placed.y >= 0 && placed.y <= size.height;
+  return onScreen && camera.position.distanceTo(point) <= DISTRICT_SHELL.view.hideBeyondM;
+}
+
 /** The screen box around the corners of a house; the house counts as visible only if all are in front. */
 function writeBounds(
   corners: readonly Vector3[],
@@ -79,9 +111,12 @@ function writeBounds(
  */
 export function LabelProjector({
   world,
+  sim,
   enabled = true,
 }: {
   world: Group;
+  /** The player: the house plaques show only while it is near the square (docs/adr/0019). */
+  sim: PlayerSim;
   /** False while a walkable room is shown: the plaques belong to the square (docs/adr/0013). */
   enabled?: boolean;
 }) {
@@ -115,10 +150,18 @@ export function LabelProjector({
   );
 
   // If this component goes away the labels must not stay frozen where they were.
-  useEffect(() => hideLabels, []);
+  useEffect(
+    () => () => {
+      hideLabels();
+      hideDistrictLabels();
+    },
+    [],
+  );
   // The plaques go when the square is hidden, and come back with the next frame of the square.
   useEffect(() => {
-    if (!enabled) hideLabels();
+    if (enabled) return;
+    hideLabels();
+    hideDistrictLabels();
   }, [enabled]);
 
   useFrame(({ camera, size }) => {
@@ -126,10 +169,13 @@ export function LabelProjector({
     camera.updateMatrixWorld();
     const frame = getLabelFrame();
     const probe = getProbe();
+    const nearSquare =
+      Math.hypot(sim.follower.x - PLAZA.center.x, sim.follower.z - PLAZA.center.z) <=
+      INTERACTION.labels.houseRangeM;
     for (const anchor of anchors) {
       const { id } = anchor;
       const placement = frame[id];
-      placement.visible = project(anchor.label, camera, size, placed);
+      placement.visible = nearSquare && project(anchor.label, camera, size, placed);
       // (Not clamped to the screen here: the plaques keep themselves clear of the edges and of
       // each other in `HouseLabels`, which knows their size.)
       if (placement.visible) {
@@ -153,6 +199,17 @@ export function LabelProjector({
       }
     }
     publishLabelFrame();
+    for (const anchor of DISTRICT_ANCHORS) {
+      const placement = districtLabelPlacement(anchor.id);
+      placement.visible =
+        project(anchor.point, camera, size, placed) &&
+        districtLabelShown(anchor.point, camera, size);
+      if (placement.visible) {
+        placement.x = placed.x;
+        placement.y = placed.y;
+      }
+    }
+    publishDistrictLabelFrame();
   }, FRAME_PRIORITY.labels);
 
   return null;

@@ -98,6 +98,7 @@ describe("navigation phases and the start state", () => {
     expect(INITIAL_NAVIGATION_STATE).toEqual({
       phase: "idle",
       targetHouseId: null,
+      targetDistrictId: null,
       destination: null,
       lastHouseId: null,
       requestId: 0,
@@ -168,6 +169,40 @@ describe("walking to a house", () => {
     });
   });
 
+  it("GO_DISTRICT walks to a district's gate; arriving there ends idle (docs/adr/0019)", () => {
+    const park = transition(INITIAL_NAVIGATION_STATE, { type: "GO_DISTRICT", districtId: "park" });
+    expect(park).toMatchObject({
+      phase: "moving",
+      targetHouseId: null,
+      targetDistrictId: "park",
+      destination: "district",
+      requestId: 1,
+    });
+    // Asked again on the way: nothing changes; another district replaces it.
+    expect(transition(park, { type: "GO_DISTRICT", districtId: "park" })).toBe(park);
+    expect(transition(park, { type: "GO_DISTRICT", districtId: "garden" })).toMatchObject({
+      targetDistrictId: "garden",
+      requestId: 2,
+    });
+    expect(transition(park, { type: "ARRIVED" })).toMatchObject({
+      phase: "idle",
+      destination: null,
+      targetDistrictId: null,
+    });
+    // A house or a ground click drops the district.
+    expect(transition(park, { type: "NAV_CLICKED", houseId: "cv" })).toMatchObject({
+      targetDistrictId: null,
+      destination: "house",
+    });
+    expect(transition(park, { type: "CLICK_GROUND" })).toMatchObject({ targetDistrictId: null });
+    // From the open door of a house, too.
+    expect(transition(toDoor("cv"), { type: "GO_DISTRICT", districtId: "garden" })).toMatchObject({
+      phase: "moving",
+      targetHouseId: null,
+      targetDistrictId: "garden",
+    });
+  });
+
   it("PATH_FAILED ends a walk that has no route", () => {
     expect(run([{ type: "NAV_CLICKED", houseId: "cv" }, { type: "PATH_FAILED" }])).toMatchObject({
       phase: "idle",
@@ -180,6 +215,7 @@ describe("walking to a house", () => {
     for (const before of [entering(), inside(), exitingCover(), exitingReveal()]) {
       expect(transition(before, { type: "NAV_CLICKED", houseId: "posts" })).toBe(before);
       expect(transition(before, { type: "GO_HOME" })).toBe(before);
+      expect(transition(before, { type: "GO_DISTRICT", districtId: "park" })).toBe(before);
       expect(transition(before, { type: "CLICK_GROUND" })).toBe(before);
     }
   });
@@ -457,7 +493,8 @@ describe("the exit queue (a walk asked for while the exit is still running)", ()
   const ground: QueuedRequest = { kind: "ground", x: 4, z: -7 };
   const house: QueuedRequest = { kind: "house", houseId: "posts" };
   const home: QueuedRequest = { kind: "home" };
-  const REQUESTS = [ground, house, home] as const;
+  const district: QueuedRequest = { kind: "district", districtId: "park" };
+  const REQUESTS = [ground, house, home, district] as const;
 
   const queue = (from: NavigationState, request: QueuedRequest): NavigationState =>
     transition(from, { type: "QUEUE_REQUEST", request });
@@ -550,6 +587,25 @@ describe("the exit queue (a walk asked for while the exit is still running)", ()
     });
     const click = transition(finish(exitingReveal()), { type: "NAV_CLICKED", houseId: "posts" });
     expect(started).toEqual(click);
+  });
+
+  it("a district request starts the walk to that district, like the menu (docs/adr/0019)", () => {
+    const waiting = queue(exitingReveal(), district);
+    expect(queue(waiting, { kind: "district", districtId: "park" })).toBe(waiting);
+    expect(queue(waiting, { kind: "district", districtId: "garden" }).queued).toEqual({
+      kind: "district",
+      districtId: "garden",
+    });
+    const started = finish(waiting);
+    expect(started).toMatchObject({
+      phase: "moving",
+      destination: "district",
+      targetDistrictId: "park",
+      queued: null,
+      requestId: waiting.requestId + 1,
+    });
+    const asked = transition(finish(exitingReveal()), { type: "GO_DISTRICT", districtId: "park" });
+    expect(started).toEqual(asked);
   });
 
   it("a home request starts the walk to the middle of the square, like Ana Sayfa", () => {

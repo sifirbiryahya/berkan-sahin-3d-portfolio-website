@@ -1,5 +1,6 @@
 "use client";
 
+import { DISTRICTS } from "@/config/districts";
 import { useEffect } from "react";
 
 import { Button } from "@/components/ui/Button";
@@ -49,6 +50,7 @@ export function WalkStatus() {
   const ready = useSceneStore((state) => state.status === "ready");
   const phase = useNavigationStore((state) => state.phase);
   const targetHouseId = useNavigationStore((state) => state.targetHouseId);
+  const targetDistrictId = useNavigationStore((state) => state.targetDistrictId);
   const queued = useNavigationStore((state) => state.queued !== null);
   const walking = ready && (phase === "moving" || phase === "approachingDoor");
   // Escape also drops a request that waits for the exit to end (it has no button: the next click replaces it).
@@ -71,7 +73,10 @@ export function WalkStatus() {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [cancellable]);
 
-  const label = HOUSES.find((house) => house.id === targetHouseId)?.label;
+  // A house, or a district (docs/adr/0019): its name is announced with the walk.
+  const label =
+    HOUSES.find((house) => house.id === targetHouseId)?.label ??
+    (targetDistrictId === null ? undefined : DISTRICTS[targetDistrictId].label);
   const announced = cancellable;
   return (
     <>

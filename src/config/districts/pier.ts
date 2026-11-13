@@ -23,6 +23,7 @@ export const PIER_DISTRICT: District = {
       connector: gateConnector(BOUNDS, "west", GATE_Z, BOUNDS.minX - CONNECTOR_OVERLAP_M * 2),
     },
   ],
+  arrival: { x: BOUNDS.minX + 6, z: GATE_Z },
   overWater: true,
   shell: { floor: { color: "#b58e63", surface: "flat" }, fence: false },
   budget: DISTRICT_BUDGET,

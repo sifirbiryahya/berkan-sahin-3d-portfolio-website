@@ -1,5 +1,6 @@
 import { create } from "zustand";
 
+import type { DistrictId } from "@/config/districts";
 import { HOUSES, ROUTES, type HouseId } from "@/config/routes";
 
 import {
@@ -39,8 +40,11 @@ export const NAVIGATION_PHASES = [
 
 export type NavigationPhase = (typeof NAVIGATION_PHASES)[number];
 
-/** What the current walk is for. The input plans ground walks itself; the bridge plans the others. */
-export type NavigationDestination = "house" | "home" | "ground";
+/**
+ * What the current walk is for. The input plans ground walks itself; the bridge plans the others
+ * (a house, the middle of the square, the gate of a district: docs/adr/0019).
+ */
+export type NavigationDestination = "house" | "home" | "ground" | "district";
 
 export interface Sequence extends TimedSequence {
   seqId: number;
@@ -52,12 +56,17 @@ export interface Sequence extends TimedSequence {
  * click; the bridge snaps it to a walkable place when the walk starts.
  */
 export type QueuedRequest =
-  { kind: "ground"; x: number; z: number } | { kind: "house"; houseId: HouseId } | { kind: "home" };
+  | { kind: "ground"; x: number; z: number }
+  | { kind: "house"; houseId: HouseId }
+  | { kind: "home" }
+  | { kind: "district"; districtId: DistrictId };
 
 export interface NavigationState {
   phase: NavigationPhase;
   /** The house being walked to, entered or left; null while idle or walking to the ground. */
   targetHouseId: HouseId | null;
+  /** The district being walked to (docs/adr/0019); null otherwise. */
+  targetDistrictId: DistrictId | null;
   destination: NavigationDestination | null;
   /** The house the visitor was last at the door of or inside: where the square starts again. */
   lastHouseId: HouseId | null;
@@ -79,6 +88,8 @@ export type NavigationEvent =
   | { type: "NAV_CLICKED"; houseId: HouseId }
   /** "Ana Sayfa" in the bar: walk to the middle of the square. */
   | { type: "GO_HOME" }
+  /** "Go to the district" (the menu or a district's label): walk to its gate (docs/adr/0019). */
+  | { type: "GO_DISTRICT"; districtId: DistrictId }
   /** The ground was clicked or tapped (already planned by the input). */
   | { type: "CLICK_GROUND" }
   /** A walk was asked for while the exit is still running: it starts when the exit ends. */
@@ -112,6 +123,7 @@ export type NavigationEvent =
 export const INITIAL_NAVIGATION_STATE: NavigationState = {
   phase: "idle",
   targetHouseId: null,
+  targetDistrictId: null,
   destination: null,
   lastHouseId: null,
   requestId: 0,
@@ -167,6 +179,7 @@ function toInside(state: NavigationState, houseId: HouseId): NavigationState {
     ...state,
     phase: "inside",
     targetHouseId: houseId,
+    targetDistrictId: null,
     destination: null,
     lastHouseId: houseId,
     sequence: null,
@@ -180,6 +193,7 @@ function toIdle(state: NavigationState): NavigationState {
     ...state,
     phase: "idle",
     targetHouseId: null,
+    targetDistrictId: null,
     destination: null,
     sequence: null,
     queued: null,
@@ -190,6 +204,7 @@ function sameRequest(a: QueuedRequest | null, b: QueuedRequest): boolean {
   if (a === null || a.kind !== b.kind) return false;
   if (a.kind === "ground" && b.kind === "ground") return a.x === b.x && a.z === b.z;
   if (a.kind === "house" && b.kind === "house") return a.houseId === b.houseId;
+  if (a.kind === "district" && b.kind === "district") return a.districtId === b.districtId;
   return true;
 }
 
@@ -205,6 +220,8 @@ function endExit(state: NavigationState): NavigationState {
       return transition(idle, { type: "NAV_CLICKED", houseId: queued.houseId });
     case "home":
       return transition(idle, { type: "GO_HOME" });
+    case "district":
+      return transition(idle, { type: "GO_DISTRICT", districtId: queued.districtId });
   }
 }
 
@@ -297,6 +314,7 @@ export function transition(state: NavigationState, event: NavigationEvent): Navi
         ...state,
         phase: "moving",
         targetHouseId: event.houseId,
+        targetDistrictId: null,
         destination: "house",
         requestId: state.requestId + 1,
       };
@@ -306,15 +324,40 @@ export function transition(state: NavigationState, event: NavigationEvent): Navi
             ...state,
             phase: "moving",
             targetHouseId: null,
+            targetDistrictId: null,
             destination: "home",
             requestId: state.requestId + 1,
           }
         : state;
+    case "GO_DISTRICT":
+      if (!canWalk(state.phase)) return state;
+      // Asked again on the way there: nothing changes.
+      if (
+        state.phase === "moving" &&
+        state.destination === "district" &&
+        state.targetDistrictId === event.districtId
+      ) {
+        return state;
+      }
+      return {
+        ...state,
+        phase: "moving",
+        targetHouseId: null,
+        targetDistrictId: event.districtId,
+        destination: "district",
+        requestId: state.requestId + 1,
+      };
     case "CLICK_GROUND":
       if (!canWalk(state.phase)) return state;
       // Another click on the ground while already walking there changes nothing here.
       if (state.phase === "moving" && state.destination === "ground") return state;
-      return { ...state, phase: "moving", targetHouseId: null, destination: "ground" };
+      return {
+        ...state,
+        phase: "moving",
+        targetHouseId: null,
+        targetDistrictId: null,
+        destination: "ground",
+      };
     case "QUEUE_REQUEST":
       // Only the exit tail takes a request on hold; the phase, the sequence and the camera are untouched.
       if (state.phase !== "exiting" || sameRequest(state.queued, event.request)) return state;
@@ -424,6 +467,7 @@ function stateOf(all: NavigationState): NavigationState {
   return {
     phase: all.phase,
     targetHouseId: all.targetHouseId,
+    targetDistrictId: all.targetDistrictId,
     destination: all.destination,
     lastHouseId: all.lastHouseId,
     requestId: all.requestId,

@@ -42,6 +42,8 @@ export const GARDEN_DISTRICT: District = {
       ),
     },
   ],
+  // South of the rose garden in the middle, which then lies ahead of the camera.
+  arrival: { x: SOUTH_GATE_X, z: 9 },
   overWater: false,
   shell: { floor: { color: "#8fb552", surface: "flat" }, fence: true },
   budget: DISTRICT_BUDGET,

@@ -3,6 +3,7 @@
  * icon set can be swapped or audited in one file. Each export is tree-shaken individually.
  */
 export {
+  Anchor,
   ArrowLeft,
   ArrowRight,
   Briefcase,
@@ -11,7 +12,10 @@ export {
   CircleAlert,
   CircleCheck,
   Download,
+  Dumbbell,
+  FerrisWheel,
   FileText,
+  Flower2,
   Gamepad2,
   GraduationCap,
   House,
@@ -23,7 +27,9 @@ export {
   Phone,
   Play,
   Settings,
+  Signpost,
   Sprout,
+  Trees,
   TrendingUp,
   TriangleAlert,
   User,
