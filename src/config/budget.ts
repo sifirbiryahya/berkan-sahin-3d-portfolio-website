@@ -1,5 +1,5 @@
 import { ROOM_LIGHT, ROOM_WINDOW_VIEW } from "./interiorRooms";
-import { ENVIRONMENT } from "./lighting";
+import { ENVIRONMENT, pmremTargetSize } from "./lighting";
 import { QUALITY, type QualityTier } from "./quality";
 import { TEXTURES } from "./materials";
 import { ROOM_FEED, ROOM_SCREEN } from "./roomScreen";
@@ -23,11 +23,11 @@ export const BUDGET = {
    * canvas below; the estimate is `estimatePostFxMegabytes` (src/lib/postfx.ts). The targets exist
    * only while the visitor is on the square.
    */
-  postFxMegabytes: 128,
+  postFxMegabytes: 112,
   /** The canvas the post-processing estimate is taken at: a common laptop window at the tier's pixel ratio cap. */
   postFxReference: { width: 1440, height: 900, dpr: QUALITY.high.dprMax },
   /** Textures + shadow map + composer targets together on the high tier at that canvas. */
-  highTierMegabytes: 168,
+  highTierMegabytes: 152,
   /** Dynamic lights in the scene. */
   lights: 2,
   /**
@@ -49,10 +49,6 @@ export const BUDGET = {
 
 const BYTES_PER_PIXEL = 4;
 const HALF_FLOAT_RGBA_BYTES = 8;
-/** The layout of three's PMREM target (`PMREMGenerator._setSize`). */
-const PMREM_WIDTH_FACES = 3;
-const PMREM_HEIGHT_FACES = 4;
-const PMREM_MIN_EDGE = 112;
 const CUBE_FACES = 6;
 /** A full mip chain adds a third of the base level. */
 const MIP_CHAIN_FACTOR = 4 / 3;
@@ -81,15 +77,10 @@ export function estimateTextureMegabytes(tier: QualityTier): number {
   return bytes / BYTES_PER_MEGABYTE;
 }
 
-/** three's PMREM of a cube edge: a half-float target three edges wide (at least 112) by four tall. */
+/** three's PMREM of a cube edge (`pmremTargetSize`), half-float. */
 function pmremBytes(cubeSize: number): number {
-  return (
-    PMREM_WIDTH_FACES *
-    Math.max(cubeSize, PMREM_MIN_EDGE) *
-    PMREM_HEIGHT_FACES *
-    cubeSize *
-    HALF_FLOAT_RGBA_BYTES
-  );
+  const { width, height } = pmremTargetSize(cubeSize);
+  return width * height * HALF_FLOAT_RGBA_BYTES;
 }
 
 /**

@@ -1,14 +1,14 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { Bloom, EffectComposer, N8AO, ToneMapping, Vignette } from "@react-three/postprocessing";
+import { Bloom, EffectComposer, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { ToneMappingMode, type EffectComposer as ComposerImpl } from "postprocessing";
 import { useEffect, useState } from "react";
-import type { WebGLRenderer } from "three";
 
 import { LIGHTING } from "@/config/lighting";
 import { POSTFX } from "@/config/postfx";
 import { FRAME_PRIORITY } from "@/config/scene";
 import { useSceneStore } from "@/store/scene";
 
+import { canRenderHalfFloat } from "../core/halfFloat";
 import { getProbe } from "../core/probe";
 import { setGlassBloomGain, type MaterialSet } from "../materials/createMaterialSet";
 
@@ -16,13 +16,6 @@ const TONE_MAPPING_MODE = {
   neutral: ToneMappingMode.NEUTRAL,
   aces: ToneMappingMode.ACES_FILMIC,
 } as const;
-
-/** The composer's buffers are half-float: without a renderable half-float format it cannot work. */
-const HALF_FLOAT_EXTENSIONS = ["EXT_color_buffer_float", "EXT_color_buffer_half_float"] as const;
-
-function canRenderHalfFloat(gl: WebGLRenderer): boolean {
-  return HALF_FLOAT_EXTENSIONS.some((name) => gl.extensions.has(name));
-}
 
 /**
  * Things that must hold exactly as long as the composer renders, and be undone when it goes:
@@ -61,7 +54,7 @@ export interface PostFXProps {
 }
 
 /**
- * Ambient occlusion, bloom, vignette and tone mapping for the `high` tier. Loaded lazily (its own chunk, requested
+ * Bloom, vignette and tone mapping for the `high` tier. Loaded lazily (its own chunk, requested
  * only when the tier has it); the parent unmounts it when the tier drops or the visitor opts out,
  * which disposes the composer, its passes and its render targets and hands rendering back to R3F.
  *
@@ -82,7 +75,7 @@ export default function PostFX({ materials }: PostFXProps) {
 
   if (!ready || !canRenderHalfFloat(gl)) return null;
 
-  const { bloom, vignette, ao } = POSTFX;
+  const { bloom, vignette } = POSTFX;
   return (
     <>
       <EffectComposer
@@ -91,14 +84,6 @@ export default function PostFX({ materials }: PostFXProps) {
         renderPriority={FRAME_PRIORITY.postFx}
         multisampling={POSTFX.multisampling}
       >
-        <N8AO
-          aoRadius={ao.radius}
-          distanceFalloff={ao.distanceFalloff}
-          intensity={ao.intensity}
-          quality={ao.quality}
-          halfRes={ao.halfRes}
-          depthAwareUpsampling
-        />
         <Bloom
           mipmapBlur
           intensity={bloom.intensity}

@@ -65,7 +65,6 @@ const BATCH_MATERIAL = {
   glass: "glass",
 } as const satisfies Record<RoomBatchName, keyof MaterialSet>;
 
-/** Name of the empty objects that mark where a light belongs. */
 /**
  * Named objects a room's group carries for its renderer: where a lamp's light goes, and where a
  * window's glass is (the walkable room shows the real square behind it, docs/adr/0017).

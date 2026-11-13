@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { estimatePostFxMegabytes } from "@/lib/postfx";
 
 import { BUDGET, estimateTextureMegabytes } from "./budget";
+import { ENVIRONMENT, pmremTargetSize } from "./lighting";
 import { TEXTURES } from "./materials";
 import {
   DEFAULT_QUALITY,
@@ -256,6 +257,13 @@ describe("texture memory", () => {
     expect(total).toBeLessThanOrEqual(BUDGET.highTierMegabytes);
     // The ceiling is documented in docs/adr/0011: do not let it drift far above what is used.
     expect(BUDGET.highTierMegabytes - total).toBeLessThan(BUDGET.textureMegabytes);
+  });
+
+  it("the environment's cube edges are powers of two (the stand-in must match the PMREM's size)", () => {
+    for (const size of Object.values(ENVIRONMENT.size)) {
+      expect(2 ** Math.round(Math.log2(size))).toBe(size);
+      expect(pmremTargetSize(size).height).toBe(4 * size);
+    }
   });
 
   it("the high tier's soft shadows use the finer 2048 map and still fit (docs/adr/0017)", () => {

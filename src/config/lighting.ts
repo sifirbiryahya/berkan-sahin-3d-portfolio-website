@@ -9,6 +9,21 @@ import { COAST_X } from "./world";
  * `regenerateS` seconds. Its strength on the square and in a room; with it the hemisphere fill is
  * scaled by `hemisphereScale` (the environment does much of what the fill did).
  */
+/**
+ * The size of three's PMREM target for a cube edge (`PMREMGenerator._setSize` and
+ * `_allocateTargets`): the edge rounds down to a power of two; three faces wide (at least 112
+ * texels), four tall. The materials' programs depend on its height.
+ */
+export function pmremTargetSize(cubeSize: number): { width: number; height: number } {
+  const edge = 2 ** Math.floor(Math.log2(cubeSize));
+  return {
+    width: PMREM_LAYOUT.widthFaces * Math.max(edge, PMREM_LAYOUT.minEdge),
+    height: PMREM_LAYOUT.heightFaces * edge,
+  };
+}
+
+const PMREM_LAYOUT = { widthFaces: 3, heightFaces: 4, minEdge: 112 } as const;
+
 export const ENVIRONMENT = {
   size: { low: 64, medium: 128, high: 128 },
   sceneRadius: 50,

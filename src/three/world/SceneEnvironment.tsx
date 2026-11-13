@@ -1,5 +1,5 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo } from "react";
 import {
   BackSide,
   CircleGeometry,
@@ -16,30 +16,33 @@ import {
   ShaderMaterial,
   SphereGeometry,
   UnsignedByteType,
+  type IUniform,
   type Texture,
   type WebGLRenderTarget,
 } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
-import { ENVIRONMENT } from "@/config/lighting";
+import { ENVIRONMENT, pmremTargetSize } from "@/config/lighting";
 import type { QualityTier } from "@/config/quality";
 import { useSceneStore } from "@/store/scene";
 
+import { canRenderHalfFloat } from "../core/halfFloat";
 import { applySkyDay, createSkyUniforms } from "./Sky";
 import { SKY_FRAGMENT, SKY_VERTEX } from "./skyShader";
 import type { DayState } from "./timeOfDay";
 
 /** Where the square's environment waits on the scene while a room shows its own (`WindowView`). */
 export const SQUARE_ENVIRONMENT_KEY = "squareEnvironment";
+/**
+ * Counts the square environments made so far (on the scene's `userData`): the window's view is
+ * drawn again when it changes, so it is lit like the square it shows.
+ */
+export const ENVIRONMENT_VERSION_KEY = "environmentVersion";
 
 const SPHERE_SEGMENTS = { width: 32, height: 16 } as const;
 const QUARTER_TURN = Math.PI / 2;
 const RGBA = 4;
 const BYTE_MAX = 255;
-/** three's PMREM layout (`PMREMGenerator._allocateTargets`): three faces wide, four tall. */
-const PMREM_WIDTH_FACES = 3;
-const PMREM_HEIGHT_FACES = 4;
-const PMREM_MIN_EDGE = 112;
 
 /** A small copy of the sky (same shader, its own uniforms) over a warm ground disc. */
 function createSkyScene() {
@@ -67,22 +70,26 @@ function createSkyScene() {
   return { scene, uniforms, meshes: [sky, ground] };
 }
 
+/** The sky of the copy without its sun disc and halo: the sun's light is the directional light's. */
+function applyEnvironmentSky(uniforms: Record<string, IUniform>, day: DayState): void {
+  applySkyDay(uniforms, day.live);
+  for (const name of ["uSunStrength", "uHaloStrength"]) {
+    const uniform = uniforms[name];
+    if (uniform) uniform.value = 0;
+  }
+}
+
 /**
  * A stand-in of the PMREM's exact size, one plain colour: the materials compile against it while
  * the scene loads (their programs depend on the environment's size, not its content), so the real
  * environment, made once the scene is up, drops in without a recompile.
  */
 function createPlaceholder(cubeSize: number): DataTexture {
-  const width = PMREM_WIDTH_FACES * Math.max(cubeSize, PMREM_MIN_EDGE);
-  const height = PMREM_HEIGHT_FACES * cubeSize;
+  const { width, height } = pmremTargetSize(cubeSize);
   const color = new Color(ENVIRONMENT.placeholder);
+  const texel = [color.r, color.g, color.b, 1].map((channel) => Math.round(channel * BYTE_MAX));
   const data = new Uint8Array(width * height * RGBA);
-  for (let i = 0; i < data.length; i += RGBA) {
-    data.set(
-      [color.r, color.g, color.b, 1].map((channel) => Math.round(channel * BYTE_MAX)),
-      i,
-    );
-  }
+  for (let i = 0; i < data.length; i += 1) data[i] = texel[i % RGBA] ?? BYTE_MAX;
   const texture = new DataTexture(data, width, height, RGBAFormat, UnsignedByteType);
   texture.mapping = CubeUVReflectionMapping;
   texture.magFilter = LinearFilter;
@@ -111,16 +118,19 @@ interface EnvironmentState {
   lastS: number;
   /** When the scene became ready (seconds of the frame clock); null while it loads. */
   readyS: number | null;
+  version: number;
 }
 
 interface EnvironmentResources {
   generator: PMREMGenerator;
   sky: ReturnType<typeof createSkyScene>;
   placeholder: DataTexture;
-  /** Made the first time a room is shown (not on the way to the square). */
+  /** Made on the square, once its own is (a room then opens without compiling anything). */
   room: WebGLRenderTarget | null;
   state: EnvironmentState;
   cubeSize: number;
+  /** The renderer can draw half-float targets: without it the scene keeps the stand-in. */
+  halfFloat: boolean;
 }
 
 /**
@@ -137,10 +147,36 @@ function forgetTargets(resources: EnvironmentResources, release = true): void {
   resources.room = null;
 }
 
+/** The three.js studio room, filtered at the square's size (the programs stay as they are). */
+function makeRoomEnvironment(resources: EnvironmentResources): WebGLRenderTarget {
+  const room = new RoomEnvironment();
+  try {
+    return resources.generator.fromScene(room, 0, ENVIRONMENT.near, ENVIRONMENT.far, {
+      size: resources.cubeSize,
+    });
+  } finally {
+    room.dispose();
+  }
+}
+
+/** The stand-in on the scene: before the first compile, and while nothing better exists. */
+function applyEnvironment(scene: Scene, resources: EnvironmentResources, mode: "square" | "room") {
+  const square: Texture = resources.state.target?.texture ?? resources.placeholder;
+  scene.userData[SQUARE_ENVIRONMENT_KEY] = square;
+  scene.userData[ENVIRONMENT_VERSION_KEY] = resources.state.version;
+  if (mode === "square") {
+    scene.environment = square;
+    scene.environmentIntensity = ENVIRONMENT.intensity.square;
+  } else {
+    scene.environment = resources.room?.texture ?? resources.placeholder;
+    scene.environmentIntensity = ENVIRONMENT.intensity.room;
+  }
+}
+
 /**
  * Makes the square's environment once the scene has been up for `deferS` (the filter's shader is
  * heavy to compile: not on the way in), again when the sky has changed (at most every
- * `regenerateS`), and hands the scene the one its view needs.
+ * `regenerateS`), the room's right after the first, and hands the scene the one its view needs.
  */
 function updateEnvironment(
   scene: Scene,
@@ -151,7 +187,7 @@ function updateEnvironment(
   usable: boolean,
 ): void {
   const { state, sky, generator, cubeSize } = resources;
-  if (!usable) {
+  if (!usable || !resources.halfFloat) {
     state.readyS = null;
   } else {
     state.readyS ??= nowS;
@@ -160,7 +196,7 @@ function updateEnvironment(
     const changed = Math.abs(key - state.key) > ENVIRONMENT.changeThreshold;
     const due = state.target === null || (changed && nowS - state.lastS >= ENVIRONMENT.regenerateS);
     if (settled && due) {
-      applySkyDay(sky.uniforms, day.live);
+      applyEnvironmentSky(sky.uniforms, day);
       const previous = state.target;
       state.target = generator.fromScene(sky.scene, 0, ENVIRONMENT.near, ENVIRONMENT.far, {
         size: cubeSize,
@@ -168,27 +204,13 @@ function updateEnvironment(
       previous?.dispose();
       state.key = key;
       state.lastS = nowS;
+      state.version += 1;
+    } else if (settled && resources.room === null) {
+      // A frame after the square's own: the room's, so a room opens with it ready.
+      resources.room = makeRoomEnvironment(resources);
     }
   }
-  const square: Texture = state.target?.texture ?? resources.placeholder;
-  scene.userData[SQUARE_ENVIRONMENT_KEY] = square;
-  if (mode === "square") {
-    scene.environment = square;
-    scene.environmentIntensity = ENVIRONMENT.intensity.square;
-    return;
-  }
-  if (resources.room === null && usable) {
-    // The square's size: the materials keep the programs they have.
-    resources.room = generator.fromScene(
-      new RoomEnvironment(),
-      0,
-      ENVIRONMENT.near,
-      ENVIRONMENT.far,
-      { size: cubeSize },
-    );
-  }
-  scene.environment = resources.room?.texture ?? resources.placeholder;
-  scene.environmentIntensity = ENVIRONMENT.intensity.room;
+  applyEnvironment(scene, resources, mode);
 }
 
 export interface SceneEnvironmentProps {
@@ -202,15 +224,17 @@ export interface SceneEnvironmentProps {
  * Image-based light for the whole scene (docs/adr/0017): what the sky and the ground send back
  * onto every surface from every side, so a satin petal or a roof catches the sky like it would
  * outdoors, instead of a flat fill. Made from the sky itself (no download): a small copy of the sky
- * dome over a warm ground is filtered into a PMREM, and made again (at most every
- * `ENVIRONMENT.regenerateS`) while the time of day changes. The filter's shader is heavy to
- * compile, so the scene loads with a plain stand-in of the same size and the real environment is
- * made a moment after it is up. A room gets the three.js studio "room" environment, dimmer, at the
- * same size. The hemisphere fill is scaled down to make room for it (`Lighting`). After a lost and
- * restored WebGL context everything is made again.
+ * dome (without its sun: that is the directional light's) over a warm ground is filtered into a
+ * PMREM, and made again (at most every `ENVIRONMENT.regenerateS`) while the time of day changes.
+ * The filter's shader is heavy to compile, so the scene loads with a plain stand-in of the same
+ * size (on the scene before the precompile) and the real environment is made a moment after it is
+ * up. A room gets the three.js studio "room" environment, dimmer, at the same size. The hemisphere
+ * fill is scaled down to make room for it (`Lighting`). After a lost and restored WebGL context
+ * everything is made again; a renderer that cannot draw half-float keeps the stand-in.
  */
 export function SceneEnvironment({ day, tier, mode }: SceneEnvironmentProps) {
   const gl = useThree((state) => state.gl);
+  const getState = useThree((state) => state.get);
   const cubeSize = ENVIRONMENT.size[tier];
 
   const resources = useMemo(
@@ -219,11 +243,17 @@ export function SceneEnvironment({ day, tier, mode }: SceneEnvironmentProps) {
       sky: createSkyScene(),
       placeholder: createPlaceholder(cubeSize),
       room: null,
-      state: { target: null, key: Number.NaN, lastS: -Infinity, readyS: null },
+      state: { target: null, key: Number.NaN, lastS: -Infinity, readyS: null, version: 0 },
       cubeSize,
+      halfFloat: canRenderHalfFloat(gl),
     }),
     [gl, cubeSize],
   );
+
+  // Before the scene's precompile (a passive effect): the programs are built with the stand-in.
+  useLayoutEffect(() => {
+    applyEnvironment(getState().scene, resources, mode);
+  }, [getState, resources, mode]);
 
   useEffect(() => {
     // A lost context takes the render targets with it: they are made again once it is back.
@@ -242,8 +272,11 @@ export function SceneEnvironment({ day, tier, mode }: SceneEnvironmentProps) {
         mesh.geometry.dispose();
         mesh.material.dispose();
       }
+      const { scene } = getState();
+      scene.environment = null;
+      delete scene.userData[SQUARE_ENVIRONMENT_KEY];
     },
-    [resources],
+    [resources, getState],
   );
 
   useFrame(({ scene, clock }) => {

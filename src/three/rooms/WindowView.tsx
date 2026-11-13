@@ -1,4 +1,4 @@
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, type RefObject } from "react";
 import {
   CubeCamera,
@@ -12,6 +12,7 @@ import {
   WebGLCubeRenderTarget,
   type Group,
   type Object3D,
+  UnsignedByteType,
   type Scene,
   type WebGLRenderer,
 } from "three";
@@ -20,13 +21,13 @@ import { ROOM_WINDOW_VIEW } from "@/config/interiorRooms";
 import { ENVIRONMENT, LIGHTING } from "@/config/lighting";
 import type { QualityTier } from "@/config/quality";
 import type { HouseId } from "@/config/routes";
-import type { Vec3 } from "@/lib/geometry";
-import { useSettingsStore } from "@/store/settings";
+import { useSceneStore } from "@/store/scene";
 
 import { ROOM_ANCHORS, type WindowViewMarker } from "../builders/parts/room/kit";
-import { SQUARE_ENVIRONMENT_KEY } from "../world/SceneEnvironment";
+import { canRenderHalfFloat } from "../core/halfFloat";
+import { ENVIRONMENT_VERSION_KEY, SQUARE_ENVIRONMENT_KEY } from "../world/SceneEnvironment";
 import type { DayState } from "../world/timeOfDay";
-import { windowViewPose } from "./windowViewPose";
+import { windowViewPose, type WindowViewPose } from "./windowViewPose";
 
 /** The glass of one window: where it is (room frame) and its size. */
 interface Pane {
@@ -49,7 +50,13 @@ function panesOf(group: Group): Pane[] {
     if (object.name !== ROOM_ANCHORS.windowView || !isMarker(object.userData)) return;
     panes.push({
       marker: object,
-      geometry: new PlaneGeometry(object.userData.width, object.userData.height),
+      // Subdivided: the direction to the outside is worked out per vertex and interpolated.
+      geometry: new PlaneGeometry(
+        object.userData.width,
+        object.userData.height,
+        ROOM_WINDOW_VIEW.paneSegments,
+        ROOM_WINDOW_VIEW.paneSegments,
+      ),
     });
   });
   return panes;
@@ -60,7 +67,8 @@ interface ViewState {
   camera: CubeCamera;
   fog: FogExp2;
   pending: boolean;
-  timer: number;
+  /** The square environment the view was last drawn with (`ENVIRONMENT_VERSION_KEY`). */
+  version: number;
 }
 
 /**
@@ -92,9 +100,12 @@ function captureSquare(
     scene.environment = squareEnvironment;
     scene.environmentIntensity = ENVIRONMENT.intensity.square;
   }
+  // The first face's render would use up a shadow update the room asked for (autoUpdate is off).
+  const shadowUpdate = gl.shadowMap.needsUpdate;
   try {
     state.camera.update(gl, scene);
   } finally {
+    gl.shadowMap.needsUpdate = shadowUpdate;
     scene.fog = fog;
     scene.background = background;
     scene.environment = environment;
@@ -104,29 +115,34 @@ function captureSquare(
   }
 }
 
-/** Draws the view when it is due (once on opening, and after a change of the time of day). */
-function captureIfPending(
+/**
+ * Draws the view when it is due: once the scene is ready, again after a lost context, and whenever
+ * the square has a new environment (the first real one, and each time of day after).
+ */
+function captureIfDue(
   gl: WebGLRenderer,
   scene: Scene,
   squareGroup: Group,
   state: ViewState,
   day: DayState,
-  at: Vec3,
+  pose: WindowViewPose,
+  material: MeshBasicMaterial,
 ): void {
-  if (!state.pending) return;
+  const { status, contextLost } = useSceneStore.getState();
+  if (status !== "ready" || contextLost) return;
+  const version: unknown = scene.userData[ENVIRONMENT_VERSION_KEY];
+  const current = typeof version === "number" ? version : 0;
+  if (!state.pending && current === state.version) return;
   state.pending = false;
-  // Placed here, not in an effect: the first frame may come before the effects have run.
-  state.camera.position.set(at.x, at.y, at.z);
+  state.version = current;
+  // Set here, not in an effect: the first frame may come before the effects have run.
+  const { position } = pose;
+  state.camera.position.set(position.x, position.y, position.z);
   state.camera.updateMatrixWorld(true);
+  // three turns the sampled direction by the inverse of this: the room's +z becomes the house's
+  // facing in the square.
+  material.envMapRotation.set(0, -pose.yawRad, 0);
   captureSquare(gl, scene, squareGroup, state, day);
-}
-
-/** Ask for the view to be drawn again once a new time of day has blended in. */
-function recaptureLater(state: ViewState): void {
-  window.clearTimeout(state.timer);
-  state.timer = window.setTimeout(() => {
-    state.pending = true;
-  }, ROOM_WINDOW_VIEW.recaptureDelayMs);
 }
 
 export interface WindowViewProps {
@@ -146,14 +162,19 @@ export interface WindowViewProps {
  * time of day, while everything of the room is hidden. The glass is a plane that samples that map
  * along the line of sight (refraction with a ratio of 1 is the view direction itself), turned from
  * the room's frame to the square's, so walking past the window shows more of the outside, as a
- * window does. It is drawn again when the time of day is changed. Nothing is drawn per frame.
+ * window does. It is drawn once the scene is ready, again when the square gets a new environment
+ * (the time of day) and after a lost context. Nothing is drawn per frame.
  */
 export function WindowView({ group, houseId, square, day, tier }: WindowViewProps) {
+  const gl = useThree((state) => state.gl);
   const size = ROOM_WINDOW_VIEW.size[tier];
   const panes = useMemo(() => panesOf(group), [group]);
 
   const view = useMemo(() => {
-    const target = new WebGLCubeRenderTarget(size, { type: HalfFloatType, generateMipmaps: false });
+    const target = new WebGLCubeRenderTarget(size, {
+      type: canRenderHalfFloat(gl) ? HalfFloatType : UnsignedByteType,
+      generateMipmaps: false,
+    });
     target.texture.mapping = CubeRefractionMapping;
     const camera = new CubeCamera(ROOM_WINDOW_VIEW.nearM, ROOM_WINDOW_VIEW.farM, target);
     const material = new MeshBasicMaterial({ envMap: target.texture, refractionRatio: 1 });
@@ -162,10 +183,10 @@ export function WindowView({ group, houseId, square, day, tier }: WindowViewProp
       camera,
       fog: new FogExp2(LIGHTING.fog.color, LIGHTING.fog.density),
       pending: true,
-      timer: 0,
+      version: 0,
     };
     return { target, material, state };
-  }, [size]);
+  }, [size, gl]);
 
   // Where the view is taken from: the first window (a room's windows share one wall's outside).
   const pose = useMemo(() => {
@@ -176,28 +197,17 @@ export function WindowView({ group, houseId, square, day, tier }: WindowViewProp
   }, [panes, houseId]);
 
   useEffect(() => {
-    if (pose === null) return;
-    // three turns the sampled direction by the inverse of this: the room's +z becomes the house's
-    // facing in the square.
-    view.material.envMapRotation.set(0, -pose.yawRad, 0);
-  }, [pose, view]);
-
-  useEffect(() => {
+    // A restored context has lost the cube map's picture: draw it again.
     const { state } = view;
-    const unsubscribe = useSettingsStore.subscribe((settings, previous) => {
-      if (settings.timeOfDay !== previous.timeOfDay) recaptureLater(state);
+    return useSceneStore.subscribe((now, before) => {
+      if (before.contextLost && !now.contextLost) state.pending = true;
     });
-    return () => {
-      unsubscribe();
-      window.clearTimeout(state.timer);
-    };
   }, [view]);
 
-  useFrame(({ gl, scene }) => {
+  useFrame(({ gl: renderer, scene }) => {
     const squareGroup = square.current;
-    const { state } = view;
     if (pose === null || squareGroup === null) return;
-    captureIfPending(gl, scene, squareGroup, state, day, pose.position);
+    captureIfDue(renderer, scene, squareGroup, view.state, day, pose, view.material);
   });
 
   useEffect(

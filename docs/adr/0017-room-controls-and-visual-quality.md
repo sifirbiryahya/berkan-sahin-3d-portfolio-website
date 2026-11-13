@@ -92,7 +92,7 @@
   - Oda açılınca meydan, ekran dışında tek bir kez bir küp kameraya çizilir. Meydan zaten bellekte durur, yalnızca gizlidir.
   - Kamera evin pencerenin olduğu duvarının 1,8 m dışında, pencerenin ortası yüksekliğinde durur (`windowViewPose`). Daha yakında evin üst katının çıkması ve saçağı görüntüyü kapatıyordu.
   - Oda, onun ışıkları ve karakter bu çizim boyunca gizlenir. Meydanın kendi ışıkları, göğü, denizi ve günün saatinin sisi ve arka planı kullanılır.
-  - Günün saati değişince harita, geçiş bittikten sonra yeniden çizilir. Kare başına çizim yoktur.
+  - Harita sahne hazır olunca çizilir. Meydan her yeni ortam ürettiğinde (ilk gerçek ortam ve her gün saati) ve kayıp bağlam geri gelince yeniden çizilir. Kare başına çizim yoktur. Cam 8×8 parçaya bölünür, çünkü yön köşe başına hesaplanır.
 - **Cam:** Haritayı bakış yönünde örnekleyen bir düzlemdir. Kırılma oranı 1 olan kırılma eşlemesi, bakış yönünün kendisidir; özel shader gerekmez. Oda çerçevesinden meydanın çerçevesine dönüşü `envMapRotation` evin yönüyle verir. Ziyaretçi pencerenin önünden geçerken dışarının başka bir yerini görür, tıpkı gerçek bir pencerede olduğu gibi.
 - **Eşleme:** Oda, evinin içidir; kapı duvarı evin önüdür (iki çerçevede de +z). Odanın bir noktası, ölçeklenerek evin taban alanına düşer, çünkü iç mekân dışarıdan büyüktür.
 - **Bellek:** Harita yarım kayan noktalıdır ve mipmapsizdir. Kenarı düşük katmanda 256, orta ve yüksek katmanda 384'tür; yüksek katmanda yaklaşık 7 MB eder. Oda doku bütçesi 40'tan 48 MB'a çıktı; `estimateRoomTextureMegabytes` haritayı sayar.
@@ -112,20 +112,18 @@
 - **Yumuşak gölgeler:**
   - three r182'nin PCF süzgeci Vogel disk örnekleri kullanır; `shadow.radius` 3,5'tir.
   - Yüksek katmanın gölge haritası 1536'dan 2048'e çıktı. Küçük gölgelerin (fener, bank, gül) çekirdeği böylece net kalır. ADR-0011'deki 1536 kararı değişti.
-- **Ortam perdelemesi (yüksek katman):**
-  - N8AO, bloom'dan önce, yarım çözünürlükte, derinliğe duyarlı büyütmeyle çalışır.
-  - Duvar ile zeminin birleştiği yerler, saçak altları ve yaprak araları gerçek ışıktaki gibi koyulaşır.
-  - `@react-three/postprocessing` içindeki `N8AO` kullanıldı. `n8ao` zaten onun bağımlılığıdır; yeni paket eklenmedi.
+- **Ortam perdelemesi:** N8AO denendi ve çıkarıldı. Gerçek belleği 1440×900 tuvalde DPR 1,5 ile yaklaşık 240 MB'tı (composer'ın ikinci tamponu ve saydamlık modu dahil), tahmin edilen 17 MB değil. Görsel kazancın çoğu IBL ve yumuşak gölgeden geliyor.
 - **Ton eşleme:** "neutral" kaldı. Tasarımın sıcak paletini koruyor; IBL ve AO ile görünüm yeterince gerçekçi oldu.
 - **Bütçe:**
   - Doku belleği 24'ten 40 MB'a çıktı. Tahmin artık PMREM'leri de sayar; yüksek katmanda yaklaşık 31,5 MB'tır.
-  - Composer bütçesi 112'den 128 MB'a, yüksek katman tavanı 136'dan 168 MB'a, oda görünümü 48'den 60 MB'a çıktı.
+  - Composer bütçesi 112 MB'ta kaldı; yüksek katman tavanı 136'dan 152 MB'a, oda görünümü 48'den 60 MB'a çıktı.
 - **Yükleme maliyeti ve erteleme:**
   - PMREM süzgecinin shader'ı (GGX, 256 örnek) Windows'un D3D'sinde saniyelerce derlenir.
-  - Bu yüzden sahne, PMREM ile aynı boyutta tek renkli bir yer tutucuyla yüklenir. Malzemelerin programları ortamın içeriğine değil boyutuna bağlıdır; gerçek ortam sahne hazır olduktan 1,5 s sonra üretilir ve yeniden derleme olmadan yerine geçer.
-  - Oda ortamı ilk oda açılışında, karenin boyutunda üretilir.
+  - Bu yüzden sahne, PMREM ile aynı boyutta tek renkli bir yer tutucuyla yüklenir. Yer tutucu, sahnenin ön derlemesinden önce () sahneye konur. Malzemelerin programları ortamın içeriğine değil boyutuna bağlıdır; gerçek ortam sahne hazır olduktan 1,5 s sonra üretilir ve yeniden derleme olmadan yerine geçer.
+  - Oda ortamı meydanda, karenin ortamından bir kare sonra ve aynı boyutta üretilir; bir oda hiçbir şey derlemeden açılır. Ortamın gök kopyasında güneş diski ve halesi yoktur; güneşin ışığı yönlü ışığındır.
+  - Yarım kayan noktalı çizim desteklenmiyorsa sahne yer tutucuyla kalır, pencerenin küp haritası 8 bit olur.
   - Kayıp ve geri gelen bağlamda hedefler yalnızca bırakılır (silinmez) ve yeniden üretilir.
 - **Ölçüm** (temiz tarayıcı, 1440×900, orta katman):
-  - IBL olmadan 2,5 s; IBL'in ilk hâliyle 6,3 s; ertelemeyle 4,5 s. Yüksek katman 6 s'dir.
+  - IBL olmadan 2,5 s; IBL'in ilk hâliyle 6,3 s; erteleme ve ön derlemeden önce konan yer tutucuyla 2,9 s. Yüksek katman 6,9 s'dir.
   - Hazır olduktan sonra ortam üretilirken bir kez yaklaşık 0,8 s'lik bir takılma olur.
 - **e2e:** Başlığın görünmesi ve kayıp bağlamdan dönüş artık sahne zaman aşımıyla beklenir. Geri dönüşte tüm programlar yeniden derlenir; yazılım GPU'sunda bu uzun sürer.
