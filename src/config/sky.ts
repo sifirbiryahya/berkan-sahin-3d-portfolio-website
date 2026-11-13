@@ -32,10 +32,10 @@ export const CLOUDS = {
   flatten: 0.6,
   /** A puff sits this share of its radius above the flat cloud bottom. */
   puffLift: 0.3,
-  /** Random push of the puff vertices as a share of the puff radius (lumpy, low-poly). */
-  jitter: 0.14,
-  /** Icosphere subdivision: 1 = 80 triangles per puff. */
-  detail: 1,
+  /** Random push of the puff vertices as a share of the puff radius (softly lumpy). */
+  jitter: 0.07,
+  /** Icosphere subdivision: 2 = 180 triangles per puff (round, not faceted; docs/adr/0017). */
+  detail: 2,
   /** Front-to-back depth of a cluster as a share of its width. */
   depthShare: 0.18,
   colors: {

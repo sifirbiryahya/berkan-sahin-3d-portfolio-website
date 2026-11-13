@@ -1,17 +1,16 @@
-import { Color, Group } from "three";
+import { Group, Vector3 } from "three";
 
 import { BUILDER_COLORS } from "@/config/builders";
 import { BUSH } from "@/config/props";
 
-import { paintBy } from "@/three/geometry/attributes";
 import { MeshBatch } from "@/three/geometry/batch";
 import { between, mulberry32, spread } from "@/three/geometry/rng";
-import { icosphereGeometry, jitterVertices, place } from "@/three/geometry/shapes";
+import { place } from "@/three/geometry/shapes";
 import { roseBloom } from "./flowers/rose";
+import { smoothBlob } from "./trees/crown";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
 
 /** Lumps after the first are plain icosahedra too (the biggest lump keeps the subdivision). */
-const SMALL_LUMP_DETAIL = 0;
 
 /**
  * A bush (meshes "foliage" and, for `flowering`, "blossoms"): a few jittered lumps shaded from dark
@@ -20,29 +19,32 @@ const SMALL_LUMP_DETAIL = 0;
  */
 export function createBush(seed: number, flowering: boolean, mats: MaterialSet): Group {
   const random = mulberry32(seed);
-  const { lumps, detail, jitter, flowers } = BUSH;
-  const dark = new Color(BUILDER_COLORS.foliageDark);
-  const light = new Color(BUILDER_COLORS.foliageLight);
+  const { lumps, flowers } = BUSH;
   const top = Math.max(...lumps.map((lump) => lump.y + lump.radius));
 
   const foliage = new MeshBatch();
-  lumps.forEach((lump, index) => {
-    const sphere = jitterVertices(
-      icosphereGeometry(lump.radius, index === 0 ? detail : SMALL_LUMP_DETAIL),
-      jitter,
-      random,
-    );
-    place(sphere, { position: { x: lump.x, y: lump.y, z: lump.z } });
+  // Smooth, softly lumpy masses like the tree crowns (docs/adr/0017).
+  const colors = {
+    dark: BUILDER_COLORS.foliageDark,
+    light: BUILDER_COLORS.foliageLight,
+    low: 0,
+    high: top,
+  };
+  for (const lump of lumps) {
     foliage.add(
-      paintBy(sphere, (position, out) =>
-        out.lerpColors(dark, light, Math.min(1, Math.max(0, position.y / top))),
+      smoothBlob(
+        lump.radius,
+        BUSH.smoothDetail,
+        random,
+        colors,
+        new Vector3(lump.x, lump.y, lump.z),
       ),
     );
-  });
+  }
 
   const group = new Group();
   group.name = flowering ? "flower-bush" : "bush";
-  group.add(foliage.toMesh("foliage", mats.foliage, { receive: true }));
+  group.add(foliage.toMesh("foliage", mats.canopy, { receive: true }));
 
   if (flowering) {
     const blossoms = new MeshBatch();

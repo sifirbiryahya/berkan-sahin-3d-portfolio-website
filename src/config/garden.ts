@@ -24,7 +24,7 @@ export const GARDEN_COLORS = {
   soil: "#5a4030",
   stone: "#d6c8aa",
   stoneDark: "#b9aa8b",
-  arch: "#f1ebdd",
+  arch: "#d6cebf",
   leaf: "#3e7a33",
   leafLight: "#5f9a3a",
   stem: "#4f7d38",

@@ -54,7 +54,7 @@ const world = buildWorld(mats);
 const RESERVED_DRAW_CALLS = 5;
 /** The whole scene should stay close to this many draw calls (the budget is the hard limit). */
 const DRAW_CALL_TARGET = 100;
-const TRIANGLE_TARGET = 120_000;
+const TRIANGLE_TARGET = 140_000;
 
 describe("buildWorld totals", () => {
   const stats = countStats(world);
@@ -64,7 +64,7 @@ describe("buildWorld totals", () => {
     expect(stats.triangles).toBeLessThanOrEqual(BUDGET.triangles);
   });
 
-  it("stays near the planned size (at most 100 draw calls, 120k triangles)", () => {
+  it("stays near the planned size (at most 100 draw calls, 140k triangles)", () => {
     expect(stats.meshes).toBeLessThanOrEqual(DRAW_CALL_TARGET);
     expect(stats.triangles).toBeLessThanOrEqual(TRIANGLE_TARGET);
   });

@@ -134,8 +134,8 @@ export const BUSH = {
     { radius: 0.6, x: 0.7, y: 0.45, z: 0.25 },
     { radius: 0.55, x: -0.6, y: 0.4, z: -0.3 },
   ],
-  detail: 1,
-  jitter: 0.12,
+  /** Icosphere subdivision of the smooth lumps (`smoothBlob`). */
+  smoothDetail: 2,
   /** Roses on the bush (config/flowers.ts): their radius, how many and how far round. */
   flowers: { radius: 0.1, count: 7, spread: 0.7 },
   tints: ["#ffffff", "#e6efc2", "#cfe0a0", "#f2e6b0"],

@@ -18,7 +18,7 @@ import { countStats } from "./stats";
 import { meshesOf, positionHash } from "./testing";
 
 const mats = createFlatMaterialSet();
-const MOUNTAIN_TRIANGLE_CAP = 6000;
+const MOUNTAIN_TRIANGLE_CAP = 20000;
 const SAMPLES = 400;
 const SHAPE: RidgeShape = { seed: 3, frequency: 8, minHeight: 20, maxHeight: 80 };
 

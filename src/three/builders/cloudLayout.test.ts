@@ -9,7 +9,7 @@ import { cloudLayout } from "./cloudLayout";
 const SUN_ANGLE = 50;
 /** Triangles of one icosphere puff at the configured detail (20 faces, each cut into (detail + 1)^2). */
 const PUFF_TRIANGLES = 20 * (CLOUDS.detail + 1) ** 2;
-const CLOUD_TRIANGLE_CAP = 7000;
+const CLOUD_TRIANGLE_CAP = 12000;
 const options = { sunAngleDeg: SUN_ANGLE };
 
 describe("cloudLayout", () => {

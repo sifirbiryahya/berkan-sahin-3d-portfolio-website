@@ -11,7 +11,7 @@ import { positionHash } from "./testing";
 
 const mats = createFlatMaterialSet();
 const SUN_ANGLE = 50;
-const CLOUD_TRIANGLE_CAP = 7000;
+const CLOUD_TRIANGLE_CAP = 12000;
 
 describe("createClouds", () => {
   for (const tier of QUALITY_TIERS) {

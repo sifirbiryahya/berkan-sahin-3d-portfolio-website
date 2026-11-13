@@ -368,12 +368,12 @@ export const MOUNTAINS = {
   seed: 7,
   arc: { startDeg: -15, endDeg: 195 },
   /** Columns along the arc: every cell is two triangles per row. */
-  columns: 80,
+  columns: 160,
   bottom: -10,
   /** Row heights as shares of the way from the foot to the ridge (the first is 0, the last 1). */
-  rows: [0, 0.4, 0.68, 0.86, 1],
+  rows: [0, 0.22, 0.4, 0.55, 0.68, 0.78, 0.86, 0.93, 1],
   /** Random push of the inner vertices: sideways in metres, up/down as a share of the height. */
-  crag: { radial: 30, tangential: 12, vertical: 0.1 },
+  crag: { radial: 20, tangential: 5, vertical: 0.035 },
   /** Fractal noise of the ridgelines: octaves, amplitude falloff and the contrast window. */
   noise: { octaves: 5, persistence: 0.52, ridge: 0.6, low: 0.25, high: 0.8, sharpness: 1.3 },
   ridges: [

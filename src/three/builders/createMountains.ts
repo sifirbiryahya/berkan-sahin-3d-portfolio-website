@@ -1,4 +1,4 @@
-import { Color, Group, type BufferGeometry } from "three";
+import { BufferGeometry, Color, Float32BufferAttribute, Group, Vector3 } from "three";
 
 import { MOUNTAINS } from "@/config/scenery";
 import { degToRad, type Vec3 } from "@/lib/geometry";
@@ -6,16 +6,13 @@ import { degToRad, type Vec3 } from "@/lib/geometry";
 import { paintByNormal, prepare } from "@/three/geometry/attributes";
 import { MeshBatch } from "@/three/geometry/batch";
 import { clamp01, smoothstep } from "@/three/geometry/math";
-import { trianglesGeometry } from "@/three/geometry/solid";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
 import { skySunDirection } from "@/three/world/sunDirection";
 
 import { fbm1D, ridgeHeight, snowAmount, vertexNoise, type RidgeShape } from "./mountainShape";
 
 type Ridge = (typeof MOUNTAINS.ridges)[number];
-type Triangle = [Vec3, Vec3, Vec3];
-
-const CENTER: Vec3 = { x: 0, y: 0, z: 0 };
+const XYZ = 3;
 /** Each layer has its own noise pattern. */
 const LAYER_SEED_STEP = 977;
 /** Seed offset of the spur streaks (a different pattern from the ridgeline). */
@@ -60,24 +57,46 @@ function layerGrid(ridge: Ridge, index: number): Vec3[][] {
   );
 }
 
-/** Two triangles per cell, the diagonal alternating so the faces do not line up in rows. */
-function gridTriangles(grid: readonly Vec3[][]): Triangle[] {
-  const triangles: Triangle[] = [];
+/**
+ * The grid as one surface with shared vertices: two triangles per cell, the diagonal alternating so
+ * the faces do not line up in rows, wound to face the town, with smooth normals (the slopes shade
+ * softly instead of facet by facet; docs/adr/0017).
+ */
+function gridGeometry(grid: readonly Vec3[][]): BufferGeometry {
+  const columns = grid[0]?.length ?? 0;
+  const positions: number[] = [];
+  for (const row of grid) for (const point of row) positions.push(point.x, point.y, point.z);
+  const index: number[] = [];
   for (let row = 0; row + 1 < grid.length; row += 1) {
-    const lower = grid[row];
-    const upper = grid[row + 1];
-    if (!lower || !upper) continue;
-    for (let column = 0; column + 1 < lower.length; column += 1) {
-      const a = lower[column];
-      const b = lower[column + 1];
-      const c = upper[column];
-      const d = upper[column + 1];
-      if (!a || !b || !c || !d) continue;
-      if ((row + column) % 2 === 0) triangles.push([a, b, c], [b, d, c]);
-      else triangles.push([a, b, d], [a, d, c]);
+    for (let column = 0; column + 1 < columns; column += 1) {
+      const a = row * columns + column;
+      const b = a + 1;
+      const c = a + columns;
+      const d = c + 1;
+      if ((row + column) % 2 === 0) index.push(a, b, c, b, d, c);
+      else index.push(a, b, d, a, d, c);
     }
   }
-  return triangles;
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, XYZ));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  // Facing the town (the centre): if a middle vertex looks away, turn every triangle over.
+  const probe = Math.floor(positions.length / XYZ / 2);
+  const normal = new Vector3().fromBufferAttribute(geometry.getAttribute("normal"), probe);
+  const toCentre = new Vector3()
+    .fromBufferAttribute(geometry.getAttribute("position"), probe)
+    .negate()
+    .setY(0);
+  if (normal.dot(toCentre) < 0) {
+    const flipped: number[] = [];
+    for (let i = 0; i < index.length; i += XYZ) {
+      flipped.push(index[i] ?? 0, index[i + 2] ?? 0, index[i + 1] ?? 0);
+    }
+    geometry.setIndex(flipped);
+    geometry.computeVertexNormals();
+  }
+  return prepare(geometry);
 }
 
 const rock = new Color();
@@ -88,9 +107,7 @@ const hazeColor = new Color(MOUNTAINS.haze);
 
 /** One layer: rock by height, strata, baked sun/shadow, snow caps and haze, in vertex colours. */
 function layerGeometry(ridge: Ridge, index: number): BufferGeometry {
-  const geometry = prepare(
-    trianglesGeometry(gridTriangles(layerGrid(ridge, index)), CENTER, "towards"),
-  );
+  const geometry = gridGeometry(layerGrid(ridge, index));
   const { foot, snow, strata, light, spurs, arc } = MOUNTAINS;
   const seed = MOUNTAINS.seed + index * LAYER_SEED_STEP;
   const arcStart = degToRad(arc.startDeg);
@@ -98,7 +115,7 @@ function layerGeometry(ridge: Ridge, index: number): BufferGeometry {
   rock.set(ridge.color);
   const base = rock.clone();
 
-  return paintByNormal(geometry, (position, normal, out) => {
+  const painted = paintByNormal(geometry, (position, normal, out) => {
     const share = clamp01(position.y / ridge.maxHeight);
     const valley = 1 - smoothstep(0, foot.height, share);
     out.copy(base).lerp(footColor, valley);
@@ -127,6 +144,10 @@ function layerGeometry(ridge: Ridge, index: number): BufferGeometry {
 
     out.lerp(hazeColor, clamp01(ridge.haze + MOUNTAINS.footHaze * valley * (1 - ridge.haze)));
   });
+  // Painted with the smooth normals; the (unlit) mesh keeps its faces' own, so every triangle
+  // stays wound the way its normals point.
+  painted.computeVertexNormals();
+  return painted;
 }
 
 /** The geometry of one mountain layer (the heavy part of the build: one stage per layer). */
