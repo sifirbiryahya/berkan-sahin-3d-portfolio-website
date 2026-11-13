@@ -57,6 +57,16 @@ export function squareIntent(keys: SquareKeys): { forward: number; strafe: numbe
   };
 }
 
+/** The same intent written into `out` (the frame loop allocates nothing). */
+export function writeSquareIntent(
+  keys: SquareKeys,
+  out: { forward: number; strafe: number },
+): { forward: number; strafe: number } {
+  out.forward = (keys.up ? 1 : 0) - (keys.down ? 1 : 0);
+  out.strafe = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  return out;
+}
+
 export function walksWithSquareKeys(keys: SquareKeys): boolean {
   const { forward, strafe } = squareIntent(keys);
   return forward !== 0 || strafe !== 0;

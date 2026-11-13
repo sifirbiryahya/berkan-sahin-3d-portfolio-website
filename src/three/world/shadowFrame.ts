@@ -21,8 +21,9 @@ export function shadowRegionAt(
   point: { x: number; z: number },
   previous: ShadowRegion,
 ): ShadowRegion {
-  const district = OPEN_DISTRICTS.find((candidate) => boxContains(candidate.bounds, point));
-  if (district) return district.id;
+  for (const district of OPEN_DISTRICTS) {
+    if (boxContains(district.bounds, point)) return district.id;
+  }
   const { center, radius } = PLAZA_WALK_AREA;
   if (Math.hypot(point.x - center.x, point.z - center.z) <= radius) return "plaza";
   return previous;

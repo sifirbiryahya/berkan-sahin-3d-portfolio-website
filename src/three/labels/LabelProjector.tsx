@@ -1,5 +1,5 @@
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Vector3, type Camera, type Group } from "three";
 
 import { DISTRICT_SHELL, OPEN_DISTRICTS, mainGate, type DistrictId } from "@/config/districts";
@@ -153,6 +153,8 @@ export function LabelProjector({
     [],
   );
 
+  // Whether the character is near enough the square for the house plaques (with hysteresis).
+  const nearSquare = useRef(true);
   // If this component goes away the labels must not stay frozen where they were.
   useEffect(
     () => () => {
@@ -173,13 +175,15 @@ export function LabelProjector({
     camera.updateMatrixWorld();
     const frame = getLabelFrame();
     const probe = getProbe();
-    const nearSquare =
-      Math.hypot(sim.follower.x - PLAZA.center.x, sim.follower.z - PLAZA.center.z) <=
-      INTERACTION.labels.houseRangeM;
+    const fromCentre = Math.hypot(sim.follower.x - PLAZA.center.x, sim.follower.z - PLAZA.center.z);
+    const { houseRangeM, houseRangeHysteresisM } = INTERACTION.labels;
+    nearSquare.current = nearSquare.current
+      ? fromCentre <= houseRangeM
+      : fromCentre <= houseRangeM - houseRangeHysteresisM;
     for (const anchor of anchors) {
       const { id } = anchor;
       const placement = frame[id];
-      placement.visible = nearSquare && project(anchor.label, camera, size, placed);
+      placement.visible = nearSquare.current && project(anchor.label, camera, size, placed);
       // (Not clamped to the screen here: the plaques keep themselves clear of the edges and of
       // each other in `HouseLabels`, which knows their size.)
       if (placement.visible) {

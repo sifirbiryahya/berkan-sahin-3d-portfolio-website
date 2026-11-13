@@ -7,7 +7,7 @@ import { canWalk, useNavigationStore } from "@/store/navigation";
 import { useSceneStore } from "@/store/scene";
 
 import { stepFloorWalk, syncFloorMotion, type FloorMotion } from "../camera/fpsMath";
-import { cancelTurn, stopPlayer, type PlayerSim } from "../character/playerSim";
+import { cancelTurn, stepPlayerTo, stopPlayer, type PlayerSim } from "../character/playerSim";
 import { useReducedMotion } from "../core/useReducedMotion";
 import { endActivity, type SquareLife } from "../life/squareLife";
 import { turnToward } from "../movement/steering";
@@ -20,17 +20,27 @@ import {
   isRunKey,
   releaseSquareKeys,
   screenDirectionOf,
-  squareIntent,
-  walksWithSquareKeys,
+  writeSquareIntent,
 } from "./squareKeys";
 
 const { motion: MOTION } = CHARACTER;
+/** The camera's angle is fixed: "up" is always this heading. */
+const FORWARD_YAW = cameraForwardYaw();
 const WALK = {
   maxSpeedMps: MOTION.maxSpeedMps,
   accelerationMps2: MOTION.keys.accelerationMps2,
   decelerationMps2: MOTION.keys.decelerationMps2,
 };
 const RUN = { ...WALK, maxSpeedMps: MOTION.run.speedMps };
+
+// Reused every frame: nothing is allocated by a key walk.
+const intent = { forward: 0, strafe: 0 };
+const probePoint = { x: 0, z: 0 };
+function walkable(x: number, z: number): boolean {
+  probePoint.x = x;
+  probePoint.z = z;
+  return isWalkable(getWorldGrid(), probePoint);
+}
 
 /** May the keys walk the character now? Not during a door transition, a dialog or in a room. */
 function keysWalk(): boolean {
@@ -129,7 +139,7 @@ export function SquareKeyboardInput({
       haltKeyWalk(sim, motion);
       return;
     }
-    const walking = walksWithSquareKeys(keys);
+    const walking = keys.up || keys.down || keys.left || keys.right;
     if (walking) takeOver(sim, life, reducedMotion);
     if (follower.moving) {
       // A click walk owns the character until a key takes it over.
@@ -139,14 +149,8 @@ export function SquareKeyboardInput({
     if (!walking && motion.vx === 0 && motion.vz === 0) return;
     // A placement (a jump, the end of a door transition) may have moved the character.
     syncFloorMotion(motion, follower.x, follower.z, false);
-    stepFloorWalk(
-      motion,
-      squareIntent(keys),
-      cameraForwardYaw(),
-      dt,
-      keys.run ? RUN : WALK,
-      (x, z) => isWalkable(getWorldGrid(), { x, z }),
-    );
+    writeSquareIntent(keys, intent);
+    stepFloorWalk(motion, intent, FORWARD_YAW, dt, keys.run ? RUN : WALK, walkable);
     stepCharacter(sim, motion, dt);
   }, FRAME_PRIORITY.squareKeys);
 
@@ -170,6 +174,12 @@ function haltKeyWalk(sim: PlayerSim, motion: FloorMotion): void {
  * pull it in). Sitting and petting end too.
  */
 function takeOver(sim: PlayerSim, life: SquareLife, reducedMotion: boolean): void {
+  const { activity } = sim;
+  // A seated character stands where it sat down from: the seat itself is inside its obstacle, and
+  // a key walk starting there would slide through the bench or the swing frame.
+  // (Moved, not placed: the camera glides rather than snaps.)
+  if (activity.kind === "seated")
+    stepPlayerTo(sim, activity.from.x, activity.from.z, activity.from.yaw);
   if (sim.activity.kind !== "none") endActivity(sim, life, reducedMotion);
   if (sim.follower.moving) stopPlayer(sim);
   const navigation = useNavigationStore.getState();

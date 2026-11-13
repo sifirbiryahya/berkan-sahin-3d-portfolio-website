@@ -77,6 +77,8 @@ export const INTERACTION = {
      * screen's edge (docs/adr/0019).
      */
     houseRangeM: 46,
+    /** ...and come back only this much closer (no blinking while walking along that circle). */
+    houseRangeHysteresisM: 4,
   },
   /**
    * The ring on the ground for a walk that waits for the exit to end (docs/adr/0010): the same ring

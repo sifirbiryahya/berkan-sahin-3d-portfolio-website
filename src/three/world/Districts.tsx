@@ -63,13 +63,15 @@ export function Districts({ world, materials, state }: DistrictsProps) {
     };
   }, [ready, world, materials, state, gl]);
 
-  useFrame(({ camera }) => {
-    updateDistrictVisibility(
+  useFrame(({ camera, gl: renderer }) => {
+    // A district that comes back into view was left out of the static shadow map: draw it again.
+    const shown = updateDistrictVisibility(
       state.groups,
       camera.position.x,
       camera.position.z,
       DISTRICT_SHELL.view,
     );
+    if (shown) renderer.shadowMap.needsUpdate = true;
   }, FRAME_PRIORITY.districts);
 
   return null;

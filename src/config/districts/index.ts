@@ -108,7 +108,11 @@ export function distanceToBox(box: GroundBox, x: number, z: number): number {
 
 /** The district a ground point is in (open or not), or null. */
 export function districtAt(point: { x: number; z: number }): District | null {
-  return DISTRICT_LIST.find((district) => boxContains(district.bounds, point)) ?? null;
+  // A plain loop: the scene asks every frame.
+  for (const district of DISTRICT_LIST) {
+    if (boxContains(district.bounds, point)) return district;
+  }
+  return null;
 }
 
 /** A walkable box of the outdoor world (docs/adr/0019). */

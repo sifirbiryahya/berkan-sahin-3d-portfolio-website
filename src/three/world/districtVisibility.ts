@@ -1,6 +1,6 @@
 import type { Group } from "three";
 
-import { DISTRICTS, distanceToBox, type DistrictId, type GroundBox } from "@/config/districts";
+import { DISTRICT_LIST, distanceToBox, type DistrictId, type GroundBox } from "@/config/districts";
 
 /**
  * Is a district drawn, seen from a camera at (x, z)? It is hidden beyond `hideBeyondM` and shown
@@ -20,14 +20,23 @@ export function districtVisible(
     : distance <= view.hideBeyondM - view.hysteresisM;
 }
 
-/** Shows or hides every built district for a camera at (x, z). */
+/**
+ * Shows or hides every built district for a camera at (x, z). Returns true when one came back into
+ * view: the static shadow map was drawn without it and must be drawn again. No allocation.
+ */
 export function updateDistrictVisibility(
   groups: ReadonlyMap<DistrictId, Group>,
   x: number,
   z: number,
   view: { hideBeyondM: number; hysteresisM: number },
-): void {
-  for (const [id, group] of groups) {
-    group.visible = districtVisible(DISTRICTS[id].bounds, x, z, group.visible, view);
+): boolean {
+  let shown = false;
+  for (const district of DISTRICT_LIST) {
+    const group = groups.get(district.id);
+    if (!group) continue;
+    const visible = districtVisible(district.bounds, x, z, group.visible, view);
+    if (visible && !group.visible) shown = true;
+    group.visible = visible;
   }
+  return shown;
 }

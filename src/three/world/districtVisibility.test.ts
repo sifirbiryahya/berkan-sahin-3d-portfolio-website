@@ -20,3 +20,19 @@ describe("district visibility (docs/adr/0019)", () => {
     expect(districtVisible(BOX, 5, 99, false, VIEW)).toBe(true);
   });
 });
+
+describe("updateDistrictVisibility", () => {
+  it("reports a district that came back into view (the static shadow is drawn again)", async () => {
+    const { Group } = await import("three");
+    const { DISTRICTS } = await import("@/config/districts");
+    const { updateDistrictVisibility } = await import("./districtVisibility");
+    const park = new Group();
+    const groups = new Map([["park" as const, park]]);
+    const { minX, minZ } = DISTRICTS.park.bounds;
+    expect(updateDistrictVisibility(groups, minX, minZ - 500, VIEW)).toBe(false);
+    expect(park.visible).toBe(false);
+    expect(updateDistrictVisibility(groups, minX, minZ, VIEW)).toBe(true);
+    expect(park.visible).toBe(true);
+    expect(updateDistrictVisibility(groups, minX, minZ, VIEW)).toBe(false);
+  });
+});
