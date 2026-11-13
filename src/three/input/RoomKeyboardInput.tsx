@@ -21,22 +21,16 @@ import {
 } from "../camera/fpsMath";
 import { cancelTurn, stepPlayerTo, stopPlayer, type PlayerSim } from "../character/playerSim";
 import { isWalkable, type NavGrid } from "../navigation/grid";
-import { typesText } from "./keyTargets";
+import { onControl, typesText } from "./keyTargets";
 
 const LETTER_PREFIX = "Key";
-
-/** Controls a key may be meant for (a voice command typed into a focused button, say). */
-const CONTROLS =
-  "a[href], button, summary, [role='button'], [role='link'], [role='menuitem'], [role='tab']";
 
 /**
  * A letter key (W A S D) walks only while no control has the focus: a single-character shortcut
  * must not act on a focused button or link (WCAG 2.1.4). The arrows walk wherever the focus is.
  */
 function letterOnControl(code: string, target: EventTarget | null): boolean {
-  return (
-    code.startsWith(LETTER_PREFIX) && target instanceof Element && target.closest(CONTROLS) !== null
-  );
+  return code.startsWith(LETTER_PREFIX) && onControl(target);
 }
 
 /**

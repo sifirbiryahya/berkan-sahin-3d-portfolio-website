@@ -59,7 +59,10 @@ export function Character({
   useFrame((_, delta) => {
     const follower = sim.follower;
     const dt = Math.min(delta, MAX_FRAME_DT_S);
-    stepFollower(follower, dt, motion);
+    // Only a route walk is stepped here: a key walk outdoors (SquareKeyboardInput, docs/adr/0019)
+    // has already moved the character and set its speed, which the body's gait reads. Every way a
+    // route walk ends (arriving, a stop, a jump) zeroes the speed itself.
+    if (follower.moving) stepFollower(follower, dt, motion);
     stepTurn(sim, dt);
 
     const node = group.current;

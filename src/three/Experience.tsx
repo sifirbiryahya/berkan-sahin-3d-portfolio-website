@@ -20,6 +20,7 @@ import { TargetMarker } from "./character/TargetMarker";
 import { DoorController, createDoorOpenings } from "./doors/DoorController";
 import { DoorLight } from "./doors/DoorLight";
 import { PointerInput } from "./input/PointerInput";
+import { SquareKeyboardInput } from "./input/SquareKeyboardInput";
 import { HouseHighlight } from "./interaction/HouseHighlight";
 import { NavigationBridge } from "./interaction/NavigationBridge";
 import { createInitialPlayerSim } from "./interaction/spawn";
@@ -113,6 +114,7 @@ export function Experience({ tier, view }: ExperienceProps) {
       <TransitionDriver state={transition} />
       <CameraRig sim={sim} transition={transition} enabled={squareShown} />
       <PointerInput sim={sim} life={life} enabled={squareShown} />
+      <SquareKeyboardInput sim={sim} life={life} enabled={squareShown} />
       <NavigationBridge sim={sim} squareShown={squareShown} />
       <TimeOfDayDriver day={day} materials={materials} squareShown={squareShown} />
       <Atmosphere mode={squareShown ? "square" : "room"} day={day} />

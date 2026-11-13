@@ -6,3 +6,12 @@ const TAKES_TEXT =
 export function typesText(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(TAKES_TEXT) !== null;
 }
+
+/** Controls a key may be meant for (a voice command typed into a focused button, say). */
+const CONTROLS =
+  "a[href], button, summary, [role='button'], [role='link'], [role='menuitem'], [role='tab']";
+
+/** The key went to a focused control (a link, a button): its keys are the control's own. */
+export function onControl(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(CONTROLS) !== null;
+}

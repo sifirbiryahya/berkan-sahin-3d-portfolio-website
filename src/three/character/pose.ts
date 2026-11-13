@@ -88,10 +88,11 @@ export function createPoseParams(): PoseParams {
   };
 }
 
-const { idle: IDLE_DEG, walk: WALK_DEG, reduced: REDUCED, gestures } = CHARACTER.pose;
+const { idle: IDLE_DEG, walk: WALK_DEG, run: RUN_DEG, reduced: REDUCED, gestures } = CHARACTER.pose;
 const CLOSE_DEG = gestures.closeDoor;
 const POSTURE_DEG = CHARACTER.pose.postures;
 const MAX_SPEED_MPS = CHARACTER.motion.maxSpeedMps;
+const RUN_SPEED_MPS = CHARACTER.motion.run.speedMps;
 const HALF = 1 / 2;
 const LEG_M = ADVENTURER_LEG.thighM + ADVENTURER_LEG.shinM;
 
@@ -122,6 +123,18 @@ const WALK = {
   satchelSwing: degToRad(WALK_DEG.satchelSwingDeg),
 };
 
+const RUN = {
+  knee: degToRad(RUN_DEG.kneeExtraDeg),
+  lean: degToRad(RUN_DEG.leanExtraDeg),
+  arm: degToRad(RUN_DEG.armExtraDeg),
+  elbow: degToRad(RUN_DEG.elbowExtraDeg),
+};
+
+/** How far a speed is from the top walking speed towards the running speed: 0 walking, 1 running. */
+export function runBlend(speedMps: number): number {
+  return clamp01((speedMps - MAX_SPEED_MPS) / (RUN_SPEED_MPS - MAX_SPEED_MPS));
+}
+
 const CLOSE = {
   armReach: degToRad(CLOSE_DEG.armReachDeg),
   armPush: degToRad(CLOSE_DEG.armPushDeg),
@@ -135,10 +148,11 @@ const CLOSE = {
   lungeKnee: degToRad(CLOSE_DEG.lungeKneeDeg),
 };
 
-/** Distance covered by one full walk cycle at a ground speed: longer strides when faster. */
+/** Distance covered by one full walk cycle at a ground speed: longer strides when faster (running too). */
 export function strideAt(speedMps: number): number {
   const pace = clamp01(speedMps / MAX_SPEED_MPS);
-  return WALK_DEG.strideMinM + (WALK_DEG.strideMaxM - WALK_DEG.strideMinM) * pace;
+  const walk = WALK_DEG.strideMinM + (WALK_DEG.strideMaxM - WALK_DEG.strideMinM) * pace;
+  return walk + (RUN_DEG.strideMaxM - WALK_DEG.strideMaxM) * runBlend(speedMps);
 }
 
 /**
@@ -195,10 +209,12 @@ export function poseAt(params: PoseParams, out: Pose = createPose()): Pose {
   const sinL = Math.sin(params.walkPhase);
   const cosL = Math.cos(params.walkPhase);
   const swing = thighAmplitude(strideAt(params.speedMps)) * WALK_DEG.amplitudeScale * limb;
-  const armSwing = WALK.armSwing * limb * (HALF + HALF * pace);
-  const elbowWalk = WALK.elbowBase + WALK.elbowPace * pace;
+  const run = runBlend(params.speedMps);
+  const armSwing = (WALK.armSwing * (HALF + HALF * pace) + RUN.arm * run) * limb;
+  const elbowWalk = WALK.elbowBase + WALK.elbowPace * pace + RUN.elbow * run;
+  const knee = WALK.knee + RUN.knee * run;
   const twist = (WALK.hipYaw + WALK.torsoYaw) * body;
-  const lean = (WALK.leanBase + WALK.leanPace * pace) * body;
+  const lean = (WALK.leanBase + WALK.leanPace * pace + RUN.lean * run) * body;
 
   out.hips.y = mix(0, -WALK.hipYaw * sinL * body, w);
   out.hips.z = mix(shift * IDLE.shiftRoll, 0, w);
@@ -222,8 +238,8 @@ export function poseAt(params: PoseParams, out: Pose = createPose()): Pose {
   // Legs: the right one runs half a cycle behind (sin and cos change sign).
   out.thighL.x = mix(0, -swing * sinL, w);
   out.thighR.x = mix(0, swing * sinL, w);
-  out.shinL.x = mix(0, WALK.knee * limb * Math.max(0, cosL), w);
-  out.shinR.x = mix(0, WALK.knee * limb * Math.max(0, -cosL), w);
+  out.shinL.x = mix(0, knee * limb * Math.max(0, cosL), w);
+  out.shinR.x = mix(0, knee * limb * Math.max(0, -cosL), w);
 
   // Arms: each swings against the leg on its side; the elbow bends more with the arm forward.
   const breathArm = breath * IDLE.breathArm;

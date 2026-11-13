@@ -7,7 +7,7 @@ import {
   PLAZA_WALK_AREA,
   type NavSource,
 } from "@/config/navigation";
-import { DISTRICT_LIST, OPEN_DISTRICTS, mainGate, gatePose } from "@/config/districts";
+import { DISTRICT_LIST, OPEN_DISTRICTS, TRUNK_PATHS, gatePose, mainGate } from "@/config/districts";
 import { PIER } from "@/config/scenery";
 import { FOUNTAIN, SPAWN_POINT, WORLD_HOUSE_LIST, COAST_X } from "@/config/world";
 
@@ -114,6 +114,22 @@ describe("the districts on the grid (docs/adr/0019)", () => {
         expect(isWalkable(grid, approach), `${district.id}:${gate.id}`).toBe(true);
         const route = planRoute(grid, SPAWN_POINT, approach);
         expect(route?.exact, `${district.id}:${gate.id}`).toBe(true);
+      }
+    }
+  });
+
+  it("keeps the middle of every trunk path free from end to end", () => {
+    // Nothing of the square's dressing stands in a path's mouth: a key walk straight down it works.
+    for (const path of TRUNK_PATHS) {
+      const { minX, maxX, minZ, maxZ } = path.box;
+      const alongX = maxX - minX > maxZ - minZ;
+      const steps = Math.ceil(Math.max(maxX - minX, maxZ - minZ) / NAV.cellSizeM);
+      for (let i = 0; i <= steps; i += 1) {
+        const t = i / steps;
+        const point = alongX
+          ? { x: minX + (maxX - minX) * t, z: (minZ + maxZ) / 2 }
+          : { x: (minX + maxX) / 2, z: minZ + (maxZ - minZ) * t };
+        expect(isWalkable(grid, point), `${path.id} at ${point.x}, ${point.z}`).toBe(true);
       }
     }
   });

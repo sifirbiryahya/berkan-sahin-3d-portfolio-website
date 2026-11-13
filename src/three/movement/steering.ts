@@ -10,6 +10,8 @@ export interface TurnConfig {
 
 export interface MotionConfig {
   maxSpeedMps: number;
+  /** Long walks are run (the player; animals have their own gaits instead). */
+  run?: { speedMps: number; minPathM: number; endWalkM: number };
   accelerationMps2: number;
   decelerationMps2: number;
   arriveEpsilonM: number;

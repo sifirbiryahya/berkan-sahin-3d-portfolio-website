@@ -13,6 +13,7 @@ import {
   legForward,
   legReach,
   poseAt,
+  runBlend,
   strideAt,
   thighAmplitude,
   type Pose,
@@ -215,7 +216,8 @@ describe("the walk phase follows the distance, so the feet do not slide", () => 
   it("has longer strides when faster, between the configured ends", () => {
     expect(strideAt(0)).toBeCloseTo(walk.strideMinM);
     expect(strideAt(TOP_SPEED)).toBeCloseTo(walk.strideMaxM);
-    expect(strideAt(TOP_SPEED * 3)).toBeCloseTo(walk.strideMaxM);
+    // Faster than walking is running: the stride grows on to the running stride.
+    expect(strideAt(TOP_SPEED * 3)).toBeCloseTo(CHARACTER.pose.run.strideMaxM);
     expect(strideAt(TOP_SPEED / 2)).toBeGreaterThan(strideAt(TOP_SPEED / 4));
   });
 
@@ -403,5 +405,24 @@ describe("postures (stage 11)", () => {
     const half = seated("sit", 0.5).thighL.x;
     expect(half).toBeLessThan(standing.thighL.x);
     expect(half).toBeGreaterThan(seated("sit").thighL.x);
+  });
+});
+
+describe("running (docs/adr/0019)", () => {
+  const walkTop = CHARACTER.motion.maxSpeedMps;
+  const runTop = CHARACTER.motion.run.speedMps;
+
+  it("blends from walking at the top walking speed to running at the running speed", () => {
+    expect(runBlend(walkTop)).toBe(0);
+    expect(runBlend((walkTop + runTop) / 2)).toBeCloseTo(0.5, 9);
+    expect(runBlend(runTop * 2)).toBe(1);
+  });
+
+  it("takes longer strides, bends the knees more and leans further when running", () => {
+    expect(strideAt(runTop)).toBeCloseTo(CHARACTER.pose.run.strideMaxM, 9);
+    const walk = poseAt({ ...createPoseParams(), walkBlend: 1, speedMps: walkTop, walkPhase: 0 });
+    const runPose = poseAt({ ...createPoseParams(), walkBlend: 1, speedMps: runTop, walkPhase: 0 });
+    expect(runPose.shinL.x).toBeGreaterThan(walk.shinL.x);
+    expect(runPose.torso.x).toBeGreaterThan(walk.torso.x);
   });
 });

@@ -644,14 +644,16 @@ export const WELLS: readonly PropSpot[] = claim(
   [{ x: -14, z: 1.4, yawDeg: 70 }].map(scaled),
 );
 
-/** Round flower beds in the front of the plaza, clear of the walking lanes. */
+/**
+ * Round flower beds in the front of the plaza, clear of the walking lanes. Stage 12A took out the
+ * third one, which stood in the mouth of the path down to the promenade (docs/adr/0019).
+ */
 export const FLOWER_BEDS: readonly PropSpot[] = claim(
   "bed",
   PROP_CLEARANCE.bed,
   [
     { x: -2.4, z: 12.4, scale: 1.1 },
     { x: 3.0, z: 12.0, scale: 1 },
-    { x: -0.4, z: 15.6, scale: 0.9 },
   ].map(scaled),
 );
 

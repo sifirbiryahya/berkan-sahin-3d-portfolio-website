@@ -25,10 +25,12 @@ export interface FollowerState {
   /** The legs of the current walk; `next` is the one being walked to. */
   waypoints: readonly GroundPoint[];
   next: number;
+  /** The walk was long enough to be run (`MotionConfig.run`). */
+  running: boolean;
 }
 
 export function createFollower(x: number, z: number, yaw = 0): FollowerState {
-  return { x, z, yaw, speed: 0, moving: false, waypoints: [], next: 0 };
+  return { x, z, yaw, speed: 0, moving: false, waypoints: [], next: 0, running: false };
 }
 
 function distanceTo(state: FollowerState, point: GroundPoint): number {
@@ -54,6 +56,13 @@ export function startPath(
   }
   state.moving = state.next < waypoints.length;
   if (!state.moving) state.speed = 0;
+  state.running = motion.run !== undefined && remainingDistance(state) >= motion.run.minPathM;
+}
+
+/** The top speed for what is left of the walk: running on a long walk, but not for its last metres. */
+export function topSpeed(state: FollowerState, remaining: number, motion: MotionConfig): number {
+  const { run } = motion;
+  return run && state.running && remaining > run.endWalkM ? run.speedMps : motion.maxSpeedMps;
 }
 
 /** Metres left along the walk, from the current position over every remaining leg. */
@@ -129,7 +138,7 @@ export function stepFollower(
 
   const headingError = angleDifference(state.yaw, Math.atan2(point.x - state.x, point.z - state.z));
   const goalSpeed = Math.min(
-    motion.maxSpeedMps * headingSpeedFactor(headingError, motion.turn),
+    topSpeed(state, remaining, motion) * headingSpeedFactor(headingError, motion.turn),
     brakingSpeedLimit(remaining, motion),
   );
   state.speed = approachSpeed(

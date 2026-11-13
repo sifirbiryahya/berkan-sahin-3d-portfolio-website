@@ -12,6 +12,8 @@ import {
 } from "./follower";
 
 const motion = CHARACTER.motion;
+/** A walk this long is run (docs/adr/0019): the top speed is the running speed. */
+const TOP_SPEED = motion.run.speedMps;
 
 function run(state: FollowerState, seconds: number, dt: number): void {
   const steps = Math.round(seconds / dt);
@@ -72,7 +74,8 @@ describe("stepFollower", () => {
       top = Math.max(top, state.speed);
     }
     expect(state.moving).toBe(false);
-    expect(top).toBeCloseTo(motion.maxSpeedMps, 5);
+    // 40 m is a long walk: it is run.
+    expect(top).toBeCloseTo(TOP_SPEED, 5);
     expect(state.x).toBe(0);
     expect(state.z).toBe(40);
     expect(state.speed).toBe(0);
@@ -89,7 +92,7 @@ describe("stepFollower", () => {
     let previous = 0;
     while (state.moving) {
       stepFollower(state, dt);
-      expect(state.speed).toBeLessThanOrEqual(motion.maxSpeedMps + 1e-9);
+      expect(state.speed).toBeLessThanOrEqual(TOP_SPEED + 1e-9);
       if (state.moving) {
         const change = state.speed - previous;
         expect(change).toBeLessThanOrEqual(motion.accelerationMps2 * dt + 1e-9);
@@ -224,7 +227,7 @@ describe("replanning while walking", () => {
     stepFollower(state, 1 / 60);
     // One step later nothing jumped: it moved no more than a step at its speed.
     expect(Math.hypot(state.x - before.x, state.z - before.z)).toBeLessThanOrEqual(
-      motion.maxSpeedMps / 60 + 1e-9,
+      TOP_SPEED / 60 + 1e-9,
     );
     run(state, 30, 1 / 60);
     expect(state).toMatchObject({ x: 20, z: before.z + 5, moving: false });
@@ -240,5 +243,56 @@ describe("replanning while walking", () => {
     expect(remainingDistance(state)).toBeCloseTo(5 + 6);
     stepFollower(state, 0.1);
     expect(remainingDistance(state)).toBeLessThan(11);
+  });
+});
+
+describe("running a long walk (docs/adr/0019)", () => {
+  const { run: running } = CHARACTER.motion;
+
+  /** The highest speed reached on a straight walk of `lengthM`, and the speed with `tailM` left. */
+  function speeds(lengthM: number, tailM: number): { top: number; atTail: number } {
+    const state = createFollower(0, 0, 0);
+    startPath(state, [{ x: 0, z: lengthM }]);
+    let top = 0;
+    let atTail = 0;
+    const dt = 1 / 120;
+    while (state.moving) {
+      stepFollower(state, dt);
+      top = Math.max(top, state.speed);
+      if (atTail === 0 && remainingDistance(state) <= tailM) atTail = state.speed;
+    }
+    return { top, atTail };
+  }
+
+  it("runs a walk at least minPathM long, and walks a shorter one", () => {
+    expect(speeds(running.minPathM + 10, 0).top).toBeCloseTo(running.speedMps, 6);
+    expect(speeds(running.minPathM - 1, 0).top).toBeLessThanOrEqual(motion.maxSpeedMps + 1e-9);
+  });
+
+  it("walks the last metres of a run", () => {
+    const { atTail } = speeds(running.minPathM * 2, running.endWalkM / 2);
+    expect(atTail).toBeLessThanOrEqual(motion.maxSpeedMps + 1e-9);
+  });
+
+  it("never runs without a run setting (the animals' gaits)", () => {
+    const state = createFollower(0, 0, 0);
+    const {
+      maxSpeedMps,
+      accelerationMps2,
+      decelerationMps2,
+      arriveEpsilonM,
+      minApproachSpeedMps,
+      turn,
+    } = motion;
+    const gait = {
+      maxSpeedMps,
+      accelerationMps2,
+      decelerationMps2,
+      arriveEpsilonM,
+      minApproachSpeedMps,
+      turn,
+    };
+    startPath(state, [{ x: 0, z: 100 }], gait);
+    expect(state.running).toBe(false);
   });
 });

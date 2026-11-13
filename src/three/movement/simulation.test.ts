@@ -141,9 +141,9 @@ describe("walking the real square", () => {
       let previous = there;
       while (state.moving) {
         stepFollower(state, dt);
-        // No jump: never more than one step at the top speed.
+        // No jump: never more than one step at the top (running) speed.
         expect(Math.hypot(state.x - previous.x, state.z - previous.z)).toBeLessThanOrEqual(
-          CHARACTER.motion.maxSpeedMps * dt + TOLERANCE_M,
+          CHARACTER.motion.run.speedMps * dt + TOLERANCE_M,
         );
         expect(distanceToNearest(state, NAV_OBSTACLES)).toBeGreaterThanOrEqual(NAV.agent.radiusM);
         previous = { x: state.x, z: state.z };

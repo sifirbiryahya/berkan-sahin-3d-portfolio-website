@@ -35,6 +35,13 @@ export const CHARACTER = {
     arriveEpsilonM: 0.02,
     /** While braking never slow below this, so the last metre is reached in finite time. */
     minApproachSpeedMps: 0.4,
+    /**
+     * Running (stage 12A, docs/adr/0019): a walk whose route is at least `minPathM` long is run at
+     * `speedMps`, back to walking for its last `endWalkM`. With Shift held the keys run too.
+     */
+    run: { speedMps: 7.5, minPathM: 25, endWalkM: 5 },
+    /** Walking with the keys outdoors: how fast the character picks up and loses speed. */
+    keys: { accelerationMps2: 16, decelerationMps2: 22 },
     turn: {
       /** Exponential smoothing of the facing (per second); higher = snappier. */
       smoothingPerS: 10,
@@ -102,6 +109,11 @@ export const CHARACTER = {
       swordSwingDeg: 6,
       satchelSwingDeg: 5,
     },
+    /**
+     * Running: between the top walking speed and the running speed the stride grows to
+     * `strideMaxM` and the knees, the lean and the arms add these angles.
+     */
+    run: { strideMaxM: 2.5, kneeExtraDeg: 28, leanExtraDeg: 7, armExtraDeg: 18, elbowExtraDeg: 45 },
     /**
      * `prefers-reduced-motion`: no idle sway, no hip twist or lean, and the limbs swing only this
      * much (nothing walks under reduced motion in practice: routes are placed, not walked).
