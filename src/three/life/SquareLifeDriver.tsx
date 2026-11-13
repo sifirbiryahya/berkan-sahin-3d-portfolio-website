@@ -12,7 +12,7 @@ import {
 } from "three";
 
 import { FRAME_PRIORITY, MAX_FRAME_DT_S } from "@/config/scene";
-import { PETTING } from "@/config/squareLife";
+import { LIFE_PROBE_HEIGHT_M, PETTING } from "@/config/squareLife";
 
 import type { PlayerSim } from "../character/playerSim";
 import { useReducedMotion } from "../core/useReducedMotion";
@@ -33,8 +33,17 @@ function heartGeometry(): ShapeGeometry {
   return geometry;
 }
 
-/** Show the heart over the petted animal: rising, fading, always facing the camera. */
-function placeHeart(heart: Mesh, material: MeshBasicMaterial, life: SquareLife, camera: Object3D) {
+/**
+ * Show the heart over the petted animal: rising and fading, always facing the camera. Under
+ * reduced motion it stays where it appears and only fades.
+ */
+function placeHeart(
+  heart: Mesh,
+  material: MeshBasicMaterial,
+  life: SquareLife,
+  camera: Object3D,
+  reducedMotion: boolean,
+) {
   const shown = life.heart;
   const brain = shown ? life.animals.get(shown.animalId) : undefined;
   if (!shown || !brain) {
@@ -45,7 +54,7 @@ function placeHeart(heart: Mesh, material: MeshBasicMaterial, life: SquareLife, 
   heart.visible = true;
   heart.position.set(
     brain.follower.x,
-    PETTING.heart.liftM + PETTING.heart.riseM * t,
+    PETTING.heart.liftM + (reducedMotion ? 0 : PETTING.heart.riseM * t),
     brain.follower.z,
   );
   heart.quaternion.copy(camera.quaternion);
@@ -53,8 +62,7 @@ function placeHeart(heart: Mesh, material: MeshBasicMaterial, life: SquareLife, 
 }
 
 const probePoint = new Vector3();
-/** Heights of the probe's click points: the middle of a swing's chains, the middle of an animal. */
-const PROBE_HEIGHT = { swing: 1.2, animal: 0.25 } as const;
+const PROBE_HEIGHT = LIFE_PROBE_HEIGHT_M;
 
 /** Where a world point is on the canvas (CSS pixels), for the end-to-end tests. */
 function screenOf(
@@ -109,6 +117,11 @@ function publishLife(
   }
 }
 
+function markOccupied(life: SquareLife, seatId: string): void {
+  const pivot = life.pivots.get(seatId);
+  if (pivot) pivot.userData.occupied = true;
+}
+
 export interface SquareLifeDriverProps {
   life: SquareLife;
   sim: PlayerSim;
@@ -144,8 +157,11 @@ export function SquareLifeDriver({ life, sim, world, active }: SquareLifeDriverP
       const pivot = world.getObjectByName(seat.swing.pivotName);
       if (pivot) life.pivots.set(seat.id, pivot);
     }
+    // A rebuilt world (a tier change) while the character rides: the new seat is still taken.
+    const { activity } = sim;
+    if (activity.kind === "seated") markOccupied(life, activity.seatId);
     return () => life.pivots.clear();
-  }, [life, world]);
+  }, [life, world, sim]);
 
   useEffect(() => {
     const parent = root.current;
@@ -160,7 +176,7 @@ export function SquareLifeDriver({ life, sim, world, active }: SquareLifeDriverP
   useFrame(({ camera, size }, delta) => {
     if (!active) return;
     stepActivity(sim, life, Math.min(delta, MAX_FRAME_DT_S), reducedMotion);
-    placeHeart(heart.mesh, heart.material, life, camera);
+    placeHeart(heart.mesh, heart.material, life, camera, reducedMotion);
     publishLife(getProbe(), sim, life, camera, size);
   }, FRAME_PRIORITY.life);
 

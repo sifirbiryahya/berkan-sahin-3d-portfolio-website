@@ -5,7 +5,6 @@ import { DOOR_LANES, PROP_CLEARANCE, distanceToSegment } from "@/config/props";
 import {
   PLAYGROUND_NAMES,
   PLAYGROUND_OBSTACLES,
-  SEESAW_REST_TILT,
   SWING_SET,
   playgroundPoint,
 } from "@/config/playground";
@@ -36,9 +35,9 @@ function corners(rect: (typeof PLAYGROUND_OBSTACLES)[number]) {
 describe("createPlayground", () => {
   const group = createPlayground(mats);
 
-  it("is two static meshes plus one mesh per swing seat and the seesaw plank", () => {
+  it("is two static meshes plus one mesh per swing seat", () => {
     const stats = countStats(group);
-    expect(stats.meshes).toBe(2 + SWING_SET.seats.count + 1);
+    expect(stats.meshes).toBe(2 + SWING_SET.seats.count);
   });
 
   it("names the pivots of the moving parts", () => {
@@ -46,8 +45,6 @@ describe("createPlayground", () => {
       const seat = group.getObjectByName(PLAYGROUND_NAMES.swingSeat(index));
       expect(seat?.children[0]).toBeInstanceOf(Mesh);
     }
-    const plank = group.getObjectByName(PLAYGROUND_NAMES.seesawPlank);
-    expect(plank?.rotation.z).toBeCloseTo(SEESAW_REST_TILT);
   });
 });
 

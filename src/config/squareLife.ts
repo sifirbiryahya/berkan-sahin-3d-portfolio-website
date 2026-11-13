@@ -45,6 +45,8 @@ export const SEATING = {
   arriveM: 0.8,
   bench: { clickRadiusM: 1, clickHeightM: 1, sitForwardM: 0.06 },
   swing: { clickRadiusM: 0.45, clickHeightM: 2.2 },
+  /** Sitting down: the body slides and turns from where it stood onto the seat over this long. */
+  sitDownS: 0.5,
   /** Riding a swing: the swing's arc, how long one swing takes, and how fast it builds up. */
   ride: { amplitudeDeg: 26, periodS: 2.8, buildUpS: 3 },
 } as const;
@@ -103,6 +105,9 @@ export function deriveSeats(pivotName: (index: number) => string): Seat[] {
     ...swingSeatOffsets().map((offset, index) => swingSeat(index, offset, pivotName(index))),
   ];
 }
+
+/** Heights of the test probe's click points: half way up a swing's chains, the middle of an animal. */
+export const LIFE_PROBE_HEIGHT_M = { swing: 1.2, animal: 0.25 } as const;
 
 /** Petting an animal: where the character stands, how long it pets, what follows. */
 export const PETTING = {

@@ -44,7 +44,7 @@ function HouseLabel({
         data-house-label={house.id}
         // Hidden until the scene has placed it: a label at (0, 0) would flash in the corner.
         style={{ visibility: "hidden" }}
-        className="pointer-events-auto absolute top-0 left-0 flex min-h-11 touch-none items-center gap-2 rounded-lg border border-transparent glass-surface px-3 py-1.5 text-sm font-medium whitespace-nowrap text-foreground transition-[border-color,background-color] duration-(--duration-base) ease-out-soft after:absolute after:top-full after:left-1/2 after:-translate-x-1/2 after:border-x-[6px] after:border-t-[7px] after:border-x-transparent after:border-t-background/85 after:content-[''] hover:border-secondary data-[highlighted=true]:border-secondary data-[highlighted=true]:ring-2 data-[highlighted=true]:ring-secondary/60"
+        className="pointer-events-auto absolute top-0 left-0 flex min-h-11 touch-none items-center gap-2 rounded-lg border border-transparent glass-surface px-3 py-1.5 text-sm font-medium whitespace-nowrap text-foreground transition-[border-color,background-color] duration-(--duration-base) ease-out-soft after:absolute after:top-full after:left-1/2 after:-translate-x-1/2 after:border-x-[6px] after:border-t-[7px] after:border-x-transparent after:border-t-background/85 after:content-[''] hover:border-secondary focus-visible:shadow-[0_0_0_6px_var(--color-background)] data-[highlighted=true]:border-secondary data-[highlighted=true]:ring-2 data-[highlighted=true]:ring-secondary/60"
         {...handlers}
       >
         <Icon aria-hidden className="size-4 shrink-0 text-secondary" />

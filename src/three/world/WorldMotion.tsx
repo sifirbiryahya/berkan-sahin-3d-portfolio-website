@@ -24,15 +24,25 @@ function findSwingSeats(world: Group): Object3D[] {
   ).filter((seat): seat is Object3D => seat !== undefined);
 }
 
-/** Turn each seat to its sway at `time` (seconds), or let it hang straight down (`null`). */
-function swaySwings(seats: readonly Object3D[], time: number | null): void {
-  const { amplitudeDeg, speed, phaseStep } = PLAYGROUND_MOTION.swing;
-  seats.forEach((seat, index) => {
+/**
+ * Ease each seat towards its sway at `time` (seconds) over `dt`, or let it hang straight down at
+ * once (`time` null: reduced motion). Easing (not setting) lets a seat that was just ridden swing
+ * out of the ride's wide arc instead of jumping to the breeze.
+ */
+function swaySwings(seats: readonly Object3D[], time: number | null, dt: number): void {
+  const { amplitudeDeg, speed, phaseStep, settlePerS } = PLAYGROUND_MOTION.swing;
+  const k = 1 - Math.exp(-settlePerS * dt);
+  for (let index = 0; index < seats.length; index += 1) {
+    const seat = seats[index];
     // A seat someone rides is swung by the ride (squareLife), not by the breeze.
-    if (seat.userData.occupied === true) return;
-    seat.rotation.x =
-      time === null ? 0 : Math.sin(time * speed + index * phaseStep) * degToRad(amplitudeDeg);
-  });
+    if (!seat || seat.userData.occupied === true) continue;
+    if (time === null) {
+      seat.rotation.x = 0;
+      continue;
+    }
+    const sway = Math.sin(time * speed + index * phaseStep) * degToRad(amplitudeDeg);
+    seat.rotation.x += (sway - seat.rotation.x) * k;
+  }
 }
 
 /**
@@ -63,7 +73,7 @@ export function WorldMotion({ world }: WorldMotionProps) {
   useFrame((_, delta) => {
     if (reducedMotion) {
       // Swings hang still (a seat may have been mid-sway when the setting changed).
-      swaySwings(swings.current, null);
+      swaySwings(swings.current, null, 0);
       return;
     }
     time.current += Math.min(delta, MAX_FRAME_DT_S);
@@ -72,7 +82,7 @@ export function WorldMotion({ world }: WorldMotionProps) {
       const { amplitude, speed } = FOUNTAIN_JETS.pulse;
       jets.current.scale.y = 1 + Math.sin(time.current * speed) * amplitude;
     }
-    swaySwings(swings.current, time.current);
+    swaySwings(swings.current, time.current, Math.min(delta, MAX_FRAME_DT_S));
   }, FRAME_PRIORITY.ambient);
 
   return null;

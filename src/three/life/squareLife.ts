@@ -1,4 +1,4 @@
-import { Matrix4, Quaternion, Vector3, type Object3D } from "three";
+import { MathUtils, Matrix4, Quaternion, Vector3, type Object3D } from "three";
 
 import { CHARACTER } from "@/config/character";
 import type { ClickVolume } from "@/config/navigation";
@@ -14,7 +14,7 @@ import {
 import { degToRad } from "@/lib/geometry";
 
 import { holdForPet, releaseAfterPet, type AnimalBrain } from "../animals/animalBrain";
-import { moveOrPlace, type PlayerSim } from "../character/playerSim";
+import { moveOrPlace, type ActivityVersion, type PlayerSim } from "../character/playerSim";
 import type { NavGrid } from "../navigation/grid";
 import type { GroundPoint } from "../navigation/shapes";
 
@@ -82,13 +82,14 @@ export function petStandPoint(animal: GroundPoint, from: GroundPoint): GroundPoi
   };
 }
 
-/** The versions an activity remembers: a new walk or a jump of the character ends it. */
-function versionOf(sim: PlayerSim): number {
-  return sim.moveVersion * VERSION_SPAN + sim.placeVersion;
+/** The counters an activity remembers: a new walk or a jump of the character ends it. */
+function versionOf(sim: PlayerSim): ActivityVersion {
+  return { moves: sim.moveVersion, places: sim.placeVersion };
 }
 
-/** Room for jumps between two walks in the combined version (far more than ever happen). */
-const VERSION_SPAN = 1_000_000;
+function sameVersion(version: ActivityVersion, sim: PlayerSim): boolean {
+  return version.moves === sim.moveVersion && version.places === sim.placeVersion;
+}
 
 /** Ends whatever the character was doing (stands up, lets an animal go). */
 export function endActivity(sim: PlayerSim, life: SquareLife, reducedMotion: boolean): void {
@@ -165,8 +166,20 @@ function riderHipM(): number {
   return SIT_HIP_HEIGHT_M * CHARACTER.scale;
 }
 
-/** Where the body of a seated character is: on a bench, or carried by a swing's pivot. */
-function placeMount(sim: PlayerSim, seat: Seat, pivot: Object3D | undefined): void {
+const standing = new Vector3();
+const standingTurn = new Quaternion();
+
+/**
+ * Where the body of a seated character is: on a bench, or carried by a swing's pivot. Over the
+ * first `sitDownS` it slides and turns there from where the character stood (`from`).
+ */
+function placeMount(
+  sim: PlayerSim,
+  seat: Seat,
+  pivot: Object3D | undefined,
+  from: { x: number; z: number; yaw: number },
+  elapsedS: number,
+): void {
   sim.mount ??= { position: new Vector3(), quaternion: new Quaternion() };
   const { position, quaternion } = sim.mount;
   if (seat.swing && pivot) {
@@ -174,10 +187,17 @@ function placeMount(sim: PlayerSim, seat: Seat, pivot: Object3D | undefined): vo
     riderOffset.makeTranslation(0, -seat.swing.dropM - riderHipM(), 0);
     riderMatrix.multiplyMatrices(pivot.matrixWorld, riderOffset);
     riderMatrix.decompose(position, quaternion, unitScale);
-    return;
+  } else {
+    position.set(seat.ground.x, seat.seatHeightM - riderHipM(), seat.ground.z);
+    quaternion.setFromAxisAngle(yAxis, degToRad(seat.yawDeg));
   }
-  position.set(seat.ground.x, seat.seatHeightM - riderHipM(), seat.ground.z);
-  quaternion.setFromAxisAngle(yAxis, degToRad(seat.yawDeg));
+  const t = Math.min(elapsedS / SEATING.sitDownS, 1);
+  if (t >= 1) return;
+  const eased = MathUtils.smoothstep(t, 0, 1);
+  standing.set(from.x, 0, from.z);
+  standingTurn.setFromAxisAngle(yAxis, from.yaw);
+  position.lerpVectors(standing, position, eased);
+  quaternion.slerpQuaternions(standingTurn, quaternion, eased);
 }
 
 /**
@@ -193,14 +213,16 @@ function arrived(sim: PlayerSim, life: SquareLife, target: SquareTarget): boolea
   return Math.hypot(goal.x - sim.follower.x, goal.z - sim.follower.z) <= limit;
 }
 
-function sitDown(sim: PlayerSim, life: SquareLife, seat: Seat): void {
+function sitDown(sim: PlayerSim, life: SquareLife, seat: Seat, reducedMotion: boolean): void {
+  const from = { x: sim.follower.x, z: sim.follower.z, yaw: sim.follower.yaw };
   sim.follower.x = seat.ground.x;
   sim.follower.z = seat.ground.z;
   sim.follower.yaw = degToRad(seat.yawDeg);
   const pivot = life.pivots.get(seat.id);
   if (pivot) pivot.userData.occupied = true;
-  sim.activity = { kind: "seated", seatId: seat.id, version: versionOf(sim), elapsedS: 0 };
-  placeMount(sim, seat, pivot);
+  const elapsedS = reducedMotion ? SEATING.sitDownS : 0;
+  sim.activity = { kind: "seated", seatId: seat.id, version: versionOf(sim), elapsedS, from };
+  placeMount(sim, seat, pivot, from, elapsedS);
 }
 
 function startPetting(sim: PlayerSim, life: SquareLife, brain: AnimalBrain): void {
@@ -225,7 +247,7 @@ export function stepActivity(
   }
   const { activity } = sim;
   if (activity.kind === "none") return;
-  if (activity.version !== versionOf(sim)) {
+  if (!sameVersion(activity.version, sim)) {
     endActivity(sim, life, reducedMotion);
     return;
   }
@@ -239,7 +261,7 @@ export function stepActivity(
     }
     if (target.kind === "seat") {
       const seat = seatOf(life, target.seatId);
-      if (seat) sitDown(sim, life, seat);
+      if (seat) sitDown(sim, life, seat, reducedMotion);
       return;
     }
     const brain = life.animals.get(target.animalId);
@@ -256,5 +278,5 @@ export function stepActivity(
   if (!seat) return;
   const pivot = life.pivots.get(seat.id);
   if (seat.swing && pivot) pivot.rotation.x = swingAngle(activity.elapsedS, reducedMotion);
-  placeMount(sim, seat, pivot);
+  placeMount(sim, seat, pivot, activity.from, activity.elapsedS);
 }

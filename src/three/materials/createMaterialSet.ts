@@ -104,6 +104,22 @@ export function createFlatMaterialSet(): MaterialSet {
   return createMaterialSet({});
 }
 
+/** Key of the bloom gain on the glass material's `userData` (set while the composer runs). */
+const GLASS_BLOOM_GAIN = "bloomGain";
+
+/**
+ * The glass's extra brightness for the bloom pass (1 without it). The composer sets it; whoever
+ * writes the glass colour (the time of day) multiplies it in, so neither undoes the other.
+ */
+export function glassBloomGain(set: MaterialSet): number {
+  const gain: unknown = set.glass.userData[GLASS_BLOOM_GAIN];
+  return typeof gain === "number" ? gain : 1;
+}
+
+export function setGlassBloomGain(set: MaterialSet, gain: number): void {
+  set.glass.userData[GLASS_BLOOM_GAIN] = gain;
+}
+
 export function allMaterials(set: MaterialSet): Material[] {
   return Object.values(set);
 }

@@ -18,6 +18,18 @@ export interface BirdShape {
   beak: { length: number; size: number };
 }
 
+/** Shared proportions of the bird model. */
+export const BIRD_BUILD = {
+  /** Height of the body's underside above the ground (the legs are too small to model). */
+  feetLiftM: 0.03,
+  /** Wings and tail sit this share of the body height above its middle. */
+  wingLift: 0.25,
+  /** Wings and tail are thin slabs this thick. */
+  slabM: 0.015,
+  /** The tail is this share of the body width and length. */
+  tail: { width: 0.8, length: 0.35 },
+} as const;
+
 export const GULL_SHAPE: BirdShape = {
   body: { length: 0.42, width: 0.12, height: 0.12 },
   head: { size: 0.1, lift: 0.05 },

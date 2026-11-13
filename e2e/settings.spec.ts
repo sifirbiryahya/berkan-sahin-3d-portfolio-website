@@ -105,7 +105,10 @@ test.describe("the settings dialog", () => {
     await page.goto("/cv");
     const dialog = await openSettings(page);
 
-    await dialog.getByRole("radio", { name: "Otomatik" }).focus();
+    await dialog
+      .getByRole("group", { name: "Kalite" })
+      .getByRole("radio", { name: "Otomatik" })
+      .focus();
     await page.keyboard.press("ArrowRight");
     await expect(dialog.getByRole("radio", { name: "Düşük" })).toBeChecked();
 
@@ -134,7 +137,13 @@ test.describe("persistence", () => {
     expect(SETTINGS_STORAGE.key).toContain("settings");
     expect(await storedSettings(page)).toEqual({
       version: SETTINGS_STORAGE.version,
-      settings: { quality: "high", motion: "system", mode: "auto", hints: false },
+      settings: {
+        quality: "high",
+        motion: "system",
+        mode: "auto",
+        hints: false,
+        timeOfDay: "auto",
+      },
     });
   });
 
@@ -150,7 +159,9 @@ test.describe("persistence", () => {
     await page.goto("/cv");
     const dialog = await openSettings(page);
 
-    await expect(dialog.getByRole("radio", { name: "Otomatik" })).toBeChecked();
+    await expect(
+      dialog.getByRole("group", { name: "Kalite" }).getByRole("radio", { name: "Otomatik" }),
+    ).toBeChecked();
     expect(errors).toEqual([]);
   });
 

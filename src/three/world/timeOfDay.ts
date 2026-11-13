@@ -201,7 +201,14 @@ export function createDayState(hour: number): DayState {
  * blend starts from what is shown now. The same hour again changes nothing.
  */
 export function aimDayState(state: DayState, hour: number, immediate: boolean): void {
-  if (state.targetHour === hour) return;
+  if (state.targetHour === hour) {
+    // Reduced motion switched on while a blend runs: finish it at once.
+    if (immediate && state.progress < 1) {
+      copyPalette(state.live, state.target);
+      state.progress = 1;
+    }
+    return;
+  }
   state.targetHour = hour;
   paletteAtHour(hour, state.target);
   if (immediate) {

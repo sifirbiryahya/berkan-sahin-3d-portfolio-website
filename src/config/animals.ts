@@ -373,6 +373,8 @@ export const ANIMAL_BEHAVIOUR: Record<AnimalKind, AnimalBehaviour> = {
 
 /** Shared by all animals. */
 export const ANIMAL_RULES = {
+  /** A blocked escape is retried this many degrees to either side, then twice that, and so on. */
+  fleeFanDeg: 30,
   /** Wander targets stay this far inside the plaza edge. */
   plazaInsetM: 3,
   /** Tries to find a free wander target before resting again. */

@@ -15,6 +15,7 @@ import { degToRad } from "@/lib/geometry";
 import { MeshBatch } from "@/three/geometry/batch";
 import { instanceMatrix } from "@/three/geometry/instantiate";
 import { mergeOrThrow } from "@/three/geometry/merge";
+import { place } from "@/three/geometry/shapes";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
 
 import type { PlaygroundParts } from "./parts";
@@ -41,14 +42,15 @@ function itemFrame(item: PlaygroundItem): Group {
 function movingMesh(name: string, parts: ReturnType<typeof swingSeatParts>, mats: MaterialSet) {
   const mesh = new Mesh(mergeOrThrow(parts, name), mats.flat);
   mesh.name = name;
-  mesh.castShadow = true;
+  // Moving parts cast no shadow: the shadow map is drawn once and would freeze them mid-swing.
+  mesh.castShadow = false;
   return mesh;
 }
 
 /**
  * The playground corner: the fixed parts of all four items merged into two static meshes (timber
  * and paint, one draw call each), plus the moving parts as their own meshes on pivots (each swing
- * seat, the seesaw plank). Built in the corner's own frame at the origin: the world build places it
+ * seat). Built in the corner's own frame at the origin: the world build places it
  * at `PLAYGROUND.center`, turned by its yaw. The moving parts are found by `PLAYGROUND_NAMES` (the
  * pivot objects carry the names).
  */
@@ -63,6 +65,19 @@ export function createPlayground(mats: MaterialSet): Group {
   add(swingFrameParts(), SWING_SET.item);
   add(slideParts(), SLIDE.item);
   add(seesawBaseParts(), SEESAW.item);
+  // The plank rests tilted on its fulcrum (it is not animated): part of the static paint.
+  add(
+    {
+      wood: [],
+      paint: seesawPlankParts().map((part) =>
+        place(part, {
+          rotation: { x: 0, y: 0, z: SEESAW_REST_TILT },
+          position: { x: 0, y: SEESAW.pivotHeight, z: 0 },
+        }),
+      ),
+    },
+    SEESAW.item,
+  );
   add(sandboxParts(), SANDBOX.item);
 
   const group = new Group();
@@ -81,14 +96,6 @@ export function createPlayground(mats: MaterialSet): Group {
     swings.add(pivot);
   });
 
-  const seesaw = itemFrame(SEESAW.item);
-  const plank = new Group();
-  plank.name = PLAYGROUND_NAMES.seesawPlank;
-  plank.position.set(0, SEESAW.pivotHeight, 0);
-  plank.rotation.z = SEESAW_REST_TILT;
-  plank.add(movingMesh(`${plank.name}:mesh`, seesawPlankParts(), mats));
-  seesaw.add(plank);
-
-  group.add(swings, seesaw);
+  group.add(swings);
   return group;
 }

@@ -10,7 +10,7 @@ import { FRAME_PRIORITY } from "@/config/scene";
 import { useSceneStore } from "@/store/scene";
 
 import { getProbe } from "../core/probe";
-import type { MaterialSet } from "../materials/createMaterialSet";
+import { setGlassBloomGain, type MaterialSet } from "../materials/createMaterialSet";
 
 const TONE_MAPPING_MODE = {
   neutral: ToneMappingMode.NEUTRAL,
@@ -46,12 +46,9 @@ function ComposerSession({ materials }: { materials: MaterialSet }) {
   }, [getState]);
 
   useEffect(() => {
-    const { glass } = materials;
-    const original = glass.color.clone();
-    glass.color.multiplyScalar(POSTFX.glassGain);
-    return () => {
-      glass.color.copy(original);
-    };
+    // The time of day writes the glass colour every frame and multiplies this gain in.
+    setGlassBloomGain(materials, POSTFX.glassGain);
+    return () => setGlassBloomGain(materials, 1);
   }, [materials]);
 
   useFrame(({ gl }) => gl.info.reset(), FRAME_PRIORITY.postFxReset);

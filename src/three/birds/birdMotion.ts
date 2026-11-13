@@ -132,7 +132,8 @@ export function stepPigeon(
 ): void {
   if (pigeon.mode === "flying" && pigeon.flight) {
     pigeon.timer += dt;
-    if (pigeon.timer >= PIGEONS.flightS) {
+    // Under reduced motion a flight under way lands at once.
+    if (reducedMotion || pigeon.timer >= PIGEONS.flightS) {
       pigeon.angle = pigeon.flight.toAngle;
       pigeon.ring = pigeon.flight.toRing;
       pigeon.mode = "ground";

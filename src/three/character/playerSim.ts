@@ -45,12 +45,28 @@ export interface PlayerSim {
   mount: PlayerMount | null;
 }
 
+/**
+ * The walk and jump counters an activity started under (`moveVersion`, `placeVersion`): a new
+ * click or a jump of the character changes one of them, which ends the activity.
+ */
+export interface ActivityVersion {
+  moves: number;
+  places: number;
+}
+
 export type PlayerActivity =
   | { kind: "none" }
-  /** Walking to a seat or an animal; `version` is the walk's `moveVersion` (a new click ends it). */
-  | { kind: "heading"; target: SquareTarget; version: number }
-  | { kind: "seated"; seatId: string; version: number; elapsedS: number }
-  | { kind: "petting"; animalId: string; version: number; elapsedS: number };
+  /** Walking to a seat or an animal. */
+  | { kind: "heading"; target: SquareTarget; version: ActivityVersion }
+  | {
+      kind: "seated";
+      seatId: string;
+      version: ActivityVersion;
+      elapsedS: number;
+      /** Where the character stood and faced before it sat down (the body slides from there). */
+      from: { x: number; z: number; yaw: number };
+    }
+  | { kind: "petting"; animalId: string; version: ActivityVersion; elapsedS: number };
 
 export interface PlayerMount {
   position: Vector3;

@@ -57,6 +57,8 @@ export interface SceneProbe {
    * (`GROUND_SAMPLES`): a click or tap target that does not depend on the camera framing.
    */
   groundScreen: Record<GroundSampleName, { x: number; y: number; visible: boolean }>;
+  /** The time of day the square shows (stage 11): the hour aimed at, and how much night it is (0..1). */
+  timeOfDay: { hour: number; night: number };
   /**
    * The square's activities (stage 11): what the character does, on which seat or with which
    * animal, and where on the screen the first swing seat and the first animal are (click targets).
@@ -128,6 +130,7 @@ export function getProbe(): SceneProbe {
       plazaEast: { x: 0, y: 0, visible: false },
       plazaWest: { x: 0, y: 0, visible: false },
     },
+    timeOfDay: { hour: 0, night: 0 },
     life: {
       activity: "none",
       seat: null,

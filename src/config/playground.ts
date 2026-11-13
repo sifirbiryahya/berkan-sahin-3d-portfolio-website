@@ -57,7 +57,7 @@ export const SWING_SET = {
     depth: 0.24,
     thickness: 0.05,
     /** Height of the seat's top above the ground at rest. */
-    height: 0.5,
+    height: 0.6,
     /** The two chains of a seat stand this far apart (along the beam). */
     chainSpread: 0.42,
     chainSize: 0.025,
@@ -115,7 +115,11 @@ export const SANDBOX = {
 
 /** Idle motion: the empty swings sway a little, as if in a breeze (none under reduced motion). */
 export const PLAYGROUND_MOTION = {
-  swing: { amplitudeDeg: 4, speed: 1.6, phaseStep: 1.9 },
+  /**
+   * The breeze: amplitude, speed, phase between the seats, and how fast a seat that was ridden
+   * settles back into it (smoothing per second), so it never jumps from the ride's arc.
+   */
+  swing: { amplitudeDeg: 4, speed: 1.6, phaseStep: 1.9, settlePerS: 1.2 },
 } as const;
 
 /**
@@ -137,7 +141,6 @@ export const PLAYGROUND_SOLIDS = {
 export const PLAYGROUND_NAMES = {
   group: "playground",
   swingSeat: (index: number) => `playground:swing-seat:${index}`,
-  seesawPlank: "playground:seesaw-plank",
 } as const;
 
 /** A point of the corner's frame in world coordinates (on the ground, y = 0). */

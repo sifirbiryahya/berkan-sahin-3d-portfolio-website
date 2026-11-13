@@ -7,7 +7,7 @@ import { PETTING, SEATING, SIT_HIP_HEIGHT_M } from "@/config/squareLife";
 import { SPAWN_POINT } from "@/config/world";
 
 import { createBrain } from "../animals/animalBrain";
-import { createPlayerSim, requestMove, type PlayerSim } from "../character/playerSim";
+import { createPlayerSim, placePlayer, requestMove, type PlayerSim } from "../character/playerSim";
 import { stepFollower } from "../movement/follower";
 import { getWorldGrid } from "../navigation/worldGrid";
 import {
@@ -68,7 +68,8 @@ describe("sitting", () => {
       walkUntilThere(sim, life);
       expect(sim.activity).toMatchObject({ kind: "seated", seatId: seat.id });
       expect(sim.mount).not.toBeNull();
-      // The hips rest on the seat.
+      // Once the body has slid onto it, the hips rest on the seat.
+      for (let t = 0; t <= SEATING.sitDownS; t += DT) stepActivity(sim, life, DT, false);
       const hips = (sim.mount?.position.y ?? 0) + SIT_HIP_HEIGHT_M * CHARACTER.scale;
       if (!seat.swing) expect(hips).toBeCloseTo(seat.seatHeightM);
       if (seat.swing) expect(pivot.userData.occupied).toBe(true);
@@ -137,5 +138,46 @@ describe("petting", () => {
     visit(sim, life, { kind: "animal", animalId: brain.id }, getWorldGrid(), true);
     walkUntilThere(sim, life, true);
     expect(sim.activity.kind).toBe("petting");
+  });
+});
+
+describe("ending an activity", () => {
+  it("a jump of the character (a door, reduced motion) stands it up too", () => {
+    const { sim, life } = freshSquare();
+    const bench = life.seats.find((seat) => seat.kind === "bench");
+    if (!bench) throw new Error("no bench");
+    visit(sim, life, { kind: "seat", seatId: bench.id }, getWorldGrid(), true);
+    walkUntilThere(sim, life, true);
+    expect(sim.activity.kind).toBe("seated");
+    placePlayer(sim, { x: SPAWN_POINT.x, z: SPAWN_POINT.z }, 0);
+    stepActivity(sim, life, DT, true);
+    expect(sim.activity.kind).toBe("none");
+    expect(sim.mount).toBeNull();
+  });
+
+  it("petting cut short lets the animal go without following", () => {
+    const { sim, life } = freshSquare();
+    const [brain] = life.animals.values();
+    if (!brain) throw new Error("no animal");
+    visit(sim, life, { kind: "animal", animalId: brain.id }, getWorldGrid(), true);
+    walkUntilThere(sim, life, true);
+    expect(sim.activity.kind).toBe("petting");
+    requestMove(sim, getWorldGrid(), { x: SPAWN_POINT.x + 3, z: SPAWN_POINT.z });
+    stepActivity(sim, life, DT, false);
+    expect(brain.held).toBe(false);
+    expect(brain.activity).not.toBe("follow");
+  });
+
+  it("a visit to a target that is not there walks nowhere", () => {
+    const { sim, life } = freshSquare();
+    const moves = sim.moveVersion;
+    expect(visit(sim, life, { kind: "seat", seatId: "bench:missing" }, getWorldGrid(), false)).toBe(
+      false,
+    );
+    expect(
+      visit(sim, life, { kind: "animal", animalId: "cat:missing" }, getWorldGrid(), false),
+    ).toBe(false);
+    expect(sim.moveVersion).toBe(moves);
+    expect(sim.activity.kind).toBe("none");
   });
 });

@@ -1,19 +1,12 @@
 import type { BufferGeometry } from "three";
 
-import type { BirdShape } from "@/config/birds";
+import { BIRD_BUILD, type BirdShape } from "@/config/birds";
 
 import { mergeOrThrow } from "@/three/geometry/merge";
 
 import { block } from "../parts/style";
 
-/** Height of the body's underside above the ground (the legs are too small to model). */
-const FEET_LIFT = 0.03;
-/** Wings and tail sit this share of the body height above its middle. */
-const WING_LIFT = 0.25;
-/** Wings and tail are thin slabs. */
-const SLAB = 0.015;
-/** The tail is this share of the body width and length. */
-const TAIL = { width: 0.8, length: 0.35 } as const;
+const { feetLiftM: FEET_LIFT, wingLift: WING_LIFT, slabM: SLAB, tail: TAIL } = BIRD_BUILD;
 
 /**
  * One bird as a single geometry of vertex-coloured boxes: body, head, beak, a tail and two wings

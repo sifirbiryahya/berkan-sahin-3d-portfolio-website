@@ -1,6 +1,6 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { Float32BufferAttribute, type CircleGeometry } from "three";
+import { Float32BufferAttribute, type CircleGeometry, type Mesh } from "three";
 
 import { CHARACTER } from "@/config/character";
 import { SWING_SEAT_PREFIX } from "@/config/squareLife";
@@ -79,6 +79,7 @@ export function CharacterBody({ sim, materials, scale = CHARACTER.scale }: Chara
   const params = useRef(createPoseParams());
   const pose = useRef(createPose());
   const time = useRef(0);
+  const blob = useRef<Mesh>(null);
 
   useFrame((_, delta) => {
     // Out of sight (inside a house during the door transition): nothing to pose.
@@ -114,12 +115,15 @@ export function CharacterBody({ sim, materials, scale = CHARACTER.scale }: Chara
     if (posture === "stand" && input.postureBlend === 0) input.posture = "stand";
 
     applyPose(rig, poseAt(input, pose.current));
+    // Seated, the body is lifted and (on a swing) carried: its ground disc would float and tilt.
+    if (blob.current) blob.current.visible = sim.mount === null;
   }, FRAME_PRIORITY.body);
 
   return (
     <group scale={scale}>
       <primitive object={adventurer} dispose={null} />
       <mesh
+        ref={blob}
         position={[0, shadow.y, 0]}
         rotation={[-Math.PI / 2, 0, 0]}
         renderOrder={shadow.renderOrder}

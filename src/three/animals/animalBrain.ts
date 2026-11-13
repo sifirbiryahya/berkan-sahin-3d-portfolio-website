@@ -67,8 +67,6 @@ export function gaitMotion(gait: AnimalGait): MotionConfig {
 }
 
 const FULL_TURN = Math.PI * 2;
-/** A blocked escape is retried this many degrees to either side, then twice that, and so on. */
-const FLEE_FAN_DEG = 30;
 
 export function createBrain(spec: AnimalSpec): AnimalBrain {
   const random = mulberry32(spec.seed);
@@ -151,7 +149,7 @@ function fleeTarget(brain: AnimalBrain, world: BrainWorld, player: GroundPoint, 
   const away = Math.atan2(brain.follower.z - player.z, brain.follower.x - player.x);
   for (let i = 0; i < ANIMAL_RULES.targetTries; i += 1) {
     // Fan out from straight away: 0, +30, -30, +60 ... degrees.
-    const step = Math.ceil(i / 2) * (i % 2 === 0 ? -1 : 1) * degToRad(FLEE_FAN_DEG);
+    const step = Math.ceil(i / 2) * (i % 2 === 0 ? -1 : 1) * degToRad(ANIMAL_RULES.fleeFanDeg);
     const point = {
       x: brain.follower.x + Math.cos(away + step) * toM,
       z: brain.follower.z + Math.sin(away + step) * toM,
