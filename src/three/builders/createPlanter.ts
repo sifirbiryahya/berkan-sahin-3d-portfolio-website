@@ -75,7 +75,7 @@ export function createPlanter(
   group.name = "planter";
   group.add(
     potBatch.toMesh("pot", mats.roof, { cast: true, receive: true }),
-    foliage.toMesh("foliage", mats.foliage, { receive: true }),
+    foliage.toMesh("foliage", mats.leaf, { receive: true }),
     flowers.toMesh("blossoms", mats.petal),
   );
   return group;

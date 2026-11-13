@@ -38,7 +38,7 @@ export const BUDGET = {
    */
   room: { triangles: 40_000, meshes: 24, drawCalls: 40, lights: 4, textureMegabytes: 40 },
   /** One house, merged: triangles, meshes (= draw calls) and materials. */
-  house: { triangles: 3500, meshes: 6, materials: 6 },
+  house: { triangles: 4000, meshes: 6, materials: 6 },
   /** Largest total size of the files in public/textures, in kilobytes. */
   textureFilesKilobytes: 1500,
   /** Compressed bytes the scene may cost on a cold load (chunk + textures), in megabytes. */

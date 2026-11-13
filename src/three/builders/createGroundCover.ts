@@ -9,7 +9,7 @@ import { between, mulberry32 } from "@/three/geometry/rng";
 import { cylinderGeometry, place } from "@/three/geometry/shapes";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
 
-import { smallFlower } from "./flowers/rose";
+import { flowerHeart, smallFlower } from "./flowers/rose";
 
 /**
  * A grass tuft (mesh "tuft"): a few thin pyramids leaning outwards, dark at the root and bright
@@ -54,6 +54,8 @@ export function createWildflower(mats: MaterialSet): Group {
   const heads = new MeshBatch().add(
     place(smallFlower(head.radius, BUILDER_COLORS.white), { position: { x: 0, y: head.y, z: 0 } }),
   );
+  // The golden heart goes with the stems: only the petals are tinted per flower.
+  stems.add(place(flowerHeart(head.radius), { position: { x: 0, y: head.y, z: 0 } }));
   const group = new Group();
   group.name = "wildflower";
   group.add(stems.toMesh("stems", mats.flat), heads.toMesh("heads", mats.petal));

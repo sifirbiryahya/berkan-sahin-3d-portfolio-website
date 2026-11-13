@@ -11,10 +11,10 @@ import {
 } from "@/config/flowers";
 import { degToRad } from "@/lib/geometry";
 
-import { prepare } from "@/three/geometry/attributes";
+import { paint, prepare } from "@/three/geometry/attributes";
 import { mergeOrThrow } from "@/three/geometry/merge";
 import { between, mulberry32, spread, type Random } from "@/three/geometry/rng";
-import { cylinderGeometry } from "@/three/geometry/shapes";
+import { cylinderGeometry, flipWinding } from "@/three/geometry/shapes";
 
 /**
  * Roses built petal by petal (stage 11 revision, docs/adr/0017): every petal is a small curved
@@ -33,6 +33,8 @@ const HEART_SEGMENTS = 6;
 /** Sub-steps per petal row when the curling centre line is traced. */
 const TRACE_STEPS = 6;
 const UP = new Vector3(0, 1, 0);
+/** Twice the squared area below which a triangle counts as collapsed (square metres squared). */
+const MIN_AREA_SQ = 1e-14;
 /** The middle of a step (a sub-step's midpoint, a random value's centre). */
 const MIDPOINT = 0.5;
 const QUARTER_TURN_DEG = 90;
@@ -68,13 +70,27 @@ function surface(
   }
   const index: number[] = [];
   const stride = columns + 1;
+  // A petal or a leaflet comes to a point at its ends: the triangles of a collapsed row have no
+  // area and are left out.
+  const ab = new Vector3();
+  const ac = new Vector3();
+  const corner = (i: number, out: Vector3) =>
+    out.set(positions[i * CUBE] ?? 0, positions[i * CUBE + 1] ?? 0, positions[i * CUBE + 2] ?? 0);
+  const origin = new Vector3();
+  const keep = (a: number, b: number, c: number) => {
+    corner(a, origin);
+    corner(b, ab).sub(origin);
+    corner(c, ac).sub(origin);
+    if (ab.cross(ac).lengthSq() > MIN_AREA_SQ) index.push(a, b, c);
+  };
   for (let row = 0; row < rows; row += 1) {
     for (let column = 0; column < columns; column += 1) {
       const a = row * stride + column;
       const b = a + 1;
       const c = a + stride;
       const d = c + 1;
-      index.push(a, c, b, b, c, d);
+      keep(a, c, b);
+      keep(b, c, d);
     }
   }
   const geometry = new BufferGeometry();
@@ -156,11 +172,16 @@ export interface BloomOptions {
   bud?: boolean;
   /** Turns the whole spiral (blooms of one bush do not all start at the same petal). */
   phase?: number;
+  /**
+   * Both faces of every petal, for a mesh whose material draws one side only (the window boxes go
+   * into a house's walls): twice the triangles.
+   */
+  twoSided?: boolean;
 }
 
 /** One rose: its petal rings round the axis, opening along +y from the origin. */
 export function roseBloom(options: BloomOptions): BufferGeometry {
-  const { detail, bud = false, phase = 0 } = options;
+  const { detail, bud = false, phase = 0, twoSided = false } = options;
   const spec = ROSE.detail[detail];
   const color = new Color(options.color);
   const radius = options.radius * (bud ? ROSE.bud.scale : 1);
@@ -176,10 +197,16 @@ export function roseBloom(options: BloomOptions): BufferGeometry {
       index += 1;
     }
   });
+  if (twoSided) {
+    for (const part of [...parts]) parts.push(flipWinding(part.clone()));
+  }
   return mergeOrThrow(parts, "rose bloom");
 }
 
-/** Number of triangles of one bloom (or bud) at a detail: what the budgets are written against. */
+/**
+ * Triangles of one bloom (or bud) at a detail, at most: what the budgets are written against (the
+ * collapsed ones at the petals' feet are left out of the mesh).
+ */
 export function roseBloomTriangles(detail: BloomDetail, bud = false): number {
   const spec = ROSE.detail[detail];
   const rings = bud ? ROSE.rings.slice(0, ROSE.bud.rings) : ROSE.rings;
@@ -249,7 +276,7 @@ function sepals(radius: number): BufferGeometry {
   for (let i = 0; i < count; i += 1) {
     const piece = leaflet(length * radius, width * radius, "square", color);
     // Out from the foot of the bloom, bent down below level.
-    tilt.makeRotationX(degToRad(droopDeg - QUARTER_TURN_DEG));
+    tilt.makeRotationX(degToRad(QUARTER_TURN_DEG - droopDeg));
     matrix.makeRotationY((i / count) * Math.PI * HALF);
     piece.applyMatrix4(tilt).applyMatrix4(matrix);
     parts.push(piece);
@@ -326,7 +353,7 @@ export function roseBushParts(
       shape.stemSegments,
       true,
     );
-    paintSolid(stalk, stemColor);
+    paint(stalk, stemColor);
     leaves.push(standAt(stalk, offset.set(0, 0, 0), axis));
 
     const top = axis.clone().multiplyScalar(height);
@@ -340,10 +367,11 @@ export function roseBushParts(
     for (let leaf = 0; leaf < perStem[detail]; leaf += 1) {
       const along = from + ((to - from) * (leaf + random() * MIDPOINT)) / perStem[detail];
       const at = axis.clone().multiplyScalar(height * along);
-      const leafYaw =
-        yaw +
+      const side =
         (leaf % HALF === 0 ? 1 : -1) *
-          between(random, shape.leaves.turn.min, shape.leaves.turn.max);
+        between(random, shape.leaves.turn.min, shape.leaves.turn.max);
+      // Out from the stem, to alternating sides (+z turned to `yaw` round the axis, like the others).
+      const leafYaw = Math.PI / HALF - yaw + side;
       leaves.push(
         layAt(
           roseLeaf(scale, detail),
@@ -394,17 +422,6 @@ export function roseBushParts(
   return { leaves, blossoms };
 }
 
-function paintSolid(geometry: BufferGeometry, color: Color): void {
-  const count = geometry.getAttribute("position").count;
-  const data = new Float32Array(count * CUBE);
-  for (let i = 0; i < count; i += 1) {
-    data[i * CUBE] = color.r;
-    data[i * CUBE + 1] = color.g;
-    data[i * CUBE + 2] = color.b;
-  }
-  geometry.setAttribute("color", new Float32BufferAttribute(data, CUBE));
-}
-
 /** A ring of flat petals round an open heart (the small flowers, a sunflower's head). */
 export interface PetalRingSpec {
   count: number;
@@ -449,22 +466,22 @@ export function petalRing(spec: PetalRingSpec, radius: number, color: string): B
   return mergeOrThrow(parts, "petal ring");
 }
 
-/**
- * A small open flower (the flowers in the grass, the window boxes): five petals round a golden
- * heart, opening along +y from the origin.
- */
-export function smallFlower(radius: number, color: string): BufferGeometry {
+/** The golden heart of a small flower: a low disc, standing on y = 0. */
+export function flowerHeart(radius: number): BufferGeometry {
   const { heart, heartColor } = SMALL_FLOWER;
-  // The heart: a low golden disc in the middle.
   const middle = cylinderGeometry(
     heart * radius * HEART_TOP,
     heart * radius,
     heart * radius * MIDPOINT,
     HEART_SEGMENTS,
   );
-  paintSolid(middle, new Color(heartColor));
-  return mergeOrThrow(
-    [petalRing({ ...SMALL_FLOWER, inner: heart }, radius, color), middle],
-    "small flower",
-  );
+  return paint(middle, heartColor);
+}
+
+/**
+ * The five petals of a small open flower (the flowers in the grass), opening along +y from the
+ * origin, round where its heart (`flowerHeart`) goes.
+ */
+export function smallFlower(radius: number, color: string): BufferGeometry {
+  return petalRing({ ...SMALL_FLOWER, inner: SMALL_FLOWER.heart }, radius, color);
 }

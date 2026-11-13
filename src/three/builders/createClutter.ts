@@ -174,7 +174,7 @@ export function createClutter(spots: ClutterSpots, mats: MaterialSet): Group {
     group.add(batches.stone.toMesh("stone", mats.stone, { cast: true, receive: true }));
   }
   if (!batches.leaves.isEmpty) {
-    group.add(batches.leaves.toMesh("leaves", mats.foliage, { receive: true }));
+    group.add(batches.leaves.toMesh("leaves", mats.leaf, { receive: true }));
   }
   if (!batches.petals.isEmpty) {
     group.add(batches.petals.toMesh("petals", mats.petal, { receive: true }));

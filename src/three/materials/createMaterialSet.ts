@@ -40,8 +40,10 @@ export interface MaterialSet {
   timber: MeshStandardMaterial;
   /** Warm emissive glass: windows and lanterns (unlit, so it needs no light). */
   glass: MeshBasicMaterial;
-  /** Leaves and stems: the normals of the geometry (smooth on the roses' leaves). */
+  /** Leafy lumps, cones and tufts: faceted shading. */
   foliage: MeshStandardMaterial;
+  /** The roses' stems and thin leaves: smooth, both sides drawn. */
+  leaf: MeshStandardMaterial;
   /** Rose petals and other flower heads: thin, so both sides are drawn; a little satin. */
   petal: MeshStandardMaterial;
   /** Plain vertex colours (sails, water, far land). */
@@ -96,6 +98,13 @@ export function createMaterialSet(textures: LoadedTextures = {}): MaterialSet {
     glass: new MeshBasicMaterial({ name: "glass", vertexColors: true }),
     foliage: new MeshStandardMaterial({
       name: "foliage",
+      vertexColors: true,
+      flatShading: true,
+      roughness: FLAT_ROUGHNESS,
+      metalness: 0,
+    }),
+    leaf: new MeshStandardMaterial({
+      name: "leaf",
       vertexColors: true,
       roughness: FOLIAGE_ROUGHNESS,
       metalness: 0,

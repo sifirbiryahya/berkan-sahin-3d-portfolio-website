@@ -150,7 +150,13 @@ export function addWindowBoxes(
         const color = colors[Math.floor(spec.random() * colors.length)] ?? colors[0];
         // A rose opens along +y: tipped towards +z it looks out of the wall.
         const blossom = place(
-          roseBloom({ radius, color, detail: "far", phase: spec.random() * Math.PI * 2 }),
+          roseBloom({
+            radius,
+            color,
+            detail: "far",
+            phase: spec.random() * Math.PI * 2,
+            twoSided: true,
+          }),
           {
             rotation: { x: degToRad(tiltDeg), y: 0, z: 0 },
             position: { x, y: top + box.leaf.height * LEAF_RISE, z: box.depth / 2 },

@@ -30,7 +30,10 @@ const FULL_TURN = Math.PI * 2;
 
 /** The batches the garden is merged into (one draw call each; the stones share the paint). */
 interface GardenBatches {
+  /** The hedge (faceted foliage, casts shadows). */
   leaves: MeshBatch;
+  /** The roses' stems and leaves (two-sided leaf material; thin, so they do not cast). */
+  roseLeaves: MeshBatch;
   paint: MeshBatch;
   stone: MeshBatch;
   petals: MeshBatch;
@@ -116,7 +119,7 @@ function addBeds(batches: GardenBatches): void {
           BED_ROSE.scale,
         );
         const lift = { position: { x, y: kerbHeight, z } };
-        for (const part of leaves) batches.leaves.add(place(part, lift));
+        for (const part of leaves) batches.roseLeaves.add(place(part, lift));
         for (const part of blossoms) batches.petals.add(place(part, lift));
       }
     }
@@ -130,7 +133,7 @@ function addBeds(batches: GardenBatches): void {
 function addClimbingRose(batches: GardenBatches, random: Random, x: number, y: number, z: number) {
   const { spread: reach, leaves, blooms, bloomRadius, ahead } = ROSE_ARCH.climbers;
   for (let i = 0; i < leaves; i += 1) {
-    batches.leaves.add(
+    batches.roseLeaves.add(
       place(roseLeaf(1, "square"), {
         rotation: { x: spread(random, HALF), y: random() * FULL_TURN, z: 0 },
         position: { x: x + spread(random, reach), y: y + spread(random, reach), z },
@@ -305,8 +308,8 @@ function addSunflowers(batches: GardenBatches, random: Random): void {
 
 /**
  * The rose garden (`GARDEN`), built in its own frame at the origin: the world build places it at
- * `GARDEN.center`, turned by its yaw. Everything is merged into three static meshes: the leaves
- * (hedge, the roses' stems and leaves; the foliage material), the petals (the roses, the
+ * `GARDEN.center`, turned by its yaw. Everything is merged into four static meshes: the hedge
+ * (faceted foliage), the roses' stems and leaves (two-sided leaf material), the petals (the roses, the
  * sunflowers' petals; the two-sided petal material) and the painted parts (soil, the arch, the
  * sunflowers' stems and hearts, the water, the kerbs, stepping stones and the bird bath).
  */
@@ -316,6 +319,7 @@ export function createGarden(mats: MaterialSet): Group {
   const painted = new MeshBatch();
   const batches: GardenBatches = {
     leaves: new MeshBatch(),
+    roseLeaves: new MeshBatch(),
     paint: painted,
     stone: painted,
     petals: new MeshBatch(),
@@ -332,6 +336,7 @@ export function createGarden(mats: MaterialSet): Group {
   group.add(
     batches.leaves.toMesh("garden:leaves", mats.foliage, SHADOWS),
     batches.paint.toMesh("garden:paint", mats.flat, SHADOWS),
+    batches.roseLeaves.toMesh("garden:rose-leaves", mats.leaf, { receive: true }),
     batches.petals.toMesh("garden:petals", mats.petal, { receive: true }),
   );
   return group;

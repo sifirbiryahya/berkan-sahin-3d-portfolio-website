@@ -72,7 +72,7 @@ export const ROSE = {
   detail: {
     far: { ringCounts: [1, 2, 4], across: 1, along: 2, leafAcross: 1, leafAlong: 2 },
     square: { ringCounts: [1, 3, 5], across: 2, along: 2, leafAcross: 1, leafAlong: 2 },
-    room: { ringCounts: [3, 5, 6], across: 4, along: 4, leafAcross: 2, leafAlong: 4 },
+    room: { ringCounts: [3, 5, 6], across: 3, along: 4, leafAcross: 1, leafAlong: 3 },
   } satisfies Record<
     BloomDetail,
     {
@@ -118,7 +118,7 @@ export const ROSE_LEAF = {
 /** A rose bush: stems from the ground, each ending in a bloom or a bud, with leaves along it. */
 export const ROSE_BUSH_SHAPE = {
   /** Stems, their height range (metres) and how far they lean out. */
-  stems: { square: 4, room: 5 },
+  stems: { square: 4, room: 4 },
   height: { min: 0.5, max: 0.68 },
   leanDeg: { min: 8, max: 28 },
   stemRadius: 0.008,
@@ -129,7 +129,7 @@ export const ROSE_BUSH_SHAPE = {
    * sides of the stem and tilted up this far (radians).
    */
   leaves: {
-    perStem: { square: 4, room: 6 },
+    perStem: { square: 4, room: 4 },
     from: 0.2,
     to: 0.85,
     turn: { min: 0.6, max: 1.4 },
@@ -141,7 +141,7 @@ export const ROSE_BUSH_SHAPE = {
   /** A low ring of extra leaves round the foot, so the bush reads full from afar. */
   baseLeaves: {
     square: 12,
-    room: 14,
+    room: 8,
     radius: 0.16,
     height: 0.12,
     /** Each a little larger than a stem's leaf, turned up to this far off even (radians), tilted (radians). */
@@ -156,7 +156,7 @@ export const ROSE_BUSH_SHAPE = {
    */
   canopy: {
     square: 30,
-    room: 36,
+    room: 20,
     radius: 0.24,
     from: 0.12,
     to: 0.8,

@@ -24,7 +24,8 @@ describe("roseBloom", () => {
       expect(bloom.index).toBeNull();
       for (const name of PART_ATTRIBUTES) expect(bloom.hasAttribute(name)).toBe(true);
       expect(allFinite(bloom)).toBe(true);
-      expect(triangles(bloom)).toBe(roseBloomTriangles(detail));
+      expect(triangles(bloom)).toBeLessThanOrEqual(roseBloomTriangles(detail));
+      expect(triangles(bloom)).toBeGreaterThan(roseBloomTriangles(detail) / 2);
     },
   );
 

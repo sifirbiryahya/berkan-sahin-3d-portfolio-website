@@ -22,7 +22,7 @@ export function createRoseBush(mats: MaterialSet): Group {
   const group = new Group();
   group.name = "rose-bush";
   group.add(
-    foliage.toMesh("foliage", mats.foliage, { receive: true }),
+    foliage.toMesh("foliage", mats.leaf, { receive: true }),
     flowers.toMesh("blossoms", mats.petal),
   );
   return group;

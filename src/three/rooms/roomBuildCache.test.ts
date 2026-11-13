@@ -55,6 +55,17 @@ describe("roomBuildCache", () => {
     expect(frontmost).toBeGreaterThanOrEqual(ROOM_SHELL.depth / 2);
   });
 
+  it.each(Object.values(INTERIOR_ROOMS))(
+    "$id: the room, its plants and furniture included, stays within the room's caps",
+    (walkable) => {
+      if (walkable === undefined) return;
+      const stats = countStats(acquireRoomBuild(walkable, createFlatMaterialSet(), TTL_MS).group);
+
+      expect(stats.triangles).toBeLessThanOrEqual(WALKABLE_TRIANGLE_CAP);
+      expect(stats.meshes).toBeLessThanOrEqual(WALKABLE_MESH_CAP);
+    },
+  );
+
   it("keeps the room's lights within its budget on every tier", () => {
     // Sky light and the window's sun always; the lamps are the tier's.
     const FIXED_LIGHTS = 2;
