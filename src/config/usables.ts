@@ -1,11 +1,12 @@
 import type { DistrictId } from "./districts";
+import { GYM_USABLES } from "./gym/usables";
 import { PARK_USABLES } from "./park/usables";
 import type { SquareTarget } from "./squareLife";
 
 /**
  * Things the character can use (stage 12C, docs/adr/0019): a list per district that the "Aletler"
  * menu of the bar shows, and the words said about seats and apparatus (the status line and the
- * button names). The gym and the fun fair add their lists here. Plain data.
+ * button names). The fun fair adds its list here. Plain data.
  */
 
 export interface Usable {
@@ -23,6 +24,7 @@ export interface Usable {
 /** The usables of each district that has some (a district not listed has none). */
 export const DISTRICT_USABLES: Partial<Record<DistrictId, readonly Usable[]>> = {
   park: PARK_USABLES,
+  gym: GYM_USABLES,
 };
 
 /** Every usable of every district. */

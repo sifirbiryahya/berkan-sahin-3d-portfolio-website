@@ -8,17 +8,18 @@ import {
 } from "@/store/activity";
 
 import type { PlayerSim } from "../character/playerSim";
-import { seatOf, type SquareLife } from "./squareLife";
+import { seatOf, stationOf, type SquareLife } from "./squareLife";
 
-/** The id of what the character is using (a seat taken, an apparatus being followed), or null. */
+/** The id of what the character is using (a seat taken, an apparatus followed, a station), or null. */
 function activeId(sim: PlayerSim): string | null {
   const { activity } = sim;
   if (activity.kind === "seated") return activity.seatId;
   if (activity.kind === "using") return activity.apparatusId;
+  if (activity.kind === "exercising") return activity.stationId;
   return null;
 }
 
-/** What the character is using (a seat taken, an apparatus being followed), with the words about it. */
+/** What the character is using (a seat, an apparatus, a station of the gym), with the words about it. */
 export function describeActivity(sim: PlayerSim, life: SquareLife): ActiveUse | null {
   const { activity } = sim;
   if (activity.kind === "seated") {
@@ -26,6 +27,11 @@ export function describeActivity(sim: PlayerSim, life: SquareLife): ActiveUse | 
     if (!seat) return null;
     const text = SEAT_TEXT[seat.kind];
     return { id: seat.id, label: text.label, startText: text.started };
+  }
+  if (activity.kind === "exercising") {
+    const station = stationOf(life, activity.stationId);
+    if (!station) return null;
+    return { id: station.id, label: station.label, startText: station.startText };
   }
   if (activity.kind === "using") {
     const apparatus = life.apparatus.get(activity.apparatusId)?.apparatus;

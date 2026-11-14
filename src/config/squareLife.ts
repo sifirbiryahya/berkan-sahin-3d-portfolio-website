@@ -1,6 +1,7 @@
 import { degToRad, type Vec3 } from "@/lib/geometry";
 
 import { ADVENTURER_JOINTS } from "./adventurer";
+import { GYM_BENCHES, gymBenchSeatId } from "./gym";
 import {
   PARK_BENCHES,
   PARK_NAMES,
@@ -14,16 +15,19 @@ import {
 import { BENCHES, CLUTTER } from "./props";
 
 /**
- * The small pleasures of the square and the park (stages 11 and 12C): sitting on a bench, riding a
- * swing or a seesaw, using a slide or the monkey bars, petting a cat or a dog. A click on one of
+ * The small pleasures of the square, the park and the gym (stages 11, 12C and 12D): sitting on a
+ * bench, riding a swing or a seesaw, using a slide or the monkey bars, exercising on a station of
+ * the gym (a pull-up bar, a bench press, a sit-up bench), petting a cat or a dog. A click on one of
  * them walks the character there (an ordinary walk); on arrival the character sits, swings,
- * crouches and pets, or runs through the apparatus' route. Any new click ends it. Plain data.
+ * crouches and pets, runs through the apparatus' route or takes the station and repeats its
+ * exercise until it stands up. Any new click ends it. Plain data.
  */
 
 /** What a click on the square can aim at besides a house and the ground. */
 export type SquareTarget =
   | { kind: "seat"; seatId: string }
   | { kind: "apparatus"; apparatusId: string }
+  | { kind: "station"; stationId: string }
   | { kind: "animal"; animalId: string };
 
 /** The kinds of seat: a bench, a swing, a seesaw. */
@@ -155,11 +159,12 @@ function seesawSeat(index: number): Seat {
   };
 }
 
-/** Every seat of the square and the park: the benches, the swings and the seesaw's two ends. */
+/** Every seat of the square, the park and the gym: the benches, the swings and the seesaw's two ends. */
 export function deriveSeats(): Seat[] {
   return [
     ...BENCHES.map((spot, index) => benchSeat(`bench:${index}`, spot)),
     ...PARK_BENCHES.map((bench) => benchSeat(parkBenchSeatId(bench.id), bench)),
+    ...GYM_BENCHES.map((bench) => benchSeat(gymBenchSeatId(bench.id), bench)),
     ...swingSeatOffsets().map((offset, index) => swingSeat(index, offset)),
     seesawSeat(0),
     seesawSeat(1),

@@ -3,6 +3,8 @@ import type { Group, Material } from "three";
 import { MeshBatch, type ShadowFlags } from "@/three/geometry/batch";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
 
+import { DISTRICT_DETAIL_FLAG } from "../contract";
+
 /**
  * The batches the botanical garden is merged into, one per material (one draw call each; docs/adr/
  * 0019, 12B addendum): the steps of the build only add parts to them and `mergeSteps` makes the
@@ -49,7 +51,11 @@ export function mergeSteps(
   group: Group,
 ): (() => void)[] {
   const merge = (batch: MeshBatch, name: string, material: Material, shadows: ShadowFlags) => {
-    if (!batch.isEmpty) group.add(batch.toMesh(name, material, shadows));
+    if (batch.isEmpty) return;
+    const mesh = batch.toMesh(name, material, shadows);
+    // The flowers and their leaves are fine detail that casts no shadow: hidden from further away.
+    if (shadows === SOFT) mesh.userData[DISTRICT_DETAIL_FLAG] = true;
+    group.add(mesh);
   };
   return [
     () => {

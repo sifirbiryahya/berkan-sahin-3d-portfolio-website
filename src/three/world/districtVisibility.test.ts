@@ -5,7 +5,7 @@ import { distanceToBox } from "@/config/districts";
 import { districtVisible } from "./districtVisibility";
 
 const BOX = { minX: 0, maxX: 10, minZ: 0, maxZ: 10 };
-const VIEW = { hideBeyondM: 100, hysteresisM: 10 };
+const VIEW = { hideBeyondM: 100, hysteresisM: 10, detailBeyondM: 50 };
 
 describe("district visibility (docs/adr/0019)", () => {
   it("measures the distance to the box's edge, 0 inside", () => {
@@ -34,5 +34,27 @@ describe("updateDistrictVisibility", () => {
     expect(updateDistrictVisibility(groups, minX, minZ, VIEW)).toBe(true);
     expect(park.visible).toBe(true);
     expect(updateDistrictVisibility(groups, minX, minZ, VIEW)).toBe(false);
+  });
+
+  it("hides a district's fine detail from nearer than the district, without a shadow redraw", async () => {
+    const { Group, Mesh } = await import("three");
+    const { DISTRICTS } = await import("@/config/districts");
+    const { DISTRICT_DETAIL_FLAG } = await import("@/three/builders/contract");
+    const { updateDistrictVisibility } = await import("./districtVisibility");
+    const garden = new Group();
+    const petals = new Mesh();
+    petals.userData[DISTRICT_DETAIL_FLAG] = true;
+    const paths = new Mesh();
+    garden.add(petals, paths);
+    const groups = new Map([["garden" as const, garden]]);
+    const { minX, minZ } = DISTRICTS.garden.bounds;
+    // Between the two limits: the district is drawn, its flowers are not.
+    expect(updateDistrictVisibility(groups, minX - 70, minZ, VIEW)).toBe(false);
+    expect(garden.visible).toBe(true);
+    expect(petals.visible).toBe(false);
+    expect(paths.visible).toBe(true);
+    // Back near: the flowers again, and no shadow redraw asked for them.
+    expect(updateDistrictVisibility(groups, minX - 30, minZ, VIEW)).toBe(false);
+    expect(petals.visible).toBe(true);
   });
 });

@@ -53,10 +53,12 @@ function walkUntilThere(sim: PlayerSim, life: SquareLife, reduced = false): void
 }
 
 describe("square click volumes", () => {
-  it("has one per seat, per apparatus and per animal, each naming its target", () => {
+  it("has one per seat, per gym station, per apparatus and per animal, each naming its target", () => {
     const { life } = freshSquare();
     const volumes = squareClickVolumes(life);
-    expect(volumes).toHaveLength(life.seats.length + life.apparatus.size + life.animals.size);
+    expect(volumes).toHaveLength(
+      life.seats.length + life.stations.length + life.apparatus.size + life.animals.size,
+    );
     expect(life.seats.some((seat) => seat.kind === "bench")).toBe(true);
     expect(life.seats.some((seat) => seat.kind === "swing")).toBe(true);
     expect(life.seats.some((seat) => seat.kind === "seesaw")).toBe(true);

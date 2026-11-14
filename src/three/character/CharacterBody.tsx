@@ -35,7 +35,9 @@ function applyBlobAlpha(geometry: CircleGeometry | null): void {
 export function postureOf(sim: PlayerSim): Posture {
   const { activity } = sim;
   if (activity.kind === "petting") return "crouch";
-  if (activity.kind === "seated" || activity.kind === "using") return activity.posture;
+  if (activity.kind === "seated" || activity.kind === "using" || activity.kind === "exercising") {
+    return activity.posture;
+  }
   return "stand";
 }
 
@@ -102,6 +104,11 @@ export function CharacterBody({ sim, materials, scale = CHARACTER.scale }: Chara
     input.gestureProgress = gestureProgress(sim.gesture, performance.now());
     input.reducedMotion = reducedMotion;
     const posture = postureOf(sim);
+    // The repetition is kept once the exercise ends, so the arms and the torso fade out of where they
+    // were with the posture instead of snapping to the start of a repetition (reset below).
+    if (sim.activity.kind === "exercising") input.exerciseRep = sim.activity.rep.amount;
+    // Folded legs float only while a mount holds the body; standing up, the feet go to the ground.
+    input.mounted = sim.mount !== null;
     const blendRate = reducedMotion ? Infinity : CHARACTER.pose.postures.blendPerS;
     if (posture !== "stand" && posture !== input.posture) {
       // Straight from one posture into another (the ladder to the bars): cross-fade, no jump.
@@ -125,6 +132,7 @@ export function CharacterBody({ sim, materials, scale = CHARACTER.scale }: Chara
     if (posture === "stand" && input.postureBlend === 0) {
       input.posture = "stand";
       input.fromPosture = "stand";
+      input.exerciseRep = 0;
     }
 
     applyPose(rig, poseAt(input, pose.current));

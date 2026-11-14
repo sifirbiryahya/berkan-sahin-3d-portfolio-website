@@ -65,16 +65,19 @@ export interface SceneProbe {
   /** The time of day the square shows (stage 11): the hour aimed at, and how much night it is (0..1). */
   timeOfDay: { hour: number; night: number };
   /**
-   * The square's activities (stages 11 and 12C): what the character does, on which seat, on which
-   * apparatus (and how its body is held) or with which animal, and where on the screen the first
-   * swing seat, each thing of the park's "Aletler" list (`usableScreen`, by id) and the first animal
-   * are (click targets).
+   * The square's activities (stages 11, 12C and 12D): what the character does, on which seat, on
+   * which apparatus or station (and how its body is held, how many repetitions it has done) or with
+   * which animal, and where on the screen the first swing seat, each thing of the "Aletler" lists
+   * (`usableScreen`, by id) and the first animal are (click targets).
    */
   life: {
-    activity: "none" | "heading" | "seated" | "using" | "petting";
+    activity: "none" | "heading" | "seated" | "using" | "exercising" | "petting";
     seat: string | null;
     animal: string | null;
     apparatus: string | null;
+    /** The gym station being exercised on (12D), and the repetitions that reached their top. */
+    station: string | null;
+    reps: number;
     posture: string;
     swingScreen: { x: number; y: number; visible: boolean };
     usableScreen: Record<string, { x: number; y: number; visible: boolean }>;
@@ -156,6 +159,8 @@ export function getProbe(): SceneProbe {
       seat: null,
       animal: null,
       apparatus: null,
+      station: null,
+      reps: 0,
       posture: "stand",
       swingScreen: { x: 0, y: 0, visible: false },
       usableScreen: {},

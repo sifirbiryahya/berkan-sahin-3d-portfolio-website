@@ -102,9 +102,12 @@ export function PointerInput({
       const navigation = useNavigationStore.getState();
       const decided = decideCommand(result, navigation.phase, allowGround);
       if (decided === null) return;
-      // Off the slide or the bars first: the new walk then starts on the ground at the route's exit,
-      // not from a point half way up (which the end of the activity would move it away from).
-      if (sim.activity.kind === "using") standUp(sim, life, prefersReducedMotion());
+      // Off the slide, the bars or a gym station first: the new walk then starts on the ground (at the
+      // route's exit, or where it stood before the station), not from a point half way up or inside
+      // the equipment (which the end of the activity would move it away from).
+      if (sim.activity.kind === "using" || sim.activity.kind === "exercising") {
+        standUp(sim, life, prefersReducedMotion());
+      }
       if (decided.kind === "queue") {
         useInteractionStore.getState().dismissHint();
         navigation.dispatch({ type: "QUEUE_REQUEST", request: decided.request });

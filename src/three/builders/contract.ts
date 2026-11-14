@@ -40,3 +40,10 @@ export function districtGroupName(id: string): string {
 
 /** Name of the group that holds every district built after the square (docs/adr/0019). */
 export const DISTRICTS_GROUP_NAME = "districts";
+
+/**
+ * `userData` key of a district's fine detail (the garden's petals and leaves): a mesh flagged with it
+ * is hidden from further away than its district (`DISTRICT_SHELL.view.detailBeyondM`). It must cast
+ * no shadow, so hiding it never asks for the static shadow map to be drawn again (docs/adr/0019, 12D).
+ */
+export const DISTRICT_DETAIL_FLAG = "districtDetail";

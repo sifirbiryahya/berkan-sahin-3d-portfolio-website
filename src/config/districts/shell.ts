@@ -18,9 +18,12 @@ export const DISTRICT_SHELL = {
   labelHeightM: 3.4,
   /**
    * The districts are hidden beyond this distance from the camera (and shown again inside it less
-   * the hysteresis), on top of three's own frustum culling.
+   * the hysteresis), on top of three's own frustum culling. Their fine detail (the garden's petals
+   * and leaves, dots from that far) is hidden beyond `detailBeyondM` already: from the gym and the
+   * park the garden lies 80–95 m away, and its flowers alone (37k triangles) pushed the view seen
+   * from the gym over the scene budget (docs/adr/0019, 12D).
    */
-  view: { hideBeyondM: 140, hysteresisM: 10 },
+  view: { hideBeyondM: 140, hysteresisM: 10, detailBeyondM: 75 },
   /**
    * The build starts this long after the scene is ready (out of the first interactions), then
    * waits for an idle moment, but not longer than `buildIdleTimeoutMs`.

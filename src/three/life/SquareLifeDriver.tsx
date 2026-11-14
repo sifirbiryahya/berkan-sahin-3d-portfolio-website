@@ -83,8 +83,8 @@ function screenOf(
 }
 
 /**
- * Publish the activity and the click points of the first swing seat, of every usable of the park and
- * of the first animal.
+ * Publish the activity and the click points of the first swing seat, of every usable of the park
+ * and the gym (seats, apparatus and stations) and of the first animal.
  */
 function publishLife(
   probe: SceneProbe,
@@ -97,8 +97,12 @@ function publishLife(
   probe.life.activity = activity.kind;
   probe.life.seat = activity.kind === "seated" ? activity.seatId : null;
   probe.life.apparatus = activity.kind === "using" ? activity.apparatusId : null;
+  probe.life.station = activity.kind === "exercising" ? activity.stationId : null;
+  probe.life.reps = activity.kind === "exercising" ? activity.rep.count : 0;
   probe.life.posture =
-    activity.kind === "seated" || activity.kind === "using" ? activity.posture : "stand";
+    activity.kind === "seated" || activity.kind === "using" || activity.kind === "exercising"
+      ? activity.posture
+      : "stand";
   probe.life.animal =
     activity.kind === "petting"
       ? activity.animalId
@@ -132,14 +136,15 @@ function publishLife(
   }
 }
 
-function markOccupied(life: SquareLife, seatId: string): void {
-  const pivot = life.pivots.get(seatId);
+function markOccupied(life: SquareLife, id: string): void {
+  const pivot = life.pivots.get(id);
   if (pivot) pivot.userData.occupied = true;
 }
 
 /**
- * Finds the pivot of every swing seat and of the seesaw in the world (they stand in the park, which
- * is built after the square, so a seat may have none yet: it is then a plain seat, not carried).
+ * Finds the pivot of every swing seat and of the seesaw and the barbell of the bench press in the
+ * world (they stand in the park and the gym, built after the square, so a seat may have none yet: it
+ * is then a plain seat, not carried).
  */
 function resolvePivots(life: SquareLife, world: Group, sim: PlayerSim): void {
   life.pivots.clear();
@@ -148,17 +153,23 @@ function resolvePivots(life: SquareLife, world: Group, sim: PlayerSim): void {
     const pivot = world.getObjectByName(seat.ride.pivotName);
     if (pivot) life.pivots.set(seat.id, pivot);
   }
-  // A rebuilt world (a tier change) while the character rides: the new seat is still taken.
+  for (const station of life.stations) {
+    if (!station.pivotName) continue;
+    const pivot = world.getObjectByName(station.pivotName);
+    if (pivot) life.pivots.set(station.id, pivot);
+  }
+  // A rebuilt world (a tier change) while the character rides or lifts: the new pivot is still taken.
   const { activity } = sim;
   if (activity.kind === "seated") markOccupied(life, activity.seatId);
+  if (activity.kind === "exercising") markOccupied(life, activity.stationId);
 }
 
 export interface SquareLifeDriverProps {
   life: SquareLife;
   sim: PlayerSim;
-  /** The built world: the swing seats' pivots are found in it. */
+  /** The built world: the swing seats' and the barbell's pivots are found in it. */
   world: Group;
-  /** The districts built so far: the swings stand in the park, built after the square. */
+  /** The districts built so far: the swings stand in the park and the barbell in the gym, built after the square. */
   districts: DistrictState;
   /** The square is on the screen (a room pauses it). */
   active: boolean;

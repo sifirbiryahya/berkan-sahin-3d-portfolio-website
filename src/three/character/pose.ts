@@ -1,5 +1,6 @@
 import { ADVENTURER_JOINTS, ADVENTURER_LEG, type JointName } from "@/config/adventurer";
 import { CHARACTER } from "@/config/character";
+import { mixRep } from "@/config/gym/fit";
 import { FULL_TURN, degToRad } from "@/lib/geometry";
 import { clamp01, ease } from "@/store/sequence";
 
@@ -44,7 +45,7 @@ export interface PoseParams {
   reducedMotion: boolean;
   /**
    * Sitting (a bench, a swing or a seesaw that the hands hold on to), crouching to pet, climbing,
-   * hanging from a bar or sliding down a chute; `stand` otherwise.
+   * hanging from a bar, sliding down a chute or exercising in the gym; `stand` otherwise.
    */
   posture: Posture;
   /** How far the body has gone into `posture`, 0..1 (eased by the caller). */
@@ -56,9 +57,30 @@ export interface PoseParams {
    */
   fromPosture: Posture;
   postureCrossfade: number;
+  /**
+   * How far through a repetition the exercise is, 0..1 (0: its start, 1: its hardest point); the
+   * gym postures mix their angles by it. Always 0 under reduced motion (the body holds its first pose).
+   */
+  exerciseRep: number;
+  /**
+   * A mount holds the body (a route, a bar, a bench). Only then do the hanging and lying postures keep
+   * the hips up; once the mount is gone and the posture fades out, the feet go to the ground.
+   */
+  mounted: boolean;
 }
 
-export type Posture = "stand" | "sit" | "swing" | "seesaw" | "crouch" | "climb" | "hang" | "slide";
+export type Posture =
+  | "stand"
+  | "sit"
+  | "swing"
+  | "seesaw"
+  | "crouch"
+  | "climb"
+  | "hang"
+  | "slide"
+  | "pullup"
+  | "benchPress"
+  | "situp";
 
 const zero = (): Euler3 => ({ x: 0, y: 0, z: 0 });
 
@@ -97,6 +119,8 @@ export function createPoseParams(): PoseParams {
     postureBlend: 0,
     fromPosture: "stand",
     postureCrossfade: 1,
+    exerciseRep: 0,
+    mounted: true,
   };
 }
 
@@ -296,13 +320,19 @@ export function poseAt(params: PoseParams, out: Pose = createPose()): Pose {
   // The ankle keeps the sole roughly level; the hips sit as low as the lower foot needs.
   out.footL.x = -(out.thighL.x + out.shinL.x) * WALK_DEG.ankleLevel;
   out.footR.x = -(out.thighR.x + out.shinR.x) * WALK_DEG.ankleLevel;
+  // Lying down the sole is set by the pose (the thigh runs along the bench, the shin hangs or stands on it).
+  const footDeg = lyingFootDeg(params.posture);
+  if (footDeg !== null && into > 0) {
+    out.footL.x = mix(out.footL.x, degToRad(footDeg), into);
+    out.footR.x = mix(out.footR.x, degToRad(footDeg), into);
+  }
   const reachL = legReach(out.thighL.x, out.shinL.x);
   const reachR = legReach(out.thighR.x, out.shinR.x);
   // Hanging and climbing, the feet are not on the ground: the hips do not sink to meet it.
   const grounded = Math.max(reachL, reachR) - LEG_M;
   const floating =
     (floats(params.posture) ? into : 0) + (crossing && floats(params.fromPosture) ? t - into : 0);
-  out.hipsOffset.y = mix(grounded, 0, clamp01(floating));
+  out.hipsOffset.y = mix(grounded, 0, params.mounted ? clamp01(floating) : 0);
 
   return out;
 }
@@ -312,9 +342,25 @@ function towards(joint: Euler3, angle: number, t: number): void {
   joint.x = mix(joint.x, angle, t);
 }
 
-/** Postures in which the feet are off the ground (the hips keep their height). */
+/**
+ * Postures in which the feet are off the ground (the hips keep their height): hanging and climbing,
+ * and the gym's, where the body is hung or laid down by its mount and the legs are posed outright.
+ */
 function floats(posture: Posture): boolean {
-  return posture === "hang" || posture === "climb";
+  return (
+    posture === "hang" ||
+    posture === "climb" ||
+    posture === "pullup" ||
+    posture === "benchPress" ||
+    posture === "situp"
+  );
+}
+
+/** The ankle angle (degrees) the lying postures set outright, or null when the ankle levels the sole. */
+function lyingFootDeg(posture: Posture): number | null {
+  if (posture === "benchPress") return POSTURE_DEG.benchPress.footDeg;
+  if (posture === "situp") return POSTURE_DEG.situp.footDeg;
+  return null;
 }
 
 /** The free-running alternation of a climbing or hanging body: -1..1, still under reduced motion. */
@@ -348,6 +394,66 @@ function applyHang(params: PoseParams, out: Pose, t: number): void {
   towards(out.torso, 0, t);
 }
 
+/** A pull-up: from hanging with the arms straight to the chin over the bar, the knees coming up. */
+function applyPullup(params: PoseParams, out: Pose, t: number): void {
+  const p = POSTURE_DEG.pullup;
+  const rep = clamp01(params.exerciseRep);
+  for (const arm of [out.upperArmL, out.upperArmR]) {
+    towards(arm, degToRad(mixRep(p.upperArmDeg, rep)), t);
+  }
+  for (const forearm of [out.forearmL, out.forearmR]) {
+    towards(forearm, degToRad(mixRep(p.forearmDeg, rep)), t);
+  }
+  for (const thigh of [out.thighL, out.thighR])
+    towards(thigh, degToRad(mixRep(p.thighDeg, rep)), t);
+  for (const shin of [out.shinL, out.shinR]) towards(shin, degToRad(mixRep(p.shinDeg, rep)), t);
+  towards(out.torso, 0, t);
+  towards(out.head, degToRad(mixRep(p.headDeg, rep)), t);
+}
+
+/**
+ * A bench press (the body lies on its back, the mount has laid it down): the arms go from straight
+ * up over the shoulders to the elbows bent with the bar on the chest; the thighs run along the
+ * bench, the shins hang off its end.
+ */
+function applyBenchPress(params: PoseParams, out: Pose, t: number): void {
+  const p = POSTURE_DEG.benchPress;
+  const rep = clamp01(params.exerciseRep);
+  for (const arm of [out.upperArmL, out.upperArmR]) {
+    towards(arm, degToRad(mixRep(p.upperArmDeg, rep)), t);
+  }
+  for (const forearm of [out.forearmL, out.forearmR]) {
+    towards(forearm, degToRad(mixRep(p.forearmDeg, rep)), t);
+  }
+  for (const thigh of [out.thighL, out.thighR]) towards(thigh, degToRad(p.thighDeg), t);
+  for (const shin of [out.shinL, out.shinR]) towards(shin, degToRad(p.shinDeg), t);
+  const spread = degToRad(p.thighSpreadDeg);
+  out.thighL.z = mix(out.thighL.z, spread, t);
+  out.thighR.z = mix(out.thighR.z, -spread, t);
+  towards(out.torso, 0, t);
+  towards(out.head, 0, t);
+}
+
+/**
+ * A sit-up (the body lies on a decline bench): the knees bent with the shins into the pad, the hands
+ * behind the head and the torso curling up with the repetition.
+ */
+function applySitup(params: PoseParams, out: Pose, t: number): void {
+  const p = POSTURE_DEG.situp;
+  const rep = clamp01(params.exerciseRep);
+  for (const thigh of [out.thighL, out.thighR]) towards(thigh, degToRad(p.thighDeg), t);
+  for (const shin of [out.shinL, out.shinR]) towards(shin, degToRad(p.shinDeg), t);
+  const spread = degToRad(p.thighSpreadDeg);
+  out.thighL.z = mix(out.thighL.z, spread, t);
+  out.thighR.z = mix(out.thighR.z, -spread, t);
+  for (const arm of [out.upperArmL, out.upperArmR]) towards(arm, degToRad(p.upperArmDeg), t);
+  for (const forearm of [out.forearmL, out.forearmR]) towards(forearm, degToRad(p.forearmDeg), t);
+  out.upperArmL.z = mix(out.upperArmL.z, degToRad(p.armOutDeg), t);
+  out.upperArmR.z = mix(out.upperArmR.z, -degToRad(p.armOutDeg), t);
+  towards(out.torso, degToRad(mixRep(p.torsoDeg, rep)), t);
+  towards(out.head, degToRad(mixRep(p.headDeg, rep)), t);
+}
+
 /** Sliding: seated with the legs straight out in front, the arms up and a little out. */
 function applySlide(out: Pose, t: number): void {
   const s = POSTURE_DEG.slide;
@@ -361,7 +467,8 @@ function applySlide(out: Pose, t: number): void {
 }
 
 /**
- * Sitting, riding a swing or a seesaw, crouching to pet, climbing, hanging and sliding, mixed over
+ * Sitting, riding a swing or a seesaw, crouching to pet, climbing, hanging, sliding and the gym's
+ * exercises (a pull-up, a bench press, a sit-up), mixed over
  * the standing pose by `postureBlend`. The legs fold (the hips then sink by themselves, see below);
  * a sitter's hands rest on the lap, hold the swing's chains or the seesaw's handle; a crouching one
  * leans in and strokes with the right hand.
@@ -382,6 +489,9 @@ function applyPosture(params: PoseParams, posture: Posture, t: number, out: Pose
   if (posture === "climb") return applyClimb(params, out, t);
   if (posture === "hang") return applyHang(params, out, t);
   if (posture === "slide") return applySlide(out, t);
+  if (posture === "pullup") return applyPullup(params, out, t);
+  if (posture === "benchPress") return applyBenchPress(params, out, t);
+  if (posture === "situp") return applySitup(params, out, t);
   const sit = POSTURE_DEG.sit;
   // On the low seat of a seesaw the knees come up and the legs straddle the plank.
   const legs = posture === "seesaw" ? POSTURE_DEG.seesawLegs : sit;

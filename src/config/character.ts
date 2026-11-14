@@ -198,6 +198,42 @@ export const CHARACTER = {
         armOutDeg: 18,
         torsoDeg: -6,
       },
+      /**
+       * The gym's exercises (stage 12D). Each angle that changes with the repetition is a `rest` and
+       * a `peak` value, mixed by how far the rep has got (0 = the start of a rep, 1 = its hardest
+       * point: chin over the bar, the bar on the chest, the torso curled up). Pull-up: hanging with
+       * the arms nearly straight, then the elbows bend and the knees come up. Bench press: lying
+       * on the back (the mount lays the body down; the thighs run along the bench and the shins hang
+       * off its end, so the foot angle is set outright), the arms straight up over the shoulders,
+       * then lowered with the elbows bent. Sit-up: knees bent with the shins into the pad, the hands
+       * behind the head, the torso curling up.
+       */
+      pullup: {
+        upperArmDeg: { rest: -172, peak: -25 },
+        forearmDeg: { rest: -4, peak: -135 },
+        thighDeg: { rest: -6, peak: -32 },
+        shinDeg: { rest: 12, peak: 70 },
+        headDeg: { rest: 0, peak: -12 },
+      },
+      benchPress: {
+        upperArmDeg: { rest: -90, peak: -25 },
+        forearmDeg: { rest: 0, peak: -65 },
+        thighDeg: 0,
+        shinDeg: 90,
+        footDeg: 0,
+        thighSpreadDeg: 6,
+      },
+      situp: {
+        torsoDeg: { rest: 0, peak: 70 },
+        headDeg: { rest: 0, peak: -15 },
+        thighDeg: -42,
+        shinDeg: 132,
+        footDeg: 0,
+        thighSpreadDeg: 8,
+        upperArmDeg: -155,
+        forearmDeg: -135,
+        armOutDeg: 40,
+      },
     },
   },
 

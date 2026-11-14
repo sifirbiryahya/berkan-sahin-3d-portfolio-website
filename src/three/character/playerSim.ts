@@ -35,14 +35,16 @@ export interface PlayerSim {
   /** The gesture being played or last played (reaching for a door); read by the body and the door. */
   gesture: GestureState;
   /**
-   * What the character does on the square besides walking (stages 11 and 12C): on its way to a seat,
-   * an apparatus or an animal, sitting (on a bench, a swing or a seesaw), using an apparatus (a slide,
-   * the monkey bars: a route the body follows), or petting an animal. Any new walk ends it.
+   * What the character does on the square besides walking (stages 11, 12C and 12D): on its way to a
+   * seat, an apparatus, a station or an animal, sitting (on a bench, a swing or a seesaw), using an
+   * apparatus (a slide, the monkey bars: a route the body follows), exercising on a station of the
+   * gym, or petting an animal. Any new walk ends it.
    */
   activity: PlayerActivity;
   /**
-   * While seated or using an apparatus: where the body is, in the world (a swing carries it, a route
-   * lifts it). Null: the body stands on the ground at the follower's place.
+   * While seated, using an apparatus or exercising: where the body is, in the world (a swing carries
+   * it, a route lifts it, a pull-up bar hangs it). Null: the body stands on the ground at the
+   * follower's place.
    */
   mount: PlayerMount | null;
 }
@@ -58,7 +60,7 @@ export interface ActivityVersion {
 
 export type PlayerActivity =
   | { kind: "none" }
-  /** Walking to a seat, an apparatus or an animal. */
+  /** Walking to a seat, an apparatus, a station of the gym or an animal. */
   | { kind: "heading"; target: SquareTarget; version: ActivityVersion }
   | {
       kind: "seated";
@@ -79,6 +81,21 @@ export type PlayerActivity =
       elapsedS: number;
       /** Where the route ends and the way the body faces there (it stands there when it leaves). */
       exit: { x: number; z: number; yaw: number };
+    }
+  | {
+      /**
+       * On a station of the gym (12D): it settled onto it over the first `SEATING.sitDownS`, then
+       * repeats the exercise until it stands up. `rep` is where the exercise is (rewritten each
+       * frame): `amount` 0..1 through the current repetition, `count` how many reached their top.
+       */
+      kind: "exercising";
+      stationId: string;
+      posture: Posture;
+      version: ActivityVersion;
+      elapsedS: number;
+      /** Where the character stood and faced before it took the station (it goes back there). */
+      from: { x: number; z: number; yaw: number };
+      rep: { amount: number; count: number };
     }
   | { kind: "petting"; animalId: string; version: ActivityVersion; elapsedS: number };
 
@@ -232,6 +249,14 @@ export function stepPlayerTo(sim: PlayerSim, x: number, z: number, yaw: number):
  */
 export function leaveApparatus(sim: PlayerSim): void {
   const { activity } = sim;
+  if (activity.kind === "exercising") {
+    // Off a gym station: the walk starts where the character stood before it took the station, not
+    // inside the bench. The activity itself is ended by the new walk's version (squareLife), which
+    // also lets go of the barbell.
+    stepPlayerTo(sim, activity.from.x, activity.from.z, activity.from.yaw);
+    sim.follower.speed = 0;
+    return;
+  }
   if (activity.kind !== "using") return;
   stepPlayerTo(sim, activity.exit.x, activity.exit.z, activity.exit.yaw);
   sim.follower.speed = 0;

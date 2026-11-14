@@ -21,6 +21,12 @@ const GLOVE_Y =
 /** Lengths of the arm in model space: shoulder to elbow, elbow to the glove. */
 const UPPER_ARM_M = joint("upperArmL") - joint("forearmL");
 const FOREARM_M = joint("forearmL") - GLOVE_Y;
+/** The two arm lengths (model space), for the gym's measure of the hands. */
+export const ARM_LENGTH_M = { upper: UPPER_ARM_M, fore: FOREARM_M } as const;
+/** The shoulder joint above the root (model space). */
+export const SHOULDER_Y_M = joint("upperArmL");
+/** The hips joint above the root (model space). */
+export const HIPS_Y_M = joint("hips");
 
 /** The body as it is drawn, in metres. */
 export const CHARACTER_DRAWN = {

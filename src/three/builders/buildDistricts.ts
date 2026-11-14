@@ -10,17 +10,19 @@ import { DISTRICTS_GROUP_NAME, districtGroupName } from "./contract";
 import type { DistrictBuildOptions, DistrictContent } from "./districtContent";
 import { createDistrictShell } from "./districts/createDistrictShell";
 import { createGardenBuild } from "./garden/createGarden";
+import { createGymBuild } from "./gym/createGym";
 import { createParkBuild } from "./park/createPark";
 
 type DistrictContentBuilder = (mats: MaterialSet, options: DistrictBuildOptions) => DistrictContent;
 
 /**
- * What each district holds besides its shell: the garden (12B) and the park (12C), each built in
- * steps. Each later sub-stage adds its district here.
+ * What each district holds besides its shell: the garden (12B), the park (12C) and the gym (12D),
+ * each built in steps. Each later sub-stage adds its district here.
  */
 const DISTRICT_CONTENT: Partial<Record<DistrictId, DistrictContentBuilder>> = {
   park: (mats, options) => createParkBuild(mats, options.foliageScale),
   garden: (mats, options) => createGardenBuild(mats, options.foliageScale),
+  gym: (mats, options) => createGymBuild(mats, options.foliageScale),
 };
 
 /** An empty group for the districts, ready for the build stages. */

@@ -111,3 +111,32 @@ describe("what the character is using (docs/adr/0019, 12C)", () => {
     stop();
   });
 });
+
+describe("what the character is exercising on (docs/adr/0019, 12D)", () => {
+  it.each([
+    ["pull-up", "Barfiks", "Barfikse asılındı."],
+    ["bench-press", "Bench press", "Bench press sehpasına yatıldı."],
+    ["sit-up", "Mekik", "Mekik sehpasına yatıldı."],
+  ] as const)("names the %s station and says what is said when it is taken", (id, label, text) => {
+    const { sim, life } = goTo({ kind: "station", stationId: id });
+    expect(sim.activity.kind).toBe("exercising");
+    expect(describeActivity(sim, life)).toEqual({ id, label, startText: text });
+  });
+
+  it("tells the bar the district and the station once, in the gym", () => {
+    const { sim, life } = goTo({ kind: "station", stationId: "pull-up" });
+    publishActivityState(sim, life);
+    const state = useActivityStore.getState();
+    expect(state.districtId).toBe("gym");
+    expect(state.active?.id).toBe("pull-up");
+  });
+
+  it("names a bench on the sand like any bench", () => {
+    const { sim, life } = goTo({ kind: "seat", seatId: "gym-bench:north" });
+    expect(describeActivity(sim, life)).toEqual({
+      id: "gym-bench:north",
+      label: "Bank",
+      startText: "Banka oturuldu.",
+    });
+  });
+});

@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import type { BufferGeometry, Group, Mesh, Object3D } from "three";
 
 import { FOUNTAIN_JETS } from "@/config/flora";
+import { BENCH_BAR_REST, GYM_MOTION, GYM_NAMES } from "@/config/gym";
 import { PARK_MOTION, PARK_NAMES, SEESAW_REST_TILT, SWING_SET } from "@/config/park";
 import { FRAME_PRIORITY, MAX_FRAME_DT_S } from "@/config/scene";
 import { degToRad } from "@/lib/geometry";
@@ -64,9 +65,28 @@ function settleSeesaw(plank: Object3D | null, dt: number | null): void {
 }
 
 /**
+ * Lets an empty barbell that was let go (mid-repetition) settle back onto its rack, or puts it there
+ * at once (`dt` null: reduced motion). A barbell someone holds is carried by the exercise
+ * (squareLife), not here.
+ */
+function settleBarbell(barbell: Object3D | null, dt: number | null): void {
+  if (!barbell || barbell.userData.occupied === true) return;
+  const rest = BENCH_BAR_REST;
+  if (dt === null) {
+    barbell.position.set(rest.x, rest.y, rest.z);
+    return;
+  }
+  const k = 1 - Math.exp(-GYM_MOTION.barbell.settlePerS * dt);
+  barbell.position.x += (rest.x - barbell.position.x) * k;
+  barbell.position.y += (rest.y - barbell.position.y) * k;
+  barbell.position.z += (rest.z - barbell.position.z) * k;
+}
+
+/**
  * Small ambient motion of the world: the castle flags wave (a few hundred vertices re-evaluated per
  * frame), the fountain jets pulse (one scale), the empty swings sway a little (one rotation
- * each) and an empty seesaw settles to its rest tilt. Own accumulated time, nothing allocated per frame, nothing at all under reduced motion
+ * each), an empty seesaw settles to its rest tilt and a barbell that was let go returns to its rack.
+ * Own accumulated time, nothing allocated per frame, nothing at all under reduced motion
  * (the flags keep the wave they were built with, the swings hang still). Renders nothing.
  */
 export function WorldMotion({ world, districts }: WorldMotionProps) {
@@ -74,6 +94,7 @@ export function WorldMotion({ world, districts }: WorldMotionProps) {
   const jets = useRef<Object3D | null>(null);
   const swings = useRef<Object3D[]>([]);
   const seesaw = useRef<Object3D | null>(null);
+  const barbell = useRef<Object3D | null>(null);
   const time = useRef(0);
   const seenRevision = useRef(-1);
   const reducedMotion = useReducedMotion();
@@ -88,6 +109,7 @@ export function WorldMotion({ world, districts }: WorldMotionProps) {
       jets.current = null;
       swings.current = [];
       seesaw.current = null;
+      barbell.current = null;
     };
   }, [world]);
 
@@ -97,11 +119,13 @@ export function WorldMotion({ world, districts }: WorldMotionProps) {
       seenRevision.current = districts.revision;
       swings.current = findSwingSeats(world);
       seesaw.current = world.getObjectByName(PARK_NAMES.seesawPlank) ?? null;
+      barbell.current = world.getObjectByName(GYM_NAMES.barbell) ?? null;
     }
     if (reducedMotion) {
       // Swings hang still (a seat may have been mid-sway when the setting changed).
       swaySwings(swings.current, null, 0);
       settleSeesaw(seesaw.current, null);
+      settleBarbell(barbell.current, null);
       return;
     }
     time.current += Math.min(delta, MAX_FRAME_DT_S);
@@ -112,6 +136,7 @@ export function WorldMotion({ world, districts }: WorldMotionProps) {
     }
     swaySwings(swings.current, time.current, Math.min(delta, MAX_FRAME_DT_S));
     settleSeesaw(seesaw.current, Math.min(delta, MAX_FRAME_DT_S));
+    settleBarbell(barbell.current, Math.min(delta, MAX_FRAME_DT_S));
   }, FRAME_PRIORITY.ambient);
 
   return null;

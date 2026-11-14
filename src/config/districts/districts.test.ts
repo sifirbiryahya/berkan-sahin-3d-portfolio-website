@@ -34,8 +34,8 @@ describe("the district registry", () => {
     for (const id of DISTRICT_IDS) expect(DISTRICTS[id].id).toBe(id);
   });
 
-  it("opens the garden and the park in stage 12A and reserves the rest", () => {
-    expect(OPEN_DISTRICTS.map((district) => district.id)).toEqual(["garden", "park"]);
+  it("opens the garden, the park and the gym (stages 12B to 12D) and reserves the rest", () => {
+    expect(OPEN_DISTRICTS.map((district) => district.id)).toEqual(["garden", "park", "gym"]);
   });
 
   it("gives the garden room for its flowers: a bigger triangle budget than the others", () => {
