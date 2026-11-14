@@ -1,4 +1,4 @@
-import { Color, ExtrudeGeometry, Group, Shape, ShapeGeometry } from "three";
+import { Color, ExtrudeGeometry, Group, Shape, ShapeGeometry, type BufferGeometry } from "three";
 
 import { BUILDER_COLORS } from "@/config/builders";
 import { BOAT } from "@/config/scenery";
@@ -11,6 +11,7 @@ import { trianglesGeometry } from "@/three/geometry/solid";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
 
 import { block, styled } from "./parts/style";
+import { toFlatColor } from "./parts/toFlatColor";
 import { flagClothParts } from "./parts/waveFlag";
 
 const QUARTER_TURN = Math.PI / 2;
@@ -45,14 +46,17 @@ function sail(corners: readonly [Vec3, Vec3, Vec3], color: string, batch: MeshBa
 
 /**
  * A small sailing boat, bow towards +x, floating with the waterline at y = 0: a painted hull with
- * a lighter stripe, a deck, a cabin and a bowsprit ("hull"), mast, boom and spars ("timber"), a
- * main sail, a top sail and a jib ("sails") and a flag on the masthead. `palette` picks the
- * colours from `BOAT.palettes`.
+ * a lighter stripe, a deck, a cabin and a bowsprit, mast, boom and spars, a main sail, a top sail
+ * and a jib and a flag on the masthead. It is one mesh on the plain `flat` material (one draw
+ * call): the hull and the timber are painted with the colours the plaster and timber materials
+ * would give them (`toFlatColor`). `palette` picks the colours from `BOAT.palettes`.
  */
 export function createSailboat(mats: MaterialSet, palette = 0): Group {
   const { hull, mast, boom, sail: sails, flag } = BOAT;
   const colors = BOAT.palettes[palette % BOAT.palettes.length] ?? BOAT.palettes[0];
   const deckY = hull.height - hull.draft;
+  const plaster = (part: BufferGeometry) => toFlatColor(part, "plaster", mats);
+  const timberColor = (part: BufferGeometry) => toFlatColor(part, "timber", mats);
 
   const body = new ExtrudeGeometry(hullShape(), { depth: hull.height, bevelEnabled: false });
   body.rotateX(-QUARTER_TURN).translate(0, -hull.draft, 0);
@@ -66,67 +70,79 @@ export function createSailboat(mats: MaterialSet, palette = 0): Group {
   const stripeFrom = deckY - hull.height * hull.stripe.height;
   const base = new Color(colors.hull);
   const stripe = new Color(colors.hull).lerp(new Color(BUILDER_COLORS.white), hull.stripe.lighten);
-  const bodyGeometry = styled(prepare(body), "plaster", colors.hull);
+  const bodyGeometry = styled(prepare(body), null, colors.hull);
   paintBy(bodyGeometry, (position, out) => out.copy(position.y > stripeFrom ? stripe : base));
-  const hullBatch = new MeshBatch()
-    .add(bodyGeometry)
-    .add(styled(prepare(deck), "plaster", hull.deck));
+  const batch = new MeshBatch()
+    .add(plaster(bodyGeometry))
+    .add(plaster(styled(prepare(deck), null, hull.deck)));
 
   const { cabin, bowsprit } = hull;
-  hullBatch.add(
-    block({
-      size: { x: cabin.length, y: cabin.height, z: cabin.width },
-      at: { x: cabin.x, y: deckY + cabin.height / 2, z: 0 },
-      surface: "plaster",
-      color: cabin.color,
-      omit: ["ny"],
-    }),
-  );
-  hullBatch.add(
-    block({
-      size: {
-        x: cabin.length + cabin.roofOverhang,
-        y: cabin.roofThickness,
-        z: cabin.width + cabin.roofOverhang,
-      },
-      at: { x: cabin.x, y: deckY + cabin.height + cabin.roofThickness / 2, z: 0 },
-      surface: "plaster",
-      color: cabin.roof,
-      omit: ["ny"],
-    }),
-  );
-
-  const timber = new MeshBatch();
-  timber.add(
-    styled(
-      place(cylinderGeometry(mast.radius, mast.radius, mast.height, mast.segments), {
-        position: { x: mast.x, y: deckY, z: 0 },
+  batch.add(
+    plaster(
+      block({
+        size: { x: cabin.length, y: cabin.height, z: cabin.width },
+        at: { x: cabin.x, y: deckY + cabin.height / 2, z: 0 },
+        surface: null,
+        color: cabin.color,
+        omit: ["ny"],
       }),
-      "timber",
-      mast.color,
     ),
   );
-  timber.add(
-    block({
-      size: { x: boom.length, y: mast.radius * 2, z: mast.radius * 2 },
-      at: { x: mast.x - boom.length / 2, y: deckY + boom.height, z: 0 },
-      surface: "timber",
-      color: mast.color,
-    }),
+  batch.add(
+    plaster(
+      block({
+        size: {
+          x: cabin.length + cabin.roofOverhang,
+          y: cabin.roofThickness,
+          z: cabin.width + cabin.roofOverhang,
+        },
+        at: { x: cabin.x, y: deckY + cabin.height + cabin.roofThickness / 2, z: 0 },
+        surface: null,
+        color: cabin.roof,
+        omit: ["ny"],
+      }),
+    ),
+  );
+
+  batch.add(
+    timberColor(
+      styled(
+        place(cylinderGeometry(mast.radius, mast.radius, mast.height, mast.segments), {
+          position: { x: mast.x, y: deckY, z: 0 },
+        }),
+        null,
+        mast.color,
+      ),
+    ),
+  );
+  batch.add(
+    timberColor(
+      block({
+        size: { x: boom.length, y: mast.radius * 2, z: mast.radius * 2 },
+        at: { x: mast.x - boom.length / 2, y: deckY + boom.height, z: 0 },
+        surface: null,
+        color: mast.color,
+      }),
+    ),
   );
   const bow = BOAT.outline[0];
-  timber.add(
-    styled(
-      place(cylinderGeometry(bowsprit.radius, bowsprit.radius, bowsprit.length, mast.segments), {
-        position: { x: (bow?.x ?? 0) - bowsprit.setback, y: deckY, z: 0 },
-        rotation: { x: 0, y: 0, z: -(QUARTER_TURN - Math.atan2(bowsprit.rise, bowsprit.length)) },
-      }),
-      "timber",
-      bowsprit.color,
+  batch.add(
+    timberColor(
+      styled(
+        place(cylinderGeometry(bowsprit.radius, bowsprit.radius, bowsprit.length, mast.segments), {
+          position: { x: (bow?.x ?? 0) - bowsprit.setback, y: deckY, z: 0 },
+          rotation: {
+            x: 0,
+            y: 0,
+            z: -(QUARTER_TURN - Math.atan2(bowsprit.rise, bowsprit.length)),
+          },
+        }),
+        null,
+        bowsprit.color,
+      ),
     ),
   );
 
-  const sailBatch = new MeshBatch();
   const mainX = mast.x - mast.radius * 2;
   sail(
     [
@@ -135,7 +151,7 @@ export function createSailboat(mats: MaterialSet, palette = 0): Group {
       { x: mainX - sails.main.width, y: deckY + boom.height, z: 0 },
     ],
     colors.sail,
-    sailBatch,
+    batch,
   );
   sail(
     [
@@ -144,7 +160,7 @@ export function createSailboat(mats: MaterialSet, palette = 0): Group {
       { x: mainX - sails.top.width, y: deckY + sails.top.bottom, z: 0 },
     ],
     colors.sail,
-    sailBatch,
+    batch,
   );
   const jibX = mast.x + mast.radius * 2;
   sail(
@@ -154,7 +170,7 @@ export function createSailboat(mats: MaterialSet, palette = 0): Group {
       { x: jibX + sails.jib.width, y: deckY + boom.height / 2, z: 0 },
     ],
     colors.sail,
-    sailBatch,
+    batch,
   );
   // The flag flies from the masthead, backwards (towards the stern, -x).
   for (const part of flagClothParts({
@@ -167,15 +183,11 @@ export function createSailboat(mats: MaterialSet, palette = 0): Group {
     at: { x: mast.x, y: deckY + mast.height - flag.belowTop, z: 0 },
     yaw: Math.PI,
   })) {
-    sailBatch.add(part);
+    batch.add(part);
   }
 
   const group = new Group();
   group.name = "sailboat";
-  group.add(
-    hullBatch.toMesh("hull", mats.plaster, { cast: true }),
-    timber.toMesh("timber", mats.timber, { cast: true }),
-    sailBatch.toMesh("sails", mats.flat, { cast: true }),
-  );
+  group.add(batch.toMesh("boat", mats.flat, { cast: true }));
   return group;
 }

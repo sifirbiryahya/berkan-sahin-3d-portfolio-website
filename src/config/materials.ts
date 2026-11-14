@@ -52,6 +52,7 @@ export const TEXTURES = {
     tileSizeM: 4,
     pixels: { width: 512, height: 512 },
     roughness: 0.9,
+    meanColor: "#d7d3d0",
   },
   /** Planks: timber, doors, shutters, pier. */
   planks: {
@@ -59,6 +60,7 @@ export const TEXTURES = {
     tileSizeM: 4,
     pixels: { width: 512, height: 512 },
     roughness: 0.78,
+    meanColor: "#503e2e",
   },
 } as const satisfies Record<string, TextureSet>;
 

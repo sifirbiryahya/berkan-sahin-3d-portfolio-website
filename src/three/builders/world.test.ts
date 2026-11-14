@@ -123,6 +123,15 @@ describe("buildWorld totals", () => {
     expect(BOATS).toHaveLength(3);
   });
 
+  it("draws each sailboat as one mesh on the flat material (one draw call)", () => {
+    for (const index of BOATS.keys()) {
+      const boat = world.getObjectByName(`sailboat:${index}`);
+      const meshes = boat ? meshesOf(boat) : [];
+      expect(meshes).toHaveLength(1);
+      expect(meshes[0]?.material).toBe(mats.flat);
+    }
+  });
+
   it("builds the animated castle flags and fountain jets under their well-known names", () => {
     expect(world.getObjectByName(CASTLE_FLAGS_MESH)).toBeInstanceOf(Mesh);
     expect(world.getObjectByName(FOUNTAIN_JETS_MESH)).toBeInstanceOf(Mesh);
