@@ -1,0 +1,191 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+import { ACTIVITY_TEXT, STAND_UP_TEXT } from "@/config/usables";
+
+import { SCENE_TIMEOUT_MS, WALK_TIMEOUT_MS, bar, openSquare, scene } from "./helpers";
+import { AXE_TAGS, seedSettings } from "./settingsHelpers";
+
+/**
+ * The open-air gym (stage 12D, docs/adr/0019): its three stations can be used with the mouse (a click
+ * walks the character there; it hangs from the bar, lies on the bench or the sit-up bench and repeats
+ * the exercise until it stands up) and from the keyboard ("Aletler" in the bar, then "Kalk" or
+ * Escape). Under reduced motion the character takes the station but does not repeat. The click points
+ * come from the scene probe (`life.usableScreen`).
+ */
+
+const districtButton = (page: Page) => bar(page).getByRole("button", { name: "Bölgeler" });
+// Above the bar, beside "Kalk" (not in the bar: a seventh entry would not fit a phone).
+const toolsButton = (page: Page) => page.getByRole("button", { name: "Aletler" });
+const standUpButton = (page: Page) =>
+  page.getByRole("button", { name: ACTIVITY_TEXT.standUpLabel });
+
+/** Opens the square, waits for the districts and goes to the gym from the bar's list. */
+async function openGym(page: Page): Promise<void> {
+  await openSquare(page);
+  await expect
+    .poll(() => scene(page, (probe) => probe.districtsBuilt), { timeout: SCENE_TIMEOUT_MS })
+    .toBeGreaterThan(0);
+  await districtButton(page).click();
+  await bar(page).locator('[data-district="gym"]').click();
+  await expect
+    .poll(() => scene(page, (probe) => probe.player.district), { timeout: WALK_TIMEOUT_MS })
+    .toBe("gym");
+  // The district starts at the gate, the arrival lies 25 m further in: wait until it stands there.
+  await expect
+    .poll(() => scene(page, (probe) => probe.player.moving), { timeout: WALK_TIMEOUT_MS })
+    .toBe(false);
+}
+
+/** Two readings of a click point closer than this (pixels) count as the camera having settled. */
+const STEADY_PX = 1;
+
+/** The screen point of a usable once the follow camera has stopped gliding. */
+async function steadyPoint(page: Page, id: string): Promise<{ x: number; y: number }> {
+  const read = () => scene(page, (probe) => probe.life.usableScreen[id] ?? null);
+  let last = await read();
+  await expect
+    .poll(
+      async () => {
+        const now = await read();
+        const steady =
+          now !== null &&
+          last !== null &&
+          now.visible &&
+          Math.hypot(now.x - last.x, now.y - last.y) < STEADY_PX;
+        last = now;
+        return steady;
+      },
+      { timeout: WALK_TIMEOUT_MS },
+    )
+    .toBe(true);
+  if (!last) throw new Error(`no click point for ${id}`);
+  return last;
+}
+
+/** Clicks (or taps) a thing of the gym where the probe says it is on the screen. */
+async function clickUsable(page: Page, id: string, isMobile: boolean): Promise<void> {
+  const at = await steadyPoint(page, id);
+  if (isMobile) await page.touchscreen.tap(at.x, at.y);
+  else await page.mouse.click(at.x, at.y);
+}
+
+/** Opens "Aletler" from the keyboard and chooses a thing of the list by its place in it. */
+async function chooseFromList(page: Page, id: string, index: number): Promise<void> {
+  const toggle = toolsButton(page);
+  await expect(toggle).toBeVisible();
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator('[data-usable="pull-up"]')).toBeFocused();
+  for (let step = 0; step < index; step += 1) await page.keyboard.press("ArrowDown");
+  await expect(page.locator(`[data-usable="${id}"]`)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(toggle).toBeFocused();
+}
+
+test.describe("the gym", () => {
+  test.setTimeout(SCENE_TIMEOUT_MS + WALK_TIMEOUT_MS * 3);
+
+  test("a click on the pull-up bar: the character hangs, repeats and stands up with Kalk", async ({
+    page,
+    isMobile,
+  }) => {
+    await seedSettings(page, { hints: false });
+    await openGym(page);
+    await clickUsable(page, "pull-up", isMobile);
+    await expect
+      .poll(() => scene(page, (probe) => probe.life.activity), { timeout: WALK_TIMEOUT_MS })
+      .toBe("exercising");
+    expect(await scene(page, (probe) => probe.life.station)).toBe("pull-up");
+    expect(await scene(page, (probe) => probe.life.posture)).toBe("pullup");
+    await expect(page.getByTestId("activity-status")).toHaveText("Barfikse asılındı.");
+    // It goes on by itself: the repetitions count up.
+    await expect
+      .poll(() => scene(page, (probe) => probe.life.reps), { timeout: WALK_TIMEOUT_MS })
+      .toBeGreaterThan(0);
+
+    await expect(standUpButton(page)).toBeVisible();
+    await standUpButton(page).click();
+    await expect.poll(() => scene(page, (probe) => probe.life.activity)).toBe("none");
+    expect(await scene(page, (probe) => probe.life.posture)).toBe("stand");
+    await expect(page.getByTestId("activity-status")).toHaveText(STAND_UP_TEXT);
+  });
+
+  test("a click on the sit-up bench: the character lies down and repeats", async ({
+    page,
+    isMobile,
+  }) => {
+    await seedSettings(page, { hints: false });
+    await openGym(page);
+    await clickUsable(page, "sit-up", isMobile);
+    await expect
+      .poll(() => scene(page, (probe) => probe.life.activity), { timeout: WALK_TIMEOUT_MS })
+      .toBe("exercising");
+    expect(await scene(page, (probe) => probe.life.station)).toBe("sit-up");
+    expect(await scene(page, (probe) => probe.life.posture)).toBe("situp");
+    await expect(page.getByTestId("activity-status")).toHaveText("Mekik sehpasına yatıldı.");
+    await expect
+      .poll(() => scene(page, (probe) => probe.life.reps), { timeout: WALK_TIMEOUT_MS })
+      .toBeGreaterThan(0);
+  });
+
+  test("the keyboard: Aletler, Bench press, then Escape", async ({ page }) => {
+    await seedSettings(page, { hints: false, motion: "reduce" });
+    await openGym(page);
+    await chooseFromList(page, "bench-press", 1);
+    await expect
+      .poll(() => scene(page, (probe) => probe.life.activity), { timeout: WALK_TIMEOUT_MS })
+      .toBe("exercising");
+    expect(await scene(page, (probe) => probe.life.station)).toBe("bench-press");
+    expect(await scene(page, (probe) => probe.life.posture)).toBe("benchPress");
+    await expect(page.getByTestId("activity-status")).toHaveText("Bench press sehpasına yatıldı.");
+
+    await page.keyboard.press("Escape");
+    await expect.poll(() => scene(page, (probe) => probe.life.activity)).toBe("none");
+    await expect(page.getByTestId("activity-status")).toHaveText(STAND_UP_TEXT);
+  });
+
+  test("a bench on the sand seats the character from the keyboard, Kalk stands it up", async ({
+    page,
+  }) => {
+    await seedSettings(page, { hints: false, motion: "reduce" });
+    await openGym(page);
+    await chooseFromList(page, "gym-bench", 3);
+    await expect
+      .poll(() => scene(page, (probe) => probe.life.activity), { timeout: WALK_TIMEOUT_MS })
+      .toBe("seated");
+    expect(await scene(page, (probe) => probe.life.seat)).toMatch(/^gym-bench:/);
+    await expect(standUpButton(page)).toBeVisible();
+    await standUpButton(page).focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => scene(page, (probe) => probe.life.activity)).toBe("none");
+  });
+
+  test("under reduced motion the character takes the station but does not repeat", async ({
+    page,
+  }) => {
+    await seedSettings(page, { hints: false, motion: "reduce" });
+    await openGym(page);
+    await chooseFromList(page, "pull-up", 0);
+    await expect
+      .poll(() => scene(page, (probe) => probe.life.activity), { timeout: WALK_TIMEOUT_MS })
+      .toBe("exercising");
+    expect(await scene(page, (probe) => probe.life.posture)).toBe("pullup");
+    // Longer than a repetition takes: nothing moves.
+    await page.waitForTimeout(3500);
+    expect(await scene(page, (probe) => probe.life.activity)).toBe("exercising");
+    expect(await scene(page, (probe) => probe.life.reps)).toBe(0);
+  });
+
+  test("the open list and the stand-up button pass axe while exercising", async ({ page }) => {
+    await seedSettings(page, { hints: false, motion: "reduce" });
+    await openGym(page);
+    await toolsButton(page).click();
+    const open = await new AxeBuilder({ page }).withTags([...AXE_TAGS]).analyze();
+    expect(open.violations).toEqual([]);
+    await page.locator('[data-usable="bench-press"]').click();
+    await expect(standUpButton(page)).toBeVisible();
+    const exercising = await new AxeBuilder({ page }).withTags([...AXE_TAGS]).analyze();
+    expect(exercising.violations).toEqual([]);
+  });
+});
