@@ -116,7 +116,7 @@ const BUILDER_TRIANGLE_CAP: Record<string, number> = {
   mountains: 20000,
   ground: 11000,
   playground: 2500,
-  garden: 24000,
+  garden: 45000,
   treehouse: 3500,
 };
 

@@ -1,15 +1,17 @@
-import { Group, type BufferGeometry } from "three";
+import { BufferGeometry, Color, Float32BufferAttribute, Group } from "three";
 
 import { BUILDER_COLORS } from "@/config/builders";
 import { DISTRICT_SHELL, gatePose, type District, type DistrictGate } from "@/config/districts";
 import { FENCE } from "@/config/props";
 import { GROUND_Y } from "@/config/world";
 
+import { prepare } from "@/three/geometry/attributes";
 import { MeshBatch } from "@/three/geometry/batch";
 import { place, quadGeometry } from "@/three/geometry/shapes";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
 
 import { block, styled } from "../parts/style";
+import { landColor } from "../terrain";
 
 const QUARTER_TURN = Math.PI / 2;
 const HALF = 1 / 2;
@@ -117,8 +119,53 @@ function addGate(timber: MeshBatch, boards: MeshBatch, district: District, gate:
   );
 }
 
+const COMPONENTS = 3;
+
+/**
+ * A floor painted with the land's own colours: a grid of upward facing triangles over the
+ * district, each node coloured by `landColor` times the floor's tint, so it matches the terrain
+ * around it (by day and by night: it is lit like it) and only lifts a hair above it.
+ */
+function landFloorGeometry(district: District): BufferGeometry {
+  const { minX, maxX, minZ, maxZ } = district.bounds;
+  const columns = Math.max(1, Math.ceil((maxX - minX) / DISTRICT_SHELL.landFloorStepM));
+  const rows = Math.max(1, Math.ceil((maxZ - minZ) / DISTRICT_SHELL.landFloorStepM));
+  const tint = new Color(district.shell.floor.color);
+  const y = GROUND_Y + DISTRICT_SHELL.floorLift;
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const node = (column: number, row: number) => {
+    const x = minX + ((maxX - minX) * column) / columns;
+    const z = minZ + ((maxZ - minZ) * row) / rows;
+    const color = landColor(x, z, 0, new Color()).multiply(tint);
+    positions.push(x, y, z);
+    colors.push(color.r, color.g, color.b);
+  };
+  for (let row = 0; row < rows; row += 1) {
+    for (let column = 0; column < columns; column += 1) {
+      // Facing up (+y): corners a (column, row), b (column + 1, row), c (column + 1, row + 1), d (column, row + 1).
+      for (const [dc, dr] of [
+        [0, 0],
+        [0, 1],
+        [1, 1],
+        [0, 0],
+        [1, 1],
+        [1, 0],
+      ] as const) {
+        node(column + dc, row + dr);
+      }
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, COMPONENTS));
+  geometry.setAttribute("color", new Float32BufferAttribute(colors, COMPONENTS));
+  geometry.computeVertexNormals();
+  return prepare(geometry);
+}
+
 /** The floor over the whole district, just above the lawn. */
 function floorGeometry(district: District): BufferGeometry {
+  if (district.shell.floor.surface === "land") return landFloorGeometry(district);
   const { minX, maxX, minZ, maxZ } = district.bounds;
   const floor = place(quadGeometry(maxX - minX, maxZ - minZ), {
     rotation: { x: -QUARTER_TURN, y: 0, z: 0 },

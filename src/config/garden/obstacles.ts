@@ -1,0 +1,130 @@
+import type { CircleObstacle, RectObstacle } from "../world";
+import { GARDEN_FLOWER_BEDS } from "./beds";
+import { GARDEN_HUB, BIRD_BATH, ROSE_BEDS, ROSE_HEDGE, roseBedCenters } from "./roses";
+import {
+  GARDEN_BENCH,
+  GARDEN_BENCHES,
+  GARDEN_PERGOLA,
+  ROSE_ARCH,
+  archPostX,
+  pergolaPostSpots,
+} from "./structures";
+import { GARDEN_POND, GARDEN_STREAM, streamRuns, type Oval } from "./water";
+
+/**
+ * The garden's solid parts for the navigation grid (stage 12B): the beds, the water (the pond and
+ * the basin as strips across, the stream either side of the bridge), the bird bath, the pergola's
+ * posts, the benches and the arch's posts. The paths, the plaza, the bridge deck and the ground
+ * under the pergola stay walkable. Everything is derived from the data files: move a bed and the
+ * grid follows.
+ */
+
+type GardenObstacle = RectObstacle | CircleObstacle;
+
+const HALF = 1 / 2;
+
+function rect(
+  id: string,
+  x: number,
+  z: number,
+  width: number,
+  depth: number,
+  yawDeg = 0,
+): RectObstacle {
+  return { kind: "rect", id, center: { x, y: 0, z }, yawDeg, width, depth };
+}
+
+function circle(id: string, x: number, z: number, radius: number): CircleObstacle {
+  return { kind: "circle", id, center: { x, y: 0, z }, radius };
+}
+
+/**
+ * An oval as strips across it: each strip is as high as the oval is at the strip's edge nearest
+ * the middle, so the strips cover the oval (a little more than it).
+ */
+function ovalSlabs(id: string, oval: Oval, slabs: number, grow = 0): RectObstacle[] {
+  const { center, radiusX, radiusZ } = oval;
+  const rx = radiusX + grow;
+  const rz = radiusZ + grow;
+  const width = (rx * 2) / slabs;
+  return Array.from({ length: slabs }, (_, index) => {
+    const left = -rx + index * width;
+    const right = left + width;
+    // The slab's edge nearest the middle (0 when the middle lies within the slab).
+    const nearest = left <= 0 && right >= 0 ? 0 : Math.min(Math.abs(left), Math.abs(right));
+    const half = rz * Math.sqrt(Math.max(0, 1 - (nearest / rx) ** 2));
+    return rect(`${id}:${index}`, center.x + left + width / 2, center.z, width, half * 2);
+  }).filter((slab) => slab.depth > 0);
+}
+
+/** The four rose beds with the hedge blocks at their corners. */
+function roseObstacles(): GardenObstacle[] {
+  const size = ROSE_HEDGE.size;
+  return [
+    ...roseBedCenters().map((center, index) =>
+      rect(
+        `garden:rose-bed-${index}`,
+        center.x,
+        center.z,
+        ROSE_BEDS.width + size,
+        ROSE_BEDS.depth + size,
+      ),
+    ),
+    circle("garden:bird-bath", GARDEN_HUB.x, GARDEN_HUB.z, BIRD_BATH.bowl.radiusTop),
+  ];
+}
+
+/** The stream either side of the bridge, and the basin at its end. */
+function streamObstacles(): GardenObstacle[] {
+  const { z, width, basin } = GARDEN_STREAM;
+  return [
+    ...streamRuns().map((piece, index) =>
+      rect(
+        `garden:stream-${index}`,
+        (piece.from + piece.to) * HALF,
+        z,
+        piece.to - piece.from,
+        width,
+      ),
+    ),
+    ...ovalSlabs("garden:basin", basin.oval, basin.obstacleSlabs),
+  ];
+}
+
+function structureObstacles(): GardenObstacle[] {
+  const posts = pergolaPostSpots().map(({ side, index, x, z }) =>
+    circle(`garden:pergola-post-${side}-${index}`, x, z, GARDEN_PERGOLA.obstacleRadius),
+  );
+  const arch = ([-1, 1] as const).map((side) =>
+    rect(
+      `garden:arch-post-${side}`,
+      archPostX(side),
+      ROSE_ARCH.z,
+      ROSE_ARCH.postSize,
+      ROSE_ARCH.depth + ROSE_ARCH.postSize,
+    ),
+  );
+  const benches = GARDEN_BENCHES.map((bench) =>
+    rect(
+      `garden:bench-${bench.id}`,
+      bench.x,
+      bench.z,
+      GARDEN_BENCH.length,
+      GARDEN_BENCH.depth,
+      bench.yawDeg,
+    ),
+  );
+  return [...posts, ...arch, ...benches];
+}
+
+export function gardenObstacles(): GardenObstacle[] {
+  return [
+    ...roseObstacles(),
+    ...GARDEN_FLOWER_BEDS.map((bed) =>
+      rect(`garden:bed:${bed.id}`, bed.center.x, bed.center.z, bed.width, bed.depth),
+    ),
+    ...ovalSlabs("garden:pond", GARDEN_POND.oval, GARDEN_POND.obstacleSlabs),
+    ...streamObstacles(),
+    ...structureObstacles(),
+  ];
+}

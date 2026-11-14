@@ -3,7 +3,7 @@ import type { Group } from "three";
 import { useThree } from "@react-three/fiber";
 
 import { roomFor } from "@/config/interiorRooms";
-import type { QualityTier } from "@/config/quality";
+import { QUALITY, type QualityTier } from "@/config/quality";
 import type { SceneView } from "@/config/scene";
 import { useNavigationStore } from "@/store/navigation";
 import { useRoomStore } from "@/store/room";
@@ -126,7 +126,12 @@ export function Experience({ tier, view }: ExperienceProps) {
         <Clouds tier={buildTier} materials={materials} />
         {/* The shared geometry and materials belong to useWorldResources, not to this element. */}
         <primitive object={world} dispose={null} />
-        <Districts world={world} materials={materials} state={districts} />
+        <Districts
+          world={world}
+          materials={materials}
+          state={districts}
+          foliageScale={QUALITY[buildTier].foliageScale}
+        />
         <HouseHighlight world={world} />
         <DoorController world={world} sim={sim} openings={openings} />
         <DoorLight openings={openings} />

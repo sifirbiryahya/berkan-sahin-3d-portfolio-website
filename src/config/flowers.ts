@@ -195,13 +195,249 @@ export const SMALL_FLOWER = {
   shade: { foot: 0.8, gain: 0.2 },
 } as const;
 
-/** A ring of petals round a sunflower's head. */
-export const SUNFLOWER_PETALS = {
-  count: 14,
-  /** From the heart's edge (share of the head's radius) out: length, width; lift and cup. */
-  inner: 0.45,
-  length: 0.85,
-  width: 0.26,
-  liftDeg: 12,
-  cup: 0.2,
+/**
+ * The garden's flower species (stage 12B, docs/adr/0019): each one a small clump of a few stems and
+ * blooms, built from flat low-poly pieces (a petal is one or two triangles) so a clump costs
+ * 40 to 120 triangles and still reads from twenty metres off. The roses are the roses above.
+ * Metres, degrees, sRGB hex; every clump stands on y = 0 and is built from a seed.
+ */
+export const FLOWER_SPECIES_IDS = [
+  "tulip",
+  "lavender",
+  "daisy",
+  "poppy",
+  "hydrangea",
+  "iris",
+  "sunflower",
+] as const;
+export type FlowerSpeciesId = (typeof FLOWER_SPECIES_IDS)[number];
+
+/** A range of numbers (min inclusive). */
+export interface Range {
+  min: number;
+  max: number;
+}
+
+/** A stem: a thin prism, leaning out of the vertical by a random angle from `leanDeg`. */
+export interface StemSpec {
+  radius: number;
+  sides: number;
+  leanDeg: Range;
+}
+
+/**
+ * Leaf blades round the foot of a clump: `count` blades, each bent over at its upper half. Tilt
+ * plus bend stays under 90 degrees, so no blade tip reaches below the ground.
+ */
+export interface BladeSpec {
+  count: number;
+  length: Range;
+  width: number;
+  bendDeg: number;
+  /** How far the blade leans out of the vertical at its foot. */
+  tiltDeg: Range;
+  color: string;
+}
+
+/** A ring of flat petals (see `petalFan`): triangles or kites round an axis. */
+export interface PetalFanSpec {
+  count: number;
+  /** From this share of the radius out (the heart's edge). */
+  inner: number;
+  /** The petal's width as a share of the angle one petal has. */
+  width: number;
+  /** Petals rise this many degrees from flat. */
+  liftDeg: number;
+  /** 0: a triangle; otherwise a kite, widest at this share of the way out. */
+  kiteAt: number;
+}
+
+/** Brightness at the foot and at the top of a part (multiplied with its colour). */
+export type ShadeRange = readonly [foot: number, tip: number];
+
+/** What every species shares. */
+export const FLOWER_STYLE = {
+  stemColor: "#4f8a3a",
+  /** A stem is darker at the foot. */
+  stemShade: [0.7, 1] as ShadeRange,
+  /** The leaf blades are darker at the foot. */
+  bladeShade: [0.65, 1] as ShadeRange,
+  /** A clump's flowers stand within this share of its reach, spread evenly over its disc (random angles). */
+  reachSpread: 0.9,
+} as const;
+
+export const FLOWER_SPECIES = {
+  tulip: {
+    palette: ["#d7263d", "#f4c542", "#f27aa0", "#9b59b6", "#f08a3c"],
+    maxTriangles: 100,
+    flowers: { min: 3, max: 4 },
+    reach: 0.2,
+    height: { min: 0.34, max: 0.5 },
+    stem: { radius: 0.014, sides: 3, leanDeg: { min: 0, max: 12 } },
+    /** A closed cup of six petals: widest at `waist` of its height, narrowing to `tip` at the top. */
+    cup: {
+      petals: 6,
+      radius: 0.1,
+      height: 0.19,
+      waist: 0.45,
+      tip: 0.5,
+      shade: [0.72, 1] as ShadeRange,
+    },
+    blades: {
+      count: 2,
+      length: { min: 0.28, max: 0.38 },
+      width: 0.11,
+      bendDeg: 40,
+      tiltDeg: { min: 8, max: 24 },
+      color: "#4d8a3a",
+    },
+  },
+  lavender: {
+    palette: ["#8a6cc7", "#7b5cb8", "#9d82d6"],
+    maxTriangles: 130,
+    spikes: { min: 3, max: 4 },
+    reach: 0.2,
+    height: { min: 0.42, max: 0.56 },
+    stem: { radius: 0.008, sides: 3, leanDeg: { min: 5, max: 22 } },
+    /** The flower spike at the top of a stem: a tapered prism. */
+    head: { length: 0.26, radius: 0.075, tip: 0.35, sides: 4, shade: [0.75, 1] as ShadeRange },
+    blades: {
+      count: 3,
+      length: { min: 0.2, max: 0.28 },
+      width: 0.045,
+      bendDeg: 50,
+      tiltDeg: { min: 20, max: 45 },
+      color: "#7c9a6a",
+    },
+  },
+  daisy: {
+    palette: ["#fbfbf4", "#fff6d8"],
+    heart: "#f2c230",
+    maxTriangles: 110,
+    flowers: { min: 3, max: 3 },
+    reach: 0.2,
+    height: { min: 0.22, max: 0.34 },
+    stem: { radius: 0.008, sides: 3, leanDeg: { min: 0, max: 18 } },
+    head: {
+      radius: 0.14,
+      petals: { count: 8, inner: 0.25, width: 0.8, liftDeg: 10, kiteAt: 0 } satisfies PetalFanSpec,
+      heartRadius: 0.052,
+      heartSides: 5,
+      heartLift: 0.006,
+      shade: [0.8, 1] as ShadeRange,
+    },
+    blades: {
+      count: 2,
+      length: { min: 0.12, max: 0.18 },
+      width: 0.06,
+      bendDeg: 30,
+      tiltDeg: { min: 30, max: 55 },
+      color: "#5d9a45",
+    },
+  },
+  poppy: {
+    palette: ["#e3342f", "#d62828", "#f0553d"],
+    heart: "#2b1d1d",
+    maxTriangles: 120,
+    flowers: { min: 3, max: 3 },
+    reach: 0.22,
+    height: { min: 0.4, max: 0.6 },
+    stem: { radius: 0.008, sides: 3, leanDeg: { min: 8, max: 24 } },
+    /** Four broad petals, cupped (they rise steeply from the heart). */
+    head: {
+      radius: 0.12,
+      petals: {
+        count: 4,
+        inner: 0.1,
+        width: 0.95,
+        liftDeg: 38,
+        kiteAt: 0.6,
+      } satisfies PetalFanSpec,
+      heartRadius: 0.04,
+      heartSides: 5,
+      heartLift: 0.01,
+      shade: [0.75, 1] as ShadeRange,
+    },
+    blades: {
+      count: 2,
+      length: { min: 0.2, max: 0.28 },
+      width: 0.08,
+      bendDeg: 35,
+      tiltDeg: { min: 20, max: 50 },
+      color: "#6b9a52",
+    },
+  },
+  hydrangea: {
+    palette: ["#6f8fd6", "#d97bb5", "#f2f0f8", "#8e6fc7"],
+    maxTriangles: 110,
+    /** The leafy mound (a squashed low icosahedron) the ball-shaped flower heads sit on. */
+    shrub: { radius: 0.5, height: 0.42, color: "#3f7a3a", shade: [0.8, 1] as ShadeRange },
+    balls: {
+      count: { min: 3, max: 4 },
+      radius: { min: 0.25, max: 0.31 },
+      /** They sit on a ring this far from the middle, this high (share of the shrub's height). */
+      ring: 0.2,
+      lift: 0.8,
+      shade: [0.8, 1] as ShadeRange,
+    },
+  },
+  iris: {
+    palette: ["#6a4fb3", "#8a63c9", "#e8d44d"],
+    maxTriangles: 80,
+    flowers: { min: 2, max: 3 },
+    reach: 0.18,
+    height: { min: 0.5, max: 0.75 },
+    stem: { radius: 0.01, sides: 3, leanDeg: { min: 0, max: 10 } },
+    /** Three drooping falls and three upright standards. */
+    bloom: {
+      fallLength: 0.17,
+      fallWidthDeg: 52,
+      fallDroopDeg: 55,
+      standardLength: 0.15,
+      standardWidthDeg: 40,
+      standardRadius: 0.035,
+      shade: [0.75, 1] as ShadeRange,
+    },
+    blades: {
+      count: 3,
+      length: { min: 0.45, max: 0.65 },
+      width: 0.07,
+      bendDeg: 25,
+      tiltDeg: { min: 4, max: 18 },
+      color: "#4f8a3a",
+    },
+  },
+  sunflower: {
+    palette: ["#f2c230", "#f6b81f"],
+    heart: "#6b4524",
+    maxTriangles: 90,
+    height: { min: 1.4, max: 1.9 },
+    stem: { radius: 0.04, sides: 4, leanDeg: { min: 0, max: 5 } },
+    /** The head faces forward (+z), tilted this far up; its dark heart stands a little in front. */
+    head: {
+      radius: 0.34,
+      tiltDeg: 25,
+      petals: {
+        count: 14,
+        inner: 0.45,
+        width: 0.85,
+        liftDeg: 12,
+        kiteAt: 0.55,
+      } satisfies PetalFanSpec,
+      heartRadius: 0.19,
+      heartSides: 8,
+      heartAhead: 0.03,
+      shade: [0.85, 1] as ShadeRange,
+    },
+    /** Two broad leaves on the stem, at this share of its height. */
+    blades: {
+      count: 2,
+      length: { min: 0.36, max: 0.44 },
+      width: 0.2,
+      bendDeg: 35,
+      tiltDeg: { min: 50, max: 70 },
+      color: "#4e8a38",
+    },
+    leafHeight: 0.45,
+  },
 } as const;

@@ -15,6 +15,8 @@ export interface TextureSet {
   aspect?: number;
   /** Constant roughness (there is no roughness map). */
   roughness: number;
+  /** The average colour of the colour picture (sRGB), where something has to match the surface unlit by texture. */
+  meanColor?: string;
 }
 
 export const TEXTURES = {
@@ -26,6 +28,7 @@ export const TEXTURES = {
     pixels: { width: 1024, height: 512 },
     aspect: 2,
     roughness: 0.92,
+    meanColor: "#7c725d",
   },
   /** Terracotta roof tiles. */
   roof: {

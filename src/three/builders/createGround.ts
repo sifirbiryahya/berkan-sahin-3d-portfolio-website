@@ -1,6 +1,7 @@
 import { Color, Group, Mesh, type BufferGeometry } from "three";
 
-import { AO, FOUNTAIN_BUILD, HOUSE } from "@/config/builders";
+import { AO, FOUNTAIN_BUILD, HOUSE, MATERIAL_GAIN } from "@/config/builders";
+import { TEXTURES } from "@/config/materials";
 import { LAND_COLORS } from "@/config/flora";
 import { TREES } from "@/config/props";
 import { WALK_BOUNDS } from "@/config/navigation";
@@ -181,6 +182,18 @@ function bandFactor(radius: number): number {
   return factor;
 }
 
+/**
+ * What the cobble texture does to a colour (its average colour times the material's gain, per
+ * channel), when the paving material is textured; null on the untextured tiers. The land's outer
+ * ring is painted brighter by the inverse of it, so that where it meets the far land (an untextured
+ * mesh of the same colours) there is no seam.
+ */
+export function pavingTextureTint(mats: MaterialSet): Color | null {
+  if (!mats.paving.map) return null;
+  const { meanColor } = TEXTURES.paving;
+  return new Color(meanColor).multiplyScalar(MATERIAL_GAIN.paving);
+}
+
 /** The ring colour at a radius, blended into the patchy meadow (forest, earth paths) further out. */
 function paintedGround(
   x: number,
@@ -188,16 +201,24 @@ function paintedGround(
   jitter: number,
   shake: (x: number, z: number) => number,
   out: Color,
+  texture: Color | null,
 ): Color {
   const radius = Math.hypot(x, z);
   groundColor(radius, out);
   const { from, to } = LAND_COLORS.patchFade;
   const blend = smoothstep(from, to, radius);
-  if (blend > 0) out.lerp(landColor(x, z, 0, landScratch), blend);
+  if (blend > 0) {
+    out.lerp(landColor(x, z, 0, landScratch), blend);
+    if (texture) {
+      out.r *= 1 + (1 / texture.r - 1) * blend;
+      out.g *= 1 + (1 / texture.g - 1) * blend;
+      out.b *= 1 + (1 / texture.b - 1) * blend;
+    }
+  }
   return out.multiplyScalar(bandFactor(radius) * (1 + (shake(x, z) * 2 - 1) * jitter));
 }
 
-function cobbleGeometry(triangles: Triangle[]): BufferGeometry {
+function cobbleGeometry(triangles: Triangle[], texture: Color | null = null): BufferGeometry {
   const { jitter } = GROUND.plaza;
   const occlusion = memoByPosition(groundAo);
   const shake = memoByPosition(hashUnit);
@@ -205,7 +226,7 @@ function cobbleGeometry(triangles: Triangle[]): BufferGeometry {
   const { tileSizeM, aspect } = surfaceUV("paving");
   applyWorldUV(geometry, tileSizeM, aspect);
   paintBy(geometry, (position, out) => {
-    paintedGround(position.x, position.z, jitter, shake, out);
+    paintedGround(position.x, position.z, jitter, shake, out, texture);
   });
   return bakeAo(geometry, (position) => occlusion(position.x, position.z));
 }
@@ -222,9 +243,15 @@ export function plazaInlay(): BufferGeometry {
   return plazaInlayGeometry(memoByPosition(groundAo));
 }
 
-/** The lawn around the disc, out to `LAND_RADIUS`, in a few coarse rings. */
-export function landRingGeometry(): BufferGeometry {
-  return cobbleGeometry(ringTriangles([PLAZA.radius, ...GROUND.land.radii], GROUND.plaza.segments));
+/**
+ * The lawn around the disc, out to `LAND_RADIUS`, in a few coarse rings. `texture` is what the
+ * paving texture does to a colour (`pavingTextureTint`), null without textures.
+ */
+export function landRingGeometry(texture: Color | null = null): BufferGeometry {
+  return cobbleGeometry(
+    ringTriangles([PLAZA.radius, ...GROUND.land.radii], GROUND.plaza.segments),
+    texture,
+  );
 }
 
 /** The geometry pieces of the ground, built one after the other by the staged world build. */
@@ -314,7 +341,7 @@ export function createGround(mats: MaterialSet): Group {
     {
       disc: plazaDiscGeometry(),
       inlay: plazaInlay(),
-      land: landRingGeometry(),
+      land: landRingGeometry(pavingTextureTint(mats)),
       far: farLandGeometry(),
       paths: pathGeometries(),
       beach: beachGeometry(),

@@ -7,6 +7,8 @@
 export const DISTRICT_SHELL = {
   /** The floor lies this far above the lawn (below the paths, which lie over it at the gates). */
   floorLift: 0.01,
+  /** A `land` floor takes its colours from the terrain at nodes this far apart. */
+  landFloorStepM: 6,
   /** Fence posts stand at most this far apart (each side is cut into equal bays). */
   maxBayM: 2.4,
   gatePost: { size: 0.24, height: 2.6, color: "#7a5a3a" },

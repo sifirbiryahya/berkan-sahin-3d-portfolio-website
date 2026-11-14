@@ -2,7 +2,7 @@ import { degToRad, groundDistance, pointAhead, type Vec3 } from "@/lib/geometry"
 
 import { HOUSE } from "./builders";
 import { RESERVED_LAND, boxContains } from "./districts";
-import { RIM_ROSES } from "./garden";
+import { RIM_ROSES } from "./garden/roses";
 import { TREEHOUSE_KEEP_OUT_RADIUS, treehousePosition } from "./treehouse";
 import { PIER } from "./scenery";
 import {

@@ -37,7 +37,13 @@ import { createCastleIsland } from "./createCastleIsland";
 import { createClutter } from "./createClutter";
 import { createFence } from "./createFence";
 import { createFountain } from "./createFountain";
-import { assembleGround, landRingGeometry, plazaDiscGeometry, plazaInlay } from "./createGround";
+import {
+  assembleGround,
+  landRingGeometry,
+  pavingTextureTint,
+  plazaDiscGeometry,
+  plazaInlay,
+} from "./createGround";
 import { createTuft, createWildflower } from "./createGroundCover";
 import { startHouse } from "./createHouse";
 import { createLantern } from "./createLantern";
@@ -139,7 +145,7 @@ export function worldBuildStages(
     ground.disc = plazaDiscGeometry();
   });
   add("ground:land", weights.groundLand, () => {
-    ground.land = landRingGeometry();
+    ground.land = landRingGeometry(pavingTextureTint(mats));
     ground.inlay = plazaInlay();
     ground.paths = pathGeometries();
   });

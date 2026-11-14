@@ -20,6 +20,8 @@ export interface DistrictsProps {
   world: Group;
   materials: MaterialSet;
   state: DistrictState;
+  /** Share of the optional vegetation to build: the tier the world was built for (`QUALITY[tier].foliageScale`). */
+  foliageScale: number;
 }
 
 /**
@@ -27,12 +29,13 @@ export interface DistrictsProps {
  * once the scene is ready and the browser idle, in small stages (`runStagedBuild`), so neither the
  * cold load nor its blocking time grows. Each finished district is added to the world, recorded in
  * `state` and the static shadow is drawn again. A rebuilt world (a tier change) or an unmount
- * aborts the build and frees what was built (not the shared materials).
+ * aborts the build and frees what was built (not the shared materials; geometry that a district
+ * only collected in memory, before its last stage, was never on the graphics card).
  *
  * Every frame each district is hidden when the camera is far from it (`districtVisible`); three
  * culls what lies outside the view on top of that.
  */
-export function Districts({ world, materials, state }: DistrictsProps) {
+export function Districts({ world, materials, state, foliageScale }: DistrictsProps) {
   const gl = useThree((three) => three.gl);
   const ready = useSceneStore((scene) => scene.status === "ready");
 
@@ -41,14 +44,20 @@ export function Districts({ world, materials, state }: DistrictsProps) {
     const container = createDistrictsGroup();
     world.add(container);
     const controller = new AbortController();
-    const stages = districtBuildStages(materials, (district, group) => {
-      recordDistrict(state, district.id, group);
-      getProbe().districtsBuilt = state.groups.size;
-      gl.shadowMap.needsUpdate = true;
-    });
     let cancelIdle: () => void = () => undefined;
     const delay = window.setTimeout(() => {
       cancelIdle = whenIdle(() => {
+        // The stages are made here, so nothing keeps them (and what they collect) once the build is over.
+        const stages = districtBuildStages(
+          materials,
+          (district, group) => {
+            recordDistrict(state, district.id, group);
+            getProbe().districtsBuilt = state.groups.size;
+            gl.shadowMap.needsUpdate = true;
+          },
+          undefined,
+          { foliageScale },
+        );
         runStagedBuild(container, stages, { signal: controller.signal }).catch((error: unknown) => {
           // A district that cannot be built leaves the square as it is; say why in the console.
           console.error("[districts] The district build failed.", error);
@@ -65,7 +74,7 @@ export function Districts({ world, materials, state }: DistrictsProps) {
       getProbe().districtsBuilt = 0;
       gl.shadowMap.needsUpdate = true;
     };
-  }, [ready, world, materials, state, gl]);
+  }, [ready, world, materials, state, gl, foliageScale]);
 
   useFrame(({ camera, gl: renderer }) => {
     // A district that comes back into view was left out of the static shadow map: draw it again.

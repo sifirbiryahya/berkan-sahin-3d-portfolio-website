@@ -112,8 +112,13 @@ export const BUILD_STAGE_WEIGHTS = {
   mountainAssemble: 1,
 } as const;
 
-/** Relative cost of the district build stages (docs/adr/0019), built after the square is shown. */
-export const DISTRICT_BUILD_WEIGHTS = { shell: 1, content: 1 } as const;
+/**
+ * Relative cost of the district build stages (docs/adr/0019), built after the square is shown: the
+ * shell, one step of a district's content (the garden has dozens, each kept to about 10 ms, so a slow CPU still gets a frame between them) and the
+ * last stage of the content (merging what the steps made into meshes; the whole of a district that
+ * has no steps).
+ */
+export const DISTRICT_BUILD_WEIGHTS = { shell: 1, step: 1, content: 1 } as const;
 
 /**
  * A finished world build that no mounted component has claimed within this time is dropped and

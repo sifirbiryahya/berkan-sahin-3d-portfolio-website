@@ -1,7 +1,6 @@
 import { Group, type Object3D } from "three";
 
 import { OPEN_DISTRICTS, type District, type DistrictId } from "@/config/districts";
-import { GARDEN } from "@/config/garden";
 import { PLAYGROUND } from "@/config/playground";
 import { DISTRICT_BUILD_WEIGHTS } from "@/config/scene";
 import { degToRad } from "@/lib/geometry";
@@ -10,8 +9,9 @@ import type { MaterialSet } from "@/three/materials/createMaterialSet";
 import type { BuildStage } from "@/three/world/stagedBuild";
 
 import { DISTRICTS_GROUP_NAME, districtGroupName } from "./contract";
+import type { DistrictBuildOptions, DistrictContent } from "./districtContent";
 import { createDistrictShell } from "./districts/createDistrictShell";
-import { createGarden } from "./garden/createGarden";
+import { createGardenBuild } from "./garden/createGarden";
 import { createPlayground } from "./playground/createPlayground";
 
 /** Places a built object on the ground at a point of the world, turned by `yawDeg`. */
@@ -21,14 +21,19 @@ function placed(object: Object3D, x: number, z: number, yawDeg: number): Object3
   return object;
 }
 
+type DistrictContentBuilder = (mats: MaterialSet, options: DistrictBuildOptions) => DistrictContent;
+
 /**
- * What each district holds besides its shell. Stage 12A only moved the square's playground corner
- * and rose garden into the park and the garden; each later sub-stage adds its district here.
+ * What each district holds besides its shell. Stage 12A moved the square's playground corner into
+ * the park (one step); 12B built the garden in steps. Each later sub-stage adds its district here.
  */
-const DISTRICT_CONTENT: Partial<Record<DistrictId, (mats: MaterialSet) => Object3D>> = {
-  park: (mats) =>
-    placed(createPlayground(mats), PLAYGROUND.center.x, PLAYGROUND.center.z, PLAYGROUND.yawDeg),
-  garden: (mats) => placed(createGarden(mats), GARDEN.center.x, GARDEN.center.z, GARDEN.yawDeg),
+const DISTRICT_CONTENT: Partial<Record<DistrictId, DistrictContentBuilder>> = {
+  park: (mats) => ({
+    steps: [],
+    finish: () =>
+      placed(createPlayground(mats), PLAYGROUND.center.x, PLAYGROUND.center.z, PLAYGROUND.yawDeg),
+  }),
+  garden: (mats, options) => createGardenBuild(mats, options.foliageScale),
 };
 
 /** An empty group for the districts, ready for the build stages. */
@@ -40,19 +45,21 @@ export function createDistrictsGroup(): Group {
 
 /**
  * The build of the open districts (docs/adr/0019), run after the square is on the screen: per
- * district one stage for its shell (a new group, `district:<id>`, added to the target) and one for
- * what it holds. `onDistrict` is called once a district is complete, so the scene can find its
- * moving parts and redraw the shadow. Pure: it only needs the shared materials.
+ * district one stage for its shell (a new group, `district:<id>`, added to the target), one per
+ * step of what it holds and a last one that makes its meshes. `onDistrict` is called once a
+ * district is complete, so the scene can find its moving parts and redraw the shadow. Pure: it only
+ * needs the shared materials.
  */
 export function districtBuildStages(
   mats: MaterialSet,
   onDistrict: (district: District, group: Group) => void = () => undefined,
   districts: readonly District[] = OPEN_DISTRICTS,
+  options: DistrictBuildOptions = { foliageScale: 1 },
 ): BuildStage<Group>[] {
   return districts.flatMap((district): BuildStage<Group>[] => {
     const group = new Group();
     group.name = districtGroupName(district.id);
-    const content = DISTRICT_CONTENT[district.id];
+    const content = DISTRICT_CONTENT[district.id]?.(mats, options);
     return [
       {
         name: `district:${district.id}:shell`,
@@ -62,11 +69,16 @@ export function districtBuildStages(
           target.add(group);
         },
       },
+      ...(content?.steps ?? []).map((step, index): BuildStage<Group> => ({
+        name: `district:${district.id}:step:${index}`,
+        weight: DISTRICT_BUILD_WEIGHTS.step,
+        run: step,
+      })),
       {
         name: `district:${district.id}:content`,
         weight: DISTRICT_BUILD_WEIGHTS.content,
         run: () => {
-          if (content) group.add(content(mats));
+          if (content) group.add(content.finish());
           onDistrict(district, group);
         },
       },
@@ -75,8 +87,11 @@ export function districtBuildStages(
 }
 
 /** Every open district in one group, built synchronously (tests, budgets). */
-export function buildDistricts(mats: MaterialSet): Group {
+export function buildDistricts(
+  mats: MaterialSet,
+  options: DistrictBuildOptions = { foliageScale: 1 },
+): Group {
   const group = createDistrictsGroup();
-  for (const stage of districtBuildStages(mats)) stage.run(group);
+  for (const stage of districtBuildStages(mats, undefined, undefined, options)) stage.run(group);
   return group;
 }

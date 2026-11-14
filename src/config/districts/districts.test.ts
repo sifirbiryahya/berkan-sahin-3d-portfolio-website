@@ -38,6 +38,15 @@ describe("the district registry", () => {
     expect(OPEN_DISTRICTS.map((district) => district.id)).toEqual(["garden", "park"]);
   });
 
+  it("gives the garden room for its flowers: a bigger triangle budget than the others", () => {
+    expect(DISTRICTS.garden.budget).toEqual({ drawCalls: 25, triangles: 45_000 });
+    for (const district of DISTRICT_LIST.filter((entry) => entry.id !== "garden")) {
+      expect(district.budget.triangles, district.id).toBeLessThan(
+        DISTRICTS.garden.budget.triangles,
+      );
+    }
+  });
+
   it("keeps the districts apart, off the square and on their side of the coast", () => {
     for (const [index, a] of DISTRICT_LIST.entries()) {
       expect(a.bounds.minX, a.id).toBeLessThan(a.bounds.maxX);

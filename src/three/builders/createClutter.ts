@@ -83,8 +83,8 @@ function crateParts(): BufferGeometry[] {
   return parts;
 }
 
-/** A bench facing +z: seat, two legs and a low back. */
-function benchParts(): BufferGeometry[] {
+/** A bench facing +z: seat, two legs and a low back (the garden's benches are these too). */
+export function benchParts(): BufferGeometry[] {
   const { length, seatHeight, seatDepth, seatThickness, legSize, backHeight, wood, leg } =
     CLUTTER.bench;
   const parts = [
