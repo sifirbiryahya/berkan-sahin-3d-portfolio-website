@@ -6,19 +6,29 @@
  * macOS).
  *
  *   node scripts/measure-scene-budget.mjs [--label before] [--runs 3] [--write file.md]
- *       [--query "quality=high"] [--uncapped] [--viewpoints]
+ *       [--query "quality=high"] [--time day|evening|night] [--uncapped] [--viewpoints]
  *
  * --viewpoints also measures the draw calls and triangles where the visitor can stand (docs/adr/0019:
  * the budget holds for the scene seen from any point): the spawn point and every open district,
  * reached through the bar's "Bölgeler" list under reduced motion (placed, not walked).
  *
  * --query appends a query string to the measured URL (for example the `?quality=high` override of
- * docs/adr/0011, so the high tier can be measured deterministically). --uncapped (with --headed)
+ * docs/adr/0011, so the high tier can be measured deterministically). With --viewpoints and no
+ * --query the tier is fixed to `quality=medium` (and the script says so): left to "auto" the tier
+ * drops by itself while the camera moves between viewpoints, which measures a different scene.
+ *
+ * --time sets the look of the square the way the settings panel does (auto, morning, day, evening
+ * or night; default: the visitor's setting, "auto" = the local clock), by saving it into
+ * localStorage before the page runs. The worst cases are the evening and the night (lantern pools,
+ * fireflies, lit windows), so measure those too. --uncapped (with --headed)
  * lifts the 60/144 Hz frame limiter so the fps shows how much GPU headroom is left instead of the
  * display's refresh rate.
  *
  * The frame rate is only meaningful on a real GPU: the report prints the WebGL renderer string so a
- * software renderer (SwiftShader) is visible. Pass --headed to use the machine's GPU window.
+ * software renderer (SwiftShader) is visible. Pass --headed to use the machine's GPU window, or
+ * --gpu to draw headless on the GPU through ANGLE (the same flags as `E2E_GPU=1` in
+ * playwright.config.ts). Without either, headless Chromium falls back to software GL, slow enough
+ * that the quality monitor drops the tier.
  */
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -45,9 +55,28 @@ const label = option("label", "current");
 const runs = Number(option("runs", "3"));
 const outFile = option("write", "");
 const headed = args.includes("--headed");
-const query = option("query", "");
-const uncapped = args.includes("--uncapped");
 const viewpoints = args.includes("--viewpoints");
+/** The tier a viewpoint run measures when no --query fixes one (it must not drop by itself). */
+const VIEWPOINT_DEFAULT_QUERY = "quality=medium";
+const explicitQuery = option("query", "");
+const query = explicitQuery || (viewpoints ? VIEWPOINT_DEFAULT_QUERY : "");
+if (viewpoints && !explicitQuery) {
+  console.error(`--viewpoints without --query: measuring with ?${VIEWPOINT_DEFAULT_QUERY}`);
+}
+/**
+ * The time of day written into the settings (docs/adr/0019 and e2e/settingsHelpers.ts
+ * `seedSettings`). Keep in step with TIME_OF_DAY_SETTING_VALUES (src/config/timeOfDay.ts) and
+ * SETTINGS_STORAGE (src/config/settings.ts): a plain script cannot import the TypeScript config.
+ */
+const TIME_VALUES = ["auto", "morning", "day", "evening", "night"];
+const SETTINGS_KEY = "berkan-portfolio:settings";
+const SETTINGS_VERSION = 1;
+const timeOfDay = option("time", "");
+if (timeOfDay && !TIME_VALUES.includes(timeOfDay)) {
+  console.error(`--time must be one of: ${TIME_VALUES.join(", ")} (got "${timeOfDay}")`);
+  process.exit(1);
+}
+const uncapped = args.includes("--uncapped");
 /** The budget of the scene seen from any point: keep in step with BUDGET in src/config/budget.ts. */
 const BUDGET_CALLS = 120;
 const BUDGET_TRIANGLES = 160_000;
@@ -60,6 +89,29 @@ const SETTLE_MS = 1500;
 const SAMPLE_FRAMES = 2 * 30;
 const SCENE_URL = query ? `${BASE}/?${query}` : BASE;
 const UNCAPPED_ARGS = ["--disable-frame-rate-limit", "--disable-gpu-vsync"];
+const gpu = args.includes("--gpu");
+/** The ANGLE back end that reaches the GPU on each desktop platform (as in playwright.config.ts). */
+const GPU_ANGLE = { win32: "d3d11", darwin: "metal" };
+const angle = GPU_ANGLE[process.platform];
+const GPU_ARGS = [...(angle === undefined ? [] : [`--use-angle=${angle}`]), "--enable-gpu"];
+
+/**
+ * Saves the --time choice as the visitor's setting before any page script runs (a payload with only
+ * the changed field is valid: the others take their defaults, src/lib/settingsStorage.ts).
+ */
+async function seedTimeOfDay(context) {
+  if (!timeOfDay) return;
+  await context.addInitScript(
+    ([key, value]) => {
+      try {
+        window.localStorage.setItem(key, value);
+      } catch {
+        // Storage can be blocked: the page then runs on the local clock.
+      }
+    },
+    [SETTINGS_KEY, JSON.stringify({ version: SETTINGS_VERSION, settings: { timeOfDay } })],
+  );
+}
 
 const nextBin = path.join(process.cwd(), "node_modules", "next", "dist", "bin", "next");
 const server = spawn(process.execPath, [nextBin, "start", "-p", String(PORT)], {
@@ -114,6 +166,7 @@ async function sharedScripts(browser) {
 /** One cold load of "/" in a fresh context; resolves with everything measured. */
 async function coldLoad(browser, shared) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await seedTimeOfDay(context);
   const page = await context.newPage();
   const session = await context.newCDPSession(page);
   await session.send("Network.enable");
@@ -211,6 +264,7 @@ async function measureViewpoints(browser) {
     viewport: { width: 1440, height: 900 },
     reducedMotion: "reduce",
   });
+  await seedTimeOfDay(context);
   const page = await context.newPage();
   await page.goto(SCENE_URL);
   await page.waitForSelector('[data-scene-status="ready"]', {
@@ -262,6 +316,7 @@ const browser = await chromium.launch({
     "--ignore-gpu-blocklist",
     "--enable-gpu-rasterization",
     "--enable-unsafe-swiftshader",
+    ...(gpu ? GPU_ARGS : []),
     ...(uncapped ? UNCAPPED_ARGS : []),
   ],
 });
@@ -283,7 +338,7 @@ const SOFTWARE_RENDERER = /swiftshader|llvmpipe|software/i;
 const softwareRenderer = SOFTWARE_RENDERER.test(String(first?.renderer ?? ""));
 const payload = pick("sceneChunkBytes") + pick("postfxBytes") + pick("textureBytes");
 const out = [
-  `## 3D budget: ${label} (median of ${runs} cold loads${query ? `, ?${query}` : ""}${uncapped ? ", frame limiter off" : ""})`,
+  `## 3D budget: ${label} (median of ${runs} cold loads${query ? `, ?${query}` : ""}${timeOfDay ? `, time: ${timeOfDay}` : ""}${uncapped ? ", frame limiter off" : ""})`,
   "",
   `Renderer: ${first?.renderer ?? "unknown"}`,
   ...(softwareRenderer
