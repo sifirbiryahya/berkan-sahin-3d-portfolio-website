@@ -23,7 +23,7 @@ export class MeshBatch {
   }
 
   /**
-   * Merge the parts into one mesh. `finish` may rework the merged geometry first (slice it, bake
+   * Merge the parts into one mesh (the batch is empty afterwards). `finish` may rework the merged geometry first (slice it, bake
    * occlusion into its colours) and returns the geometry to use.
    */
   toMesh(
@@ -33,6 +33,8 @@ export class MeshBatch {
     finish?: (merged: BufferGeometry) => BufferGeometry,
   ): Mesh {
     const merged = mergeOrThrow(this.parts, name);
+    // The merged geometry holds everything now: let go of the parts (they are not needed again).
+    this.parts.length = 0;
     const geometry = finish ? finish(merged) : merged;
     if (geometry !== merged) {
       geometry.computeBoundingSphere();
