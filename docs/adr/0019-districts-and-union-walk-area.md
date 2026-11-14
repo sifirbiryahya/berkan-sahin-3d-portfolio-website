@@ -378,3 +378,125 @@
   - kaydıraktan sonra kamera bir ağaç tacının arkasında kalabiliyor (araya giren ağaçların soluklaştırılması 12B notunda da var);
   - "Aletler" listesinde "Bölgeler" listesindeki gibi simgeler yok.
 - "Monkey bar" adı sahibin kullandığı İngilizce addır. Ekran okuyucu Türkçe okur (WCAG 3.1.2). Türkçe bir ad ("maymun barı") sahibin kararına bırakıldı.
+
+## Ek: Aşama 12D, açık gym ve sahil (2026-11-14)
+
+> Plan: Miami Beach tarzında, içine girilebilen bir açık gym. Kum sahil, palmiyeler, kauçuk zeminli ve korkuluklu bir platform. Kullanılabilir aletler: barfiks, bench press, mekik sehpası. Süs aletleri: paralel bar, halkalar, squat rack, dambıl rafı.
+
+### Yerleşim
+
+- Bütün gym verisi `src/config/gym/` altındadır: `layout`, `equipment`, `stations`, `fit`, `decor`, `obstacles` ve `usables`. Engeller (`gymObstacles()`) aynı veriden türer, `navigation.ts` bunu kullanır.
+- Gym açıldı (`open: true`). Çitsizdir ve sahile açıktır; zemini kum rengidir. Varış noktası platformun güneyindedir (x 11, z 75), böylece aletler kameranın önünde görünür.
+- **Platform:** x 2…20, z 55…72. Koyu yeşil-gri kauçuk; çevresinde pembe ve turkuaz boyalı, alçak bir çelik korkuluk vardır.
+  - Kuzeyde kapı yolundan, güneyde varıştan, doğuda sahilden girilir.
+  - Doğu açıklığı z 66–72'dedir, iskele kapısıyla (z 69) hizalıdır. Bu yüzden platform plandaki z 71 yerine z 72'ye uzandı.
+- Ortadaki sırada üç istasyon durur: barfiks (x 5), bench press (x 11) ve mekik sehpası (x 16). Kuzeydeki sırada dört süs aleti vardır.
+- Bench ve mekik sehpası x ekseni boyunca durur, baş batıdadır. Kameradan profil görünürler; halter plakaları daire olarak okunur.
+- **Platform dışı:**
+  - kum ve çim kenarında on palmiye;
+  - denize bakan iki bank (oturulur);
+  - bir cankurtaran kulesi;
+  - bir duş direği.
+- İskele koridoru (x 20…28, z 66…72) boştur. Bir test, varıştan iskele kapısı noktasına A\* ile ulaşıldığını denetler.
+
+### İstasyonlar: yeni hedef ve aktivite
+
+- Egzersizler rota değildir; karakter kalkana kadar tekrar yapar. Bu yüzden oturağa benzerler.
+  - Yeni hedef: `SquareTarget` içinde `{ kind: "station" }`.
+  - Yeni aktivite: `exercising`. Taşıdıkları: istasyon, duruş, sürüm, geçen süre, `from` ve `rep: { amount, count }`.
+- **Akış:** karakter istasyonun yaklaşma noktasına yürür, `sitDownS` boyunca alete yerleşir, sonra tekrarlar başlar.
+  - "Kalk", Escape, tuşla yürüme, yeni bir tıklama ya da "Aletler"den başka bir alet karakteri `from` noktasına koyar.
+  - Bar bağlantısıyla ya da bölge listesiyle gidilirken de böyledir (`leaveApparatus`). Böylece yeni yürüyüş sehpanın engelinin içinden başlamaz.
+- **Tekrar** (`three/life/exercise/rep.ts`): saf bir (1 − cos)/2 eğrisidir. Uçlarda dönemin %8'i kadar bekler. Dönemler: barfiks 2,2 s, bench 2,4 s, mekik 2,0 s.
+  - Saat, yerleşme bittikten sonra başlar.
+  - Bir tekrar tepeye varınca sayılır.
+- **Gövdenin yeri** (`config/gym/fit.ts`, `exercise/place.ts`):
+  - **Barfiks:** gövde asılıdır. Çekişte, kolların kısaldığı kadar yükselir ve geri çekilir; eller bar üstünde kalır (test: ±2 cm).
+  - **Bench press:** gövde sırtüstü yatar (x ekseninde −90°). Halter (`gym:barbell`, ayrı hareketli ağ) iki elin ortasını izler. Baldırlar sehpanın ucundan sarkar, tabanlar yere girmez.
+  - **Mekik:** gövde eğimli sehpada yatar ve gövdesi 70°'ye kadar kıvrılır.
+  - Ölçüler gerçek iskeletle (`createAdventurer` + `poseAt`) test edilir.
+- **Halter:** boşken `WorldMotion` onu rafına döndürür (`userData.occupied` deseni). Hareketli olduğu için gölge düşürmez.
+- **Hareketi azalt açıkken** karakter alete hemen yerleşir ve ilk pozunda kalır: tekrar yapmaz, halter rafta kilitli durur.
+- **Pozlar:** üç yeni duruş eklendi: `pullup`, `benchPress` ve `situp`. `PoseParams` iki yeni alan aldı:
+  - `exerciseRep`: tekrar miktarı. Kalkınca son değerinde kalır ve duruş solarken sıfırlanır; kollar ve gövde bir karede sıçramaz.
+  - `mounted`: asılma ve yatma duruşları kalçayı yalnız bir mount gövdeyi tutarken yukarıda tutar. Kalkınca, duruş solarken ayaklar yere iner.
+- **Ortak yerleşme** (`three/life/settle.ts`): oturaklar ve istasyonlar aynı kayma ve dönüşü kullanır. Bu sırada eski bir hata düzeldi:
+  - `quaternion.slerpQuaternions(a, quaternion, t)` önce `a`'yı alıcıya kopyaladığı için dönüş hiç harmanlanmıyordu; süre bitince sıçrıyordu.
+  - Artık hedefin bir kopyası kullanılır. Banka, salıncağa ve tahterevalliye oturuş da artık dönerek yerleşir.
+- Frame döngüsü ayırma yapmaz: `stationRoot` ve `benchBarAt` bir çıktı nesnesine yazar, `stationOf` düz bir döngüdür.
+
+### Arayüz
+
+- "Aletler" listesine gym girdileri eklendi (`DISTRICT_USABLES.gym`): Barfiks, Bench press, Mekik, Bank.
+- Duyurular: "Barfikse asılındı.", "Bench press sehpasına yatıldı.", "Mekik sehpasına yatıldı.", "Kalkıldı.".
+- "Bench press" sahibin kullandığı addır. Ekran okuyucu Türkçe okur (WCAG 3.1.2); monkey bar notundaki gibi Türkçe bir ad ("göğüs presi") sahibin kararına bırakıldı.
+- Meydanın metin alternatifi gymi ve istasyonlarını anlatır.
+- Probe `life` alanı şunları kazandı: `exercising` aktivitesi, `station` ve `reps`. `usableScreen` istasyonları da kapsar.
+
+### Kurulum ve bütçe
+
+- `createGymBuild` park desenine göre adım adım kurar: yollar ve platform, korkuluk, her istasyon, süs aletleri, palmiyeler, sahil eşyası, halter, birleştirme.
+- Ağlar: `gym:flat`, `gym:timber`, `gym:foliage` ve halter. Toplam 4 çağrıdır, kabukla 7.
+- Barfiks barı gerçeğinden kalın (11 cm) ve koyudur. İlk sürümde 7 cm'lik açık çelik bar, takip kamerasından kum ve gök önünde görünmüyordu.
+- Düşük katman zorunlu olmayan palmiyeleri ve süsleri kurmaz. İstasyonlar ve banklar her katmanda tamdır.
+
+  | Katman                | Çağrı (kabuksuz) | Üçgen |
+  | --------------------- | ---------------- | ----- |
+  | Orta ve yüksek katman | 4                | 6 804 |
+  | Düşük katman          | 4                | 3 656 |
+
+### Bölge ayrıntısı daha yakından gizlenir
+
+- Gymden bakınca bahçe yaklaşık 92 m ötededir (gizleme sınırı 140 m). Bahçenin taç yaprakları (22 900 üçgen) ve yaprakları (14 400 üçgen) gymden görülen sahneyi bütçenin üstüne çıkarıyordu: 118 çağrı ve 172 600 üçgen.
+- Bu yüzden ince ayrıntı, bölgesinden daha yakından gizlenir:
+  - Gölge düşürmeyen ayrıntı ağları `userData.districtDetail` ile işaretlenir (`DISTRICT_DETAIL_FLAG`). Şimdilik bunlar bahçenin `petals` ve `leaves` ağlarıdır.
+  - `updateDistrictVisibility` bu ağları 75 m'nin ötesinde gizler (`DISTRICT_SHELL.view.detailBeyondM`; histerezis aynıdır).
+  - Ayrıntı gölge düşürmediği için statik gölge haritası yeniden çizilmez.
+  - O mesafeden çiçekler zaten nokta kadardır. Yollar, su, ağaçlar ve banklar görünür kalır.
+
+### Ölçüm yöntemi düzeltildi
+
+- `measure-scene-budget.mjs --viewpoints` yazılım GL'de saniyede yaklaşık 1 kare çizer. URL'de katman verilmezse kalite izleyicisi katmanı düşük katmana indiriyor. Bu yüzden 12B ve 12C eklerindeki "orta katman" sütunları gerçekte düşük katmanı ölçüyordu.
+- Bir karşılaştırma bunu doğruladı: 12C commit'inin üretim derlemesi, GPU'lu tarayıcıda `?quality=medium` ile parktan 88 / 159 691 ölçtü (ekteki değer 72 / 112 091). Yani park görünümü 12C'de de sınırdaydı; yüksek katmanda 161 673 ile aşıyordu.
+- Aşağıdaki değerler GPU'lu tarayıcıda, katmanı URL ile sabitleyerek, üretim derlemesinde, 1440 × 900'de ve hareketi azalt açıkken alındı (çağrı / üçgen):
+
+  | Bakış noktası | Düşük katman  | Orta katman   | Yüksek katman |
+  | ------------- | ------------- | ------------- | ------------- |
+  | Doğma noktası | 93 / 99 853   | 96 / 121 563  | 96 / 123 543  |
+  | Bahçe         | 52 / 106 032  | 55 / 145 937  | 55 / 147 917  |
+  | Park          | 83 / 99 136   | 86 / 122 378  | 86 / 124 358  |
+  | Gym           | 113 / 110 126 | 116 / 135 324 | 116 / 137 304 |
+
+- Gym görünümü 120 çağrının 116'sını kullanır. 12E'nin iskelesi ve teknesi buradan görüneceği için çağrı payı dardır (bkz. Notlar).
+
+### Probe ve testler
+
+- `e2e/gym.spec.ts` şunları sınar:
+  - fareyle barfiks (tekrarlar sayılır) ve "Kalk";
+  - mekik;
+  - klavyeyle "Aletler" → "Bench press" → Escape;
+  - sahildeki bank;
+  - hareketi azalt açıkken tekrar olmaması;
+  - axe.
+- Test, tıklamadan önce karakterin durmasını ve tıklama noktasının sabitlenmesini bekler. Bölge kapıda (z 50) başlar, varış noktası 25 m içeridedir. İlk sürüm kamera hâlâ kayarken tıklıyordu.
+- Masaüstü ve mobil projede `gym`, `park`, `districts` ve `life` testlerinin hepsi geçti (GPU, 2 worker).
+
+### Notlar
+
+- **12E için çağrı payı dar.** Gym görünümü 116/120 çağrıdır. İskele ve tekne birkaç çağrı ekleyecek. Seçenekler: ayrıntı mesafesini başka bölgelere (park ağaçları, gym palmiyeleri) yaymak ya da uzaktaki bölgelerin kabuklarını tek ağda birleştirmek.
+- **Ölçüm betiği:** `measure-scene-budget.mjs --viewpoints` katmanı URL ile sabitlemeli (`--query "quality=medium"`). Yoksa yazılım GL'de kendiliğinden düşük katmana iner. Betiğin düzeltilmesi Aşama 13'e (performans) kaldı.
+- **Yerleşme ve kalkış:**
+  - Gövde, yerleşirken tabanları çevresinde döner. Sehpaya yatarken bir an minderin içinden geçebilir.
+  - Kalkış ters bir yerleşme değildir; yatıştan ayağa bir karede geçer. Oturaklarda da böyleydi.
+- **Görsel ayrıntılar:**
+  - Sırtüstü yatışta şapkanın kenarı mindere biraz giriyor.
+  - Yatarken boşta sallanma ve nefes de sürüyor.
+  - Barfiksin tepesinde şapkanın kenarı barı kesiyor.
+  - Bench press'te yakın halter plakası ve raf direği kolları örtüyor; halter daha çok iner-çıkar bir plaka olarak okunuyor.
+- **Görsel denetimden kalanlar:**
+  - Varsayılan kamera mesafesinde karakter dar ekranda 15–25 px boyunda; üç egzersiz birbirine benziyor. Egzersiz başlayınca kameranın yaklaşması ayrı bir karardır (parkta da yaklaşmıyor).
+  - Pembe ve turkuaz boyalar meydanın ve parkın yumuşak renklerinden canlıdır. Bu, sahibin istediği "Miami Beach tarzı" için bilinçli bir seçimdir; değişmesi sahibin kararına bırakıldı.
+  - Bench press'ten kalkınca karakter halterin ucunun yanında duruyordu. Yaklaşma mesafesi 2,1 m'den 2,5 m'ye çıkarıldı.
+  - Giriş kemerinin tabelası boş, cankurtaran kulesinde pencere yok; küçük süs ayrıntıları sonraya kaldı.
+- Bir eve giden yürüyüşte (bar bağlantısı) oturan karakter hâlâ oturağın içinden yola çıkar. İstasyonlar için bu düzeltildi; oturaklar için sonraya kaldı.
+- Gym yaklaşma noktaları dünya z ekseninde ötelenir. Bugünkü dönüşler (0° ve 90°) için doğrudur; bir alet döndürülürse `itemPoint` ile türetilmeli.

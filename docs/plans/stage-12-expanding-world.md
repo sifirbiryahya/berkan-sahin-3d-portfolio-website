@@ -53,7 +53,13 @@ Bu iş tek seferde yapılamayacak kadar büyük. Önceki revizyonlarda olduğu g
   - Salıncak, tahterevalli ve banklara oturulur. Kaydırak ve monkey bar birer rota betiğidir: karakter tırmanır ve kayar, asılıp el el geçer.
   - Klavye için barın sağ üstünde yüzen bir "Aletler" listesi ve kullanırken bir "Kalk" düğmesi var.
   - Bu binme ve kullanma sistemi 12D ve 12F tarafından yeniden kullanılacak.
-- **Sıradaki: 12D** (açık gym ve sahil).
+- **12D tamamlandı (2026-11-14, ADR-0019 12D eki).** Açık gym ve sahil:
+  - kum üstünde palmiyeler, denize bakan banklar, cankurtaran kulesi ve duş;
+  - pembe ve turkuaz korkuluklu kauçuk platform; dört süs aleti (paralel bar, halkalar, squat rack, dambıl rafı).
+  - Barfiks, bench press ve mekik kullanılır: karakter alete yerleşir ve "Kalk"a kadar tekrar yapar. Yeni hedef türü `station`, yeni aktivite `exercising`.
+  - Bahçenin çiçekleri ve yaprakları 75 m ötede gizlenir; gymden görülen sahne böylece bütçeye girdi.
+  - Bakış noktası ölçümü katmanı URL ile sabitleyerek yeniden yapıldı; eski "orta katman" değerleri düşük katmandı.
+- **Sıradaki: 12E** (iskele ve tekne). Gym görünümü 116/120 çağrı: iskele ve tekne için çağrı payı dar.
 
 ## Yerleşim (varsayım: güneye ve batıya yayılan, yan yana bölgeler)
 
