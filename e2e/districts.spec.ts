@@ -84,6 +84,17 @@ test.describe("the districts", () => {
     await page.keyboard.press("Enter");
     await expectInDistrict(page, second.id);
     await expect(menuButton(page)).toBeFocused();
+
+    // The garden is chosen with the keys too: open the list, arrow down to it, Enter.
+    const gardenIndex = OPEN_DISTRICTS.findIndex((district) => district.id === "garden");
+    if (gardenIndex < 0) throw new Error("the garden is an open district");
+    await page.keyboard.press("Enter");
+    await expect(page.locator(`[data-district="${first.id}"]`)).toBeFocused();
+    for (let step = 0; step < gardenIndex; step += 1) await page.keyboard.press("ArrowDown");
+    await expect(page.locator('[data-district="garden"]')).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expectInDistrict(page, "garden");
+    await expect(menuButton(page)).toBeFocused();
   });
 
   test("the keys walk the character; a letter on a focused button does not", async ({ page }) => {
