@@ -40,7 +40,14 @@ Bu iş tek seferde yapılamayacak kadar büyük. Önceki revizyonlarda olduğu g
   - Gym ve sahil: x −2…28, z 50…86.
   - İskele: x 26…68, z 66…72.
   - Kesin değerler `src/config/districts/*` dosyalarında.
-- **Sıradaki: 12B** (büyük bahçe).
+- **12B tamamlandı (2026-11-14, ADR-0019 12B eki).** Botanik bahçesi:
+  - çakıl yollar, gül meydancığı ve gül kemeri;
+  - nilüferli havuz, dere ve köprü;
+  - salkım çiçekli pergola ve banklar;
+  - yedi yeni çiçek türünün tarhları, yapraklı tümseklerin üstünde.
+  - İçerik 43 küçük adımda kurulur. Düşük katman çiçeklerin yarısını kurar.
+  - Plandan sapmalar ADR ekinde: tür başına instanced ağ yerine malzeme başına birleşik ağ; bahçe bütçesi 45 bin üçgen.
+- **Sıradaki: 12C** (park).
 
 ## Yerleşim (varsayım: güneye ve batıya yayılan, yan yana bölgeler)
 

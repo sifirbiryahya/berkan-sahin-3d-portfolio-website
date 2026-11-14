@@ -151,3 +151,110 @@
   - kenar süsleri yol ağızlarını boş bırakır.
 - Bahçe ve park 12A'da yalnızca kabuktan ve taşınmış eski içerikten oluşur. 12B ve 12C bunları dolduracak.
 - Mevcut kısa iskele ve ilk yelkenli yerinde kaldı. Taşınmaları 12E'nin işi.
+
+## Ek: Aşama 12B, botanik bahçesi (2026-11-14)
+
+> Plan: büyük, çitli ve kapılı bir botanik bahçesi. Çakıl yollar, gül kemeri, havuz ve köprü, pergola, banklar; lale, lavanta, papatya, gelincik, ortanca, süsen, ayçiçeği ve gül.
+
+### Yerleşim
+
+- İki ana çakıl aks bahçeyi böler: doğu–batı (z = −1) ve kuzey–güney (x = −67). Ortalarında yuvarlak bir meydancık var.
+  - Meydancıkta dört gül tarhı ve bir kuş banyosu bulunur. Tarhların köşelerinde alçak şimşir blokları vardır.
+- Gül kemeri güney kapısından girince ana aksın üstünde durur (z = 15).
+- Varış noktası kemerin kuzeyine taşındı (z = 10). Böylece kemer ve bahçe kameranın önünde kalır.
+- Kuzeybatıda nilüferli bir havuz var. Havuzdan doğuya akan dere kuzey–güney aksını keser ve bir havuzcukta biter.
+  - Köprünün güvertesi düzdür ve yürünür. Karakterin yükseklik sistemi yok, bu yüzden yalnızca korkuluklar yükselir.
+- Kuzeydoğuda salkım çiçekli bir pergola ve altında banklar var. Salkımın en alt ucu 2,06 m'dedir. Karakter 1,8 m; bunu bir test denetler.
+- Bahçede altı bank var. Meydanın bank kurucusu (`benchParts`) kullanılır.
+- Bütün yerleşim `src/config/garden/` altındaki veri dosyalarındadır.
+  - Engeller (`gardenObstacles`) aynı veriden türer. Direk, dere ve kemer konumları için kurucuyla ortak yardımcılar kullanılır.
+  - Testler şunları denetler:
+    - tarhlar yollarla, suyla ve yapılarla çakışmaz;
+    - iki kapı, varış noktası, köprünün iki ucu, pergolanın altı ve havuz kenarı A\* ile birbirine ulaşılabilir;
+    - dere yalnızca köprüden geçilir.
+
+### Çiçekler
+
+- Yedi yeni tür `src/three/builders/flowers/` altında saf kurucudur: lale, lavanta, papatya, gelincik, ortanca, süsen ve ayçiçeği. Gül mevcut kurucudur.
+- Her tür y = 0'da duran düşük üçgenli bir **öbek** üretir: yaklaşık 50–110 üçgen.
+- Çiçek başları bilinçli olarak büyüktür, çünkü kamera tarhlara 20–40 m uzaktan bakar.
+- Ölçüler `FLOWER_SPECIES` içindedir (`config/flowers.ts`).
+- Tarhlar çıplak toprak değildir. Her tarhı yapraklı alçak bir tümsek kaplar:
+  - seyrek bir ızgaradır;
+  - yüz başına düz renklidir;
+  - renklerinin bir kısmı tarhın çiçek rengine çalar.
+  - Öbeklerin ayağı tümseğin yüksekliğini izler.
+
+### Plandan sapma: tür başına instanced ağ yerine malzeme başına birleşik ağ
+
+- `instantiate` örnek rengini bütün ağa uygular, yeşil sap da çiçeğin rengine boyanırdı.
+- Tür başına sap ve çiçek için ayrı ağ 16 çağrı ederdi.
+- Bahçe bu yüzden mevcut desenle **malzeme başına bir ağa** birleşir: `petals`, `leaves`, `canopy`, `flat`, `stone` ve `timber`. Bu altı çağrı eder, kabukla birlikte dokuz.
+- Üçgen sayısı instancing ile aynıdır. Bedeli, CPU'da birleşik geometridir: yaklaşık 5,4 MB.
+- `MeshBatch.toMesh` birleştirdikten sonra parça listesini boşaltır. Aksi halde parçalar kurulum kapanışları üzerinden oturum boyunca ikinci bir kopya olarak bellekte kalıyordu (yaklaşık 5,7 MB).
+
+### Bütçe
+
+- Bahçenin bölge bütçesi **25 çağrı ve 45 000 üçgen**dir. Diğer bölgeler 30 000'de kalır.
+- Ölçülen değerler (kabuk dahil):
+
+  | Katman                            | Çağrı | Üçgen  |
+  | --------------------------------- | ----- | ------ |
+  | Orta ve yüksek katman             | 9     | 43 944 |
+  | Düşük katman (`foliageScale` 0,5) | 9     | 25 689 |
+
+- `foliageScale` artık bölge kurulumuna da geçer: `Experience` → `Districts` → `districtBuildStages`.
+  - Düşük katman tarh öbeklerini ve gül çalılarını seyreltir.
+  - Yollar, su, köprü, banklar ve tümsekler aynen kalır.
+- Bakış noktası ölçümü (`measure-scene-budget.mjs --viewpoints`, üretim, 1440 × 900):
+
+  | Bakış noktası | Orta katman  | Yüksek katman |
+  | ------------- | ------------ | ------------- |
+  | Doğma noktası | 96 / 121 561 | 96 / 123 541  |
+  | Bahçe         | 49 / 103 173 | 49 / 105 153  |
+  | Park          | 69 / 111 815 | 69 / 113 795  |
+
+- Bahçeden görülen sahne 12A'dakinden ucuzdur (54 / 126 100). Eski gül bahçesinin yuvarlatılmış çiti (8 700 üçgen) kalktı. Kamera bahçenin içinden baktığı için içeriğin bir kısmı da görüş alanının dışında kalır.
+
+### Aşamalı içerik kurulumu
+
+- `DISTRICT_CONTENT` artık `{ steps, finish }` döndürür (`builders/districtContent.ts`). Her adım ayrı bir `BuildStage` olur.
+- Adımlar yalnızca bellekte geometri toplar. Ağlar son adımlarda birleşir. Grup, ancak bütün adımlar bittiğinde sahneye eklenir. Yarıda iptal edilen kurulum ekran kartına hiçbir şey yüklememiş olur.
+- `Districts.tsx` aşamaları boşta geri çağrısının içinde kurar, böylece kurulum bitince aşamalara hiçbir şey tutunmaz.
+- Bahçe **43 adımda** kurulur:
+  - yollar;
+  - su: havuz, havuz canlıları, dere ve köprü;
+  - pergola ve banklar;
+  - kemer;
+  - her gül tarhı iki adım;
+  - tarh planı, üç tümsek adımı, on altı öbek adımı;
+  - birleştirme.
+- Sıcak Node ölçümünde en uzun adım 6,5 ms, ilk soğuk çalışmada yaklaşık 15 ms.
+- İlk sürüm 18 adımlıydı. Tarayıcıda 4 ve 6 kat yavaşlatılmış işlemcide 100–150 ms'lik uzun görevler verdi, bu yüzden adımlar küçültüldü. Yeni adımlarla yavaşlatılmış tarayıcı ölçümü tekrarlanmadı (bkz. Notlar).
+- Testler bunları denetler:
+  - son birleştirme adımlarından önce sahnede kabuktan başka ağ olmaz;
+  - sonunda tam olarak altı adlı bahçe ağı bulunur;
+  - yarıda iptal edilen kurulum hiçbir şey bırakmaz.
+
+### Görsel düzeltmeler
+
+- **Zemin dikişi.** Yakın arazi halkası (döşeme malzemesi ve doku) uzak arazinin düz malzemesiyle 66 m'de buluşuyordu. Dokunun ortalama rengi bu halkayı koyulaştırıp kahverengiye çekiyordu.
+  - Halka, çayıra geçtiği yerde bu etkinin tersiyle aydınlatılır (`pavingTextureTint`, `TEXTURES.paving.meanColor`). Dokusuz katmanlarda bu kapalıdır.
+  - Bahçe zemini yeni `land` yüzeyini kullanır: arazinin kendi rengindeki ızgara. Böylece bahçe zemini gece de araziyle birlikte kararır.
+  - Park zemini değişmedi.
+- **İşaret halkası** (`CharacterBeacon`). Karakter durunca soluklaşır ve küçülür: opaklık 0,35, ölçek 0,75. Yürürken tam görünür. Hareketi azalt açıkken geçiş yapmadan son duruma atlar. Dar ekranda artık varış noktasından görülen kemeri ve tarhları örtmez.
+- **`bar()`** (`playground/parts.ts`). x düzleminde inen çubukların eğimi ters dönüyordu. Artık yön dörtlüğüyle kurulur. Gül kemerinin tepesi bundan bozuktu.
+- **Diğerleri:**
+  - kuş banyosunun suyu taşın üstüne çıktı;
+  - dere havuzların 3 mm üstüne kaldırıldı (z-fighting);
+  - `flat` ağı gölge düşürür (kemer);
+  - bordürler zeminden başlar.
+
+### Notlar
+
+- Kalite katmanı değişince bahçe yaklaşık 3–5 saniye görünmez (gecikme ve boşta bekleme yeniden uygulanır). 12A'daki not geçerli; 12C ya da 13'e kaldı.
+- Yeni adım boyutlarıyla yavaşlatılmış işlemcide tarayıcı ölçümü 13'te (performans) tekrarlanmalı.
+- Dar ekranda kameraya yakın ağaçlar bahçenin kenarlarını örtüyor. Bölge görünümünde araya giren ağaçların soluklaştırılması sonraya kaldı.
+- "Bahçe" etiketi 390 px'te pergolanın doğu ucunun üstüne düşüyor; okunaklı.
+- Metin alternatifi bahçeyi, dereyi ve köprüyü anlatıyor. Parkın yeri "Meydanın güneybatısında, sahil yolunun batı ucunda" olarak düzeltildi.
+- `e2e/interaction.spec.ts` içindeki kontrol ipucu testi tam set yüklüyken bir kez düştü, tek başına geçiyor. Zamanlamaya bağlı; kapsam dışı.
