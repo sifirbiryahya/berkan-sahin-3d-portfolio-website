@@ -47,7 +47,13 @@ Bu iş tek seferde yapılamayacak kadar büyük. Önceki revizyonlarda olduğu g
   - yedi yeni çiçek türünün tarhları, yapraklı tümseklerin üstünde.
   - İçerik 43 küçük adımda kurulur. Düşük katman çiçeklerin yarısını kurar.
   - Plandan sapmalar ADR ekinde: tür başına instanced ağ yerine malzeme başına birleşik ağ; bahçe bütçesi 45 bin üçgen.
-- **Sıradaki: 12C** (park).
+- **12C tamamlandı (2026-11-14, ADR-0019 12C eki).** Oyun parkı:
+  - kauçuk ve kum pedler, halka yol;
+  - üç oturaklı salıncak, tahterevalli, kaydırak ve tırmanma kulesi, monkey bar, yaylı atlar, kum havuzu, banklar.
+  - Salıncak, tahterevalli ve banklara oturulur. Kaydırak ve monkey bar birer rota betiğidir: karakter tırmanır ve kayar, asılıp el el geçer.
+  - Klavye için barın sağ üstünde yüzen bir "Aletler" listesi ve kullanırken bir "Kalk" düğmesi var.
+  - Bu binme ve kullanma sistemi 12D ve 12F tarafından yeniden kullanılacak.
+- **Sıradaki: 12D** (açık gym ve sahil).
 
 ## Yerleşim (varsayım: güneye ve batıya yayılan, yan yana bölgeler)
 

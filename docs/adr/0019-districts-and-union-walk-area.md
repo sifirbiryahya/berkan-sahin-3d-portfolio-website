@@ -258,3 +258,123 @@
 - "Bahçe" etiketi 390 px'te pergolanın doğu ucunun üstüne düşüyor; okunaklı.
 - Metin alternatifi bahçeyi, dereyi ve köprüyü anlatıyor. Parkın yeri "Meydanın güneybatısında, sahil yolunun batı ucunda" olarak düzeltildi.
 - `e2e/interaction.spec.ts` içindeki kontrol ipucu testi tam set yüklüyken bir kez düştü, tek başına geçiyor. Zamanlamaya bağlı; kapsam dışı.
+
+## Ek: Aşama 12C, park (2026-11-14)
+
+> Plan: çitli bir oyun parkı. Kauçuk ve kum zemin; salıncak, kaydırak (tırman ve kay), binilen tahterevalli, monkey bar (asılarak geçiş), tırmanma kulesi, kum havuzu ve banklar. Sahibin isteği: "Park ve gymde bazı aletler kullanılabilsin."
+
+### Yerleşim
+
+- Bütün park verisi `src/config/park/` altındadır: `layout`, `equipment`, `decor`, `apparatus`, `fit`, `usables` ve `obstacles`. Eski `config/playground.ts` buraya taşındı ve silindi.
+- Kuzey kapısından inen bir ana yol parkın ortasındaki halka yola bağlanır. Halkadan dört kol ayrılır.
+- Alanlar ayrı zemin pedlerinin üstündedir:
+  - kuzeybatıda üç oturaklı salıncak, kırmızı kauçuk;
+  - kuzeydoğuda tırmanma kulesi ve kaydırak, kum;
+  - ortada monkey bar, mavi kauçuk;
+  - güneybatıda tahterevalli ve iki yaylı at, yeşil kauçuk;
+  - güneydoğuda 6 m'lik kum havuzu.
+- Kenarlarda alanlara bakan altı bank, dört gölge ağacı, altı fener, dört çöp kutusu ve bir çeşme vardır.
+- Varış noktası halka yolun güneyine (z = 80,8) taşındı. Kamera kuzeye baktığı için aletler önde görünür.
+- Güney ortadaki gölge ağacı kaldırıldı. Kamera ile varış noktası arasında kalıyor, karakteri ve monkey barı örtüyordu (görsel denetim).
+- Engeller (`parkObstacles()`) aynı veriden türer. `navigation.ts` artık bunu kullanır.
+
+### Ölçüler karaktere göre
+
+- Karakter 1,3 kat büyük çizilir. Bu yüzden aletler gerçek ölçüden büyüktür.
+- `fit.ts` çizilen gövdenin ölçülerini iskeletten çıkarır. Monkey bar yüksekliği ve asılma pozu buradan türer.
+  - Raylar 3,15 m'de, basamaklar onların üstündedir (`MONKEY_BARS_RUNG_Y`). Eller basamağı tutar, ayaklar yerden yaklaşık 0,6 m yukarıda sarkar.
+  - İlk sürümde bar 3,0 m'deydi ve tutuş ray ortasına göre hesaplanıyordu. Görsel denetimde karakter asılı değil, parmak ucunda duruyor gibi görünüyordu.
+  - Raylar şapkanın kenarı değmesin diye ortadan 0,55 m açıktır. Basamak 0,65 m'dir, böylece basamaktan barlara uzanılır.
+  - Testler şunları denetler: eller basamakta, ayaklar en az 0,5 m yukarıda, basamaktan barlara uzanılabiliyor.
+
+### Binme ve kullanma
+
+- **Oturaklar:** `Seat.swing` genel bir `ride: { pivotName, offset, yawDeg }` alanına dönüştü. Oturak türleri `bench`, `swing` ve `seesaw`'dur.
+  - Park bankları ve tahterevallinin iki ucu da oturaktır.
+  - Tahterevallinin açısı saf `seesawTilt` fonksiyonundan gelir. Boşken dinlenme eğiminde durur; ucu pedin üstüne değer.
+  - Binilince kosinüsle iner-çıkar, böylece sarsıntısız başlar. Salınım ilk tepeden sonra dinlenme eğiminin %55'ine iner (`ridePeakShare`). Böylece alçak oturak yaklaşık 0,38 m'nin altına inmez.
+  - Binen karakter dizlerini kaldırır ve bacaklarını tahtanın iki yanına açar (`seesawLegs`). Kalça oturağa bu pozun kendi kalça yüksekliğiyle oturur. Bir test, oturduktan sonra tabanların iki uçta da yerin altına inmediğini denetler.
+  - Hareketi azalt açıkken dinlenme eğiminde kalır.
+  - `WorldMotion` boş tahterevalliyi dinlenme eğimine geri getirir.
+- **Rota betikleri** (`three/life/apparatus/`): kaydırak ve monkey bar oturak değildir, birer rotadır. Bunun için yeni bir `SquareTarget` türü (`apparatus`) ve yeni bir aktivite türü (`using`) eklendi.
+  - Rota, config'deki anahtar noktalardan kurulur. Her parçanın bir duruşu ve bir hızı vardır; hız parça içinde düzgünce değişir (kaydırakta 0,6'dan 5,5 m/s'ye).
+  - `sampleRoute` saf bir fonksiyondur ve test edilir.
+  - Kaydırak: merdiven (`climb`), platform, oluk (`slide`, eğime yaslanır), koşarak çıkış. Yaklaşık 6,5 s sürer.
+  - Olukta oturan gövde kalça yüksekliği kadar indirilir. İniş eğimle birlikte (`turnS` boyunca) gelir ve gider. İlk sürümde bir karede iniyordu, düz bacaklar platformun içinden geçiyordu.
+  - Monkey bar: basamak (`climb`), barlar boyunca el el (`hang`), iniş. Yaklaşık 8 s sürer.
+  - Gövde her kare `sim.mount` ile yerleştirilir. `follower.x/z` gövdenin yere izdüşümünü izler, böylece kamera takip eder.
+  - Bitince karakter çıkış noktasında ayakta durur.
+  - Yarıda kesilirse (tuş, "Kalk") gövde çıkış noktasına konur.
+  - Rota sürerken yere ya da bir eve tıklanırsa karakter önce çıkışa konur, yeni yürüyüş oradan planlanır. Aksi halde yürüyüş rotanın ortasından planlanıyor ve sonraki karede karakter yolundan koparılıyordu.
+  - Hareketi azalt açıkken rota canlandırılmaz; gövde doğrudan çıkışa konur.
+- **Pozlar:** dört yeni duruş eklendi: `seesaw`, `climb`, `hang` ve `slide`. Asılma ve tırmanmada "kalça alttaki ayağa göre iner" kuralı uygulanmaz. Açılar `CHARACTER.pose.postures` içindedir.
+  - Bir duruştan doğrudan başka birine geçilince (merdivenden barlara) iki duruş arasında çapraz geçiş yapılır (`fromPosture`, `postureCrossfade`). Böylece bacaklar ve kollar bir karede sıçramaz.
+
+### Klavye: "Aletler" ve "Kalk"
+
+- Sahne ile arayüz arasındaki köprü `store/activity.ts`'tir.
+  - Sahne şunları yazar: oyuncunun bölgesi, kullandığı şey ve biten rota. Hepsi tek bir yazımla ve yalnızca değişince yazılır. Bir rota bitince `active` boşalır ve `completed` aynı anda dolar; böylece duyuru "Kalkıldı." değil "Kaydıraktan kayıldı." olur.
+  - Arayüz, bir nonce ile istek yazar.
+  - `three/life/ActivityBridge.tsx` isteği tıklama gibi yerine getirir. Yürünemeyen durumlarda (kapı geçişi, diyalog, gizli karakter) isteği reddeder.
+- **Yer:** "Aletler" ve "Kalk" alt barda değil, barın sağ ucunun üstünde yüzen bir köşede durur (`ActivityStatus.tsx`). Plandan sapma budur.
+  - İlk sürümde "Aletler" barın yedinci girişiydi. Görsel denetimde 390 px'te yazılı girişler 46 px'e sıkıştı ve "Paylaşımlar" komşu girişlere taştı. 1440 px'te bile "Ana Sayfa" iki satıra düştü.
+  - Bar böylece her yerde 12A'daki altı girişinde kalır.
+  - Sekme sırasında bardan sonra gelirler.
+- **"Aletler":** açılır düğme (`ActivityControls.tsx`), yalnızca kullanılabilir şeyi olan bir bölgede görünür. Liste `DistrictMenu` deseniyle aynıdır. Düğme adları görünen adla başlar ("Kaydırak: karakter kayar").
+  - Liste yüzen grubun sağ kenarına yaslanır, ekran genişliğini aşmaz.
+  - Yüksekliği düğmenin üstündeki boşlukla sınırlıdır, sığmazsa kayar. Erişilebilirlik denetiminde 200% yakınlaştırmada (640 × 360) ilk seçenek ekranın üstünde kalıp görünmeden odak alıyordu (WCAG 2.4.11, 1.4.10).
+  - Karakter odak "Aletler"deyken parktan çıkarsa düğme kaybolur ve odak sayfanın ana bölgesine geçer.
+- **"Kalk":** bir şey kullanılırken "Aletler"in yanında çıkar.
+  - Escape de karakteri kaldırır (başka bir denetim tuşu önce kullanmadıysa).
+  - Odak "Aletler" düğmesine döner. Bu, "Kalk" odaktayken rota kendiliğinden bittiğinde de olur; odak sayfaya düşmez.
+  - Odak ancak düğme gerçekten kaybolunca taşınır. Reddedilen bir istek (diyalog, geçiş) odağı yerinde bırakır.
+  - Odağın düğmede olup olmadığı belgedeki `focusin` ile izlenir (`useFocusHandOff`), çünkü kaldırılan bir öğenin `blur` olayına güvenilemez.
+- Kibar bir canlı bölge duyurur: "Tahterevalliye binildi.", "Kaydıraktan kayıldı.", "Monkey bardan geçildi.", "Kalkıldı." (WCAG 4.1.3).
+- Liste config'den okunur (`DISTRICT_USABLES`). 12D ve 12F kendi listelerini buraya ekler.
+
+### Kurulum ve bütçe
+
+- Park 12B desenine göre `createParkBuild` ile adım adım kurulur:
+  - yollar ve zemin pedleri;
+  - alet grupları;
+  - banklar, ağaçlar ve sokak eşyaları;
+  - hareketli parçalar;
+  - birleştirme.
+- Malzeme başına üç birleşik ağ vardır: `park:flat`, `park:timber` ve `park:canopy`. Bunlara üç salıncak oturağı ve tahterevalli tahtası eklenir. Hareketli parçalar gölge düşürmez.
+- Düşük katman yalnızca zorunlu ağaçları, fenerleri ve çöp kutularını kurar. Aletler ve banklar her katmanda tamdır.
+- Parkın kendi ölçüsü (kabuk hariç):
+
+  | Katman                | Çağrı | Üçgen  |
+  | --------------------- | ----- | ------ |
+  | Orta ve yüksek katman | 10    | ~6 700 |
+  | Düşük katman          | 10    | ~4 600 |
+
+  Kabuk 3 çağrı ekler. Bölge bütçesi (25 çağrı ve 30 000 üçgen) değişmedi.
+
+- Bakış noktası ölçümü (`measure-scene-budget.mjs --viewpoints`, üretim, 1440 × 900):
+
+  | Bakış noktası | Orta katman  | Yüksek katman |
+  | ------------- | ------------ | ------------- |
+  | Doğma noktası | 96 / 121 561 | 96 / 123 541  |
+  | Bahçe         | 49 / 103 173 | 49 / 105 153  |
+  | Park          | 72 / 112 091 | 72 / 114 071  |
+
+### Probe ve testler
+
+- Probe `life` alanı şunları kazandı: `using` aktivitesi, `apparatus`, `posture` ve `usableScreen`. `swingScreen` korundu.
+- `e2e/park.spec.ts` şunları sınar: tahterevalli, kaydırak, monkey bar, klavyeyle "Aletler" → "Tahterevalli" → "Kalk", Escape ve axe.
+
+### Notlar
+
+- Tırmanma kulesinin ağı ve kum havuzu süstür. Kuleye tırmanma ayrı bir poz zinciri ister; sonraya kaldı.
+- "Bölgeler" listesiyle başka bir bölgeye gidilirken karakter rotanın ortasındaysa, gövde o noktadan yere iner ve yürür. Bir karelik bir sıçramadır; ileride yürüyüş başlamadan önce çıkışa konabilir.
+- Tahterevallinin alçak ucuna (`seesaw:0`) oturulurken, oturmanın ilk yarım saniyesinde tabanlar bir an zemine girer: tahta henüz dinlenme eğimindedir.
+- Monkey barda eller basamakların yaklaşık 5 cm altında kalıyor (tutuş ray ortasına göre hesaplanıyor). Basamağa tırmanırken gövde üst katmanın ön kenarından kısa bir an geçiyor. Kollar barlarda basamak aralığıyla değil serbest saatle değişiyor. Üçü de küçük görsel ayrıntı; sonraya kaldı.
+- Oturan karakter bar yürüyüşüyle (bölge ya da bağlantı) başka bir yere gönderilirse yürüyüş oturağın engelinin içinden başlar. Bu 12C'den önce de böyleydi.
+- `SquareLifeDriver` probe için her karede kullanılabilirlerin noktalarını yeniden ayırıyor; yalnızca test probe'u içindir, Aşama 13'te önbelleğe alınabilir.
+- Katman değişince bölgelerin 3–5 s kaybolması (12A ve 12B notları) Aşama 13'e kaldı.
+- Görsel denetimden kalanlar:
+  - karakterin kılıcı tahterevallide yere, kaydırak platformunda korkuluğa değiyor (alet kullanırken kılıç toplanabilir);
+  - kaydıraktan sonra kamera bir ağaç tacının arkasında kalabiliyor (araya giren ağaçların soluklaştırılması 12B notunda da var);
+  - "Aletler" listesinde "Bölgeler" listesindeki gibi simgeler yok.
+- "Monkey bar" adı sahibin kullandığı İngilizce addır. Ekran okuyucu Türkçe okur (WCAG 3.1.2). Türkçe bir ad ("maymun barı") sahibin kararına bırakıldı.
