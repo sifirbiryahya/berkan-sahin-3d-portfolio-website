@@ -480,10 +480,35 @@
   - axe.
 - Test, tıklamadan önce karakterin durmasını ve tıklama noktasının sabitlenmesini bekler. Bölge kapıda (z 50) başlar, varış noktası 25 m içeridedir. İlk sürüm kamera hâlâ kayarken tıklıyordu.
 - Masaüstü ve mobil projede `gym`, `park`, `districts` ve `life` testlerinin hepsi geçti (GPU, 2 worker).
+- Bench press yaklaşma mesafesi değiştikten sonra `gym` testleri güncel derlemede yeniden koştu: 12/12 geçti (masaüstü ve mobil).
+
+### Erişilebilirlik ve performans denetimi
+
+Denetim üretim derlemesinde, GPU'lu tarayıcıda ve `?quality=medium` ile yapıldı. Kritik bulgu çıkmadı.
+
+- **Klavye ve duyuru:**
+  - Odak sırası mantıklıdır: "Bölgeler", "Aletler", sonra "Kalk".
+  - Liste açılınca odak ilk alete gider. Ok tuşları, Home ve End çalışır.
+  - Bir alet seçilince ya da "Kalk"a basılınca odak "Aletler"e döner.
+  - Listeyi kapatan Escape karakteri kaldırmaz.
+  - Odak halkası 2 px'tir ve hedefler 44 px yüksekliğindedir.
+  - Durum satırı başlangıcı ve kalkışı duyurur, tekrarları duyurmaz.
+  - 320 px genişlikte yatay kaydırma ve çakışma yoktur.
+- **Bütçe günün saatine göre değişir.** Gym görünümü gündüz 117, gece 118, akşam 119 çağrıdır (üçgen 135 400–135 600). Gece fener ışık havuzları ve ateş böcekleri birer çağrı ekler. Bakış noktası tablosu yalnızca hareketi azalt açıkken alınan değerleri gösterir.
+- **Ayrıntı gizleme çalışır.** Gymden bakınca bahçenin `leaves` ve `petals` ağları gizlidir. Gizleme olmasaydı görünüm yaklaşık 172 900 üçgen olurdu.
+- **Kare başına bellek ayırma yok:**
+  - `settle.ts`, `exercise/rep.ts`, `exercise/place.ts`, `stepExercise` ve `settleBarbell` modül düzeyindeki geçici nesneleri kullanır.
+  - Gym ağları bölgeden çıkınca serbest bırakılır.
+- **Bellek:** İlk "meydan → ev → meydan" turundan sonra geometri sayısı 136'dan 144'e, doku sayısı 21'den 22'ye çıkar. Sonraki iki turda sayılar sabit kalır. Bu bir sızıntı değildir; büyük olasılıkla oda varlıkları bilerek önbellekte tutuluyor (12D'den bağımsız).
 
 ### Notlar
 
-- **12E için çağrı payı dar.** Gym görünümü 116/120 çağrıdır. İskele ve tekne birkaç çağrı ekleyecek. Seçenekler: ayrıntı mesafesini başka bölgelere (park ağaçları, gym palmiyeleri) yaymak ya da uzaktaki bölgelerin kabuklarını tek ağda birleştirmek.
+- **12E için çağrı payı dar.** Gym görünümü gece ve akşam 118–119/120 çağrıdır. İskele ve tekne birkaç çağrı ekleyecek. Seçenekler:
+  - ayrıntı mesafesini başka bölgelere (park ağaçları, gym palmiyeleri) ve meydanın küçük eşyalarına (fenerler, gece ışık havuzları) yaymak;
+  - üç yelkenlinin her birini (3 malzeme) köşe renkli tek malzemeye indirmek (6 çağrı kazandırır);
+  - uzaktaki bölgelerin kabuklarını tek ağda birleştirmek.
+  - Bakış noktası ölçümüne gece ve akşam da eklenmeli; en kötü durum oradadır.
+- **"Bench press" Türkçe okunur.** Ekran okuyucu bu adı Türkçe sesletir (WCAG 3.1.2). Spor salonu ağzı olduğu için kabul edilebilir. Yine de istenirse listedeki görünen etiket `<span lang="en">` ile sarılabilir. Adların değişmesi sahibin kararına bırakıldı.
 - **Ölçüm betiği:** `measure-scene-budget.mjs --viewpoints` katmanı URL ile sabitlemeli (`--query "quality=medium"`). Yoksa yazılım GL'de kendiliğinden düşük katmana iner. Betiğin düzeltilmesi Aşama 13'e (performans) kaldı.
 - **Yerleşme ve kalkış:**
   - Gövde, yerleşirken tabanları çevresinde döner. Sehpaya yatarken bir an minderin içinden geçebilir.

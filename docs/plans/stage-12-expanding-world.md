@@ -59,7 +59,8 @@ Bu iş tek seferde yapılamayacak kadar büyük. Önceki revizyonlarda olduğu g
   - Barfiks, bench press ve mekik kullanılır: karakter alete yerleşir ve "Kalk"a kadar tekrar yapar. Yeni hedef türü `station`, yeni aktivite `exercising`.
   - Bahçenin çiçekleri ve yaprakları 75 m ötede gizlenir; gymden görülen sahne böylece bütçeye girdi.
   - Bakış noktası ölçümü katmanı URL ile sabitleyerek yeniden yapıldı; eski "orta katman" değerleri düşük katmandı.
-- **Sıradaki: 12E** (iskele ve tekne). Gym görünümü 116/120 çağrı: iskele ve tekne için çağrı payı dar.
+  - Erişilebilirlik ve performans denetiminde kritik bulgu çıkmadı.
+- **Sıradaki: 12E** (iskele ve tekne). Gym görünümü gece ve akşam 118–119/120 çağrı. İskele ve tekne gelmeden önce çağrı kazanılmalı (bkz. ADR-0019 12D eki, Notlar).
 
 ## Yerleşim (varsayım: güneye ve batıya yayılan, yan yana bölgeler)
 
