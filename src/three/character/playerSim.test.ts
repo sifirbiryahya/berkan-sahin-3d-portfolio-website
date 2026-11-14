@@ -9,6 +9,7 @@ import { angleDifference } from "../movement/steering";
 import { startGesture } from "./gesture";
 import {
   createPlayerSim,
+  leaveApparatus,
   moveOrPlace,
   placePlayer,
   requestMove,
@@ -237,5 +238,35 @@ describe("turning on the spot", () => {
     placePlayer(sim, { x: 3.5, z: 3.5 }, 0);
     expect(sim.turnTo).toBeNull();
     expect(sim.gesture.kind).toBeNull();
+  });
+});
+
+describe("leaveApparatus", () => {
+  const FROM = { x: 1.5, z: 1.5, yaw: 0.5 };
+  const VERSION = { moves: 0, places: 0 };
+
+  it("puts a seated body where it stood before it sat down, so the walk starts outside the seat", () => {
+    const sim = createPlayerSim({ x: 8.5, y: 0, z: 4.5 }, 0);
+    sim.activity = {
+      kind: "seated",
+      seatId: "bench",
+      posture: "sit",
+      version: VERSION,
+      elapsedS: 3,
+      from: FROM,
+    };
+    sim.follower.speed = 1;
+    leaveApparatus(sim);
+    expect(sim.follower.x).toBe(FROM.x);
+    expect(sim.follower.z).toBe(FROM.z);
+    expect(sim.follower.yaw).toBe(FROM.yaw);
+    expect(sim.follower.speed).toBe(0);
+  });
+
+  it("leaves the body alone when the character is only standing", () => {
+    const sim = createPlayerSim({ x: 8.5, y: 0, z: 4.5 }, 0);
+    leaveApparatus(sim);
+    expect(sim.follower.x).toBe(8.5);
+    expect(sim.follower.z).toBe(4.5);
   });
 });

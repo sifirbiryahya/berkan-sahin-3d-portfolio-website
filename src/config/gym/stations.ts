@@ -40,7 +40,19 @@ export interface Station {
  * character standing up from the bench press stands there too: 2.5 m keeps it clear of the
  * barbell's plates (1.1 m out from the bench) also as the camera sees it (visual QA).
  */
-const APPROACH_M = { pullup: 1.8, bench: 2.5 } as const;
+export const APPROACH_M = { pullup: 1.8, bench: 2.5 } as const;
+
+/**
+ * Where the character walks to before a station of `kind`, as a point of the item's own frame turned
+ * into the world (`itemPoint`), so a station placed at any yaw has its approach on its own side.
+ * `padMiddleZ` is where the pad is centred along the item's z (0 for the bar). In front of the
+ * bar is its +z; a bench is walked to from its -x side (which is the world's +z side of the gym's
+ * benches, turned 90 degrees along the platform).
+ */
+export function stationApproach(kind: StationKind, item: ParkItem, padMiddleZ = 0): Vec3 {
+  if (kind === "pullup") return itemPoint(item, { x: 0, z: padMiddleZ + APPROACH_M.pullup });
+  return itemPoint(item, { x: -APPROACH_M.bench, z: padMiddleZ });
+}
 
 /** Names of the moving parts of the gym in the built world. */
 export const GYM_NAMES = {
@@ -66,7 +78,7 @@ export const GYM_STATIONS: readonly Station[] = [
     label: "Barfiks",
     item: PULLUP.item,
     ground: PULLUP_GROUND,
-    approach: { ...PULLUP_GROUND, z: PULLUP_GROUND.z + APPROACH_M.pullup },
+    approach: stationApproach("pullup", PULLUP.item),
     click: { radiusM: 1.3, heightM: 3.3 },
     repPeriodS: 2.2,
     pivotName: null,
@@ -78,7 +90,7 @@ export const GYM_STATIONS: readonly Station[] = [
     label: "Bench press",
     item: BENCH_PRESS.item,
     ground: BENCH_GROUND,
-    approach: { ...BENCH_GROUND, z: BENCH_GROUND.z + APPROACH_M.bench },
+    approach: stationApproach("benchPress", BENCH_PRESS.item, padMiddleZ(BENCH_PRESS.pad)),
     click: { radiusM: 1.25, heightM: 1.6 },
     repPeriodS: 2.4,
     pivotName: GYM_NAMES.barbell,
@@ -90,7 +102,7 @@ export const GYM_STATIONS: readonly Station[] = [
     label: "Mekik",
     item: SITUP.item,
     ground: SITUP_GROUND,
-    approach: { ...SITUP_GROUND, z: SITUP_GROUND.z + APPROACH_M.bench },
+    approach: stationApproach("situp", SITUP.item, padMiddleZ(SITUP.pad)),
     click: { radiusM: 1.2, heightM: 1.3 },
     repPeriodS: 2,
     pivotName: null,

@@ -243,14 +243,15 @@ export function stepPlayerTo(sim: PlayerSim, x: number, z: number, yaw: number):
 }
 
 /**
- * Off an apparatus before a new walk is planned (a link or a district from the bar): the body
- * stands on the ground where the route ends, so the walk starts there and not half way up the slide
- * (inside its obstacle). Nothing happens when no apparatus is being used.
+ * Off an apparatus, a seat or a station before a new walk is planned (a link or a district from the
+ * bar): the body stands on the ground where the route ends (a slide) or where it stood before it
+ * sat or took the station, so the walk starts there and not inside the obstacle. Nothing happens
+ * when the character is doing none of these.
  */
 export function leaveApparatus(sim: PlayerSim): void {
   const { activity } = sim;
-  if (activity.kind === "exercising") {
-    // Off a gym station: the walk starts where the character stood before it took the station, not
+  if (activity.kind === "exercising" || activity.kind === "seated") {
+    // Off a gym station or a seat: the walk starts where the character stood before it took it, not
     // inside the bench. The activity itself is ended by the new walk's version (squareLife), which
     // also lets go of the barbell.
     stepPlayerTo(sim, activity.from.x, activity.from.z, activity.from.yaw);
