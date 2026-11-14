@@ -40,3 +40,29 @@ export function beaconPulse(timeS: number, reducedMotion: boolean): number {
   const { pulseAmplitude, pulsePeriodS } = CHARACTER.beacon;
   return 1 + pulseAmplitude * Math.sin((timeS / pulsePeriodS) * FULL_TURN);
 }
+
+/**
+ * How "moving" the beacon is, from 0 (idle: faint and small) to 1 (full): it moves towards 1 while
+ * the character moves and towards 0 once it stands, over `CHARACTER.beacon.idle.fadeS`. Under
+ * reduced motion it is at the end state at once.
+ */
+export function beaconPresence(
+  current: number,
+  moving: boolean,
+  deltaS: number,
+  reducedMotion: boolean,
+): number {
+  const target = moving ? 1 : 0;
+  if (reducedMotion) return target;
+  const step = deltaS / CHARACTER.beacon.idle.fadeS;
+  return current < target ? Math.min(target, current + step) : Math.max(target, current - step);
+}
+
+/** The beacon's opacity and size factors at a presence (see `beaconPresence`). */
+export function beaconIdleFactors(presence: number): { opacity: number; scale: number } {
+  const { opacity, scale } = CHARACTER.beacon.idle;
+  return {
+    opacity: opacity + (1 - opacity) * presence,
+    scale: scale + (1 - scale) * presence,
+  };
+}

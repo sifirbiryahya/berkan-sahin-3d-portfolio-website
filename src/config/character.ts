@@ -207,6 +207,12 @@ export const CHARACTER = {
     /** The ring breathes by this share of its size, once per period. */
     pulseAmplitude: 0.07,
     pulsePeriodS: 1.6,
+    /**
+     * Once the character has stopped the beacon is less intrusive (it would cover the scenery it
+     * stands in front of): it fades to this share of its opacity and shrinks to this share of its
+     * size over `fadeS`, and is full again as it moves. Under reduced motion it jumps to the end state.
+     */
+    idle: { opacity: 0.35, scale: 0.75, fadeS: 0.5 },
   },
 
   /** The ring that appears where the visitor clicked (the snapped target). */

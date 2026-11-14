@@ -9,7 +9,14 @@ import { GROUND_Y } from "@/config/world";
 
 import { getProbe, type SceneProbe } from "../core/probe";
 import { useReducedMotion } from "../core/useReducedMotion";
-import { beaconPulse, beaconVisibility, metresPerPixel, screenHeightPx } from "./beaconMath";
+import {
+  beaconIdleFactors,
+  beaconPresence,
+  beaconPulse,
+  beaconVisibility,
+  metresPerPixel,
+  screenHeightPx,
+} from "./beaconMath";
 import type { PlayerSim } from "./playerSim";
 
 const HALF = 1 / 2;
@@ -36,6 +43,8 @@ export function CharacterBeacon({ sim }: { sim: PlayerSim }) {
   const reducedMotion = useReducedMotion();
   const group = useRef<Group>(null);
   const probe = useRef<SceneProbe | null>(null);
+  // How moving the character is, eased (see `beaconPresence`): an idle beacon is faint and small.
+  const presence = useRef(0);
   const characterHeightM = body.heightM * scale;
 
   // The ring and the chevron each have a material (R3F owns and disposes them); both are faded here.
@@ -51,7 +60,7 @@ export function CharacterBeacon({ sim }: { sim: PlayerSim }) {
     };
   }, []);
 
-  useFrame(({ camera, size, clock }) => {
+  useFrame(({ camera, size, clock }, delta) => {
     const node = group.current;
     const ring = ringPaint.current;
     const chevron = chevronPaint.current;
@@ -79,15 +88,18 @@ export function CharacterBeacon({ sim }: { sim: PlayerSim }) {
     }
     if (share === 0) return;
 
-    ring.opacity = beacon.opacity * share;
+    presence.current = beaconPresence(presence.current, sim.follower.moving, delta, reducedMotion);
+    const idle = beaconIdleFactors(presence.current);
+    ring.opacity = beacon.opacity * share * idle.opacity;
     chevron.opacity = ring.opacity;
-    ringOutline.opacity = beacon.outline.opacity * share;
+    ringOutline.opacity = beacon.outline.opacity * share * idle.opacity;
     chevronOutline.opacity = ringOutline.opacity;
     node.position.set(sim.follower.x, GROUND_Y + characterHeightM * HALF, sim.follower.z);
     node.quaternion.copy(camera.quaternion);
     node.scale.setScalar(
       metresPerPixel(depth, size.height, CAMERA.fovDeg) *
-        beaconPulse(clock.elapsedTime, reducedMotion),
+        beaconPulse(clock.elapsedTime, reducedMotion) *
+        idle.scale,
     );
   }, FRAME_PRIORITY.labels);
 

@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { CHARACTER } from "@/config/character";
 
-import { beaconPulse, beaconVisibility, metresPerPixel, screenHeightPx } from "./beaconMath";
+import {
+  beaconIdleFactors,
+  beaconPresence,
+  beaconPulse,
+  beaconVisibility,
+  metresPerPixel,
+  screenHeightPx,
+} from "./beaconMath";
 
 describe("metresPerPixel and screenHeightPx", () => {
   it("cover the view height at the depth: 90 degrees sees twice the depth", () => {
@@ -41,5 +48,26 @@ describe("beaconPulse", () => {
     expect(beaconPulse(0, false)).toBeCloseTo(1);
     expect(beaconPulse(pulsePeriodS / 4, false)).toBeCloseTo(1 + pulseAmplitude);
     expect(beaconPulse(pulsePeriodS, false)).toBeCloseTo(1);
+  });
+});
+
+describe("the idle beacon", () => {
+  const { idle } = CHARACTER.beacon;
+
+  it("is faint and small when idle, full when moving", () => {
+    expect(beaconIdleFactors(0)).toEqual({ opacity: idle.opacity, scale: idle.scale });
+    expect(beaconIdleFactors(1)).toEqual({ opacity: 1, scale: 1 });
+  });
+
+  it("eases between the two over fadeS, and never overshoots", () => {
+    expect(beaconPresence(1, false, idle.fadeS / 2, false)).toBeCloseTo(0.5);
+    expect(beaconPresence(0, true, idle.fadeS / 4, false)).toBeCloseTo(0.25);
+    expect(beaconPresence(0.9, true, idle.fadeS, false)).toBe(1);
+    expect(beaconPresence(0.1, false, idle.fadeS, false)).toBe(0);
+  });
+
+  it("jumps to the end state under reduced motion", () => {
+    expect(beaconPresence(1, false, 0, true)).toBe(0);
+    expect(beaconPresence(0, true, 0, true)).toBe(1);
   });
 });
