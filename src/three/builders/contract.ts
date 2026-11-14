@@ -47,3 +47,11 @@ export const DISTRICTS_GROUP_NAME = "districts";
  * no shadow, so hiding it never asks for the static shadow map to be drawn again (docs/adr/0019, 12D).
  */
 export const DISTRICT_DETAIL_FLAG = "districtDetail";
+
+/**
+ * `userData` key of a small prop group of the square (lanterns, planters, clutter, flower bushes):
+ * a group flagged with it, and added directly to the world, is hidden when the camera is far from
+ * the square (`SQUARE_DETAIL.view`). Unlike the district detail it casts shadows; the limits keep it
+ * visible whenever the static shadow map is drawn (docs/adr/0019, 12E).
+ */
+export const SQUARE_DETAIL_FLAG = "squareDetail";

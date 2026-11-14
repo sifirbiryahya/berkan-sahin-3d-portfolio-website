@@ -1,8 +1,10 @@
 import type { Group, Object3D } from "three";
 
-import { DISTRICT_LIST, distanceToBox, type DistrictId, type GroundBox } from "@/config/districts";
+import { DISTRICT_LIST, type DistrictId, type GroundBox } from "@/config/districts";
 
 import { DISTRICT_DETAIL_FLAG } from "@/three/builders/contract";
+
+import { detailVisible } from "./detailVisibility";
 
 /** How far districts and their fine detail are drawn (`DISTRICT_SHELL.view`). */
 export interface DistrictView {
@@ -23,14 +25,26 @@ export function districtVisible(
   wasVisible: boolean,
   view: { hideBeyondM: number; hysteresisM: number },
 ): boolean {
-  const distance = distanceToBox(box, x, z);
-  return wasVisible
-    ? distance <= view.hideBeyondM
-    : distance <= view.hideBeyondM - view.hysteresisM;
+  return detailVisible(box, x, z, wasVisible, view.hideBeyondM, view.hysteresisM);
 }
 
-/** The limits the detail is tested against, rewritten each call (no allocation per frame). */
-const detailView = { hideBeyondM: 0, hysteresisM: 0 };
+/**
+ * `view` for a screen whose camera orbits `fitScale` times as far out as the reference one
+ * (`CAMERA.fit`: 2 to 5 times on a narrow phone), written into `out`: every limit grows with it, as
+ * a district looks equally small from that camera at that scaled distance. Without it a zoomed-out
+ * phone camera (up to `CAMERA.distance.max` times the scale, 186 m) hid the whole garden while the
+ * player stood in it. A 16:9 screen has the scale 1 and keeps `view`. No allocation.
+ */
+export function districtViewFor(
+  fitScale: number,
+  out: DistrictView,
+  view: DistrictView,
+): DistrictView {
+  out.hideBeyondM = view.hideBeyondM * fitScale;
+  out.hysteresisM = view.hysteresisM * fitScale;
+  out.detailBeyondM = view.detailBeyondM * fitScale;
+  return out;
+}
 
 /** The fine-detail meshes of each district group, found once (a group never changes once built). */
 const detailCache = new WeakMap<Group, Object3D[]>();
@@ -67,10 +81,15 @@ export function updateDistrictVisibility(
     const visible = districtVisible(district.bounds, x, z, group.visible, view);
     if (visible && !group.visible) shown = true;
     group.visible = visible;
-    detailView.hideBeyondM = view.detailBeyondM;
-    detailView.hysteresisM = view.hysteresisM;
     for (const detail of detailOf(group)) {
-      detail.visible = districtVisible(district.bounds, x, z, detail.visible, detailView);
+      detail.visible = detailVisible(
+        district.bounds,
+        x,
+        z,
+        detail.visible,
+        view.detailBeyondM,
+        view.hysteresisM,
+      );
     }
   }
   return shown;

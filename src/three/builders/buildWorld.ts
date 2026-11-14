@@ -33,6 +33,7 @@ import type { BuildStage } from "@/three/world/stagedBuild";
 import { beachGeometry } from "./createBeach";
 import { createBush } from "./createBush";
 import { createRoseBush } from "./flowers/createRoseBush";
+import { SQUARE_DETAIL_FLAG } from "./contract";
 import { createCastleIsland } from "./createCastleIsland";
 import { createClutter } from "./createClutter";
 import { createFence } from "./createFence";
@@ -80,6 +81,15 @@ const SEEDS = {
 export interface WorldBuildOptions {
   /** Share of the optional vegetation (forests, tufts, flowers) to build: `QUALITY[tier].foliageScale`. */
   foliageScale?: number;
+}
+
+/**
+ * Flag a prop group of the square so it is hidden when the camera is far from the square
+ * (`SQUARE_DETAIL_FLAG`). It must be added directly to the world.
+ */
+function flagSquareDetail<T extends Object3D>(group: T): T {
+  group.userData[SQUARE_DETAIL_FLAG] = true;
+  return group;
 }
 
 function spotMatrices(spots: readonly PropSpot[]): Matrix4[] {
@@ -210,10 +220,12 @@ export function worldBuildStages(
         name: "bushes",
         tints: { foliage: BUSH.tints },
       }),
-      instantiate(createBush(SEEDS.flowerBush, true, mats), spotMatrices(FLOWER_BUSHES), {
-        name: "flower-bushes",
-        tints: { foliage: BUSH.tints, blossoms: BUSH.flowerTints },
-      }),
+      flagSquareDetail(
+        instantiate(createBush(SEEDS.flowerBush, true, mats), spotMatrices(FLOWER_BUSHES), {
+          name: "flower-bushes",
+          tints: { foliage: BUSH.tints, blossoms: BUSH.flowerTints },
+        }),
+      ),
       // The rim's rose bushes: real rose bushes, a colour each.
       instantiate(createRoseBush(mats), spotMatrices(ROSE_BUSHES), {
         name: "rose-bushes",
@@ -224,17 +236,23 @@ export function worldBuildStages(
 
   add("props", weights.props, (world) => {
     world.add(
-      instantiate(createPlanter(SEEDS.planter, mats), spotMatrices(ALL_PLANTERS), {
-        name: "planters",
-        tints: { blossoms: PLANTER.tints },
-      }),
-      instantiate(createLantern(mats), spotMatrices(ALL_LANTERNS), { name: "lanterns" }),
+      flagSquareDetail(
+        instantiate(createPlanter(SEEDS.planter, mats), spotMatrices(ALL_PLANTERS), {
+          name: "planters",
+          tints: { blossoms: PLANTER.tints },
+        }),
+      ),
+      flagSquareDetail(
+        instantiate(createLantern(mats), spotMatrices(ALL_LANTERNS), { name: "lanterns" }),
+      ),
       instantiate(createFence({ segments: 1 }, mats), fenceMatrices(), { name: "fences" }),
     );
   });
 
   add("clutter", weights.clutter, (world) => {
-    world.add(createClutter({ benches: BENCHES, wells: WELLS, beds: FLOWER_BEDS }, mats));
+    world.add(
+      flagSquareDetail(createClutter({ benches: BENCHES, wells: WELLS, beds: FLOWER_BEDS }, mats)),
+    );
   });
 
   add("treehouse", weights.treehouse, (world) => {

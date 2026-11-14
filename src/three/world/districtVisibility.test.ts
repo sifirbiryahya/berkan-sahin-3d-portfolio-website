@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { distanceToBox } from "@/config/districts";
 
-import { districtVisible } from "./districtVisibility";
+import { districtViewFor, districtVisible } from "./districtVisibility";
 
 const BOX = { minX: 0, maxX: 10, minZ: 0, maxZ: 10 };
 const VIEW = { hideBeyondM: 100, hysteresisM: 10, detailBeyondM: 50 };
@@ -18,6 +18,19 @@ describe("district visibility (docs/adr/0019)", () => {
     expect(districtVisible(BOX, 5, 111, true, VIEW)).toBe(false);
     expect(districtVisible(BOX, 5, 105, false, VIEW)).toBe(false);
     expect(districtVisible(BOX, 5, 99, false, VIEW)).toBe(true);
+  });
+});
+
+describe("districtViewFor", () => {
+  it("grows every limit with the screen's fit scale", () => {
+    const view = { hideBeyondM: 140, hysteresisM: 10, detailBeyondM: 75 };
+    const out = { hideBeyondM: 0, hysteresisM: 0, detailBeyondM: 0 };
+    expect(districtViewFor(1, out, view)).toEqual(view);
+    expect(districtViewFor(4, out, view)).toEqual({
+      hideBeyondM: 560,
+      hysteresisM: 40,
+      detailBeyondM: 300,
+    });
   });
 });
 

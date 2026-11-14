@@ -1,12 +1,25 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { AdditiveBlending, Color, Mesh, Points, ShaderMaterial, type Group } from "three";
+import {
+  AdditiveBlending,
+  Color,
+  Mesh,
+  Points,
+  ShaderMaterial,
+  type BufferGeometry,
+  type Group,
+} from "three";
+
+import type { GroundBox } from "@/config/districts";
 
 import type { QualityTier } from "@/config/quality";
 import { MAX_FRAME_DT_S } from "@/config/scene";
 import { NIGHT_LIGHTS } from "@/config/timeOfDay";
 
+import { fitScaleForAspect } from "../camera/framing";
 import { useReducedMotion } from "../core/useReducedMotion";
+import { detailVisible } from "./detailVisibility";
+import { squareDetailLimits } from "./squareDetail";
 import {
   FIREFLY_FRAGMENT,
   FIREFLY_VERTEX,
@@ -24,6 +37,15 @@ const VISIBLE_FROM = 0.01;
 export interface NightLightsProps {
   day: DayState;
   tier: QualityTier;
+  /** False while a room is shown: the camera is not on the square then, so the effects stay as they were. */
+  active?: boolean;
+}
+
+/** The ground footprint of a geometry that sits at the world's origin (measured once). */
+function groundBoxOf(geometry: BufferGeometry): GroundBox {
+  geometry.computeBoundingBox();
+  const { min, max } = geometry.boundingBox ?? { min: { x: 0, z: 0 }, max: { x: 0, z: 0 } };
+  return { minX: min.x, maxX: max.x, minZ: min.z, maxZ: max.z };
 }
 
 function createResources(tier: QualityTier) {
@@ -58,18 +80,53 @@ function createResources(tier: QualityTier) {
   });
   const swarm = new Points(fireflyGeometry(fireflyPlacements(count)), fireflyMaterial);
   swarm.name = "night:fireflies";
-  return { pools, poolMaterial, swarm, fireflyMaterial };
+  return {
+    pools,
+    poolMaterial,
+    swarm,
+    fireflyMaterial,
+    poolsBox: groundBoxOf(pools.geometry),
+    swarmBox: groundBoxOf(swarm.geometry),
+  };
 }
 
 type NightResources = ReturnType<typeof createResources>;
 
-/** Fade the effects with the night and move the fireflies (`time` null: they hold still). */
-function applyNight(resources: NightResources, night: number, time: number, pixelRatio: number) {
+/** Whether each effect is near enough to the camera to be drawn (`SQUARE_DETAIL.view`, with hysteresis). */
+interface NearState {
+  pools: boolean;
+  swarm: boolean;
+}
+
+function updateNear(
+  resources: NightResources,
+  near: NearState,
+  x: number,
+  z: number,
+  fitScale: number,
+  limits: { beyondM: number; hysteresisM: number },
+): void {
+  const { beyondM, hysteresisM } = squareDetailLimits(fitScale, limits);
+  near.pools = detailVisible(resources.poolsBox, x, z, near.pools, beyondM, hysteresisM);
+  near.swarm = detailVisible(resources.swarmBox, x, z, near.swarm, beyondM, hysteresisM);
+}
+
+/**
+ * Fade the effects with the night and move the fireflies (`time` null: they hold still). An effect is
+ * drawn only at night and only while the camera is near the square (like the square's props).
+ */
+function applyNight(
+  resources: NightResources,
+  near: NearState,
+  night: number,
+  time: number,
+  pixelRatio: number,
+) {
   const { pools, poolMaterial, swarm, fireflyMaterial } = resources;
-  const visible = night > VISIBLE_FROM;
-  pools.visible = visible;
-  swarm.visible = visible;
-  if (!visible) return;
+  const dark = night > VISIBLE_FROM;
+  pools.visible = dark && near.pools;
+  swarm.visible = dark && near.swarm;
+  if (!dark) return;
   const { pool, fireflies } = NIGHT_LIGHTS;
   const set = (material: ShaderMaterial, name: string, value: number) => {
     const uniform = material.uniforms[name];
@@ -88,10 +145,12 @@ function applyNight(resources: NightResources, night: number, time: number, pixe
  * night (one merged mesh, one point cloud), no real light. The fireflies hang still under reduced
  * motion.
  */
-export function NightLights({ day, tier }: NightLightsProps) {
+export function NightLights({ day, tier, active = true }: NightLightsProps) {
   const group = useRef<Group>(null);
   const resources = useMemo(() => createResources(tier), [tier]);
   const time = useRef(0);
+  const near = useRef<NearState>({ pools: true, swarm: true });
+  const limits = useRef({ beyondM: 0, hysteresisM: 0 });
   const reducedMotion = useReducedMotion();
 
   useEffect(() => {
@@ -107,9 +166,14 @@ export function NightLights({ day, tier }: NightLightsProps) {
     };
   }, [resources]);
 
-  useFrame(({ gl }, delta) => {
+  useFrame(({ gl, camera, size }, delta) => {
     if (!reducedMotion) time.current += Math.min(delta, MAX_FRAME_DT_S);
-    applyNight(resources, day.live.night, time.current, gl.getPixelRatio());
+    if (active) {
+      const scale = fitScaleForAspect(size.width / size.height);
+      const { position } = camera;
+      updateNear(resources, near.current, position.x, position.z, scale, limits.current);
+    }
+    applyNight(resources, near.current, day.live.night, time.current, gl.getPixelRatio());
   });
 
   return <group ref={group} />;

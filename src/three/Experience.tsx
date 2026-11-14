@@ -38,6 +38,7 @@ import { createDistrictState } from "./world/districtState";
 import { Districts } from "./world/Districts";
 import { Lighting } from "./world/Lighting";
 import { NightLights } from "./world/NightLights";
+import { SquareDetailVisibility } from "./world/SquareDetailVisibility";
 import { SceneEnvironment } from "./world/SceneEnvironment";
 import { Sea } from "./world/Sea";
 import { Sky } from "./world/Sky";
@@ -133,13 +134,14 @@ export function Experience({ tier, view }: ExperienceProps) {
           state={districts}
           foliageScale={QUALITY[buildTier].foliageScale}
         />
+        <SquareDetailVisibility world={world} active={squareShown} />
         <HouseHighlight world={world} />
         <DoorController world={world} sim={sim} openings={openings} />
         <DoorLight openings={openings} />
         <LabelProjector world={world} sim={sim} districts={districts} enabled={squareShown} />
         <Boats world={world} />
         <WorldMotion world={world} districts={districts} />
-        <NightLights day={day} tier={buildTier} />
+        <NightLights day={day} tier={buildTier} active={squareShown} />
         <SquareLifeDriver
           life={life}
           sim={sim}

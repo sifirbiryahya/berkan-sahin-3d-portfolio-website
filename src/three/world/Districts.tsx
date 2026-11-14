@@ -1,5 +1,5 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { Group } from "three";
 
 import { DISTRICT_SHELL } from "@/config/districts";
@@ -12,7 +12,8 @@ import { whenIdle } from "../core/whenIdle";
 import { disposeObject3D } from "../geometry/dispose";
 import { allMaterials, type MaterialSet } from "../materials/createMaterialSet";
 import { clearDistricts, recordDistrict, type DistrictState } from "./districtState";
-import { updateDistrictVisibility } from "./districtVisibility";
+import { fitScaleForAspect } from "../camera/framing";
+import { districtViewFor, updateDistrictVisibility } from "./districtVisibility";
 import { runStagedBuild } from "./stagedBuild";
 
 export interface DistrictsProps {
@@ -38,6 +39,8 @@ export interface DistrictsProps {
 export function Districts({ world, materials, state, foliageScale }: DistrictsProps) {
   const gl = useThree((three) => three.gl);
   const ready = useSceneStore((scene) => scene.status === "ready");
+  // The limits for this screen, rewritten each frame (no allocation).
+  const [view] = useState(() => ({ ...DISTRICT_SHELL.view }));
 
   useEffect(() => {
     if (!ready) return undefined;
@@ -76,13 +79,14 @@ export function Districts({ world, materials, state, foliageScale }: DistrictsPr
     };
   }, [ready, world, materials, state, gl, foliageScale]);
 
-  useFrame(({ camera, gl: renderer }) => {
+  useFrame(({ camera, gl: renderer, size }) => {
     // A district that comes back into view was left out of the static shadow map: draw it again.
+    const fitScale = fitScaleForAspect(size.width / size.height);
     const shown = updateDistrictVisibility(
       state.groups,
       camera.position.x,
       camera.position.z,
-      DISTRICT_SHELL.view,
+      districtViewFor(fitScale, view, DISTRICT_SHELL.view),
     );
     if (shown) renderer.shadowMap.needsUpdate = true;
   }, FRAME_PRIORITY.districts);
