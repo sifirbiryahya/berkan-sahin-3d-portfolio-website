@@ -3,12 +3,15 @@ import { CONNECTOR_OVERLAP_M, DISTRICT_BUDGET, gateConnector } from "./shared";
 import type { District, GroundBox } from "./types";
 
 /**
- * The park, south-west on the promenade (stage 12C makes it a real playground park). Stage 12A
- * moves the square's playground corner into it. One gate, on the promenade side.
+ * The park, south-west on the promenade: a playground park (stage 12C, docs/adr/0019) with swings,
+ * a slide and tower, monkey bars, a seesaw and a sandbox. One gate, on the promenade side. Its
+ * ground plan is `config/park/`.
  */
 const BOUNDS: GroundBox = { minX: -128, maxX: -78, minZ: 50, maxZ: 92 };
 const GATE_WIDTH_M = 4;
 const GATE_X = -103;
+/** The middle of the ring path's south side (config/park/layout.ts: z 79.6–82). */
+const ARRIVAL_Z = 80.8;
 
 export const PARK_DISTRICT: District = {
   id: "park",
@@ -30,10 +33,10 @@ export const PARK_DISTRICT: District = {
       ),
     },
   ],
-  // Behind the playground (it stands 12 m inside the gate), which then lies ahead of the camera.
-  arrival: { x: GATE_X, z: BOUNDS.minZ + 22 },
+  // On the south side of the ring path, so the equipment lies ahead of the camera (it looks north).
+  arrival: { x: GATE_X, z: ARRIVAL_Z },
   overWater: false,
-  // A lawn: stage 12C lays rubber under the play equipment.
+  // A lawn; the pads of rubber and sand under the equipment lie over it.
   shell: { floor: { color: "#93b85a", surface: "flat" }, fence: true },
   budget: DISTRICT_BUDGET,
 };

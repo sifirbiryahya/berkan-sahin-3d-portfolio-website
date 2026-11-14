@@ -1,4 +1,4 @@
-import { ADVENTURER_LEG, type JointName } from "@/config/adventurer";
+import { ADVENTURER_JOINTS, ADVENTURER_LEG, type JointName } from "@/config/adventurer";
 import { CHARACTER } from "@/config/character";
 import { FULL_TURN, degToRad } from "@/lib/geometry";
 import { clamp01, ease } from "@/store/sequence";
@@ -42,13 +42,23 @@ export interface PoseParams {
   gestureProgress: number;
   /** No idle sway, no twist or lean; the limbs swing only a little. */
   reducedMotion: boolean;
-  /** Sitting (a bench, a swing that the hands hold on to) or crouching to pet; `stand` otherwise. */
+  /**
+   * Sitting (a bench, a swing or a seesaw that the hands hold on to), crouching to pet, climbing,
+   * hanging from a bar or sliding down a chute; `stand` otherwise.
+   */
   posture: Posture;
   /** How far the body has gone into `posture`, 0..1 (eased by the caller). */
   postureBlend: number;
+  /**
+   * The posture the body is coming from when it goes straight from one to another (the ladder to
+   * the bars, the platform to the chute), or `stand`; `postureCrossfade` (0..1, eased by the caller)
+   * is how far it has gone from that one into `posture`.
+   */
+  fromPosture: Posture;
+  postureCrossfade: number;
 }
 
-export type Posture = "stand" | "sit" | "swing" | "crouch";
+export type Posture = "stand" | "sit" | "swing" | "seesaw" | "crouch" | "climb" | "hang" | "slide";
 
 const zero = (): Euler3 => ({ x: 0, y: 0, z: 0 });
 
@@ -85,6 +95,8 @@ export function createPoseParams(): PoseParams {
     reducedMotion: false,
     posture: "stand",
     postureBlend: 0,
+    fromPosture: "stand",
+    postureCrossfade: 1,
   };
 }
 
@@ -274,14 +286,23 @@ export function poseAt(params: PoseParams, out: Pose = createPose()): Pose {
     out.shinL.x += CLOSE.lungeKnee * raised;
   }
 
-  applyPosture(params, out);
+  // Straight from one posture into the next: the old one, then the new one mixed over it.
+  const t = clamp01(params.postureBlend);
+  const crossing = params.fromPosture !== "stand" && params.postureCrossfade < 1;
+  const into = crossing ? t * clamp01(params.postureCrossfade) : t;
+  if (crossing) applyPosture(params, params.fromPosture, t, out);
+  applyPosture(params, params.posture, into, out);
 
   // The ankle keeps the sole roughly level; the hips sit as low as the lower foot needs.
   out.footL.x = -(out.thighL.x + out.shinL.x) * WALK_DEG.ankleLevel;
   out.footR.x = -(out.thighR.x + out.shinR.x) * WALK_DEG.ankleLevel;
   const reachL = legReach(out.thighL.x, out.shinL.x);
   const reachR = legReach(out.thighR.x, out.shinR.x);
-  out.hipsOffset.y = Math.max(reachL, reachR) - LEG_M;
+  // Hanging and climbing, the feet are not on the ground: the hips do not sink to meet it.
+  const grounded = Math.max(reachL, reachR) - LEG_M;
+  const floating =
+    (floats(params.posture) ? into : 0) + (crossing && floats(params.fromPosture) ? t - into : 0);
+  out.hipsOffset.y = mix(grounded, 0, clamp01(floating));
 
   return out;
 }
@@ -291,15 +312,63 @@ function towards(joint: Euler3, angle: number, t: number): void {
   joint.x = mix(joint.x, angle, t);
 }
 
+/** Postures in which the feet are off the ground (the hips keep their height). */
+function floats(posture: Posture): boolean {
+  return posture === "hang" || posture === "climb";
+}
+
+/** The free-running alternation of a climbing or hanging body: -1..1, still under reduced motion. */
+function alternation(params: PoseParams, speed: number): number {
+  return params.reducedMotion ? 0 : Math.sin(params.timeS * speed);
+}
+
+/** Climbing: the arms reach up and take turns, the knees come up in turn. */
+function applyClimb(params: PoseParams, out: Pose, t: number): void {
+  const c = POSTURE_DEG.climb;
+  const alt = alternation(params, c.speed);
+  towards(out.upperArmL, degToRad(c.upperArmDeg + c.armSwingDeg * alt), t);
+  towards(out.upperArmR, degToRad(c.upperArmDeg - c.armSwingDeg * alt), t);
+  for (const forearm of [out.forearmL, out.forearmR]) towards(forearm, degToRad(c.forearmDeg), t);
+  towards(out.thighL, degToRad(c.thighDeg + c.thighSwingDeg * alt), t);
+  towards(out.thighR, degToRad(c.thighDeg - c.thighSwingDeg * alt), t);
+  for (const shin of [out.shinL, out.shinR]) towards(shin, degToRad(c.shinDeg), t);
+  towards(out.torso, degToRad(c.torsoDeg), t);
+}
+
+/** Hanging from a bar: the arms nearly straight up, the hands change over, the legs dangle and sway. */
+function applyHang(params: PoseParams, out: Pose, t: number): void {
+  const h = POSTURE_DEG.hang;
+  const alt = alternation(params, h.speed);
+  towards(out.upperArmL, degToRad(h.upperArmDeg + h.handSwingDeg * alt), t);
+  towards(out.upperArmR, degToRad(h.upperArmDeg - h.handSwingDeg * alt), t);
+  for (const forearm of [out.forearmL, out.forearmR]) towards(forearm, degToRad(h.forearmDeg), t);
+  towards(out.thighL, degToRad(h.thighDeg + h.legSwingDeg * alt), t);
+  towards(out.thighR, degToRad(h.thighDeg - h.legSwingDeg * alt), t);
+  for (const shin of [out.shinL, out.shinR]) towards(shin, degToRad(h.shinDeg), t);
+  towards(out.torso, 0, t);
+}
+
+/** Sliding: seated with the legs straight out in front, the arms up and a little out. */
+function applySlide(out: Pose, t: number): void {
+  const s = POSTURE_DEG.slide;
+  for (const thigh of [out.thighL, out.thighR]) towards(thigh, degToRad(s.thighDeg), t);
+  for (const shin of [out.shinL, out.shinR]) towards(shin, degToRad(s.shinDeg), t);
+  for (const arm of [out.upperArmL, out.upperArmR]) towards(arm, degToRad(s.upperArmDeg), t);
+  for (const forearm of [out.forearmL, out.forearmR]) towards(forearm, degToRad(s.forearmDeg), t);
+  out.upperArmL.z = mix(out.upperArmL.z, degToRad(s.armOutDeg), t);
+  out.upperArmR.z = mix(out.upperArmR.z, -degToRad(s.armOutDeg), t);
+  towards(out.torso, degToRad(s.torsoDeg), t);
+}
+
 /**
- * Sitting, riding a swing or crouching to pet, mixed over the standing pose by `postureBlend`. The
- * legs fold (the hips then sink by themselves, see below); a sitter's hands rest on the lap or hold
- * the swing's chains; a crouching one leans in and strokes with the right hand.
+ * Sitting, riding a swing or a seesaw, crouching to pet, climbing, hanging and sliding, mixed over
+ * the standing pose by `postureBlend`. The legs fold (the hips then sink by themselves, see below);
+ * a sitter's hands rest on the lap, hold the swing's chains or the seesaw's handle; a crouching one
+ * leans in and strokes with the right hand.
  */
-function applyPosture(params: PoseParams, out: Pose): void {
-  const t = clamp01(params.postureBlend);
-  if (params.posture === "stand" || t === 0) return;
-  if (params.posture === "crouch") {
+function applyPosture(params: PoseParams, posture: Posture, t: number, out: Pose): void {
+  if (posture === "stand" || t === 0) return;
+  if (posture === "crouch") {
     const c = POSTURE_DEG.crouch;
     const pat = params.reducedMotion ? 0 : Math.sin(params.timeS * c.patSpeed);
     for (const thigh of [out.thighL, out.thighR]) towards(thigh, degToRad(c.thighDeg), t);
@@ -310,15 +379,36 @@ function applyPosture(params: PoseParams, out: Pose): void {
     out.forearmR.x = mix(out.forearmR.x, -degToRad(c.patDeg) * (HALF + HALF * pat), t);
     return;
   }
+  if (posture === "climb") return applyClimb(params, out, t);
+  if (posture === "hang") return applyHang(params, out, t);
+  if (posture === "slide") return applySlide(out, t);
   const sit = POSTURE_DEG.sit;
-  for (const thigh of [out.thighL, out.thighR]) towards(thigh, degToRad(sit.thighDeg), t);
-  for (const shin of [out.shinL, out.shinR]) towards(shin, degToRad(sit.shinDeg), t);
-  const arms = params.posture === "swing" ? POSTURE_DEG.swingArms : sit;
-  for (const arm of [out.upperArmL, out.upperArmR]) towards(arm, degToRad(arms.upperArmDeg), t);
-  for (const forearm of [out.forearmL, out.forearmR])
-    towards(forearm, degToRad(arms.forearmDeg), t);
-  if (params.posture === "swing") {
-    const spread = degToRad(POSTURE_DEG.swingArms.armOutDeg);
+  // On the low seat of a seesaw the knees come up and the legs straddle the plank.
+  const legs = posture === "seesaw" ? POSTURE_DEG.seesawLegs : sit;
+  towards(out.thighL, degToRad(legs.thighDeg), t);
+  towards(out.thighR, degToRad(legs.thighDeg), t);
+  towards(out.shinL, degToRad(legs.shinDeg), t);
+  towards(out.shinR, degToRad(legs.shinDeg), t);
+  if (posture === "seesaw") {
+    const straddle = degToRad(POSTURE_DEG.seesawLegs.spreadDeg);
+    out.thighL.z = mix(out.thighL.z, straddle, t);
+    out.thighR.z = mix(out.thighR.z, -straddle, t);
+  }
+  const holds = posture === "swing" || posture === "seesaw";
+  const arms =
+    posture === "swing"
+      ? POSTURE_DEG.swingArms
+      : posture === "seesaw"
+        ? POSTURE_DEG.seesawArms
+        : sit;
+  towards(out.upperArmL, degToRad(arms.upperArmDeg), t);
+  towards(out.upperArmR, degToRad(arms.upperArmDeg), t);
+  towards(out.forearmL, degToRad(arms.forearmDeg), t);
+  towards(out.forearmR, degToRad(arms.forearmDeg), t);
+  if (holds) {
+    const spread = degToRad(
+      posture === "swing" ? POSTURE_DEG.swingArms.armOutDeg : POSTURE_DEG.seesawArms.armOutDeg,
+    );
     out.upperArmL.z = mix(out.upperArmL.z, spread, t);
     out.upperArmR.z = mix(out.upperArmR.z, -spread, t);
   }
@@ -335,4 +425,29 @@ export function legForward(thighX: number, kneeX: number): number {
     ADVENTURER_LEG.thighM * Math.sin(thighX) +
     ADVENTURER_LEG.shinM * Math.sin(thighX + kneeX)
   );
+}
+
+/** Hip joint height above the root for a seated posture (model space): the sitter's seat lies there. */
+const HIPS_JOINT_Y = ADVENTURER_JOINTS.find((joint) => joint.name === "hips")?.at.y ?? 0;
+
+/**
+ * How high the hip joint is above the character's root while sliding (model space): the legs are
+ * straight out, so the sitter's seat is this high over the soles' level. A seat on a chute lies
+ * this far below the root along the body's own up.
+ */
+export function slideHipHeightM(): number {
+  return hipAboveRootM(POSTURE_DEG.slide);
+}
+
+/**
+ * How high the hip joint is above the root of a rider on a seesaw (model space): the knees are up,
+ * the soles at the root's level. The rider's hips sit on the seat, its root this far below it.
+ */
+export function seesawHipHeightM(): number {
+  return hipAboveRootM(POSTURE_DEG.seesawLegs);
+}
+
+/** The hip joint above the soles' level once the hips have sunk to the legs' reach (model space). */
+function hipAboveRootM(legs: { thighDeg: number; shinDeg: number }): number {
+  return legReach(degToRad(legs.thighDeg), degToRad(legs.shinDeg)) + HIPS_JOINT_Y - LEG_M;
 }

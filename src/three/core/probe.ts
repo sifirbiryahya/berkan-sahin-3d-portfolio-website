@@ -65,14 +65,19 @@ export interface SceneProbe {
   /** The time of day the square shows (stage 11): the hour aimed at, and how much night it is (0..1). */
   timeOfDay: { hour: number; night: number };
   /**
-   * The square's activities (stage 11): what the character does, on which seat or with which
-   * animal, and where on the screen the first swing seat and the first animal are (click targets).
+   * The square's activities (stages 11 and 12C): what the character does, on which seat, on which
+   * apparatus (and how its body is held) or with which animal, and where on the screen the first
+   * swing seat, each thing of the park's "Aletler" list (`usableScreen`, by id) and the first animal
+   * are (click targets).
    */
   life: {
-    activity: "none" | "heading" | "seated" | "petting";
+    activity: "none" | "heading" | "seated" | "using" | "petting";
     seat: string | null;
     animal: string | null;
+    apparatus: string | null;
+    posture: string;
     swingScreen: { x: number; y: number; visible: boolean };
+    usableScreen: Record<string, { x: number; y: number; visible: boolean }>;
     animalScreen: { x: number; y: number; visible: boolean; id: string | null };
   };
   /** The character on the screen: its middle, its height in pixels and whether the beacon marks it. */
@@ -150,7 +155,10 @@ export function getProbe(): SceneProbe {
       activity: "none",
       seat: null,
       animal: null,
+      apparatus: null,
+      posture: "stand",
       swingScreen: { x: 0, y: 0, visible: false },
+      usableScreen: {},
       animalScreen: { x: 0, y: 0, visible: false, id: null },
     },
     characterScreen: { x: 0, y: 0, heightPx: 0, beacon: false },

@@ -3,19 +3,30 @@ import { describe, expect, it } from "vitest";
 
 import { ANIMALS } from "@/config/animals";
 import { CHARACTER } from "@/config/character";
+import { PARK_MOTION, SEESAW, SEESAW_REST_TILT } from "@/config/park";
 import { PETTING, SEATING, SIT_HIP_HEIGHT_M } from "@/config/squareLife";
+import { ALL_USABLES } from "@/config/usables";
 import { SPAWN_POINT } from "@/config/world";
 
 import { createBrain } from "../animals/animalBrain";
-import { createPlayerSim, placePlayer, requestMove, type PlayerSim } from "../character/playerSim";
+import {
+  createPlayerSim,
+  leaveApparatus,
+  placePlayer,
+  requestMove,
+  type PlayerSim,
+} from "../character/playerSim";
 import { stepFollower } from "../movement/follower";
 import { getWorldGrid } from "../navigation/worldGrid";
 import {
   createSquareLife,
   petStandPoint,
+  seesawTilt,
   squareClickVolumes,
+  standUp,
   stepActivity,
   swingAngle,
+  targetPoint,
   visit,
   type SquareLife,
 } from "./squareLife";
@@ -42,12 +53,13 @@ function walkUntilThere(sim: PlayerSim, life: SquareLife, reduced = false): void
 }
 
 describe("square click volumes", () => {
-  it("has one per seat (benches and swings) and one per animal, each naming its target", () => {
+  it("has one per seat, per apparatus and per animal, each naming its target", () => {
     const { life } = freshSquare();
     const volumes = squareClickVolumes(life);
-    expect(volumes).toHaveLength(life.seats.length + life.animals.size);
+    expect(volumes).toHaveLength(life.seats.length + life.apparatus.size + life.animals.size);
     expect(life.seats.some((seat) => seat.kind === "bench")).toBe(true);
     expect(life.seats.some((seat) => seat.kind === "swing")).toBe(true);
+    expect(life.seats.some((seat) => seat.kind === "seesaw")).toBe(true);
     for (const volume of volumes) {
       expect(volume.kind === "cylinder" && volume.target !== undefined).toBe(true);
     }
@@ -55,14 +67,14 @@ describe("square click volumes", () => {
 });
 
 describe("sitting", () => {
-  it.each(["bench", "swing"] as const)(
+  it.each(["bench", "swing", "seesaw"] as const)(
     "on a %s: walks there, sits, and a new walk stands up",
     (kind) => {
       const { sim, life } = freshSquare();
       const seat = life.seats.find((candidate) => candidate.kind === kind);
       if (!seat) throw new Error(`no ${kind}`);
       const pivot = new Object3D();
-      if (seat.swing) life.pivots.set(seat.id, pivot);
+      if (seat.ride) life.pivots.set(seat.id, pivot);
 
       expect(visit(sim, life, { kind: "seat", seatId: seat.id }, getWorldGrid(), false)).toBe(true);
       walkUntilThere(sim, life);
@@ -71,14 +83,14 @@ describe("sitting", () => {
       // Once the body has slid onto it, the hips rest on the seat.
       for (let t = 0; t <= SEATING.sitDownS; t += DT) stepActivity(sim, life, DT, false);
       const hips = (sim.mount?.position.y ?? 0) + SIT_HIP_HEIGHT_M * CHARACTER.scale;
-      if (!seat.swing) expect(hips).toBeCloseTo(seat.seatHeightM);
-      if (seat.swing) expect(pivot.userData.occupied).toBe(true);
+      if (!seat.ride) expect(hips).toBeCloseTo(seat.seatHeightM);
+      if (seat.ride) expect(pivot.userData.occupied).toBe(true);
 
       requestMove(sim, getWorldGrid(), { x: SPAWN_POINT.x, z: SPAWN_POINT.z });
       stepActivity(sim, life, DT, false);
       expect(sim.activity.kind).toBe("none");
       expect(sim.mount).toBeNull();
-      if (seat.swing) expect(pivot.userData.occupied).toBe(false);
+      if (seat.ride) expect(pivot.userData.occupied).toBe(false);
     },
   );
 
@@ -179,5 +191,216 @@ describe("ending an activity", () => {
     ).toBe(false);
     expect(sim.moveVersion).toBe(moves);
     expect(sim.activity.kind).toBe("none");
+  });
+});
+
+describe("seesaw", () => {
+  it("starts at its rest tilt, rocks to the other side and settles to a smaller rock; still when reduced", () => {
+    expect(seesawTilt(0, false)).toBeCloseTo(SEESAW_REST_TILT, 9);
+    const { periodS, ridePeakShare } = PARK_MOTION.seesaw;
+    const samples = Array.from({ length: 200 }, (_, i) => seesawTilt((i / 200) * periodS, false));
+    for (const tilt of samples) expect(Math.abs(tilt)).toBeLessThanOrEqual(SEESAW_REST_TILT + 1e-9);
+    expect(Math.min(...samples)).toBeLessThan(-ridePeakShare * SEESAW_REST_TILT);
+    const settled = Array.from({ length: 200 }, (_, i) =>
+      seesawTilt((4 + i / 200) * periodS, false),
+    );
+    expect(Math.max(...settled.map(Math.abs))).toBeCloseTo(ridePeakShare * SEESAW_REST_TILT, 2);
+    expect(seesawTilt(PARK_MOTION.seesaw.periodS / 2, true)).toBeCloseTo(SEESAW_REST_TILT, 9);
+  });
+
+  it("carries a rider: the plank turns while it rides, and the body follows its end", () => {
+    const { sim, life } = freshSquare();
+    const seat = life.seats.find((candidate) => candidate.id === "seesaw:1");
+    if (!seat) throw new Error("no seesaw seat");
+    const pivot = new Object3D();
+    pivot.position.set(seat.ground.x - (seat.ride?.offset.x ?? 0), 0.45, seat.ground.z);
+    life.pivots.set(seat.id, pivot);
+    visit(sim, life, { kind: "seat", seatId: seat.id }, getWorldGrid(), false);
+    walkUntilThere(sim, life);
+    expect(sim.activity).toMatchObject({ kind: "seated", seatId: seat.id, posture: "seesaw" });
+    const tilts = new Set<number>();
+    const heights: number[] = [];
+    for (let t = 0; t < PARK_MOTION.seesaw.periodS; t += DT) {
+      stepActivity(sim, life, DT, false);
+      tilts.add(Math.round(pivot.rotation.z * 1000));
+      heights.push(sim.mount?.position.y ?? 0);
+    }
+    expect(tilts.size).toBeGreaterThan(10);
+    expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(0.3);
+    expect(pivot.userData.occupied).toBe(true);
+  });
+
+  it.each(["seesaw:0", "seesaw:1"])(
+    "the rider of %s keeps its soles above the ground once seated",
+    (seatId) => {
+      const { sim, life } = freshSquare();
+      const seat = life.seats.find((candidate) => candidate.id === seatId);
+      if (!seat?.ride) throw new Error("no seesaw seat");
+      const pivot = new Object3D();
+      // The plank's pivot: the seat's ground point less its offset along the plank (yaw 0).
+      pivot.position.set(seat.ground.x - seat.ride.offset.x, SEESAW.pivotHeight, seat.ground.z);
+      life.pivots.set(seat.id, pivot);
+      visit(sim, life, { kind: "seat", seatId }, getWorldGrid(), false);
+      walkUntilThere(sim, life);
+      let lowest = Infinity;
+      for (let t = 0; t < PARK_MOTION.seesaw.periodS * 3; t += DT) {
+        stepActivity(sim, life, DT, false);
+        // While it sits down the body slides there from where it stood.
+        if (t > SEATING.sitDownS) lowest = Math.min(lowest, sim.mount?.position.y ?? Infinity);
+      }
+      // The root of a seated body is the soles' level (its hips sit on the seat).
+      expect(lowest).toBeGreaterThanOrEqual(0);
+    },
+  );
+
+  it("a sitter on the far end faces the middle of the plank and is walked to from outside it", () => {
+    const { life } = freshSquare();
+    const west = life.seats.find((seat) => seat.id === "seesaw:0");
+    const east = life.seats.find((seat) => seat.id === "seesaw:1");
+    if (!west || !east) throw new Error("no seesaw seats");
+    expect(west.ground.x).toBeLessThan(east.ground.x);
+    expect(west.approach.x).toBeLessThan(west.ground.x);
+    expect(east.approach.x).toBeGreaterThan(east.ground.x);
+    // East faces west (yaw -90 turns +z towards -x).
+    expect(Math.sin((east.yawDeg * Math.PI) / 180)).toBeCloseTo(-1, 9);
+    expect(Math.sin((west.yawDeg * Math.PI) / 180)).toBeCloseTo(1, 9);
+  });
+});
+
+describe("using an apparatus (docs/adr/0019, 12C)", () => {
+  const slideTarget = { kind: "apparatus", apparatusId: "slide" } as const;
+
+  function startSlide(reduced = false) {
+    const { sim, life } = freshSquare();
+    expect(visit(sim, life, slideTarget, getWorldGrid(), reduced)).toBe(true);
+    walkUntilThere(sim, life, reduced);
+    return { sim, life };
+  }
+
+  it("walks to the start of the route and follows it, lifted off the ground", () => {
+    const { sim, life } = startSlide();
+    expect(sim.activity).toMatchObject({ kind: "using", apparatusId: "slide" });
+    expect(sim.mount).not.toBeNull();
+    const postures = new Set<string>();
+    let highest = 0;
+    for (let t = 0; t < 40 && sim.activity.kind === "using"; t += DT) {
+      stepActivity(sim, life, DT, false);
+      if (sim.activity.kind === "using") postures.add(sim.activity.posture);
+      highest = Math.max(highest, sim.mount?.position.y ?? 0);
+      // The follower (and so the camera) stays on the body\u0027s ground track.
+      if (sim.mount && sim.activity.kind === "using") {
+        expect(sim.follower.x).toBeCloseTo(sim.mount.position.x, 0);
+      }
+    }
+    expect([...postures]).toEqual(expect.arrayContaining(["climb", "slide"]));
+    expect(highest).toBeGreaterThan(2);
+  });
+
+  it("ends standing at the exit, with the activity over and a completed route recorded", () => {
+    const { sim, life } = startSlide();
+    for (let t = 0; t < 40 && sim.activity.kind === "using"; t += DT)
+      stepActivity(sim, life, DT, false);
+    const runtime = life.apparatus.get("slide");
+    expect(sim.activity.kind).toBe("none");
+    expect(sim.mount).toBeNull();
+    expect(sim.follower.x).toBeCloseTo(runtime?.exit.x ?? NaN, 6);
+    expect(sim.follower.z).toBeCloseTo(runtime?.exit.z ?? NaN, 6);
+    expect(life.completed).toEqual({ apparatusId: "slide", count: 1 });
+  });
+
+  it("is placed at the exit at once under reduced motion", () => {
+    const { sim, life } = startSlide(true);
+    const runtime = life.apparatus.get("slide");
+    expect(sim.activity.kind).toBe("none");
+    expect(sim.mount).toBeNull();
+    expect(sim.follower.x).toBeCloseTo(runtime?.exit.x ?? NaN, 6);
+    expect(life.completed?.count).toBe(1);
+  });
+
+  it("a walk started elsewhere breaks it off and the body stays on that walk", () => {
+    const { sim, life } = startSlide();
+    for (let t = 0; t < 2; t += DT) stepActivity(sim, life, DT, false);
+    expect(sim.activity.kind).toBe("using");
+    requestMove(sim, getWorldGrid(), { x: SPAWN_POINT.x, z: SPAWN_POINT.z });
+    const onWalk = { x: sim.follower.x, z: sim.follower.z };
+    stepActivity(sim, life, DT, false);
+    expect(sim.activity.kind).toBe("none");
+    expect(sim.mount).toBeNull();
+    expect(life.completed).toBeNull();
+    // Not moved to the exit: that would tear the follower off its new path.
+    expect(sim.follower.x).toBeCloseTo(onWalk.x, 6);
+    expect(sim.follower.z).toBeCloseTo(onWalk.z, 6);
+  });
+
+  it("a jump elsewhere (the return to a door) is not undone by the end of the route", () => {
+    const { sim, life } = startSlide();
+    for (let t = 0; t < 2; t += DT) stepActivity(sim, life, DT, false);
+    placePlayer(sim, { x: SPAWN_POINT.x, z: SPAWN_POINT.z }, 0);
+    stepActivity(sim, life, DT, false);
+    expect(sim.activity.kind).toBe("none");
+    expect(sim.follower.x).toBeCloseTo(SPAWN_POINT.x, 6);
+    expect(sim.follower.z).toBeCloseTo(SPAWN_POINT.z, 6);
+  });
+
+  it("leaving it before a walk from the bar puts the body at the exit (no life needed)", () => {
+    const { sim, life } = startSlide();
+    for (let t = 0; t < 2; t += DT) stepActivity(sim, life, DT, false);
+    leaveApparatus(sim);
+    const runtime = life.apparatus.get("slide");
+    expect(sim.activity.kind).toBe("none");
+    expect(sim.mount).toBeNull();
+    expect(sim.follower.x).toBeCloseTo(runtime?.exit.x ?? NaN, 6);
+    expect(sim.follower.z).toBeCloseTo(runtime?.exit.z ?? NaN, 6);
+  });
+
+  it("standing up (the Kalk button) from a seat or an apparatus ends it where the character stood or the route ends", () => {
+    const { sim, life } = startSlide();
+    for (let t = 0; t < 2; t += DT) stepActivity(sim, life, DT, false);
+    standUp(sim, life, false);
+    expect(sim.activity.kind).toBe("none");
+    expect(sim.mount).toBeNull();
+    const runtime = life.apparatus.get("slide");
+    expect(sim.follower.x).toBeCloseTo(runtime?.exit.x ?? NaN, 6);
+
+    const bench = life.seats.find((seat) => seat.id.startsWith("park-bench:"));
+    if (!bench) throw new Error("no park bench");
+    visit(sim, life, { kind: "seat", seatId: bench.id }, getWorldGrid(), false);
+    walkUntilThere(sim, life);
+    expect(sim.activity.kind).toBe("seated");
+    const from = sim.activity.kind === "seated" ? sim.activity.from : null;
+    standUp(sim, life, false);
+    expect(sim.activity.kind).toBe("none");
+    expect(sim.follower.x).toBeCloseTo(from?.x ?? NaN, 6);
+  });
+
+  it("both apparatus can be started: the monkey bars hang along their rungs", () => {
+    const { sim, life } = freshSquare();
+    visit(sim, life, { kind: "apparatus", apparatusId: "monkey-bars" }, getWorldGrid(), false);
+    walkUntilThere(sim, life);
+    expect(sim.activity).toMatchObject({ kind: "using", apparatusId: "monkey-bars" });
+    const postures = new Set<string>();
+    for (let t = 0; t < 60 && sim.activity.kind === "using"; t += DT) {
+      stepActivity(sim, life, DT, false);
+      if (sim.activity.kind === "using") postures.add(sim.activity.posture);
+    }
+    expect([...postures]).toEqual(expect.arrayContaining(["climb", "hang"]));
+    expect(life.completed?.apparatusId).toBe("monkey-bars");
+  });
+});
+
+describe("the Aletler list (docs/adr/0019, 12C)", () => {
+  it("names only seats and apparatus that exist, each once", () => {
+    const life = createSquareLife();
+    for (const usable of ALL_USABLES) {
+      expect(targetPoint(life, usable.target), usable.id).not.toBeNull();
+    }
+    expect(new Set(ALL_USABLES.map((usable) => usable.id)).size).toBe(ALL_USABLES.length);
+  });
+
+  it("walks to every one of them from the spawn point", () => {
+    for (const usable of ALL_USABLES) {
+      const { sim, life } = freshSquare();
+      expect(visit(sim, life, usable.target, getWorldGrid(), true), usable.id).toBe(true);
+    }
   });
 });

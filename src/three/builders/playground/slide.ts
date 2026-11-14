@@ -1,4 +1,4 @@
-import { PLAYGROUND_COLORS, SLIDE, SLIDE_CHUTE_RUN } from "@/config/playground";
+import { PLAYGROUND_COLORS, SLIDE, SLIDE_CHUTE_RUN } from "@/config/park";
 
 import { boxGeometry, place } from "@/three/geometry/shapes";
 

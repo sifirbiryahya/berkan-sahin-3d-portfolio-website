@@ -8,9 +8,9 @@ import { useSceneStore } from "@/store/scene";
 import { currentSettings } from "@/store/settings";
 
 import { stepFloorWalk, syncFloorMotion, type FloorMotion } from "../camera/fpsMath";
-import { cancelTurn, stepPlayerTo, stopPlayer, type PlayerSim } from "../character/playerSim";
+import { cancelTurn, stopPlayer, type PlayerSim } from "../character/playerSim";
 import { useReducedMotion } from "../core/useReducedMotion";
-import { endActivity, type SquareLife } from "../life/squareLife";
+import { standUp, type SquareLife } from "../life/squareLife";
 import { turnToward } from "../movement/steering";
 import { isWalkable } from "../navigation/grid";
 import { getWorldGrid } from "../navigation/worldGrid";
@@ -175,13 +175,10 @@ function haltKeyWalk(sim: PlayerSim, motion: FloorMotion): void {
  * pull it in). Sitting and petting end too.
  */
 function takeOver(sim: PlayerSim, life: SquareLife, reducedMotion: boolean): void {
-  const { activity } = sim;
-  // A seated character stands where it sat down from: the seat itself is inside its obstacle, and
-  // a key walk starting there would slide through the bench or the swing frame.
-  // (Moved, not placed: the camera glides rather than snaps.)
-  if (activity.kind === "seated")
-    stepPlayerTo(sim, activity.from.x, activity.from.z, activity.from.yaw);
-  if (sim.activity.kind !== "none") endActivity(sim, life, reducedMotion);
+  // A seated character stands where it sat down from, one who used an apparatus where its route
+  // ends (`standUp`): the seat itself is inside its obstacle, and a key walk starting there would
+  // slide through the bench or the swing frame.
+  if (sim.activity.kind !== "none") standUp(sim, life, reducedMotion);
   if (sim.follower.moving) stopPlayer(sim);
   const navigation = useNavigationStore.getState();
   if (navigation.phase === "moving" || navigation.phase === "approachingDoor") {

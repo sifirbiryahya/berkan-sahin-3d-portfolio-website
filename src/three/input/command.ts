@@ -9,7 +9,7 @@ import type { PickResult } from "./pickVolumes";
 export type Command =
   | { kind: "enter"; houseId: HouseId }
   | { kind: "walk"; point: GroundPoint }
-  /** Go to a seat or an animal and use it (sit, swing, pet). */
+  /** Go to a seat, an apparatus or an animal and use it (sit, swing, slide, hang, pet). */
   | { kind: "visit"; target: SquareTarget }
   /** The exit is still running: the request waits in the machine until it ends. */
   | { kind: "queue"; request: QueuedRequest }

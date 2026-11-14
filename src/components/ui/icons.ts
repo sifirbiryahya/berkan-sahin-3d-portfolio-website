@@ -25,6 +25,7 @@ export {
   MapPin,
   MessageCircle,
   Phone,
+  PersonStanding,
   Play,
   Settings,
   Signpost,

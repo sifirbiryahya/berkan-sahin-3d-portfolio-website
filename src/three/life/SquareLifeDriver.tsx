@@ -13,12 +13,14 @@ import {
 
 import { FRAME_PRIORITY, MAX_FRAME_DT_S } from "@/config/scene";
 import { LIFE_PROBE_HEIGHT_M, PETTING } from "@/config/squareLife";
+import { ALL_USABLES } from "@/config/usables";
 
 import type { PlayerSim } from "../character/playerSim";
 import { useReducedMotion } from "../core/useReducedMotion";
 import { getProbe, type SceneProbe } from "../core/probe";
 import type { DistrictState } from "../world/districtState";
-import { stepActivity, type SquareLife } from "./squareLife";
+import { publishActivityState } from "./activityStatus";
+import { stepActivity, targetPoint, type SquareLife } from "./squareLife";
 
 const HALF = 0.5;
 
@@ -80,7 +82,10 @@ function screenOf(
   out.y = ((1 - probePoint.y) / 2) * size.height;
 }
 
-/** Publish the activity and the click points of the first swing seat and the first animal. */
+/**
+ * Publish the activity and the click points of the first swing seat, of every usable of the park and
+ * of the first animal.
+ */
 function publishLife(
   probe: SceneProbe,
   sim: PlayerSim,
@@ -91,13 +96,22 @@ function publishLife(
   const { activity } = sim;
   probe.life.activity = activity.kind;
   probe.life.seat = activity.kind === "seated" ? activity.seatId : null;
+  probe.life.apparatus = activity.kind === "using" ? activity.apparatusId : null;
+  probe.life.posture =
+    activity.kind === "seated" || activity.kind === "using" ? activity.posture : "stand";
   probe.life.animal =
     activity.kind === "petting"
       ? activity.animalId
       : activity.kind === "heading" && activity.target.kind === "animal"
         ? activity.target.animalId
         : null;
-  const swing = life.seats.find((seat) => seat.swing !== null);
+  for (const usable of ALL_USABLES) {
+    const point = targetPoint(life, usable.target);
+    if (!point) continue;
+    const screen = (probe.life.usableScreen[usable.id] ??= { x: 0, y: 0, visible: false });
+    screenOf(point.x, usable.probeHeightM, point.z, camera, size, screen);
+  }
+  const swing = life.seats.find((seat) => seat.kind === "swing");
   if (swing) {
     screenOf(
       swing.ground.x,
@@ -124,14 +138,14 @@ function markOccupied(life: SquareLife, seatId: string): void {
 }
 
 /**
- * Finds the pivot of every swing seat in the world (the swings stand in the park, which is built
- * after the square, so a seat may have none yet: it cannot be ridden until it has).
+ * Finds the pivot of every swing seat and of the seesaw in the world (they stand in the park, which
+ * is built after the square, so a seat may have none yet: it is then a plain seat, not carried).
  */
 function resolvePivots(life: SquareLife, world: Group, sim: PlayerSim): void {
   life.pivots.clear();
   for (const seat of life.seats) {
-    if (!seat.swing) continue;
-    const pivot = world.getObjectByName(seat.swing.pivotName);
+    if (!seat.ride) continue;
+    const pivot = world.getObjectByName(seat.ride.pivotName);
     if (pivot) life.pivots.set(seat.id, pivot);
   }
   // A rebuilt world (a tier change) while the character rides: the new seat is still taken.
@@ -195,6 +209,7 @@ export function SquareLifeDriver({ life, sim, world, districts, active }: Square
     if (!active) return;
     stepActivity(sim, life, Math.min(delta, MAX_FRAME_DT_S), reducedMotion);
     placeHeart(heart.mesh, heart.material, life, camera, reducedMotion);
+    publishActivityState(sim, life);
     publishLife(getProbe(), sim, life, camera, size);
   }, FRAME_PRIORITY.life);
 

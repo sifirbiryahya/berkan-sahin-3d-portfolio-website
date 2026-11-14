@@ -28,6 +28,7 @@ import {
 } from "./props";
 import { GATE_CLEARANCE_M, OPEN_DISTRICTS, outdoorWalkBoxes } from "./districts";
 import { gardenObstacles } from "./garden";
+import { parkObstacles } from "./park";
 import { PIER } from "./scenery";
 import { COAST_X, FOUNTAIN, PLAZA, WORLD_HOUSE_LIST } from "./world";
 
@@ -135,7 +136,9 @@ describe("obstacles derived from the world layout", () => {
       WELLS.length +
       FLOWER_BEDS.length +
       // The garden's bird bath and the posts of its pergola.
-      gardenObstacles().filter((obstacle) => obstacle.kind === "circle").length;
+      gardenObstacles().filter((obstacle) => obstacle.kind === "circle").length +
+      // The park's round solids: the feet of the monkey bars, the spring riders, the trees, the lamps, the bins and the fountain.
+      parkObstacles().filter((obstacle) => obstacle.kind === "circle").length;
     const circles = NAV_OBSTACLES.filter((obstacle) => obstacle.kind === "circle");
     expect(circles).toHaveLength(spots + 2); // + the fountain and the treehouse's tree
     const bigTree = TREES.round.find((spot) => (spot.scale ?? 1) > 1);

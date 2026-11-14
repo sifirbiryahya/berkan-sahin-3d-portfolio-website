@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef } from "react";
 import { Float32BufferAttribute, type CircleGeometry, type Mesh } from "three";
 
 import { CHARACTER } from "@/config/character";
-import { SWING_SEAT_PREFIX } from "@/config/squareLife";
 import { FRAME_PRIORITY, MAX_FRAME_DT_S } from "@/config/scene";
 
 import { createAdventurer, disposeAdventurer } from "../builders/createAdventurer";
@@ -32,12 +31,11 @@ function applyBlobAlpha(geometry: CircleGeometry | null): void {
   geometry.setAttribute("color", new Float32BufferAttribute(colors, COMPONENTS_RGBA));
 }
 
-/** The posture the character's activity asks for. */
-function postureOf(sim: PlayerSim): Posture {
+/** The posture the character's activity asks for (an apparatus' route says it for each stretch). */
+export function postureOf(sim: PlayerSim): Posture {
   const { activity } = sim;
   if (activity.kind === "petting") return "crouch";
-  if (activity.kind === "seated")
-    return activity.seatId.startsWith(SWING_SEAT_PREFIX) ? "swing" : "sit";
+  if (activity.kind === "seated" || activity.kind === "using") return activity.posture;
   return "stand";
 }
 
@@ -104,15 +102,30 @@ export function CharacterBody({ sim, materials, scale = CHARACTER.scale }: Chara
     input.gestureProgress = gestureProgress(sim.gesture, performance.now());
     input.reducedMotion = reducedMotion;
     const posture = postureOf(sim);
-    if (posture !== "stand") input.posture = posture;
+    const blendRate = reducedMotion ? Infinity : CHARACTER.pose.postures.blendPerS;
+    if (posture !== "stand" && posture !== input.posture) {
+      // Straight from one posture into another (the ladder to the bars): cross-fade, no jump.
+      if (input.posture !== "stand" && input.postureBlend > 0) {
+        input.fromPosture = input.posture;
+        input.postureCrossfade = 0;
+      }
+      input.posture = posture;
+    }
+    if (input.fromPosture !== "stand") {
+      input.postureCrossfade = easePosture(input.postureCrossfade, 1, blendRate, dt);
+      if (input.postureCrossfade === 1) input.fromPosture = "stand";
+    }
     input.postureBlend = easePosture(
       input.postureBlend,
       posture === "stand" ? 0 : 1,
-      reducedMotion ? Infinity : CHARACTER.pose.postures.blendPerS,
+      blendRate,
       dt,
     );
     // Back on its feet: the posture is only dropped once the body has come out of it.
-    if (posture === "stand" && input.postureBlend === 0) input.posture = "stand";
+    if (posture === "stand" && input.postureBlend === 0) {
+      input.posture = "stand";
+      input.fromPosture = "stand";
+    }
 
     applyPose(rig, poseAt(input, pose.current));
     // Seated, the body is lifted and (on a swing) carried: its ground disc would float and tilt.

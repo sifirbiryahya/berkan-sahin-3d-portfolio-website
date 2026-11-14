@@ -157,6 +157,47 @@ export const CHARACTER = {
         patDeg: 16,
         patSpeed: 9,
       },
+      /** On a seesaw the hands hold the handle, a little lower and wider than on a swing. */
+      seesawArms: { upperArmDeg: -50, forearmDeg: -55, armOutDeg: 6 },
+      /**
+       * On a seesaw the seat comes down to about 0.4 m: the knees come up (the thighs point a little
+       * above level, the shins down to the ground) and the legs open to straddle the plank.
+       */
+      seesawLegs: { thighDeg: -115, shinDeg: 125, spreadDeg: 16 },
+      /**
+       * Apparatus postures (stage 12C). Climbing: the arms reach up and the knees come up in turn
+       * (`swingDeg` each way, `speed` radians per second of the free clock). Hanging from a bar:
+       * the arms are nearly straight up (-180 is up), the hands change over, the legs dangle and
+       * sway. Sliding: seated with the legs straight out in front, the arms up. Under reduced
+       * motion nothing alternates.
+       */
+      climb: {
+        upperArmDeg: -150,
+        forearmDeg: -20,
+        armSwingDeg: 22,
+        thighDeg: -45,
+        thighSwingDeg: 25,
+        shinDeg: 70,
+        torsoDeg: 6,
+        speed: 7,
+      },
+      hang: {
+        upperArmDeg: -172,
+        forearmDeg: -4,
+        handSwingDeg: 7,
+        thighDeg: -6,
+        shinDeg: 12,
+        legSwingDeg: 7,
+        speed: 5,
+      },
+      slide: {
+        thighDeg: -84,
+        shinDeg: 4,
+        upperArmDeg: -150,
+        forearmDeg: -8,
+        armOutDeg: 18,
+        torsoDeg: -6,
+      },
     },
   },
 

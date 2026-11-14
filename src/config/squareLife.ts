@@ -1,35 +1,62 @@
 import { degToRad, type Vec3 } from "@/lib/geometry";
 
 import { ADVENTURER_JOINTS } from "./adventurer";
-import { SWING_SET, playgroundPoint, playgroundYawDeg, swingSeatOffsets } from "./playground";
+import {
+  PARK_BENCHES,
+  PARK_NAMES,
+  SEESAW,
+  SEESAW_REST_TILT,
+  SWING_SET,
+  itemPoint,
+  parkBenchSeatId,
+  swingSeatOffsets,
+} from "./park";
 import { BENCHES, CLUTTER } from "./props";
 
 /**
- * The small pleasures of the square (stage 11): sitting on a bench, riding a swing, petting a cat
- * or a dog. A click on one of them walks the character there (an ordinary walk); on arrival the
- * character sits, swings or crouches and pets. Any new click ends it. Plain data.
+ * The small pleasures of the square and the park (stages 11 and 12C): sitting on a bench, riding a
+ * swing or a seesaw, using a slide or the monkey bars, petting a cat or a dog. A click on one of
+ * them walks the character there (an ordinary walk); on arrival the character sits, swings,
+ * crouches and pets, or runs through the apparatus' route. Any new click ends it. Plain data.
  */
 
 /** What a click on the square can aim at besides a house and the ground. */
-export type SquareTarget = { kind: "seat"; seatId: string } | { kind: "animal"; animalId: string };
+export type SquareTarget =
+  | { kind: "seat"; seatId: string }
+  | { kind: "apparatus"; apparatusId: string }
+  | { kind: "animal"; animalId: string };
 
-/** Ids of the swing seats start with this (the benches' with "bench:"). */
+/** The kinds of seat: a bench, a swing, a seesaw. */
+export type SeatKind = "bench" | "swing" | "seesaw";
+
+/** Ids of the swing seats start with this (the benches' with "bench:", the seesaw's with "seesaw:"). */
 export const SWING_SEAT_PREFIX = "swing:";
+export const SEESAW_SEAT_PREFIX = "seesaw:";
+
+/** A seat that moves: it hangs on or rides a named pivot object of the built world. */
+export interface SeatRide {
+  /** The name of the pivot object in the world. */
+  pivotName: string;
+  /** Where the top of the seat is, in the pivot's own frame. */
+  offset: Vec3;
+  /** How the sitter turns in the pivot's frame (degrees, 0 = the pivot's +z). */
+  yawDeg: number;
+}
 
 export interface Seat {
   id: string;
-  kind: "bench" | "swing";
+  kind: SeatKind;
   /** The middle of the seat on the ground, and the way a sitter faces (degrees, 0 = +z). */
   ground: Vec3;
   yawDeg: number;
   /** Height of the seat's top above the ground (at rest). */
   seatHeightM: number;
-  /** Where the character walks to before it sits (in front of the seat). */
+  /** Where the character walks to before it sits. */
   approach: Vec3;
   /** Click volume: an upright cylinder round the seat. */
   click: { radiusM: number; heightM: number };
-  /** For a swing: the name of its pivot object in the world, and the drop from pivot to seat top. */
-  swing: { pivotName: string; dropM: number } | null;
+  /** For a swing or a seesaw: the pivot that carries the sitter. */
+  ride: SeatRide | null;
 }
 
 export const SEATING = {
@@ -45,6 +72,7 @@ export const SEATING = {
   arriveM: 0.8,
   bench: { clickRadiusM: 1, clickHeightM: 1, sitForwardM: 0.06 },
   swing: { clickRadiusM: 0.45, clickHeightM: 2.2 },
+  seesaw: { clickRadiusM: 0.7, clickHeightM: 1.2 },
   /** Sitting down: the body slides and turns from where it stood onto the seat over this long. */
   sitDownS: 0.5,
   /** Riding a swing: the swing's arc, how long one swing takes, and how fast it builds up. */
@@ -64,45 +92,77 @@ function ahead(point: Vec3, yawDeg: number, distance: number): Vec3 {
   };
 }
 
-function benchSeat(spot: (typeof BENCHES)[number], index: number): Seat {
+/** A bench of the square or of the park: it faces `yawDeg` and is sat on from the front. */
+function benchSeat(id: string, spot: { x: number; z: number; yawDeg?: number }): Seat {
   const yawDeg = spot.yawDeg ?? 0;
   const ground = ahead({ x: spot.x, y: 0, z: spot.z }, yawDeg, SEATING.bench.sitForwardM);
   return {
-    id: `bench:${index}`,
+    id,
     kind: "bench",
     ground,
     yawDeg,
     seatHeightM: CLUTTER.bench.seatHeight,
     approach: ahead(ground, yawDeg, SEATING.approachM),
     click: { radiusM: SEATING.bench.clickRadiusM, heightM: SEATING.bench.clickHeightM },
-    swing: null,
+    ride: null,
   };
 }
 
-function swingSeat(index: number, offsetX: number, pivotName: string): Seat {
+function swingSeat(index: number, offsetX: number): Seat {
   const { item, seats, beamHeight } = SWING_SET;
-  const yawDeg = playgroundYawDeg(item);
-  const yaw = degToRad(item.yawDeg);
-  // The seat's place in the corner frame: along the beam from the swing set's centre.
-  const local = { x: item.at.x + Math.cos(yaw) * offsetX, z: item.at.z - Math.sin(yaw) * offsetX };
-  const ground = playgroundPoint(local);
+  const ground = itemPoint(item, { x: offsetX, z: 0 });
   return {
     id: `${SWING_SEAT_PREFIX}${index}`,
     kind: "swing",
     ground,
-    yawDeg,
+    yawDeg: item.yawDeg,
     seatHeightM: seats.height,
-    approach: ahead(ground, yawDeg, SEATING.approachM),
+    approach: ahead(ground, item.yawDeg, SEATING.approachM),
     click: { radiusM: SEATING.swing.clickRadiusM, heightM: SEATING.swing.clickHeightM },
-    swing: { pivotName, dropM: beamHeight - seats.height },
+    ride: {
+      pivotName: PARK_NAMES.swingSeat(index),
+      offset: { x: 0, y: seats.height - beamHeight, z: 0 },
+      yawDeg: 0,
+    },
   };
 }
 
-/** Every seat of the square: the benches and the swings. */
-export function deriveSeats(pivotName: (index: number) => string): Seat[] {
+/**
+ * One end of the seesaw: the sitter faces the middle of the plank, and is walked to from outside the
+ * end. Both ends ride the same pivot, the plank.
+ */
+function seesawSeat(index: number): Seat {
+  const { item, plank, seat, pivotHeight } = SEESAW;
+  const side = index === 0 ? -1 : 1;
+  const end = side * (plank.length / 2 - seat.length / 2);
+  const ground = itemPoint(item, { x: end, z: 0 });
+  const yawDeg = item.yawDeg - side * 90;
+  const top = plank.thickness + seat.lift;
+  return {
+    id: `${SEESAW_SEAT_PREFIX}${index}`,
+    kind: "seesaw",
+    ground,
+    yawDeg,
+    seatHeightM: pivotHeight + end * Math.sin(SEESAW_REST_TILT) + top,
+    // From outside the plank's end: the other way from where the sitter faces.
+    approach: ahead(ground, yawDeg + 180, SEATING.approachM),
+    click: { radiusM: SEATING.seesaw.clickRadiusM, heightM: SEATING.seesaw.clickHeightM },
+    ride: {
+      pivotName: PARK_NAMES.seesawPlank,
+      offset: { x: end, y: top, z: 0 },
+      yawDeg: -side * 90,
+    },
+  };
+}
+
+/** Every seat of the square and the park: the benches, the swings and the seesaw's two ends. */
+export function deriveSeats(): Seat[] {
   return [
-    ...BENCHES.map(benchSeat),
-    ...swingSeatOffsets().map((offset, index) => swingSeat(index, offset, pivotName(index))),
+    ...BENCHES.map((spot, index) => benchSeat(`bench:${index}`, spot)),
+    ...PARK_BENCHES.map((bench) => benchSeat(parkBenchSeatId(bench.id), bench)),
+    ...swingSeatOffsets().map((offset, index) => swingSeat(index, offset)),
+    seesawSeat(0),
+    seesawSeat(1),
   ];
 }
 

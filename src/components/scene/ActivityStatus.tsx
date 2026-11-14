@@ -1,0 +1,105 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+import { Button } from "@/components/ui/Button";
+import { GlassPanel } from "@/components/ui/GlassPanel";
+import { PersonStanding } from "@/components/ui/icons";
+import { MAIN_CONTENT_ID } from "@/config/site";
+import { ACTIVITY_TEXT, STAND_UP_TEXT } from "@/config/usables";
+import { useActivityStore, type ActivityState } from "@/store/activity";
+import { useSceneStore } from "@/store/scene";
+
+import { ACTIVITY_MENU_ATTRIBUTE, ActivityMenu } from "./ActivityControls";
+import { useFocusHandOff } from "./useFocusHandOff";
+
+/**
+ * What a screen reader hears when the character's activity changes, or null when nothing is to be
+ * said: a seat taken or an apparatus started ("Tahterevalliye binildi."), a route that ran to its end
+ * ("Kaydıraktan kayıldı."), standing up ("Kalkıldı.").
+ */
+export function activityAnnouncement(
+  state: Pick<ActivityState, "active" | "completed">,
+  previous: Pick<ActivityState, "active" | "completed">,
+): string | null {
+  const finished = state.completed !== null && state.completed.count !== previous.completed?.count;
+  if (finished) return state.completed?.doneText ?? null;
+  // A new seat or apparatus, also straight from another one (reduced motion moves in one frame).
+  if (state.active !== null && state.active.id !== previous.active?.id)
+    return state.active.startText;
+  if (state.active === null && previous.active !== null) return STAND_UP_TEXT;
+  return null;
+}
+
+/** Where the keyboard goes when the stand-up button goes away: "Aletler", or the page. */
+function menuOrPage(): HTMLElement | null {
+  return (
+    document.querySelector<HTMLElement>(`[${ACTIVITY_MENU_ATTRIBUTE}]`) ??
+    document.getElementById(MAIN_CONTENT_ID)
+  );
+}
+
+function standUp(): void {
+  useActivityStore.getState().requestStand();
+}
+
+/**
+ * The status of the character's activity (docs/adr/0019, 12C): a polite live region that says what
+ * it does (WCAG 4.1.3), and, while it sits or uses an apparatus, a "Kalk" button above the bar that
+ * stands it up (Escape does the same, unless something else used the key first).
+ */
+export function ActivityStatus() {
+  const ready = useSceneStore((state) => state.status === "ready");
+  const active = useActivityStore((state) => state.active);
+  const [message, setMessage] = useState<{ text: string; id: number }>({ text: "", id: 0 });
+  const shown = ready && active !== null;
+  const standUpPanel = useRef<HTMLDivElement>(null);
+  // Gone while it had the focus (stood up, or a route ran to its end): the focus goes to "Aletler".
+  // Only once it is really gone: a refused request (a dialog, a transition) leaves it where it is.
+  useFocusHandOff(shown, standUpPanel, menuOrPage);
+
+  useEffect(() => {
+    if (!ready) return undefined;
+    return useActivityStore.subscribe((state, previous) => {
+      const text = activityAnnouncement(state, previous);
+      if (text !== null) setMessage((last) => ({ text, id: last.id + 1 }));
+    });
+  }, [ready]);
+
+  useEffect(() => {
+    if (!shown) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      // The list of the bar and the settings dialog use Escape first (they prevent its default).
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      standUp();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [shown]);
+
+  return (
+    <>
+      <div aria-live="polite" aria-atomic="true" data-testid="activity-status" className="sr-only">
+        <span key={message.id}>{message.text}</span>
+      </div>
+      {/* Above the bar, at its right end: "Aletler" in a district with things to use, "Kalk" while
+          the character uses one. Not in the bar itself, which has no room for them on a phone. */}
+      <div className="pointer-events-none fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(7rem,calc(var(--safe-bottom)+6.5rem))] z-(--z-raised) flex items-end gap-2 *:pointer-events-auto sm:right-[max(1rem,var(--safe-right))]">
+        <ActivityMenu />
+        {shown ? (
+          <GlassPanel data-stand-up padding="none" className="p-1" ref={standUpPanel}>
+            <Button
+              variant="secondary"
+              size="md"
+              aria-label={ACTIVITY_TEXT.standUpLabel}
+              leadingIcon={<PersonStanding aria-hidden className="size-4" />}
+              onClick={standUp}
+            >
+              {ACTIVITY_TEXT.standUp}
+            </Button>
+          </GlassPanel>
+        ) : null}
+      </div>
+    </>
+  );
+}

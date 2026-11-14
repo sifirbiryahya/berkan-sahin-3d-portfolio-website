@@ -10,6 +10,7 @@ import type { NavGrid } from "../navigation/grid";
 import { planRoute } from "../navigation/planner";
 import type { GroundPoint } from "../navigation/shapes";
 import { createGestureState, resetGesture, type GestureState } from "./gesture";
+import type { Posture } from "./pose";
 
 /**
  * Everything about the player that changes every frame, in one plain mutable object. The frame loop
@@ -34,13 +35,14 @@ export interface PlayerSim {
   /** The gesture being played or last played (reaching for a door); read by the body and the door. */
   gesture: GestureState;
   /**
-   * What the character does on the square besides walking (stage 11): on its way to a seat or an
-   * animal, sitting (on a bench or a swing), or petting an animal. Any new walk ends it.
+   * What the character does on the square besides walking (stages 11 and 12C): on its way to a seat,
+   * an apparatus or an animal, sitting (on a bench, a swing or a seesaw), using an apparatus (a slide,
+   * the monkey bars: a route the body follows), or petting an animal. Any new walk ends it.
    */
   activity: PlayerActivity;
   /**
-   * While seated: where the body is, in the world (a swing carries it). Null: the body stands on
-   * the ground at the follower's place.
+   * While seated or using an apparatus: where the body is, in the world (a swing carries it, a route
+   * lifts it). Null: the body stands on the ground at the follower's place.
    */
   mount: PlayerMount | null;
 }
@@ -56,15 +58,27 @@ export interface ActivityVersion {
 
 export type PlayerActivity =
   | { kind: "none" }
-  /** Walking to a seat or an animal. */
+  /** Walking to a seat, an apparatus or an animal. */
   | { kind: "heading"; target: SquareTarget; version: ActivityVersion }
   | {
       kind: "seated";
       seatId: string;
+      /** How the sitter is held: on a bench, a swing or a seesaw. */
+      posture: Posture;
       version: ActivityVersion;
       elapsedS: number;
       /** Where the character stood and faced before it sat down (the body slides from there). */
       from: { x: number; z: number; yaw: number };
+    }
+  | {
+      /** Following the route of an apparatus; `posture` is how the body is held right now. */
+      kind: "using";
+      apparatusId: string;
+      posture: Posture;
+      version: ActivityVersion;
+      elapsedS: number;
+      /** Where the route ends and the way the body faces there (it stands there when it leaves). */
+      exit: { x: number; z: number; yaw: number };
     }
   | { kind: "petting"; animalId: string; version: ActivityVersion; elapsedS: number };
 
@@ -209,6 +223,20 @@ export function stepPlayerTo(sim: PlayerSim, x: number, z: number, yaw: number):
   follower.yaw = yaw;
   sim.target.x = x;
   sim.target.z = z;
+}
+
+/**
+ * Off an apparatus before a new walk is planned (a link or a district from the bar): the body
+ * stands on the ground where the route ends, so the walk starts there and not half way up the slide
+ * (inside its obstacle). Nothing happens when no apparatus is being used.
+ */
+export function leaveApparatus(sim: PlayerSim): void {
+  const { activity } = sim;
+  if (activity.kind !== "using") return;
+  stepPlayerTo(sim, activity.exit.x, activity.exit.z, activity.exit.yaw);
+  sim.follower.speed = 0;
+  sim.activity = { kind: "none" };
+  sim.mount = null;
 }
 
 /** Drops a turn on the spot that was under way (the visitor took the heading over). */

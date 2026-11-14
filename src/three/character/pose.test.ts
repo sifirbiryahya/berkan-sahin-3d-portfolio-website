@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { ADVENTURER_JOINTS, ADVENTURER_LEG } from "@/config/adventurer";
 import { CHARACTER } from "@/config/character";
+import { SIT_HIP_HEIGHT_M } from "@/config/squareLife";
 import { FULL_TURN, degToRad } from "@/lib/geometry";
 
 import {
@@ -14,6 +15,7 @@ import {
   legReach,
   poseAt,
   runBlend,
+  slideHipHeightM,
   strideAt,
   thighAmplitude,
   type Pose,
@@ -405,6 +407,95 @@ describe("postures (stage 11)", () => {
     const half = seated("sit", 0.5).thighL.x;
     expect(half).toBeLessThan(standing.thighL.x);
     expect(half).toBeGreaterThan(seated("sit").thighL.x);
+  });
+});
+
+describe("apparatus postures (stage 12C)", () => {
+  const posed = (posture: "sit" | "swing") =>
+    poseAt({ ...createPoseParams(), posture, postureBlend: 1 });
+  const held = (
+    posture: "seesaw" | "climb" | "hang" | "slide",
+    postureBlend = 1,
+    overrides: Partial<PoseParams> = {},
+  ) => poseAt({ ...createPoseParams(), posture, postureBlend, ...overrides });
+
+  it("on a seesaw the hands hold the handle, lower than on a swing", () => {
+    expect(held("seesaw").upperArmL.x).toBeLessThan(held("seesaw", 0).upperArmL.x);
+    expect(held("seesaw").upperArmL.x).toBeGreaterThan(posed("swing").upperArmL.x);
+    // The knees come up higher than on a bench, and the legs open round the plank.
+    expect(held("seesaw").thighL.x).toBeLessThan(posed("sit").thighL.x);
+    expect(held("seesaw").thighL.z).toBeGreaterThan(0);
+    expect(held("seesaw").thighR.z).toBeLessThan(0);
+  });
+
+  it("goes straight from one posture to the next without a jump (the ladder to the bars)", () => {
+    const params = { ...createPoseParams(), postureBlend: 1 };
+    const climb = poseAt({ ...params, posture: "climb" });
+    const hang = poseAt({ ...params, posture: "hang" });
+    const start = poseAt({ ...params, posture: "hang", fromPosture: "climb", postureCrossfade: 0 });
+    const half = poseAt({
+      ...params,
+      posture: "hang",
+      fromPosture: "climb",
+      postureCrossfade: 0.5,
+    });
+    expect(start.thighL.x).toBeCloseTo(climb.thighL.x, 9);
+    expect(start.upperArmL.x).toBeCloseTo(climb.upperArmL.x, 9);
+    expect(half.thighL.x).toBeCloseTo((climb.thighL.x + hang.thighL.x) / 2, 9);
+    // Both float: the hips keep their height throughout.
+    expect(half.hipsOffset.y).toBeCloseTo(0, 9);
+  });
+
+  it("hanging puts the arms nearly straight up and keeps the hips at standing height", () => {
+    const hang = held("hang");
+    expect(hang.upperArmL.x).toBeLessThan(-Math.PI * 0.9);
+    expect(hang.upperArmR.x).toBeLessThan(-Math.PI * 0.9);
+    // The feet are off the ground: the hips do not sink to meet it.
+    expect(hang.hipsOffset.y).toBeCloseTo(0, 9);
+    // The legs dangle, nearly straight.
+    expect(Math.abs(hang.thighL.x)).toBeLessThan(0.4);
+  });
+
+  it("the hands change over while hanging and climbing, and stay still under reduced motion", () => {
+    for (const posture of ["hang", "climb"] as const) {
+      const a = held(posture, 1, { timeS: 0.1 });
+      const b = held(posture, 1, { timeS: 0.1 + Math.PI / CHARACTER.pose.postures[posture].speed });
+      expect(a.upperArmL.x, posture).not.toBeCloseTo(b.upperArmL.x, 3);
+      // Opposite arms swing opposite ways.
+      expect(a.upperArmL.x - b.upperArmL.x, posture).toBeCloseTo(
+        -(a.upperArmR.x - b.upperArmR.x),
+        9,
+      );
+      const calm1 = held(posture, 1, { timeS: 0.1, reducedMotion: true });
+      const calm2 = held(posture, 1, { timeS: 1.7, reducedMotion: true });
+      expect(calm1.upperArmL.x).toBeCloseTo(calm2.upperArmL.x, 9);
+    }
+  });
+
+  it("climbing reaches up with bent knees; sliding sits with the legs straight out", () => {
+    const climb = held("climb");
+    expect(climb.upperArmL.x + climb.upperArmR.x).toBeLessThan(-Math.PI);
+    expect(climb.shinL.x).toBeGreaterThan(1);
+    const slide = held("slide");
+    expect(slide.thighL.x).toBeCloseTo(slide.thighR.x, 9);
+    expect(slide.thighL.x).toBeLessThan(-1.3);
+    expect(slide.shinL.x).toBeLessThan(0.2);
+    expect(slide.torso.x).toBeLessThan(0);
+  });
+
+  it("blends from the standing pose into each of them", () => {
+    const standing = poseAt(createPoseParams());
+    for (const posture of ["climb", "hang", "slide"] as const) {
+      expect(held(posture, 0).upperArmL.x, posture).toBeCloseTo(standing.upperArmL.x, 9);
+      const half = held(posture, 0.5).upperArmL.x;
+      expect(half, posture).toBeLessThan(standing.upperArmL.x);
+      expect(half, posture).toBeGreaterThan(held(posture, 1).upperArmL.x);
+    }
+  });
+
+  it("a sitter on a chute has its hips just over the soles' level", () => {
+    expect(slideHipHeightM()).toBeGreaterThan(0);
+    expect(slideHipHeightM()).toBeLessThan(SIT_HIP_HEIGHT_M);
   });
 });
 

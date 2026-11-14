@@ -12,7 +12,7 @@ import { useInteractionStore } from "@/store/interaction";
 import { useNavigationStore } from "@/store/navigation";
 
 import { moveOrPlace, type PlayerSim } from "../character/playerSim";
-import { squareClickVolumes, visit, type SquareLife } from "../life/squareLife";
+import { squareClickVolumes, standUp, visit, type SquareLife } from "../life/squareLife";
 import { whenIdle } from "../core/whenIdle";
 import { getWorldGrid } from "../navigation/worldGrid";
 import { pointerToNdc } from "./groundPick";
@@ -102,6 +102,9 @@ export function PointerInput({
       const navigation = useNavigationStore.getState();
       const decided = decideCommand(result, navigation.phase, allowGround);
       if (decided === null) return;
+      // Off the slide or the bars first: the new walk then starts on the ground at the route's exit,
+      // not from a point half way up (which the end of the activity would move it away from).
+      if (sim.activity.kind === "using") standUp(sim, life, prefersReducedMotion());
       if (decided.kind === "queue") {
         useInteractionStore.getState().dismissHint();
         navigation.dispatch({ type: "QUEUE_REQUEST", request: decided.request });

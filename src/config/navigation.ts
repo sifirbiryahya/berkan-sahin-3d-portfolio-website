@@ -20,7 +20,7 @@ import {
   type PropSpot,
 } from "./props";
 import { gardenObstacles } from "./garden";
-import { PLAYGROUND_OBSTACLES } from "./playground";
+import { parkObstacles } from "./park";
 import { treehouseObstacle } from "./treehouse";
 import { PIER } from "./scenery";
 import type { SquareTarget } from "./squareLife";
@@ -181,7 +181,7 @@ export interface NavSource {
 }
 
 export const NAV_SOURCE: NavSource = {
-  base: [...OBSTACLES, ...PLAYGROUND_OBSTACLES, ...gardenObstacles(), treehouseObstacle()],
+  base: [...OBSTACLES, ...parkObstacles(), ...gardenObstacles(), treehouseObstacle()],
   pier: PIER,
   props: [
     { kind: "tree-round", spots: TREES.round, radiusM: TREE.trunk.radiusBottom, scaled: true },

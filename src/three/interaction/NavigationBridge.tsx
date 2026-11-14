@@ -10,6 +10,7 @@ import { sceneLife, useSceneStore } from "@/store/scene";
 import { startGesture } from "../character/gesture";
 import {
   moveOrPlace,
+  leaveApparatus,
   placePlayer,
   requestMove,
   setPlayerHidden,
@@ -88,8 +89,10 @@ export function NavigationBridge({
       if (plan.kind === "place") {
         placePlayer(sim, plan.point, plan.yawDeg);
         later({ type: "ARRIVED" });
-      } else if (plan.kind === "walk" && !requestMove(sim, getWorldGrid(), plan.point)) {
-        later({ type: "PATH_FAILED" });
+      } else if (plan.kind === "walk") {
+        // Off the slide or the bars first, so the walk starts on the ground at the route's exit.
+        leaveApparatus(sim);
+        if (!requestMove(sim, getWorldGrid(), plan.point)) later({ type: "PATH_FAILED" });
       }
     };
 

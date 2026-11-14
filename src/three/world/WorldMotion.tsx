@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import type { BufferGeometry, Group, Mesh, Object3D } from "three";
 
 import { FOUNTAIN_JETS } from "@/config/flora";
-import { PLAYGROUND_MOTION, PLAYGROUND_NAMES, SWING_SET } from "@/config/playground";
+import { PARK_MOTION, PARK_NAMES, SEESAW_REST_TILT, SWING_SET } from "@/config/park";
 import { FRAME_PRIORITY, MAX_FRAME_DT_S } from "@/config/scene";
 import { degToRad } from "@/lib/geometry";
 
@@ -16,14 +16,14 @@ import type { DistrictState } from "./districtState";
 export interface WorldMotionProps {
   /** The built world: its castle flags and fountain jets are animated. */
   world: Group;
-  /** The districts built so far: the swings stand in the park, built after the square. */
+  /** The districts built so far: the swings and the seesaw stand in the park, built after the square. */
   districts: DistrictState;
 }
 
 /** The swing seats of the playground (pivots), in seat order. */
 function findSwingSeats(world: Group): Object3D[] {
   return Array.from({ length: SWING_SET.seats.count }, (_, index) =>
-    world.getObjectByName(PLAYGROUND_NAMES.swingSeat(index)),
+    world.getObjectByName(PARK_NAMES.swingSeat(index)),
   ).filter((seat): seat is Object3D => seat !== undefined);
 }
 
@@ -33,7 +33,7 @@ function findSwingSeats(world: Group): Object3D[] {
  * out of the ride's wide arc instead of jumping to the breeze.
  */
 function swaySwings(seats: readonly Object3D[], time: number | null, dt: number): void {
-  const { amplitudeDeg, speed, phaseStep, settlePerS } = PLAYGROUND_MOTION.swing;
+  const { amplitudeDeg, speed, phaseStep, settlePerS } = PARK_MOTION.swing;
   const k = 1 - Math.exp(-settlePerS * dt);
   for (let index = 0; index < seats.length; index += 1) {
     const seat = seats[index];
@@ -49,15 +49,31 @@ function swaySwings(seats: readonly Object3D[], time: number | null, dt: number)
 }
 
 /**
+ * Lets an empty seesaw settle back to its rest tilt (an end on the ground) after it was ridden,
+ * or puts it there at once (`dt` null: reduced motion). A seesaw someone rides is rocked by the ride
+ * (squareLife), not here.
+ */
+function settleSeesaw(plank: Object3D | null, dt: number | null): void {
+  if (!plank || plank.userData.occupied === true) return;
+  if (dt === null) {
+    plank.rotation.z = SEESAW_REST_TILT;
+    return;
+  }
+  const k = 1 - Math.exp(-PARK_MOTION.seesaw.settlePerS * dt);
+  plank.rotation.z += (SEESAW_REST_TILT - plank.rotation.z) * k;
+}
+
+/**
  * Small ambient motion of the world: the castle flags wave (a few hundred vertices re-evaluated per
- * frame), the fountain jets pulse (one scale) and the empty swings sway a little (one rotation
- * each). Own accumulated time, nothing allocated per frame, nothing at all under reduced motion
+ * frame), the fountain jets pulse (one scale), the empty swings sway a little (one rotation
+ * each) and an empty seesaw settles to its rest tilt. Own accumulated time, nothing allocated per frame, nothing at all under reduced motion
  * (the flags keep the wave they were built with, the swings hang still). Renders nothing.
  */
 export function WorldMotion({ world, districts }: WorldMotionProps) {
   const flags = useRef<BufferGeometry | null>(null);
   const jets = useRef<Object3D | null>(null);
   const swings = useRef<Object3D[]>([]);
+  const seesaw = useRef<Object3D | null>(null);
   const time = useRef(0);
   const seenRevision = useRef(-1);
   const reducedMotion = useReducedMotion();
@@ -71,6 +87,7 @@ export function WorldMotion({ world, districts }: WorldMotionProps) {
       flags.current = null;
       jets.current = null;
       swings.current = [];
+      seesaw.current = null;
     };
   }, [world]);
 
@@ -79,10 +96,12 @@ export function WorldMotion({ world, districts }: WorldMotionProps) {
     if (seenRevision.current !== districts.revision) {
       seenRevision.current = districts.revision;
       swings.current = findSwingSeats(world);
+      seesaw.current = world.getObjectByName(PARK_NAMES.seesawPlank) ?? null;
     }
     if (reducedMotion) {
       // Swings hang still (a seat may have been mid-sway when the setting changed).
       swaySwings(swings.current, null, 0);
+      settleSeesaw(seesaw.current, null);
       return;
     }
     time.current += Math.min(delta, MAX_FRAME_DT_S);
@@ -92,6 +111,7 @@ export function WorldMotion({ world, districts }: WorldMotionProps) {
       jets.current.scale.y = 1 + Math.sin(time.current * speed) * amplitude;
     }
     swaySwings(swings.current, time.current, Math.min(delta, MAX_FRAME_DT_S));
+    settleSeesaw(seesaw.current, Math.min(delta, MAX_FRAME_DT_S));
   }, FRAME_PRIORITY.ambient);
 
   return null;

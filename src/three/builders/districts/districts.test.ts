@@ -2,7 +2,7 @@ import { Mesh, type Object3D } from "three";
 import { describe, expect, it } from "vitest";
 
 import { DISTRICTS, OPEN_DISTRICTS, gatePose, type DistrictId } from "@/config/districts";
-import { PLAYGROUND_NAMES } from "@/config/playground";
+import { PARK_NAMES, SWING_SET } from "@/config/park";
 import { createFlatMaterialSet } from "@/three/materials/createMaterialSet";
 import { runStagedBuild } from "@/three/world/stagedBuild";
 
@@ -21,6 +21,9 @@ function districtGroup(root: Object3D, id: DistrictId): Object3D {
 }
 
 /** The meshes the garden is merged into, in the order of its merging. */
+/** The meshes the park is merged into (besides its moving parts). */
+const PARK_MESHES = ["park:flat", "park:timber", "park:canopy"];
+
 const GARDEN_MESHES = [
   "garden:flat",
   "garden:stone",
@@ -49,7 +52,8 @@ describe("the district build (docs/adr/0019)", () => {
   });
 
   it("carries the moving parts of what it holds (the swings of the park)", () => {
-    expect(built.getObjectByName(PLAYGROUND_NAMES.swingSeat(0))).toBeDefined();
+    expect(built.getObjectByName(PARK_NAMES.swingSeat(0))).toBeDefined();
+    expect(built.getObjectByName(PARK_NAMES.seesawPlank)).toBeDefined();
   });
 
   it("reports each district once, after its last stage", () => {
@@ -70,7 +74,7 @@ describe("the district build (docs/adr/0019)", () => {
     expect(done).toEqual(OPEN_DISTRICTS.map((district) => district.id));
   });
 
-  it("builds the garden in several stages and the park in one, with unique names", () => {
+  it("builds the garden and the park in several stages each, with unique names", () => {
     const stages = districtBuildStages(mats);
     const names = stages.map((stage) => stage.name);
     expect(new Set(names).size).toBe(names.length);
@@ -78,10 +82,9 @@ describe("the district build (docs/adr/0019)", () => {
     const park = stages.filter((stage) => stage.name.startsWith("district:park:"));
     // The shell, many steps, and the last stage that hands the finished content over.
     expect(garden.length).toBeGreaterThan(10);
-    expect(park.map((stage) => stage.name)).toEqual([
-      "district:park:shell",
-      "district:park:content",
-    ]);
+    expect(park.length).toBeGreaterThan(8);
+    expect(park[0]?.name).toBe("district:park:shell");
+    expect(park[park.length - 1]?.name).toBe("district:park:content");
     for (const stage of stages) expect(stage.weight).toBeGreaterThan(0);
   });
 
@@ -137,16 +140,64 @@ describe("the district build (docs/adr/0019)", () => {
     expect(countStats(target).meshes).toBeLessThanOrEqual(DISTRICTS.garden.budget.drawCalls);
   });
 
+  it("builds the park whole in the shell, then its three merged meshes and its moving parts at the end", () => {
+    const target = createDistrictsGroup();
+    const stages = districtBuildStages(mats, undefined, [DISTRICTS.park]);
+    const meshNames = () => {
+      const names: string[] = [];
+      target.traverse((object) => {
+        if (object instanceof Mesh) names.push(object.name);
+      });
+      return names;
+    };
+    for (const stage of stages.slice(0, -1)) {
+      stage.run(target);
+      expect(meshNames(), stage.name).toEqual(["floor", "timber", "planks"]);
+    }
+    stages[stages.length - 1]?.run(target);
+    const names = meshNames();
+    for (const name of PARK_MESHES) expect(names).toContain(name);
+    expect(names).toContain(`${PARK_NAMES.seesawPlank}:mesh`);
+    expect(names.filter((name) => name.startsWith("park:swing-seat:"))).toHaveLength(
+      SWING_SET.seats.count,
+    );
+  });
+
+  it("leaves only the shell of the park when its build is aborted half way", async () => {
+    const target = createDistrictsGroup();
+    const stages = districtBuildStages(mats, undefined, [DISTRICTS.park]);
+    const controller = new AbortController();
+    const abortAfter = 5;
+    let started = 0;
+    const result = await runStagedBuild(target, stages, {
+      signal: controller.signal,
+      yieldToMain: () => {
+        started += 1;
+        if (started > abortAfter) controller.abort();
+        return Promise.resolve();
+      },
+    });
+    expect(result.completed).toBe(false);
+    const group = target.getObjectByName(districtGroupName("park"));
+    expect(group?.getObjectByName(PARK_NAMES.group)).toBeUndefined();
+    expect(countStats(target).meshes).toBeLessThanOrEqual(3);
+  });
+
+  it("thins the park on the low tier and keeps the equipment, the benches and the moving parts", () => {
+    const low = buildDistricts(mats, { foliageScale: 0.5 });
+    const full = countStats(districtGroup(built, "park"));
+    const thin = countStats(districtGroup(low, "park"));
+    expect(thin.triangles).toBeLessThan(full.triangles);
+    expect(thin.meshes).toBe(full.meshes);
+    expect(districtGroup(low, "park").getObjectByName(PARK_NAMES.seesawPlank)).toBeDefined();
+  });
+
   it("thins the garden on the low tier and leaves the paths, the water and the benches whole", () => {
     const low = buildDistricts(mats, { foliageScale: 0.5 });
     const full = countStats(districtGroup(built, "garden"));
     const thin = countStats(districtGroup(low, "garden"));
     expect(thin.triangles).toBeLessThan(full.triangles * 0.75);
     expect(thin.meshes).toBe(full.meshes);
-    // The park does not change with the tier.
-    const lowPark = countStats(districtGroup(low, "park"));
-    const fullPark = countStats(districtGroup(built, "park"));
-    expect(lowPark).toEqual(fullPark);
   });
 });
 

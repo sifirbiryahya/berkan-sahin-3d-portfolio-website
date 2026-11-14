@@ -26,7 +26,7 @@ import { createPlanter } from "./createPlanter";
 import { createSailboat } from "./createSailboat";
 import { createFarTree, createTree } from "./createTree";
 import { createGarden } from "./garden/createGarden";
-import { createPlayground } from "./playground/createPlayground";
+import { createPark } from "./park/createPark";
 import { createTreehouse } from "./treehouse/createTreehouse";
 import { countStats } from "./stats";
 import { meshesOf, positionHash } from "./testing";
@@ -83,7 +83,7 @@ const BUILDERS: Record<string, () => Group> = {
   "castle-island": () => createCastleIsland(mats),
   mountains: () => createMountains(mats),
   ground: () => createGround(mats),
-  playground: () => createPlayground(mats),
+  park: () => createPark(mats),
   garden: () => createGarden(mats),
   treehouse: () => createTreehouse(mats),
 };
@@ -115,7 +115,8 @@ const BUILDER_TRIANGLE_CAP: Record<string, number> = {
   "castle-island": 3000,
   mountains: 20000,
   ground: 11000,
-  playground: 2500,
+  // The district's own budget (config/districts/shared.ts) less its shell.
+  park: 30000,
   garden: 45000,
   treehouse: 3500,
 };

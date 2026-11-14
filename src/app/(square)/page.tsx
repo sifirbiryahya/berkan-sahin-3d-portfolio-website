@@ -5,6 +5,7 @@ import { DistrictLabels } from "@/components/scene/DistrictLabels";
 import { HouseLabels } from "@/components/scene/HouseLabels";
 import { HomeMenu } from "@/components/scene/HomeMenu";
 import { SquareRegion } from "@/components/scene/SquareRegion";
+import { ActivityStatus } from "@/components/scene/ActivityStatus";
 import { WalkStatus } from "@/components/scene/WalkStatus";
 import { SettingsButton } from "@/components/settings/SettingsButton";
 import { GlassPanel } from "@/components/ui/GlassPanel";
@@ -55,6 +56,8 @@ export default function SquarePage() {
         <ControlHint />
         <WalkStatus />
         <HomeMenu />
+        {/* After the bar in the tab order: "Aletler" and "Kalk" float above its right end. */}
+        <ActivityStatus />
       </main>
     </>
   );

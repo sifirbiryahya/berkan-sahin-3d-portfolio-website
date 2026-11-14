@@ -1,6 +1,6 @@
 import type { BufferGeometry } from "three";
 
-import { PLAYGROUND_COLORS, SWING_SET } from "@/config/playground";
+import { PLAYGROUND_COLORS, SWING_SET } from "@/config/park";
 
 import { block } from "../parts/style";
 

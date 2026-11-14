@@ -1,4 +1,4 @@
-import { PLAYGROUND_COLORS, SANDBOX } from "@/config/playground";
+import { PLAYGROUND_COLORS, SANDBOX } from "@/config/park";
 
 import { coneGeometry, cylinderGeometry, place } from "@/three/geometry/shapes";
 

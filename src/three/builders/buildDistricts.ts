@@ -1,9 +1,7 @@
-import { Group, type Object3D } from "three";
+import { Group } from "three";
 
 import { OPEN_DISTRICTS, type District, type DistrictId } from "@/config/districts";
-import { PLAYGROUND } from "@/config/playground";
 import { DISTRICT_BUILD_WEIGHTS } from "@/config/scene";
-import { degToRad } from "@/lib/geometry";
 
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
 import type { BuildStage } from "@/three/world/stagedBuild";
@@ -12,27 +10,16 @@ import { DISTRICTS_GROUP_NAME, districtGroupName } from "./contract";
 import type { DistrictBuildOptions, DistrictContent } from "./districtContent";
 import { createDistrictShell } from "./districts/createDistrictShell";
 import { createGardenBuild } from "./garden/createGarden";
-import { createPlayground } from "./playground/createPlayground";
-
-/** Places a built object on the ground at a point of the world, turned by `yawDeg`. */
-function placed(object: Object3D, x: number, z: number, yawDeg: number): Object3D {
-  object.position.set(x, 0, z);
-  object.rotation.y = degToRad(yawDeg);
-  return object;
-}
+import { createParkBuild } from "./park/createPark";
 
 type DistrictContentBuilder = (mats: MaterialSet, options: DistrictBuildOptions) => DistrictContent;
 
 /**
- * What each district holds besides its shell. Stage 12A moved the square's playground corner into
- * the park (one step); 12B built the garden in steps. Each later sub-stage adds its district here.
+ * What each district holds besides its shell: the garden (12B) and the park (12C), each built in
+ * steps. Each later sub-stage adds its district here.
  */
 const DISTRICT_CONTENT: Partial<Record<DistrictId, DistrictContentBuilder>> = {
-  park: (mats) => ({
-    steps: [],
-    finish: () =>
-      placed(createPlayground(mats), PLAYGROUND.center.x, PLAYGROUND.center.z, PLAYGROUND.yawDeg),
-  }),
+  park: (mats, options) => createParkBuild(mats, options.foliageScale),
   garden: (mats, options) => createGardenBuild(mats, options.foliageScale),
 };
 

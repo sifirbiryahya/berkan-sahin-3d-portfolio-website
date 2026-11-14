@@ -11,6 +11,7 @@ import { currentSettings } from "@/store/settings";
 
 import { Animals } from "./animals/Animals";
 import { Birds } from "./birds/Birds";
+import { ActivityBridge } from "./life/ActivityBridge";
 import { createSquareLife } from "./life/squareLife";
 import { SquareLifeDriver } from "./life/SquareLifeDriver";
 import { CameraRig } from "./camera/CameraRig";
@@ -97,7 +98,7 @@ export function Experience({ tier, view }: ExperienceProps) {
   });
   const [transition] = useState(createTransitionState);
   const [openings] = useState(createDoorOpenings);
-  // Seats and animals of the square, and what the character does with them (stage 11).
+  // Seats, apparatus and animals of the square and the park, and what the character does with them (stages 11, 12C).
   const [life] = useState(createSquareLife);
   const [districts] = useState(createDistrictState);
   // The time of day, read by the lights, sky, sea and fog every frame; it starts at the look the
@@ -146,6 +147,7 @@ export function Experience({ tier, view }: ExperienceProps) {
           districts={districts}
           active={squareShown}
         />
+        <ActivityBridge sim={sim} life={life} active={squareShown} />
         <Animals
           materials={materials}
           tier={buildTier}
