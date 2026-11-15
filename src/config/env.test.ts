@@ -46,6 +46,22 @@ describe("parseEnv", () => {
       ).toEqual({ NEXT_PUBLIC_SITE_URL: "https://example.vercel.app" });
     });
 
+    it("uses the production domain Vercel provides when the address is not set", () => {
+      expect(
+        parseEnv({ VERCEL_ENV: "production", VERCEL_PROJECT_PRODUCTION_URL: "name.vercel.app" }),
+      ).toEqual({ NEXT_PUBLIC_SITE_URL: "https://name.vercel.app" });
+    });
+
+    it("prefers an address set by hand over the Vercel domain", () => {
+      expect(
+        parseEnv({
+          VERCEL_ENV: "production",
+          NEXT_PUBLIC_SITE_URL: "https://own.example",
+          VERCEL_PROJECT_PRODUCTION_URL: "name.vercel.app",
+        }).NEXT_PUBLIC_SITE_URL,
+      ).toBe("https://own.example");
+    });
+
     it("leaves preview deployments free to use the default", () => {
       expect(parseEnv({ VERCEL_ENV: "preview" }).NEXT_PUBLIC_SITE_URL).toBe(DEFAULT_SITE_URL);
     });
