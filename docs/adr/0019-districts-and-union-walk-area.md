@@ -596,3 +596,58 @@ Denetim üretim derlemesinde, GPU'lu tarayıcıda ve `?quality=medium` ile yapı
   - Teknenin simülasyon sayıları meydanın arayüz parçasına giriyor (`config/usables` → `config/pier/usables` → `config/pier/boat`). Adları küçük bir dosyaya ayırmak 1–2 kB (gzip) kazandırır.
   - Dümen suyu izi bir oda açıkken de her kare güncelleniyor. Bellek ayırmıyor; yine de `active` ile durdurulmalı.
 - **Bellek:** "iskele, binme, sürme, eve gitme, dönme" turu dört kez yapıldı. Geometri sayısı 136 → 168 → 168, doku sayısı 21 → 26 → 26 oldu: ilk oda ziyaretinden sonra sabit kalıyor. Yığın 16,2 → 17,6 MB. Sızıntı yok.
+
+## Ek: Aşama 12F, lunapark (2026-11-15)
+
+> Plan: önce 12E'den kalan sorunlar (bölüm A), sonra üç binilen aleti olan bir lunapark (bölüm B). Ayrıntılı plan, A ve B sonuçları `docs/plans/stage-12f-lunapark.md` içindedir. Aletlerin hareketi ve binme ADR-0020'nin "Ek: binilen aletler" bölümündedir.
+
+### Yerleşim
+
+- **Veri:** `src/config/lunapark/` içindedir: `layout`, `wheel`, `carousel`, `ship`, `decor`, `rides`, `names`, `usables` ve `obstacles`. Engeller (`lunaparkObstacles()`) aynı veriden türer ve `NAV_SOURCE.base`'e eklenir.
+- **Bölge açıldı** (`open: true`), x −72…−8, z 50…124. Kamera kuzeye baktığı için aletler varışın kuzeyindedir:
+  - **Giriş:** kuzey kapısında (x −40, z 50) bir kemer ve ampullerden "LUNAPARK" tabelası. İçeride, batıda "BİLET" yazılı gişe.
+  - **Dönme dolap:** x −56, z 64. Çark kameraya yüzünü gösterir; yarıçap 11,5 m, en üst nokta yaklaşık 26 m. 12 açık kabin, önünde biniş platformu.
+  - **Atlı karınca:** x −40, z 80. Konik, fistolu tente; tek halkada 12 at.
+  - **Gondol:** x −22, z 68. A ayaklar, 12 m'lik gemi doğu-batı yönünde, beş sıra oturak.
+  - **Varış:** x −40, güney meydancık. Kapıdan varışa ışık zincirli ana yol, yol kenarında banklar (oturulur).
+  - **12G için boş:** güney şerit (z 100…124) ve doğu kenar.
+- Yazılar 5 × 7 nokta fontuyla ampullerden yazılır (`decor.ts` içinde küçük harf tablosu). Doku ve canvas yoktur; yazı gece parlar.
+
+### Kurulum ve bütçe
+
+- `createLunaparkBuild` adım adım kurulur, `DISTRICT_CONTENT.lunapark` olarak kayıtlıdır. On ağ:
+  - sabit: `lunapark:flat` (gölge düşürür), `lunapark:timber`, `lunapark:bulbs`;
+  - hareketli: `lunapark:wheel`, `lunapark:wheel-bulbs`, `lunapark:cabins`, `lunapark:carousel`, `lunapark:carousel-bulbs`, `lunapark:horses`, `lunapark:ship`.
+- Hareketli parçalar adlı pivotlarda durur ve gölge düşürmez; statik gölge haritası yeniden çizilmez.
+- Kabinler ve atlar birer `InstancedMesh`'tir (12'şer örnek, renk örnek başına). Döndükçe yerleri değiştiği için `frustumCulled` kapalıdır.
+- Ampuller `glass` malzemesindedir ve renkleri köşelere işlenmiştir: renkli ampuller tek çağrıdır, gece kendiliğinden parlar. Ek ışık kaynağı yoktur.
+- **Düşük katman:** ışık zincirlerinin yarısı, çarkın çapraz kafesi ve tentenin fistoları kurulmaz. Kabin ve at sayısı her katmanda 12'dir, böylece binme mantığı katmana bağlı değildir.
+- **Bölge bütçesi** (birim testi, `lunapark.test.ts`): 10 ağ, kabukla 13 çağrı; 11 406 üçgen (düşük katmanda 9 850). Sınır 25 çağrı / 30 000 üçgendir.
+- **Planın "bölge başına ayrıntı sınırı" adımı gerekmedi:** gym görünümü 107 çağrıda kaldı (hedef ≤ 118).
+
+### Bakış noktası ölçümü
+
+- **Koşullar:** `measure-scene-budget.mjs --gpu --viewpoints --time <saat> --query quality=<katman>`; GTX 1650 SUPER, 1440 × 900, hareketi azalt açık.
+- **Ölçüm** (çağrı / üçgen):
+
+  | Bakış noktası | Orta, gündüz  | Orta, gece    | Düşük, gece  | Yüksek, gece  |
+  | ------------- | ------------- | ------------- | ------------ | ------------- |
+  | Doğma noktası | 96 / 125 165  | 98 / 125 227  | 95 / 103 517 | 98 / 127 207  |
+  | Bahçe         | 57 / 149 539  | 59 / 149 601  | 56 / 109 696 | 59 / 151 581  |
+  | Park          | 81 / 107 810  | 81 / 107 810  | 78 / 83 992  | 81 / 109 790  |
+  | Lunapark      | 113 / 126 015 | 113 / 126 015 | 110 / 98 789 | 113 / 127 995 |
+  | Gym           | 107 / 117 130 | 107 / 117 130 | 104 / 91 216 | 107 / 119 110 |
+  | İskele        | 85 / 99 400   | 85 / 99 400   | 82 / 76 974  | 85 / 101 380  |
+
+- Her yerde sınırın içinde: ≤ 120 çağrı, ≤ 160 000 üçgen. Lunapark görünümü hedefi (≤ 115) tuttu.
+- **Plandan sapma:** doğma noktası 96'dan 98'e çıktı (orta, gece), +3 600 üçgen: 26 m'lik dolap meydandan görünüyor. Sınırın çok altında olduğu için bırakıldı.
+- Gym 103 → 107, park 75 → 81: lunapark onların görünümüne giriyor.
+
+### Probe ve testler
+
+- **Probe:** `life.activity: "riding"`, `life.ride: { id, slot, phase, angle, seatY }`; `life.usableScreen` üç aleti kapsar.
+- **Birim testleri:**
+  - `lunapark.test.ts`: içerik bölgenin içinde; A\* ile doğma noktasından, kapıdan ve varıştan üç biniş noktasına; biniş noktaları engellerin dışında; banklara ulaşım; katman başına bütçe; ağ adları ve sayısı; örnek sayısı ve renkleri; pivotlar gölge düşürmüyor; aşamalı kurulum ve iptal.
+  - `rideMotion.test.ts`, `rideSeats.test.ts` ve `squareLife.test.ts` içinde `riding` bloğu (ADR-0020 eki).
+  - Eski testler güncellendi: `districts.test.ts`, `navigation.test.ts`, `worldGrid.test.ts`, `shadowFrame.test.ts` (artık kapalı bölge kalmadı; test yapay bir kapalı bölgeyle yazıldı).
+- **E2E:** `e2e/lunapark.spec.ts`, masaüstü ve telefonda yeşil. Tam takım bir kez çalıştı (GPU, 2 worker): 676 geçti, 46 atlandı, kalan yok.

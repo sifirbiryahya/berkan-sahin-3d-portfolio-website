@@ -128,3 +128,72 @@ Bu yüzden birkaç şey yeni çözüm istedi:
   - Çok uzak kuzey ya da doğudan (> ~300 m) dönüş 28–30 s sürer. 25 s'lik sınır dolunca tekne doğrudan yerine konur.
   - Karaya tıklanınca tekne uzaktaysa bir anda yerine konur. Bu, eve tıklamanın ve bölge listesinin davranışıyla aynıdır.
   - Motor sesi yok.
+
+## Ek: binilen aletler (Aşama 12F, 2026-11-15)
+
+> Lunaparkın dönme dolabı, atlı karıncası ve gondolu (sallanan gemi) binilen aletlerdir. Teknenin aksine sürülmezler: karakter oturur, alet onu taşır ve "İn"e basılana kadar çalışır. Yerleşim ve bütçe ADR-0019'un 12F ekindedir.
+
+### Model kaynağı
+
+- Ücretsiz, hesapsız CC0 modeller arandı (Kenney, Quaternius, KayKit, Poly Pizza). Tek CC0 dönme dolap tek parça bir ağdı: kabinler ayrılamıyor, binilemiyordu. Atlı karınca ve gondol için CC0 model yoktu.
+- Üç alet prosedürel çizildi. GLB hattı kurulmadı; `LICENSES` dosyaları değişmedi. Kenney Coaster Kit (CC0) 12G'nin hızlı treni için adaydır.
+
+### Hareket: `src/three/rides/` (saf, test edilir)
+
+- **Dönen aletler** (dolap, karınca), `rideMotion.ts`. Durum `{ angle, speed, mode }`:
+  - `idle`: boşken yavaş döner (dolap 90 s'de, karınca 20 s'de bir tur);
+  - `run`: binilince döner (dolap 48 s, karınca 12 s);
+  - `stopAt`: verilen açıda tam durur, `v = min(seyir, √(2·a·kalan))` kuralıyla. Yalnızca ileri döner, hedefi aşmaz. Dolabın en kötü durması yaklaşık 16 s.
+- **Sarkaç** (gondol): `{ clock, amplitude }`. Binilince genlik 15 s'de 50°'ye çıkar; periyot sarkaç boyundan gelir (yaklaşık 5,9 s). Durunca genlik üstel söner (0,33/s); 0,5°'nin altında gemi dinlenir. Boşken gemi durur.
+- **Yuvalar:** `rideSeats.ts` koltuğun dünyadaki matrisini saf matematikle verir:
+  - kabin göbeğin çevresinde döner ama hep diktir;
+  - at platformla döner ve sinüsle iner-çıkar (atlar arasında faz farkı vardır);
+  - gemi oturağı pivot × sallanma açısıdır.
+- **`rideRuntime.ts`** her aletin durumunu tutar. **`RideDriver.tsx`** `FRAME_PRIORITY.rides` (−3,25) ile aktiviteden (−3,2) önce çalışır: aletleri adımlar, pivotları ve örnek matrislerini yazar. Binici ile alet aynı karede aynı açıdan hesaplanır, bir kare geride kalmaz. Oda açıkken (`active` değil) durur; kare içinde bellek ayrılmaz.
+
+### `riding` aktivitesi
+
+- Yeni hedef `{ kind: "ride", rideId }`, yeni aktivite `riding { rideId, slot, posture, phase, … }`. `phase`: `waiting` → `boarding` (0,5 s oturma) → `running` → `stopping`.
+- **Akış:**
+  1. Alete tıklanır ya da "Aletler"den seçilir; karakter biniş noktasına yürür. 14 m kala alet çağrılır (`stopAt`) ve bir yuvayı girişe getirir.
+  2. Karakter platformda ayakta bekler. Yuva gelince oturur (`settleMount`), alet `run`'a geçer.
+  3. "İn" ya da Escape: `stopping`. Dolap kabini aşağı, karınca atı girişe getirir; gondol söner. Düğme "Hemen in" olur, ikinci basış hemen indirir. 20 s içinde (`stopTimeoutS`) durmazsa karakter yine iner.
+  4. Karakter biniş noktasında ayağa kalkar.
+- **Başka yere tıklama ya da bölge listesi** (`leaveApparatus`): karakter biniş noktasına konur, yürüyüş oradan başlar; alet boş olarak kendi durur. Hiçbir şey istemeyen bir tıklama (gökyüzü, yürünemeyen yer) ya da binilen alete tıklama karakteri indirmez.
+- Beklerken bir yürüme tuşu karakteri platformdan çıkarır. Binince yürüme tuşları çalışmaz.
+- **Duruşlar:** kabinde `sit`, gemide `sitHold` (eller tutamakta), atta yeni `astride` (bacaklar iki yana, eller direkte).
+
+### Kamera
+
+- Değerler alet başınadır (`CAMERA.ride.byRide`):
+
+  | Alet    | `liftShare` | `followShare` | Ek uzaklık |
+  | ------- | ----------- | ------------- | ---------- |
+  | Dolap   | 0,7         | 0,3           | 2 m        |
+  | Karınca | 0           | 0,3           | 4 m        |
+  | Gondol  | 0           | 0             | 8 m        |
+
+- **Dolap:** odak yüksekliği binicinin yüksekliğinin 0,7'si kadar yükselir; tepedeki karakter ekranın ortasında kalır. Ek uzaklık küçük tutuldu, çünkü tepedeki karakter zaten küçük görünüyor (denetimde 1440 px'te yaklaşık 15 px).
+- **Yanlamasına** kamera, binicinin biniş noktasından uzaklığının yalnızca `followShare` kadarını izler.
+- **Gondol:** gemi biniciyi birkaç saniyede bir 6,5 m sağa sola ve yukarı taşır. Kamera ilk denemede payla izlerken görüntü sallanıyordu (denetimde ±32 px). Artık kamera biniş noktasında sabit durur; bütün gemi görünür.
+- **Karakter işareti** (dar ekranda halka ve ok) binerken koltuğun yüksekliğinde çizilir. Önceden dolabın tepesindeyken yerde kalıyordu.
+- Platformda beklerken kamera değişmez. Dar ekrandaki yakın kamera (12F bölüm A) binerken de çalışır.
+
+### Erişilebilirlik
+
+- **Duyurular:** "Dönme dolaba binildi.", "Dolap durduruluyor. Hemen inmek için yeniden basın.", "Dönme dolaptan inildi." Karınca ve gondol için de aynı kalıp kullanılır.
+- **Odak:** "Aletler"den binince odak "İn"e geçer, inince "Aletler"e döner.
+- **Hareketi azalt:**
+  - Aletler boşken de binilince de hareket etmez.
+  - Binişte yuva girişe bir anda konur; "İn" hemen indirir.
+  - Durum çubuğunda şu not yazar: "Hareketi azalt açık: alet çalışmıyor, karakter oturuyor."
+  - Beklerken hareketi azalt açılırsa yuva hemen girişe gelir.
+- **Metin alternatifi:** meydanın metin alternatifi lunaparkı ve üç aleti anlatır.
+
+### Testler
+
+- **Birim:**
+  - `rideMotion`: durma açıyı aşmıyor ve geri dönmüyor; en kötü süre sınırın içinde; doğru yuva seçiliyor; sarkaç büyüyüp sönüyor ve 50°'yi aşmıyor; hareketi azalt; NaN yok.
+  - `rideSeats`: kabin her açıda dik; en alttaki kabin platform yüksekliğinde; at iniş-çıkış aralığında.
+  - `squareLife.test.ts` içinde `riding` bloğu: binme, durma, "Hemen in", zaman aşımı, `leaveApparatus`, beklerken ayakta durma, beklerken açılan hareketi azalt.
+- **E2E:** `e2e/lunapark.spec.ts`: bölgeye gitme, dolaba binip inme, "Hemen in", karınca ve Escape, klavye ve odak, gondol, hareketi azalt, telefonda dokunma, axe.

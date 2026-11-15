@@ -60,7 +60,13 @@ Bu iş tek seferde yapılamayacak kadar büyük. Önceki revizyonlarda olduğu g
   - Bahçenin çiçekleri ve yaprakları 75 m ötede gizlenir; gymden görülen sahne böylece bütçeye girdi.
   - Bakış noktası ölçümü katmanı URL ile sabitleyerek yeniden yapıldı; eski "orta katman" değerleri düşük katmandı.
   - Erişilebilirlik ve performans denetiminde kritik bulgu çıkmadı.
-- **Sıradaki: 12E** (iskele ve tekne). Gym görünümü gece ve akşam 118–119/120 çağrı. İskele ve tekne gelmeden önce çağrı kazanılmalı (bkz. ADR-0019 12D eki, Notlar).
+- **12E tamamlandı (2026-11-15, ADR-0019 12E eki, ADR-0020).** Gymin sahilinden denize uzanan, üzerinde yürünebilen iskele ve ucunda binilip sürülen motorlu tekne. Önce bütçe kazanıldı: gym görünümü 116 çağrıdan 97'ye indi.
+- **12F tamamlandı (2026-11-15, ADR-0019 12F eki, ADR-0020 "Ek: binilen aletler").** Plan ve sonuçlar `docs/plans/stage-12f-lunapark.md` içinde.
+  - Bölüm A: 12E'den kalan sorunlar; "Aletler" listesinde simgeler, dar ekranda yakın kamera.
+  - Bölüm B: lunapark. Giriş kemeri, ampullü "LUNAPARK" tabelası, gişe ve ışık zincirleri. Dönme dolap, atlı karınca ve gondol (sallanan gemi); üçüne de binilir, "İn"e kadar çalışır.
+  - Üç alet de prosedürel; uygun CC0 model bulunamadı.
+  - Lunapark görünümü 113/120 çağrı.
+- **Sıradaki: 12G** (lunapark II: hızlı tren; Kenney Coaster Kit, CC0, aday). Güney şerit (z 100…124) ve doğu kenar boş bırakıldı.
 
 ## Yerleşim (varsayım: güneye ve batıya yayılan, yan yana bölgeler)
 
