@@ -16,13 +16,7 @@ const KB = 1024;
 const SETTLE_MS = 5000;
 const SCENE_TIMEOUT_MS = 60_000;
 const ROUND_TRIPS = 8;
-const INTERIOR = [
-  "/cv",
-  "/hakkimda",
-  "/paylasimlar",
-  "/paylasimlar/yeni-bir-baslangic",
-  "/iletisim",
-];
+const INTERIOR = ["/cv", "/hakkimda", "/paylasimlar", "/paylasimlar/sitemiz-yayinda", "/iletisim"];
 
 const nextBin = path.join(process.cwd(), "node_modules", "next", "dist", "bin", "next");
 const server = spawn(process.execPath, [nextBin, "start", "-p", String(PORT)], {

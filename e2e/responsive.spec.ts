@@ -160,7 +160,7 @@ for (const viewport of VIEWPORTS) {
     });
 
     test("the bottom bar does not cover the last content of a long page", async ({ page }) => {
-      await page.goto("/paylasimlar/yeni-bir-baslangic");
+      await page.goto("/paylasimlar/sitemiz-yayinda");
       await page.keyboard.press("End");
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
 

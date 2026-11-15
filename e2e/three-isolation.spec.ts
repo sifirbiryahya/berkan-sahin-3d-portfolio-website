@@ -18,7 +18,7 @@ const INTERIOR_PATHS = [
   "/cv",
   "/hakkimda",
   "/paylasimlar",
-  "/paylasimlar/yeni-bir-baslangic",
+  "/paylasimlar/sitemiz-yayinda",
   "/iletisim",
 ] as const;
 

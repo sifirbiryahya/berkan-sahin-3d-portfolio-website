@@ -22,7 +22,7 @@ export const INTERIOR_PATHS = [
   "/hakkimda",
   "/cv",
   "/paylasimlar",
-  "/paylasimlar/yeni-bir-baslangic",
+  "/paylasimlar/sitemiz-yayinda",
   "/iletisim",
 ] as const;
 

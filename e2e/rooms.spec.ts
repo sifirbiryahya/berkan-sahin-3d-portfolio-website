@@ -37,14 +37,11 @@ const PAGE_HEADING = {
   contact: "İletişim",
 } as const satisfies Record<(typeof ROOM_IDS)[number], string>;
 
-/** The posts, newest first (the same list posts.spec.ts checks on the page). */
+/** The posts, pinned first and then newest first (the same list posts.spec.ts checks on the page). */
 const POST_TITLES = [
-  "Yeni Bir Başlangıç",
-  "Doğa ve İnsan",
-  "Teknoloji ve Gelecek",
-  "Dağların Ardındaki Ufuk",
-  "Kitap, Kahve ve Yavaş Akşamlar",
-  "Gün Batımında Düşünceler",
+  "3D Kişisel Portfolio Sitemiz Yayınlandı!",
+  "Ev Gençleri Yönetim Birliği",
+  "Ksante Efsane",
 ] as const;
 const [NEWEST_TITLE, SECOND_TITLE] = POST_TITLES;
 

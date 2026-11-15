@@ -176,11 +176,13 @@ test("the contact form is usable by keyboard from the first field to the send bu
 test("posts: the list, a post and the way back are reachable by keyboard", async ({ page }) => {
   await page.goto("/paylasimlar");
 
-  await tabTo(page, /Yeni Bir Başlangıç/);
+  await tabTo(page, /3D Kişisel Portfolio Sitemiz Yayınlandı!/);
   await page.keyboard.press("Enter");
 
-  await expect(page).toHaveURL(/\/paylasimlar\/yeni-bir-baslangic$/, {
+  await expect(page).toHaveURL(/\/paylasimlar\/sitemiz-yayinda$/, {
     timeout: NAVIGATION_TIMEOUT_MS,
   });
-  await expect(page.getByRole("heading", { level: 1, name: "Yeni Bir Başlangıç" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "3D Kişisel Portfolio Sitemiz Yayınlandı!" }),
+  ).toBeVisible();
 });

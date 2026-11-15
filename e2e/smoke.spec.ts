@@ -14,7 +14,7 @@ const PAGES = [
   { path: "/hakkimda", heading: "Hakkımda" },
   { path: "/cv", heading: "CV" },
   { path: "/paylasimlar", heading: "Paylaşımlar" },
-  { path: "/paylasimlar/yeni-bir-baslangic", heading: "Yeni Bir Başlangıç" },
+  { path: "/paylasimlar/sitemiz-yayinda", heading: "3D Kişisel Portfolio Sitemiz Yayınlandı!" },
   { path: "/iletisim", heading: "İletişim" },
 ] as const;
 

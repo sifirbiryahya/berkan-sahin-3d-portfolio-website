@@ -3,15 +3,20 @@ import { expect, test, type Page } from "@playwright/test";
 const DESKTOP = { width: 1440, height: 900 } as const;
 const PHONE = { width: 390, height: 844 } as const;
 
-/** Newest first; the first three come from docs/design/04-paylasimlar-evi.jpg. */
+/** Pinned first (the launch post), then newest first. */
 const TITLES = [
-  "Yeni Bir Başlangıç",
-  "Doğa ve İnsan",
-  "Teknoloji ve Gelecek",
-  "Dağların Ardındaki Ufuk",
-  "Kitap, Kahve ve Yavaş Akşamlar",
-  "Gün Batımında Düşünceler",
+  "3D Kişisel Portfolio Sitemiz Yayınlandı!",
+  "Ev Gençleri Yönetim Birliği",
+  "Ksante Efsane",
 ] as const;
+
+const LAUNCH = { slug: "sitemiz-yayinda", title: TITLES[0], date: "15 Kasım 2026" } as const;
+const UNION = {
+  slug: "ev-gencleri-yonetim-birligi",
+  title: TITLES[1],
+  date: "15 Kasım 2026",
+} as const;
+const VIDEO_POST = { slug: "ksante-efsane", title: TITLES[2], date: "3 Şubat 2026" } as const;
 
 async function hasHorizontalScroll(page: Page): Promise<boolean> {
   return page.evaluate(
@@ -20,54 +25,54 @@ async function hasHorizontalScroll(page: Page): Promise<boolean> {
 }
 
 test.describe("/paylasimlar", () => {
-  test("lists six posts, newest first, with Turkish dates", async ({ page }) => {
+  test("lists the three posts, the pinned one first, with Turkish dates", async ({ page }) => {
     await page.goto("/paylasimlar");
 
     const cards = page.getByRole("list", { name: "Yazı listesi" }).getByRole("listitem");
     await expect(cards).toHaveCount(TITLES.length);
     await expect(cards.getByRole("heading", { level: 2 })).toHaveText([...TITLES]);
-    await expect(cards.first().locator("time")).toHaveText("12 Nisan 2025");
-    await expect(cards.nth(1).locator("time")).toHaveText("8 Nisan 2025");
+    await expect(cards.nth(0).locator("time")).toHaveText(LAUNCH.date);
+    await expect(cards.nth(1).locator("time")).toHaveText(UNION.date);
+    await expect(cards.nth(2).locator("time")).toHaveText(VIDEO_POST.date);
+  });
+
+  test("only the video post's card carries the Video badge", async ({ page }) => {
+    await page.goto("/paylasimlar");
+
+    const cards = page.getByRole("list", { name: "Yazı listesi" }).getByRole("listitem");
+    await expect(cards.filter({ hasText: "Video" })).toHaveCount(1);
+    await expect(cards.nth(2)).toContainText("Video");
+    await expect(cards.nth(0)).not.toContainText("Video");
   });
 
   test("uses three columns on desktop and one on a phone", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await page.goto("/paylasimlar");
-    const firstRow = await page
-      .getByRole("listitem")
-      .filter({ has: page.getByRole("heading", { level: 2 }) })
-      .evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().top)));
-    expect(firstRow.slice(0, 3)).toEqual([firstRow[0], firstRow[0], firstRow[0]]);
-    expect(firstRow[3]).toBeGreaterThan(firstRow[0] ?? 0);
+    const topsOf = () =>
+      page
+        .getByRole("listitem")
+        .filter({ has: page.getByRole("heading", { level: 2 }) })
+        .evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().top)));
+
+    // Three cards fill exactly one row of the three-column grid.
+    const row = await topsOf();
+    expect(row).toHaveLength(TITLES.length);
+    expect(new Set(row).size).toBe(1);
 
     await page.setViewportSize(PHONE);
-    const tops = await page
-      .getByRole("listitem")
-      .filter({ has: page.getByRole("heading", { level: 2 }) })
-      .evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().top)));
+    const tops = await topsOf();
     expect(new Set(tops).size).toBe(tops.length);
-  });
-
-  test("scrolls inside the panel on desktop, not the page", async ({ page }) => {
-    await page.setViewportSize(DESKTOP);
-    await page.goto("/paylasimlar");
-
-    const scrolls = await page.getByRole("list", { name: "Yazı listesi" }).evaluate((list) => {
-      const area = list.parentElement;
-      return area ? area.scrollHeight > area.clientHeight : false;
-    });
-    expect(scrolls).toBe(true);
   });
 
   test("a card opens by keyboard", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await page.goto("/paylasimlar");
 
-    await page.getByRole("link", { name: "Doğa ve İnsan" }).focus();
+    await page.getByRole("link", { name: UNION.title }).focus();
     await page.keyboard.press("Enter");
 
-    await expect(page).toHaveURL(/\/paylasimlar\/doga-ve-insan$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Doğa ve İnsan" })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/paylasimlar/${UNION.slug}$`));
+    await expect(page.getByRole("heading", { level: 1, name: UNION.title })).toBeVisible();
   });
 
   test("does not scroll horizontally", async ({ page }) => {
@@ -82,58 +87,99 @@ test.describe("/paylasimlar", () => {
 
 test.describe("/paylasimlar/[slug]", () => {
   test("shows the post with meta, reading time and a back button", async ({ page }) => {
-    await page.goto("/paylasimlar/doga-ve-insan");
+    await page.goto(`/paylasimlar/${LAUNCH.slug}`);
 
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-    await expect(page.locator("article time")).toHaveText("8 Nisan 2025");
+    await expect(page.locator("article time")).toHaveText(LAUNCH.date);
     await expect(page.getByText(/\d+ dk okuma/)).toBeVisible();
-    await expect(
-      page.getByRole("heading", { level: 2, name: "Küçük bir yürüyüşün büyük etkisi" }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Nasıl gezilir?" })).toBeVisible();
 
     await page.getByRole("main").getByRole("link", { name: "Paylaşımlar", exact: true }).click();
     await expect(page).toHaveURL(/\/paylasimlar$/);
   });
 
-  test("links to the older and the newer post", async ({ page }) => {
-    await page.goto("/paylasimlar/doga-ve-insan");
+  test("shows the cover and the gallery photo of the Ev Gençleri post", async ({ page }) => {
+    await page.goto(`/paylasimlar/${UNION.slug}`);
 
-    const nav = page.getByRole("navigation", { name: "Yazılar arasında gezinme" });
-    await expect(nav.getByRole("link", { name: /Önceki yazı/ })).toContainText(
-      "Teknoloji ve Gelecek",
-    );
-    await expect(nav.getByRole("link", { name: /Sonraki yazı/ })).toContainText(
-      "Yeni Bir Başlangıç",
-    );
-
-    await nav.getByRole("link", { name: /Sonraki yazı/ }).click();
-    await expect(page).toHaveURL(/\/paylasimlar\/yeni-bir-baslangic$/);
+    await expect(page.getByRole("img", { name: /Başkan yazılı masanın başında/ })).toBeVisible();
+    const gallery = page.getByRole("list", { name: "Fotoğraflar" });
+    await expect(gallery.getByRole("listitem")).toHaveCount(1);
+    await expect(gallery.getByRole("img", { name: /önümde oturan üç arkadaşımla/ })).toBeVisible();
   });
 
-  test("the newest post has no 'next' and the oldest no 'previous'", async ({ page }) => {
-    await page.goto("/paylasimlar/yeni-bir-baslangic");
+  test("a post without a gallery has no photo list", async ({ page }) => {
+    await page.goto(`/paylasimlar/${LAUNCH.slug}`);
+
+    await expect(page.getByRole("list", { name: "Fotoğraflar" })).toHaveCount(0);
+  });
+
+  test("the video post has a labelled video player", async ({ page }) => {
+    await page.goto(`/paylasimlar/${VIDEO_POST.slug}`);
+
+    const video = page.locator("article video[controls]");
+    await expect(video).toHaveCount(1);
+    await expect(video).toHaveAttribute(
+      "aria-label",
+      "League of Legends oyunundan K'Sante ile oynanan kısa bir maç klibi",
+    );
+    await expect(video).toHaveAttribute("src", /ksante-efsane\.mp4$/);
+    // A cover stands in until Play, so none of the video is fetched before that.
+    await expect(video).toHaveAttribute("poster", /ksante-efsane\.jpg$/);
+    await expect(video).toHaveAttribute("preload", "none");
+    await expect(video.locator('track[kind="captions"][srclang="tr"]')).toHaveAttribute(
+      "src",
+      /ksante-efsane\.vtt$/,
+    );
+  });
+
+  test("the list page fetches no video before anything is played", async ({ page }) => {
+    const videoRequests: string[] = [];
+    page.on("request", (request) => {
+      // Only post videos: the background music is media too and may start on its own.
+      if (new URL(request.url()).pathname.startsWith("/videos/")) videoRequests.push(request.url());
+    });
+    await page.goto("/paylasimlar");
+    await expect(page.getByRole("list", { name: "Yazı listesi" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+
+    expect(videoRequests).toEqual([]);
+  });
+
+  test("links up and down the list in its pinned order", async ({ page }) => {
+    await page.goto(`/paylasimlar/${UNION.slug}`);
+
+    const nav = page.getByRole("navigation", { name: "Yazılar arasında gezinme" });
+    await expect(nav.getByRole("link", { name: /Önceki yazı/ })).toContainText(VIDEO_POST.title);
+    await expect(nav.getByRole("link", { name: /Sonraki yazı/ })).toContainText(LAUNCH.title);
+
+    await nav.getByRole("link", { name: /Sonraki yazı/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/paylasimlar/${LAUNCH.slug}$`));
+  });
+
+  test("the pinned post has no 'next' and the last one no 'previous'", async ({ page }) => {
+    await page.goto(`/paylasimlar/${LAUNCH.slug}`);
     await expect(page.getByRole("link", { name: /Sonraki yazı/ })).toHaveCount(0);
 
-    await page.goto("/paylasimlar/gun-batiminda-dusunceler");
+    await page.goto(`/paylasimlar/${VIDEO_POST.slug}`);
     await expect(page.getByRole("link", { name: /Önceki yazı/ })).toHaveCount(0);
   });
 
   test("has its own title, description and Open Graph tags", async ({ page }) => {
-    await page.goto("/paylasimlar/teknoloji-ve-gelecek");
+    await page.goto(`/paylasimlar/${UNION.slug}`);
 
-    await expect(page).toHaveTitle(/Teknoloji ve Gelecek/);
+    await expect(page).toHaveTitle(/Ev Gençleri Yönetim Birliği/);
     await expect(page.locator('meta[name="description"]')).toHaveAttribute(
       "content",
-      /yeni bir çağın kapısı/,
+      /Daha güçlü ev gençleri, daha iyi bir gelecek/,
     );
     await expect(page.locator('meta[property="og:type"]')).toHaveAttribute("content", "article");
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
       "content",
-      /teknoloji-ve-gelecek\.jpg$/,
+      /ev-gencleri-baskan\.jpg$/,
     );
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
       "href",
-      /\/paylasimlar\/teknoloji-ve-gelecek$/,
+      new RegExp(`/paylasimlar/${UNION.slug}$`),
     );
   });
 
@@ -144,11 +190,13 @@ test.describe("/paylasimlar/[slug]", () => {
   });
 
   test("does not scroll horizontally", async ({ page }) => {
-    for (const viewport of [DESKTOP, PHONE]) {
-      await page.setViewportSize(viewport);
-      await page.goto("/paylasimlar/kitap-kahve-ve-yavas-aksamlar");
-      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      expect(await hasHorizontalScroll(page)).toBe(false);
+    for (const slug of [UNION.slug, VIDEO_POST.slug]) {
+      for (const viewport of [DESKTOP, PHONE]) {
+        await page.setViewportSize(viewport);
+        await page.goto(`/paylasimlar/${slug}`);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        expect(await hasHorizontalScroll(page)).toBe(false);
+      }
     }
   });
 });
