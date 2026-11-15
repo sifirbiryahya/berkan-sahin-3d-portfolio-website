@@ -4,7 +4,7 @@ import type { Group } from "three";
 
 import { FRAME_PRIORITY } from "@/config/scene";
 
-import { fitScaleForAspect } from "../camera/framing";
+import { fitScaleInUse } from "../camera/closeUp";
 import { createSquareDetail, squareDetailLimits, updateSquareDetail } from "./squareDetail";
 
 export interface SquareDetailVisibilityProps {
@@ -25,7 +25,7 @@ export function SquareDetailVisibility({ world, active }: SquareDetailVisibility
 
   useFrame(({ camera, size }) => {
     if (!active) return;
-    const scale = fitScaleForAspect(size.width / size.height);
+    const scale = fitScaleInUse(size.width / size.height);
     const { position } = camera;
     updateSquareDetail(state, world, position.x, position.z, squareDetailLimits(scale, limits));
   }, FRAME_PRIORITY.districts);

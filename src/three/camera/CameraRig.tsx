@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { CAMERA } from "@/config/camera";
 import { WALK_BOUNDS, type WalkBounds } from "@/config/navigation";
+import { districtAt } from "@/config/districts";
 import { SEA_AREA } from "@/config/pier";
 import { FRAME_PRIORITY, MAX_FRAME_DT_S } from "@/config/scene";
 import type { Vec3 } from "@/lib/geometry";
@@ -11,6 +12,7 @@ import { getProbe, publishFraming, publishZoom, type SceneProbe } from "../core/
 import type { PlayerSim } from "../character/playerSim";
 import { useReducedMotion } from "../core/useReducedMotion";
 import { DOLLY_GOALS, type TransitionState } from "../transition/state";
+import { closeUpScale, setCloseUpBlend, stepCloseUpBlend, wantsCloseUp } from "./closeUp";
 import { fitScaleForAspect } from "./framing";
 import {
   applyDolly,
@@ -48,7 +50,10 @@ const DRIVE_BOUNDS: WalkBounds = {
  *
  * The orbit distance is the zoom times the fit scale of the screen (`framing.ts`): a tall phone
  * screen sees little sideways, so the camera backs off until all four houses are in the picture.
- * The aspect is smoothed too, so turning a phone between portrait and landscape glides.
+ * The aspect is smoothed too, so turning a phone between portrait and landscape glides. While the
+ * character drives or is on the pier that scale is capped (`CAMERA.closeUp`, `closeUp.ts`), so the
+ * boat is not a speck on a phone; the cap is blended in and out, and the districts' visibility
+ * limits read the same scale.
  *
  * Driving a vehicle (the boat, stage 12E) the point it follows may lie anywhere on the sea
  * (`DRIVE_BOUNDS`) and the camera backs off by `CAMERA.vehicle.extraDistanceM`, eased (at once
@@ -73,6 +78,8 @@ export function CameraRig({
   const zoom = useRef<number>(CAMERA.distance.default);
   /** How much further the camera is from the character than the zoom says (driving a vehicle). */
   const extra = useRef(0);
+  /** How far the closer camera of a narrow screen is blended in: 0 = the screen's fit scale, 1 = capped. */
+  const closeUp = useRef(0);
   const aspect = useRef(CAMERA.referenceAspect);
   const followX = useRef(sim.follower.x);
   const followZ = useRef(sim.follower.z);
@@ -85,6 +92,7 @@ export function CameraRig({
     probe.current = getProbe();
     return () => {
       probe.current = null;
+      setCloseUpBlend(0);
     };
   }, []);
 
@@ -125,7 +133,10 @@ export function CameraRig({
 
     focus.x = followX.current;
     focus.z = followZ.current;
-    const fitScale = fitScaleForAspect(aspect.current);
+    const wanted = wantsCloseUp(sim.activity.kind, districtAt(sim.follower)?.id ?? null);
+    closeUp.current = stepCloseUpBlend(closeUp.current, wanted, dt, snap);
+    setCloseUpBlend(closeUp.current);
+    const fitScale = closeUpScale(fitScaleForAspect(aspect.current), closeUp.current);
     writeRigPose(focus, zoom.current + extra.current, aspect.current, pose, fitScale);
     // The door transition: swing in towards the door of the house being entered or left.
     if (transition.dolly > 0 && transition.houseId !== null) {

@@ -11,8 +11,11 @@ import type { District, GroundBox } from "./types";
 const BOUNDS: GroundBox = { minX: 28, maxX: 68, minZ: 65, maxZ: 73 };
 const GATE_WIDTH_M = 3;
 const GATE_Z = 69;
-/** In the middle of the deck, between the benches and the head: the boat is in view ahead and to the right. */
-const ARRIVAL_X = 52;
+/**
+ * On the deck, a little short of the head: the boat is in view ahead and to the right, also on a
+ * narrow phone screen with the closer camera (stage 12F; at x 52 it was cut by the screen edge).
+ */
+const ARRIVAL_X = 56;
 
 export const PIER_DISTRICT: District = {
   id: "pier",

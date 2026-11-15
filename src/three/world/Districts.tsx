@@ -12,7 +12,7 @@ import { whenIdle } from "../core/whenIdle";
 import { disposeObject3D } from "../geometry/dispose";
 import { allMaterials, type MaterialSet } from "../materials/createMaterialSet";
 import { clearDistricts, recordDistrict, type DistrictState } from "./districtState";
-import { fitScaleForAspect } from "../camera/framing";
+import { fitScaleInUse } from "../camera/closeUp";
 import { districtViewFor, updateDistrictVisibility } from "./districtVisibility";
 import { runStagedBuild } from "./stagedBuild";
 
@@ -81,7 +81,7 @@ export function Districts({ world, materials, state, foliageScale }: DistrictsPr
 
   useFrame(({ camera, gl: renderer, size }) => {
     // A district that comes back into view was left out of the static shadow map: draw it again.
-    const fitScale = fitScaleForAspect(size.width / size.height);
+    const fitScale = fitScaleInUse(size.width / size.height);
     const shown = updateDistrictVisibility(
       state.groups,
       camera.position.x,

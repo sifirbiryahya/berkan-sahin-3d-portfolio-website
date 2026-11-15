@@ -16,7 +16,7 @@ import type { QualityTier } from "@/config/quality";
 import { MAX_FRAME_DT_S } from "@/config/scene";
 import { NIGHT_LIGHTS } from "@/config/timeOfDay";
 
-import { fitScaleForAspect } from "../camera/framing";
+import { fitScaleInUse } from "../camera/closeUp";
 import { useReducedMotion } from "../core/useReducedMotion";
 import { detailVisible } from "./detailVisibility";
 import { squareDetailLimits } from "./squareDetail";
@@ -169,7 +169,7 @@ export function NightLights({ day, tier, active = true }: NightLightsProps) {
   useFrame(({ gl, camera, size }, delta) => {
     if (!reducedMotion) time.current += Math.min(delta, MAX_FRAME_DT_S);
     if (active) {
-      const scale = fitScaleForAspect(size.width / size.height);
+      const scale = fitScaleInUse(size.width / size.height);
       const { position } = camera;
       updateNear(resources, near.current, position.x, position.z, scale, limits.current);
     }

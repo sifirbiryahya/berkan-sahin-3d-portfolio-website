@@ -28,6 +28,7 @@ export default defineConfig({
         "src/three/character/rig.ts",
         "src/three/camera/rigMath.ts",
         "src/three/camera/framing.ts",
+        "src/three/camera/closeUp.ts",
         "src/three/camera/zoomControl.ts",
         "src/three/character/beaconMath.ts",
         "src/lib/labelLayout.ts",
