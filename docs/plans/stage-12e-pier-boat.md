@@ -279,6 +279,27 @@ ADR-0020'nin çekirdeği budur. 12G'deki çarpışan oto da bu simülasyonu kull
   - `test(e2e): board, drive and leave the boat`
   - `docs: ADR-0020 vehicles and progress of stage 12E`
 
+### B sonucu (tamamlandı, 2026-11-15)
+
+- B1–B5 yapıldı. Kararlar ADR-0020'de, ölçümler ve notlar ADR-0019'un 12E ekindedir.
+- **Bütçe** (GPU, 1440 × 900):
+  - gym görünümü 97'den 103'e çıktı;
+  - iskele görünümü 86 çağrı / 102 342 üçgen (orta katman, gece);
+  - açık denizde 22–46 çağrı.
+- **Son incelemede düzeltilenler:**
+  - dümen suyu izi hiç görünmüyordu: nokta aralığı her karede sıfırlanıyordu;
+  - önden çarpan tekne bir karede 180° dönüyordu;
+  - klavyeyle binince odak kayboluyordu;
+  - sürerken karaya tıklayınca tekne kıyıya sürülüyordu;
+  - uzaktan bakınca tekne iskelesiz görünüyordu;
+  - dönüş sonunda sıçrama ve yanlış "Tekneye binildi" tekrarı vardı;
+  - dönüşte düğme "Hemen in" olur;
+  - odak "İn"deyken W A S D tekneyi sürer.
+- **Plandan sapmalar:**
+  - Tıklama düzlemine ek gerekmedi: tıklama yer düzlemiyle analitik olarak kesişir. Eklenen ağ kaldırıldı.
+  - İskele ve tekne tek bir `feat` commit'inde: kodları iç içe geçtiği için ayrı commit'ler tek başına derlenmezdi.
+- **E2E:** `pier`, `gym`, `districts`, `park` ve `keyboard` yeşil (70 geçti). Tam takım bir kez çalıştı. Kalan iki sorun 12E'den bağımsızdır; ADR-0019'un 12E notlarındadır.
+
 ---
 
 ## Doğrulama (her bölümün sonunda)

@@ -525,3 +525,74 @@ Denetim üretim derlemesinde, GPU'lu tarayıcıda ve `?quality=medium` ile yapı
   - Giriş kemerinin tabelası boş, cankurtaran kulesinde pencere yok; küçük süs ayrıntıları sonraya kaldı.
 - Bir eve giden yürüyüşte (bar bağlantısı) oturan karakter hâlâ oturağın içinden yola çıkar. İstasyonlar için bu düzeltildi; oturaklar için sonraya kaldı.
 - Gym yaklaşma noktaları dünya z ekseninde ötelenir. Bugünkü dönüşler (0° ve 90°) için doğrudur; bir alet döndürülürse `itemPoint` ile türetilmeli.
+
+## Ek: Aşama 12E, iskele ve tekne (2026-11-15)
+
+> Plan: önce bütçe kazançları ve 12D'den kalan kusurlar (bölüm A), sonra gymin sahilinden denize uzanan, üzerinde yürünebilen bir iskele ve ucunda binilip sürülen bir motorlu tekne (bölüm B). Ayrıntılı plan ve A bölümünün sonuçları `docs/plans/stage-12e-pier-boat.md` içindedir. Araç simülasyonu ve sürüş ADR-0020'dedir.
+
+### Bütçe kazançları (bölüm A)
+
+- **Yelkenliler tek malzeme:** her yelkenlinin üç parçası köşe renkli tek bir ağdır (`toFlatColor`). 6 çağrı kazandırdı.
+- **Meydanın küçük eşyası uzaktan gizlenir:** fenerler, saksılar, eşyalar, çiçek çalıları, gece ışık havuzları ve ateş böcekleri 60 m'nin ötesinde gizlenir (`SQUARE_DETAIL_FLAG`, histerezis 10 m).
+  - Bir birim testi, meydanın gölgesi çizilirken bu eşyaların hep görünür olduğunu sabitler.
+- **Gym görünümü 116 çağrıdan 97'ye indi.**
+- **Telefon düzeltmesi:** dar ekranda kamera uzaklık ölçeği kadar uzaktadır (390 × 844'te 4,66). Bütün görünürlük sınırları artık bu ölçekle büyür. 12D'de oyuncu bahçedeyken bahçe gizleniyordu.
+- **Ölçüm betiği:** `--time day|evening|night`, `--gpu` ve katman verilmezse `quality=medium`. 12D notundaki "akşam +2 çağrı" farkı, katman sabitlenmemiş ölçümün gürültüsüydü.
+
+### İskele (bölüm B)
+
+- **Veri:** `src/config/pier/` içindedir: `layout`, `decor`, `boat`, `obstacles` ve `usables`. Engeller (`pierObstacles()`) aynı veriden türer.
+- **Yer:** iskele açıldı (`open: true`).
+  - Güverte x 28…60'ta, 4 m enindedir (z 67…71). Ucunda bir baş platform vardır (x 60…68, z 65…73).
+  - Batı kapısı (z 69) gymin tahta yoluna bağlanır.
+  - Varış noktası güvertenin ortasıdır (x 52, z 69). Tekne buradan önde ve sağda görünür.
+- **Süsler:** iki yanda fener direkleri, denize bakan iki bank (oturulur), babalar, bir can simidi ve halat korkuluk. Düşük katmanda süslerin bir kısmı kurulmaz; güverte, banklar ve tekne her katmanda tamdır.
+- **Kabuk:** suyun üstündeki bölge zemin ağı çizmez, çünkü zemin güvertedir.
+- **Plandan sapma, tıklama düzlemi:** plan "güverteye tıklanınca hiçbir şey olmuyor" diyordu. Ama tıklama, yer düzlemiyle analitik olarak kesişir; görünmez `ground-pick` ağı okunmaz. Güverte tıklamaları ek bir şey yapmadan çalışıyordu. Eklenen `ground-pick:water` ağı bu yüzden kaldırıldı.
+- **Eski kısa iskele ve ilk yelkenli yerinde kaldı.** Tekne için birer engeldir.
+- **Kurulum:** `createPierBuild` adım adım kurulur. Dört ağı vardır: `pier:planks`, `pier:timber`, `pier:flat` ve `pier:glass` (fener başları gece parlar, ışık havuzu yoktur). Bölge bütçesi (25 çağrı / 30 000 üçgen) üç katmanda birim testle denetlenir.
+
+### Bakış noktası ölçümü
+
+- **Koşullar:**
+  - `measure-scene-budget.mjs --gpu --viewpoints --time <saat> --query quality=<katman>`;
+  - GTX 1650 SUPER, 1440 × 900;
+  - hareketi azalt açık.
+- **Ölçüm** (çağrı / üçgen):
+
+  | Bakış noktası | Orta, gündüz  | Orta, akşam   | Orta, gece    | Düşük, gece  | Yüksek, gece  |
+  | ------------- | ------------- | ------------- | ------------- | ------------ | ------------- |
+  | Doğma noktası | 94 / 121 563  | 94 / 121 563  | 96 / 121 625  | 93 / 99 915  | 96 / 123 605  |
+  | Bahçe         | 55 / 145 937  | 55 / 145 937  | 57 / 145 999  | 54 / 106 094 | 57 / 147 979  |
+  | Park          | 75 / 100 878  | 75 / 100 878  | 75 / 100 878  | 72 / 77 636  | 75 / 102 858  |
+  | Gym           | 103 / 112 186 | 103 / 112 186 | 103 / 112 186 | 100 / 86 272 | 103 / 114 166 |
+  | İskele        | 86 / 102 342  | 86 / 102 342  | 86 / 102 342  | 82 / 76 062  | 86 / 104 322  |
+
+- Gym görünümü 97'den 103'e çıktı: iskele ile tekne görünüme girdi. Planın ayırdığı payın içindedir.
+- Açık denizde, tekne sürülürken (orta katman, gece): 22–40 çağrı, 36 000–66 000 üçgen.
+- Her yerde sınırın içinde: ≤ 120 çağrı, ≤ 160 000 üçgen.
+
+### Probe ve testler
+
+- **Probe:** `life.activity: "driving"`, `life.vehicle` ve `life.usableScreen.boat`.
+- **Birim testleri:**
+  - `pier.test.ts`: güverte bölgenin içinde; gym varışından iskele varışına ve biniş noktasına A\*; banklara ulaşım; bütçe; tekne ve yelkenliler tek ağ.
+  - Eski testler iskelenin açılmasına göre güncellendi: `districts.test.ts`, `navigation.test.ts` ve `squareLife.test.ts`.
+- **E2E:** `e2e/pier.spec.ts`, masaüstü ve telefonda yeşil.
+  - Tam takım bir kez çalıştı (GPU, 2 worker): 654 geçti, 7 kaldı. Altısı yeniden çalıştırınca ya da GPU olmadan geçti. Kalan biri 12E'den önce de bozuktu (aşağıdaki notlar).
+
+### Notlar
+
+- **`room.spec.ts:251` telefonda hep kalıyor (12E'den bağımsız).**
+  - Test, fare-bakış katmanını (`[data-room-look="false"]`) bekliyor. Ama `RoomLookOverlay` dokunmatik ekranda hiç çizilmiyor (`coarse`).
+  - `3243ed8`'den beri böyle. Test, telefonda bu adımı atlamalı.
+- **`quality.spec.ts` (yüksek katman, telefon) yalnızca GPU'da kalıyor.** ANGLE d3d11 gölgelendirici derleyicisi X4122 ve X4008 uyarıları yazıyor. Testin GPU uyarı süzgeci bu ikisini kaçırıyor. Yazılım GL'de geçiyor.
+- **Bilinen aşım (Aşama 13'e):** 1440 px'te, orta katmanda, en uzak zoom'da doğma noktası 109 / 168 302 ölçüyor. 12E'den önce de vardı.
+- **Denetimden kalanlar (kritik değil):**
+  - Telefonda (390 × 844) tekne yaklaşık 30–40 px geniş. Binmek için dokunma çalışıyor, ama hedef küçük. Sürerken tekne bir nokta kadar kalıyor. Dar ekranda iskele ve sürüş için kamera yaklaşabilir.
+  - Gece güverte neredeyse kararıyor: fenerler parlıyor ama tahtalara ışık düşürmüyor. Kıyı da gece düz gri görünüyor. Görsel kalite aşamasına kaldı.
+  - "Aletler" listesinde simge yok; "Bölgeler" listesinin her satırında var (12C'den).
+  - 768 ve 390 genişlikte açık "Bölgeler" listesi "Aletler" düğmesini örtüyor; düğme saydam camın arkasından soluk görünüyor (12C'den).
+  - Teknenin simülasyon sayıları meydanın arayüz parçasına giriyor (`config/usables` → `config/pier/usables` → `config/pier/boat`). Adları küçük bir dosyaya ayırmak 1–2 kB (gzip) kazandırır.
+  - Dümen suyu izi bir oda açıkken de her kare güncelleniyor. Bellek ayırmıyor; yine de `active` ile durdurulmalı.
+- **Bellek:** "iskele, binme, sürme, eve gitme, dönme" turu dört kez yapıldı. Geometri sayısı 136 → 168 → 168, doku sayısı 21 → 26 → 26 oldu: ilk oda ziyaretinden sonra sabit kalıyor. Yığın 16,2 → 17,6 MB. Sızıntı yok.
