@@ -8,6 +8,7 @@ import { PersonStanding } from "@/components/ui/icons";
 import { MAIN_CONTENT_ID } from "@/config/site";
 import { ACTIVITY_TEXT, STAND_UP_ATTRIBUTE, STAND_UP_TEXT } from "@/config/usables";
 import { useActivityStore, type ActivityState } from "@/store/activity";
+import { useBarMenuStore } from "@/store/barMenu";
 import { useSceneStore } from "@/store/scene";
 
 import { ACTIVITY_MENU_ATTRIBUTE, ActivityMenu } from "./ActivityControls";
@@ -54,6 +55,7 @@ function standUp(): void {
 export function ActivityStatus() {
   const ready = useSceneStore((state) => state.status === "ready");
   const active = useActivityStore((state) => state.active);
+  const districtListOpen = useBarMenuStore((state) => state.districtListOpen);
   const [message, setMessage] = useState<{ text: string; id: number }>({ text: "", id: 0 });
   const shown = ready && active !== null;
   const standUpPanel = useRef<HTMLDivElement>(null);
@@ -86,8 +88,17 @@ export function ActivityStatus() {
         <span key={message.id}>{message.text}</span>
       </div>
       {/* Above the bar, at its right end: "Aletler" in a district with things to use, "Kalk" while
-          the character uses one. Not in the bar itself, which has no room for them on a phone. */}
-      <div className="pointer-events-none fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(7rem,calc(var(--safe-bottom)+6.5rem))] z-(--z-raised) flex items-end gap-2 *:pointer-events-auto sm:right-[max(1rem,var(--safe-right))]">
+          the character uses one. Not in the bar itself, which has no room for them on a phone.
+          Below the `lg` width the bar reaches the group's corner: while the "Bölgeler" list is open
+          the group is invisible (not drawn, not focusable) instead of showing through the glass. It
+          stays mounted, so nothing is handed the focus as if it had gone. */}
+      <div
+        data-activity-group
+        className={[
+          "pointer-events-none fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(7rem,calc(var(--safe-bottom)+6.5rem))] z-(--z-raised) flex items-end gap-2 *:pointer-events-auto sm:right-[max(1rem,var(--safe-right))]",
+          districtListOpen ? "max-lg:invisible" : "",
+        ].join(" ")}
+      >
         <ActivityMenu />
         {shown ? (
           <GlassPanel

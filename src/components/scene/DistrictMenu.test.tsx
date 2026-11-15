@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { OPEN_DISTRICTS } from "@/config/districts";
 import { districtLinkLabel } from "@/config/interaction";
+import { useBarMenuStore } from "@/store/barMenu";
 import { useInteractionStore } from "@/store/interaction";
 import { useNavigationStore } from "@/store/navigation";
 import { useSceneStore } from "@/store/scene";
@@ -11,6 +12,7 @@ import { DistrictMenu, nextDistrictIndex } from "./DistrictMenu";
 import { goToDistrict } from "./goToDistrict";
 
 function resetStores() {
+  useBarMenuStore.getState().reset();
   useNavigationStore.getState().reset();
   useInteractionStore.getState().reset();
   useSceneStore.getState().reset();
@@ -36,6 +38,16 @@ describe("DistrictMenu (docs/adr/0019)", () => {
       </ul>,
     );
     expect(screen.queryByRole("button", { name: "Bölgeler" })).toBeNull();
+  });
+
+  it('publishes whether its list is open (the floating "Aletler" group gets out of its way)', () => {
+    act(() => useSceneStore.getState().setStatus("ready"));
+    const toggle = menu();
+    expect(useBarMenuStore.getState().districtListOpen).toBe(false);
+    fireEvent.click(toggle);
+    expect(useBarMenuStore.getState().districtListOpen).toBe(true);
+    fireEvent.click(toggle);
+    expect(useBarMenuStore.getState().districtListOpen).toBe(false);
   });
 
   it("opens a list of the open districts, focusing the first, and says so", () => {

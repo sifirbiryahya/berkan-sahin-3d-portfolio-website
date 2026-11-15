@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { PIER_BOAT } from "@/config/pier/boat";
 import { STAND_UP_TEXT, VEHICLE_TEXT } from "@/config/usables";
 import { useActivityStore } from "@/store/activity";
+import { useBarMenuStore } from "@/store/barMenu";
 import { useSceneStore } from "@/store/scene";
 
 import { ActivityStatus, activityAnnouncement } from "./ActivityStatus";
@@ -24,10 +25,12 @@ const returning = ride(`${PIER_BOAT.id}:returning`, VEHICLE_TEXT.returning);
 const resumed = ride(`${PIER_BOAT.id}:resumed`, VEHICLE_TEXT.resumed);
 
 beforeEach(() => {
+  useBarMenuStore.getState().reset();
   useActivityStore.getState().reset();
   useSceneStore.getState().reset();
 });
 afterEach(() => {
+  useBarMenuStore.getState().reset();
   useActivityStore.getState().reset();
   useSceneStore.getState().reset();
 });
@@ -98,5 +101,24 @@ describe("the stand-up button of the boat", () => {
 
     act(() => useActivityStore.getState().setActive(seesaw));
     expect(screen.getByRole("button", { name: /^Kalk/ })).toBeInTheDocument();
+  });
+});
+
+describe("the floating group and the open district list", () => {
+  const group = () => document.querySelector("[data-activity-group]");
+
+  it('is invisible on a narrow screen while the "Bölgeler" list is open, and back when it closes', () => {
+    render(<ActivityStatus />);
+    act(() => useSceneStore.getState().setStatus("ready"));
+    act(() => useActivityStore.getState().setActive(seesaw));
+    expect(group()).not.toHaveClass("max-lg:invisible");
+
+    act(() => useBarMenuStore.getState().setDistrictListOpen(true));
+    expect(group()).toHaveClass("max-lg:invisible");
+    // Still mounted: the stand-up button is not "gone", so no focus is handed on.
+    expect(screen.getByRole("button", { name: /^Kalk/ })).toBeInTheDocument();
+
+    act(() => useBarMenuStore.getState().setDistrictListOpen(false));
+    expect(group()).not.toHaveClass("max-lg:invisible");
   });
 });

@@ -6,6 +6,7 @@ import { GlassPanel } from "@/components/ui/GlassPanel";
 import { Signpost } from "@/components/ui/icons";
 import { OPEN_DISTRICTS } from "@/config/districts";
 import { DISTRICT_TEXT, districtLinkLabel } from "@/config/interaction";
+import { useBarMenuStore } from "@/store/barMenu";
 import { useSceneStore } from "@/store/scene";
 
 import { DISTRICT_ICONS } from "./districtIcons";
@@ -42,6 +43,12 @@ export function DistrictMenu() {
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const list = useRef<HTMLUListElement>(null);
   const shown = open && walks;
+
+  // Tell the floating "Aletler" group whether the list is up (it would sit under it on a phone).
+  useEffect(() => {
+    useBarMenuStore.getState().setDistrictListOpen(shown);
+    return () => useBarMenuStore.getState().setDistrictListOpen(false);
+  }, [shown]);
 
   useEffect(() => {
     if (!shown) return undefined;
