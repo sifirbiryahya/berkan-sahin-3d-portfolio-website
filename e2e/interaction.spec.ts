@@ -17,8 +17,12 @@ import {
   openSquare,
   scene,
   veilOpacity,
+  waitForDoorOpeningWhileWalking,
 } from "./helpers";
 import { gearButton, openSettings } from "./settingsHelpers";
+
+/** How far a door must have swung open for the test to count the door as "opened". */
+const DOOR_OPENING_MIN = 0.2;
 
 /** The title panel of the square (top left): the first block of the page header. */
 const TITLE_PANEL = "main > header > *";
@@ -169,9 +173,10 @@ test.describe("cancelling before the sequence and the way back", () => {
   test("Escape stops the walk too, and the door that opened closes again", async ({ page }) => {
     await openSquare(page);
     await page.locator('nav[aria-label="Sayfalar"] a[data-target="cv"]').click();
-    await expect
-      .poll(() => scene(page, (probe) => probe.doorOpen.cv), { timeout: WALK_TIMEOUT_MS })
-      .toBeGreaterThan(0.2);
+    // The door starts to open about 1.5 s before the character arrives and the door sequence
+    // begins (and from then on Escape does nothing): react in the frame it opens, not at the next
+    // sample of a poll, which can come a second late.
+    await waitForDoorOpeningWhileWalking(page, "cv", DOOR_OPENING_MIN);
 
     await page.keyboard.press("Escape");
 

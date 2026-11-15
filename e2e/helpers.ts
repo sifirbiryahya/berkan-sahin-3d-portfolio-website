@@ -17,6 +17,30 @@ export const DOOR_CLOSE_TIMEOUT_MS = 30_000;
 
 export type Probe = NonNullable<Window["__scene"]>;
 
+/**
+ * Resolves in the very frame in which the door of a house the character is still walking to has
+ * opened past `minOpening`. The browser checks the probe once per frame (`polling: "raf"`) instead
+ * of Playwright sampling it from outside at growing intervals (100 ms ... 1 s): the walk from the
+ * moment the door starts to open (5 m away) to the door sequence is only about a second and a half,
+ * and a late sample would hand the test a character that has already arrived (the phase is then
+ * "entering", which Escape correctly ignores, docs/adr/0010).
+ */
+export async function waitForDoorOpeningWhileWalking(
+  page: Page,
+  houseId: HouseId,
+  minOpening: number,
+  timeoutMs = WALK_TIMEOUT_MS,
+): Promise<void> {
+  await page.waitForFunction(
+    ([id, min]) => {
+      const probe = window.__scene;
+      return probe !== undefined && probe.phase === "moving" && probe.doorOpen[id] > min;
+    },
+    [houseId, minOpening] as const,
+    { polling: "raf", timeout: timeoutMs },
+  );
+}
+
 /** Reads the scene probe (plain data) and picks from it in the test, so closures work. */
 export async function scene<T>(page: Page, read: (probe: Probe) => T): Promise<T> {
   const snapshot = await page.evaluate(() => structuredClone(window.__scene));
