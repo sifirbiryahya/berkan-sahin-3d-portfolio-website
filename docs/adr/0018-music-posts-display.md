@@ -116,3 +116,31 @@
 - Bağımlılık eklenmedi. Yalnızca yerel `HTMLAudioElement` ve `HTMLVideoElement` kullanıldı.
 - Akış dokusu 2048 px genişliğindedir, belge projeksiyonuyla aynı bütçededir. Kapak ve ilk kare görüntüleri GPU'da değil sayfa belleğinde tutulur.
 - Ev içlerinin modern eşyalarla yenilenmesi ayrı bir iştir; bu kaydın kapsamı dışındadır.
+
+## Ek (2026-11-15): Sabitlenen paylaşımlar ve paylaşım içi galeri
+
+> Sahibin isteği: yayın duyurusu her zaman en üstte dursun; iki fotoğraflı bir paylaşım yapabileyim.
+
+**Sabitleme**
+
+- Frontmatter'a `pinned: boolean` (varsayılan `false`) eklendi.
+- `loadPosts` sıralaması: önce sabitlenenler, sonra tarih (yeniden eskiye), en son slug.
+- Paylaşımlar sayfası, duvardaki akış (`postsFeed`) ve önceki/sonraki bağlantıları (`findAdjacentPosts`) bu sırayı olduğu gibi kullanır; ayrı bir değişiklik gerekmedi.
+- Kartta "sabit" rozeti yoktur.
+
+**Galeri**
+
+- **Şema:** İsteğe bağlı `gallery: [{ src, alt }]`. Her öğe kapakla aynı kuralları taşır: `/images/posts/` ile başlar, `..` içermez, `alt` boş olamaz. En çok `POST_LIMITS.galleryMax` (8) fotoğraf; boş liste geçersizdir.
+- **Dosya denetimi:** `loadPostFile` her galeri dosyasının `public/` altında var olduğunu kapak ve video gibi denetler. Eksik dosya, dosya adı ve alanla (`gallery[1].src`) hata verir ve derlemeyi durdurur.
+- **Gösterim:** Yeni `PostGallery` bileşeni yazı sayfasında kapağın ya da videonun altında, metnin üstünde etiketli bir `<ul>` içinde `<figure>` ve `next/image` ile fotoğrafları gösterir. Fotoğraflar lazy yüklenir; en büyük içerik yine kapaktır. Boyut ve `sizes` değerleri `src/config/posts.ts` içindedir.
+- **Değişmeyenler:** Kart ve duvardaki akış yalnızca kapağı gösterir.
+- **Ek kurallar:** Kapak ve galeri fotoğrafı yalnızca `.jpg`, `.jpeg`, `.png`, `.webp` ya da `.avif` olabilir (`POST_IMAGE_EXTENSIONS`). SVG kabul edilmez, çünkü optimize edilmeden sunulur. Aynı fotoğraf bir galeride iki kez yer alamaz. Liste `role="list"` taşır, çünkü Safari madde işareti kaldırılmış `<ul>` öğesini liste olarak okumaz.
+
+**Video içeriği denetimi**
+
+- **Sorun:** İlk gerçek video WebM (VP9 ve Vorbis) olduğu hâlde `.mp4` adıyla gelmişti. Chromium dosyanın içine bakıp oynattığı için testler geçti. Safari ise Vorbis oynatmaz ve bildirilen türe güvenir.
+- **Denetim:** `loadPostFile` artık videonun ilk baytlarını okur (`POST_VIDEO_SIGNATURES`): `.mp4` dosyasında 4. bayttan itibaren `ftyp`, `.webm` dosyasında `1A 45 DF A3` olmalıdır. Uyuşmazsa derleme dosya adıyla durur.
+- **Dönüştürme:** Video H.264 ve AAC olarak yeniden kodlandı, `+faststart` ile 8.1 MB'a indi (25 sn, 1152×720, 60 fps). Yeni bağımlılık eklenmedi. Sahibin makinesindeki bir ffmpeg kullanıldı; Vorbis sesi Chromium'un WebAudio'suyla çözüldü.
+- **Altyazı:** Klipte oyun sesleri ve bir spiker cümlesi vardır. WCAG 1.2.2 (A) gereği Türkçe `.vtt` altyazısı eklendi; ses etiketleri ve spiker cümlesini içerir. Yazının gövdesi videoda olanı kısaca anlatır (1.2.3).
+- **Kapak ve yükleme:** Kapak videodan alınmış bir karedir. Kapak varken kart `<video>` yerine resim gösterir. Yazı sayfasındaki video `preload="none"` ile açılır, bu yüzden Oynat'a basılana kadar videodan tek bayt inmez. Ölçüm: kapaksız hâlde `#t=0.1` parçası, `preload="metadata"` olsa bile, kartta ve sayfada yaklaşık 1.1 MB'ı önceden indiriyordu. Kapaksız video paylaşımları için ilk kare davranışı aynen duruyor.
+- **Önbellek:** `/videos/:path*` için bir haftalık `Cache-Control` eklendi (`/audio` ile aynı). Bu yüzden değişen bir video yeni bir dosya adıyla yayımlanmalıdır.
