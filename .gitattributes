@@ -5,3 +5,5 @@
 *.webp binary
 *.glb binary
 *.woff2 binary
+*.mp4 binary
+*.webm binary

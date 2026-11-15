@@ -21,8 +21,20 @@ cover:
 tags: ["günlük"] # en çok 6, küçük harf
 draft: false # true: yalnız `npm run dev`'de görünür
 placeholder: true # örnek metin: kartta "Yer tutucu" rozeti; gerçek metni yazınca false
+pinned: true # isteğe bağlı (varsayılan false): sabitlenen yazı her listede en üstte durur
+gallery: # isteğe bağlı: yazı sayfasında kapağın altında gösterilen ek fotoğraflar
+  - src: "/images/posts/yeni-bir-baslangic-2.jpg" # kapakla aynı kurallar, en çok 8 fotoğraf
+    alt: "Fotoğrafın açıklaması"
 ---
 ```
+
+### Sıralama ve sabitleme
+
+Yazılar her yerde (Paylaşımlar sayfası, odadaki duvar akışı, önceki/sonraki bağlantıları) şu sırayla dizilir: önce `pinned: true` olanlar, sonra tarih (yeniden eskiye), en son slug. Kartta ayrı bir "sabit" rozeti yoktur; sabitlenen yazı yalnızca en üstte durur.
+
+### Fotoğraf galerisi
+
+`gallery` yalnızca yazı sayfasında, kapağın (ya da videonun) altında ve metnin üstünde gösterilir; kart ve duvar akışı yalnızca kapağı kullanır. Her fotoğraf `public/images/posts/` altında var olmalı ve 16:9 olmalıdır; `alt` boş bırakılamaz. Eksik dosya `npm run build` ve `npm test` sırasında dosya adı ve alan (`gallery[1].src`) ile hata verir.
 
 ### Video paylaşım
 
@@ -40,6 +52,6 @@ cover: # isteğe bağlı: seçilen kapak
 
 `cover` ya da `video` alanlarından en az biri olmalıdır. Kapak verilirse kartta, duvardaki akışta ve videonun başında o görünür. Kapak yoksa videonun ilk karesi gösterilir. Video kartlarında ▶ işareti ve "Video" etiketi bulunur. Yazı sayfasında video kendiliğinden başlamaz; tarayıcının oynatıcısıyla açılır.
 
-Hatalı frontmatter, bozuk MDX veya eksik kapak ya da video dosyası `npm run build` ve `npm test` sırasında **dosya adıyla** hata verir. Kapakları değiştirmek için `public/images/posts/` altındaki dosyanın üzerine aynı adla kopyalayın (yer tutucuları `npm run images:placeholders` üretir). Okuma süresi gövdeden hesaplanır.
+Hatalı frontmatter, bozuk MDX veya eksik kapak ya da video dosyası `npm run build` ve `npm test` sırasında **dosya adıyla** hata verir. Kapakları değiştirmek için `public/images/posts/` altındaki dosyanın üzerine aynı adla kopyalayın. Okuma süresi gövdeden hesaplanır.
 
 `src/components`, `src/three` ve `src/app` import **edilemez** (ADR-0004); MDX öğe eşlemesi bu yüzden `src/components/posts/mdxComponents.tsx`'tedir.

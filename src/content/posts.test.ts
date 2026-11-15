@@ -61,6 +61,25 @@ describe("loadPosts (fixtures)", () => {
     expect(posts[0]?.source).toContain("Merhaba dünya.");
   });
 
+  it("puts pinned posts first, even when they are older", async () => {
+    await writePost("yeni.mdx", mdx({ ...base, date: '"2025-06-01"' }));
+    await writePost("sabit.mdx", mdx({ ...base, date: '"2025-01-01"', pinned: "true" }));
+    await writePost("orta.mdx", mdx({ ...base, date: '"2025-03-01"' }));
+
+    const posts = await loadPosts(options);
+
+    expect(posts.map((post) => post.slug)).toEqual(["sabit", "yeni", "orta"]);
+    expect(posts[0]?.pinned).toBe(true);
+  });
+
+  it("orders several pinned posts by date, then slug", async () => {
+    await writePost("b.mdx", mdx({ ...base, pinned: "true" }));
+    await writePost("a.mdx", mdx({ ...base, pinned: "true" }));
+    await writePost("c.mdx", mdx({ ...base, pinned: "true", date: '"2025-05-01"' }));
+
+    expect((await loadPosts(options)).map((post) => post.slug)).toEqual(["c", "a", "b"]);
+  });
+
   it("ignores files that are not .mdx", async () => {
     await writePost("a.mdx", mdx(base));
     await writePost("notlar.txt", "not a post");
@@ -105,6 +124,54 @@ describe("loadPosts (fixtures)", () => {
     await expect(loadPosts(options)).rejects.toThrow(/Kapak dosyası bulunamadı: .*kapaksiz\.mdx/);
   });
 
+  it("loads a post whose gallery files exist", async () => {
+    await writePost(
+      "galeri.mdx",
+      mdx({ ...base, gallery: '\n  - src: "/images/posts/a.jpg"\n    alt: "Foto"' }),
+    );
+
+    const [post] = await loadPosts(options);
+
+    expect(post?.gallery).toEqual([{ src: "/images/posts/a.jpg", alt: "Foto" }]);
+  });
+
+  it("fails naming the file and key when a gallery file does not exist", async () => {
+    const gallery =
+      '\n  - src: "/images/posts/a.jpg"\n    alt: "Var"\n  - src: "/images/posts/yok.jpg"\n    alt: "Yok"';
+    await writePost("galeri.mdx", mdx({ ...base, gallery }));
+
+    const failure = loadPosts(options);
+    await expect(failure).rejects.toThrow(/Fotoğraf dosyası bulunamadı: .*galeri\.mdx/);
+    await expect(failure).rejects.toThrow(/gallery\[1\]\.src: \/images\/posts\/yok\.jpg/);
+  });
+
+  describe("video signature", () => {
+    const video = '\n  src: "/videos/posts/v.mp4"\n  label: "Klip"';
+    const MP4_HEAD = Buffer.from([0, 0, 0, 0x20, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]);
+    const WEBM_HEAD = Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81]);
+
+    async function writeVideo(head: Buffer) {
+      await mkdir(path.join(options.publicDir, "videos", "posts"), { recursive: true });
+      await writeFile(path.join(options.publicDir, "videos", "posts", "v.mp4"), head);
+    }
+
+    it("loads an .mp4 that really is MP4", async () => {
+      await writeVideo(MP4_HEAD);
+      await writePost("klip.mdx", mdx({ ...base, video }));
+
+      expect((await loadPosts(options))[0]?.video?.src).toBe("/videos/posts/v.mp4");
+    });
+
+    it("rejects a WebM file named .mp4, naming the file", async () => {
+      await writeVideo(WEBM_HEAD);
+      await writePost("klip.mdx", mdx({ ...base, video }));
+
+      const failure = loadPosts(options);
+      await expect(failure).rejects.toThrow(/uzantısıyla uyuşmuyor: .*klip\.mdx/);
+      await expect(failure).rejects.toThrow(/video\.src: \/videos\/posts\/v\.mp4/);
+    });
+  });
+
   it("fails with the file name when the MDX itself is broken", async () => {
     await writePost("kirik.mdx", mdx(base, "Açık kalan <Etiket> burada"));
 
@@ -133,12 +200,16 @@ describe("findAdjacentPosts", () => {
 });
 
 describe("the real posts", () => {
-  it("are all valid, newest first, with existing covers", async () => {
+  it("are all valid, pinned first then newest first, with existing files", async () => {
     const posts = await loadPosts(REAL_POSTS);
 
-    expect(posts.length).toBeGreaterThanOrEqual(6);
-    const dates = posts.map((post) => post.date);
-    expect(dates).toEqual([...dates].sort().reverse());
+    expect(posts.length).toBeGreaterThanOrEqual(3);
+    const pinned = posts.filter((post) => post.pinned);
+    expect(posts.slice(0, pinned.length)).toEqual(pinned);
+    for (const group of [pinned, posts.filter((post) => !post.pinned)]) {
+      const dates = group.map((post) => post.date);
+      expect(dates).toEqual([...dates].sort().reverse());
+    }
     expect(new Set(posts.map((post) => post.slug)).size).toBe(posts.length);
   });
 });

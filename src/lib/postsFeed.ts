@@ -12,7 +12,7 @@ export type FeedPost = Pick<
 
 /**
  * The posts as the feed on the wall of the posts room (docs/adr/0015), in the order given (the
- * page's: newest first), under the page's own heading. Pure; the result is plain data that crosses
+ * page's: pinned first, then newest first), under the page's own heading. Pure; the result is plain data that crosses
  * from the server page to the scene.
  */
 export function postsFeed(posts: readonly FeedPost[]): FeedProjection {

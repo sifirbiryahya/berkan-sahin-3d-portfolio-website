@@ -5,6 +5,7 @@ import { compileMDX } from "next-mdx-remote/rsc";
 
 import { InteriorPage } from "@/components/interior/InteriorPage";
 import { mdxComponents } from "@/components/posts/mdxComponents";
+import { PostGallery } from "@/components/posts/PostGallery";
 import { PostMeta } from "@/components/posts/PostMeta";
 import { PostNav } from "@/components/posts/PostNav";
 import { PostVideo } from "@/components/posts/PostVideo";
@@ -107,6 +108,10 @@ export default async function PostPage({ params }: PostPageProps) {
             fetchPriority="high"
             className="mt-6 aspect-video w-full max-w-prose rounded-xl object-cover"
           />
+        ) : null}
+
+        {post.gallery !== undefined ? (
+          <PostGallery images={post.gallery} className="mt-6 flex flex-col gap-6" />
         ) : null}
 
         <div className="mt-6 max-w-prose">{content}</div>

@@ -15,7 +15,8 @@ export interface PostVideoProps {
 
 /**
  * A video post's video on its page (docs/adr/0018): the browser's own controls (keyboard and
- * screen reader friendly), nothing loaded but its metadata until it is played, never autoplayed.
+ * screen reader friendly), never autoplayed, and nothing loaded until it is played but, when the
+ * post has no cover, enough to show its first frame.
  * Its Turkish captions are offered when the post has them (src/content/README.md asks for them).
  * While it plays, the background music rests, and comes back when it pauses, ends or is left.
  */
@@ -30,7 +31,8 @@ export function PostVideo({ video, poster, className }: PostVideoProps) {
     <video
       controls
       playsInline
-      preload="metadata"
+      // With a cover there is nothing to show from the file before Play: load none of it.
+      preload={poster === undefined ? "metadata" : "none"}
       poster={poster}
       src={poster === undefined ? `${video.src}${POST_VIDEO_FIRST_FRAME_FRAGMENT}` : video.src}
       aria-label={video.label}

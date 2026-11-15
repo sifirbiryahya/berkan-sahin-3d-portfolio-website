@@ -5,6 +5,7 @@ import { POSTS_TEXT } from "@/config/posts";
 import { musicDucked, useMusicStore } from "@/store/music";
 
 import { PostCard } from "./PostCard";
+import { PostGallery } from "./PostGallery";
 import { PostGrid } from "./PostGrid";
 import { PostMeta } from "./PostMeta";
 import { PostNav } from "./PostNav";
@@ -72,7 +73,16 @@ describe("PostVideo", () => {
     expect(video).not.toHaveAttribute("autoplay");
     expect(video).toHaveAttribute("poster", "/images/posts/kapak.jpg");
     expect(video).toHaveAttribute("src", VIDEO.src);
+    expect(video).toHaveAttribute("preload", "none");
     expect(container.querySelector("track")).toBeNull();
+  });
+
+  it("without a cover loads just enough to show its first frame", () => {
+    const { container } = render(<PostVideo video={VIDEO} />);
+    const video = container.querySelector("video");
+
+    expect(video).toHaveAttribute("preload", "metadata");
+    expect(video?.getAttribute("src")).toMatch(/#t=/);
   });
 
   it("rests the background music while it plays, and gives it back when it stops or is left", () => {
@@ -98,6 +108,32 @@ describe("PostVideo", () => {
     expect(container.querySelector("track")).toHaveAttribute("srclang", "tr");
     // Without a cover, the first frame stands in for one.
     expect(container.querySelector("video")).toHaveAttribute("src", `${VIDEO.src}#t=0.1`);
+  });
+});
+
+describe("PostGallery", () => {
+  const images = [
+    { src: "/images/posts/bir.jpg", alt: "Birinci fotoğraf" },
+    { src: "/images/posts/iki.jpg", alt: "İkinci fotoğraf" },
+  ];
+
+  it("is a labelled list with one figure and one described image per photo", () => {
+    render(<PostGallery images={images} />);
+
+    const list = screen.getByRole("list", { name: POSTS_TEXT.galleryLabel });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(images.length);
+    expect(within(list).getAllByRole("figure")).toHaveLength(images.length);
+    for (const image of images) {
+      expect(within(list).getByRole("img", { name: image.alt })).toBeInTheDocument();
+    }
+  });
+
+  it("loads its photos lazily, so the cover stays the first picture", () => {
+    render(<PostGallery images={images} />);
+
+    for (const img of screen.getAllByRole("img")) {
+      expect(img).toHaveAttribute("loading", "lazy");
+    }
   });
 });
 

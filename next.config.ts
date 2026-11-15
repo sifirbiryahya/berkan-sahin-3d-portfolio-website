@@ -66,6 +66,13 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // Post videos (docs/adr/0018): megabytes each; a new video ships under a new file name.
+        source: "/videos/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" },
+        ],
+      },
+      {
         // The background music (docs/adr/0018): a few megabytes not worth fetching on every visit.
         source: "/audio/:path*",
         headers: [

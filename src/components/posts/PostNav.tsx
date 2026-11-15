@@ -9,9 +9,9 @@ import { cx } from "@/lib/cx";
 type NeighbourPost = Pick<Post, "slug" | "title">;
 
 export interface PostNavProps {
-  /** The next older post. */
+  /** The next post down the list (older, once the pinned ones are past). */
   previous: NeighbourPost | null;
-  /** The next newer post. */
+  /** The next post up the list (newer, or a pinned one). */
   next: NeighbourPost | null;
 }
 
@@ -20,7 +20,7 @@ const LINK_STYLES =
   "transition-[border-color,box-shadow] duration-(--duration-base) ease-out-soft " +
   "hover:border-secondary hover:shadow-glow-secondary";
 
-/** Previous (older) and next (newer) post links at the end of a post. Renders nothing if neither exists. */
+/** Previous (down the list) and next (up the list) post links at the end of a post. Renders nothing if neither exists. */
 export function PostNav({ previous, next }: PostNavProps) {
   if (!previous && !next) return null;
 

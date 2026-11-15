@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import {
   POST_COVER_PUBLIC_PREFIX,
+  POST_IMAGE_EXTENSIONS,
   POST_LIMITS,
   POST_CAPTIONS_EXTENSION,
   POST_VIDEO_EXTENSIONS,
@@ -20,14 +21,30 @@ export const postSlugSchema = z
 
 const noParentDir = (value: string) => !value.includes("..");
 
-export const postCoverSchema = z.strictObject({
-  /** Path under public/, e.g. "/images/posts/yeni-bir-baslangic.jpg". */
-  src: z
-    .string()
-    .startsWith(POST_COVER_PUBLIC_PREFIX, `Kapak yolu ${POST_COVER_PUBLIC_PREFIX} ile başlamalı.`)
-    .refine(noParentDir, "Kapak yolu '..' içeremez."),
-  alt: text,
-});
+/** An image under public/images/posts/ and what it shows, in words. `name` words the errors. */
+function postImageSchema(name: string) {
+  return z.strictObject({
+    /** Path under public/, e.g. "/images/posts/yeni-bir-baslangic.jpg". */
+    src: z
+      .string()
+      .startsWith(
+        POST_COVER_PUBLIC_PREFIX,
+        `${name} yolu ${POST_COVER_PUBLIC_PREFIX} ile başlamalı.`,
+      )
+      .refine(noParentDir, `${name} yolu '..' içeremez.`)
+      .refine(
+        (value) =>
+          POST_IMAGE_EXTENSIONS.some((extension) => value.toLowerCase().endsWith(extension)),
+        `${name} ${POST_IMAGE_EXTENSIONS.join(", ")} olmalı.`,
+      ),
+    alt: text,
+  });
+}
+
+export const postCoverSchema = postImageSchema("Kapak");
+
+/** One extra photo shown below a post's cover; same rules as the cover. */
+export const postGalleryImageSchema = postImageSchema("Fotoğraf");
 
 /** A video post's video (docs/adr/0018): a file under public/ and what it shows, in words. */
 export const postVideoSchema = z.strictObject({
@@ -66,9 +83,21 @@ export const postFrontmatterSchema = z
     excerpt: text.max(POST_LIMITS.excerptMax),
     cover: postCoverSchema.optional(),
     video: postVideoSchema.optional(),
+    /** Extra photos shown below the cover on the post page only (card and room feed use the cover). */
+    gallery: z
+      .array(postGalleryImageSchema)
+      .min(1)
+      .max(POST_LIMITS.galleryMax)
+      .refine(
+        (images) => new Set(images.map((image) => image.src)).size === images.length,
+        "Aynı fotoğraf iki kez eklenemez.",
+      )
+      .optional(),
     tags: z.array(z.string().regex(TAG_PATTERN).max(POST_LIMITS.tagMax)).max(POST_LIMITS.tagsMax),
     /** Drafts are visible in `next dev` only. */
     draft: z.boolean().default(false),
+    /** Pinned posts come first in every list, before the date order. */
+    pinned: z.boolean().default(false),
     /** Sample text: the page shows a visible "Yer tutucu" badge until real content replaces it. */
     placeholder: z.boolean().default(false),
   })
