@@ -1,6 +1,6 @@
 import type { Usable } from "../usables";
-import { MOTOR_BOAT, PIER_BOAT } from "./boat";
 import { pierBenchSeatId } from "./decor";
+import { BOAT_PROBE_HEIGHT_M, PIER_BOAT } from "./names";
 
 /**
  * What the character can use on the pier, listed in the "Aletler" menu (stage 12E): the motor boat
@@ -12,7 +12,7 @@ export const PIER_USABLES: readonly Usable[] = [
     label: PIER_BOAT.label,
     hint: "karakter tekneye biner ve denizde gezer",
     target: { kind: "vehicle", vehicleId: PIER_BOAT.id },
-    probeHeightM: MOTOR_BOAT.probeHeightM,
+    probeHeightM: BOAT_PROBE_HEIGHT_M,
   },
   {
     id: "pier-bench",

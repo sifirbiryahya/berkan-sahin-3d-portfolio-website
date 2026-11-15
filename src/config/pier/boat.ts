@@ -4,6 +4,9 @@ import type { GroundBox } from "../districts/types";
 import { BEACH, BOAT, BOATS, FOAM_SPOTS, PIER } from "../scenery";
 import { COAST_X } from "../world";
 import { PIER_DECK, PIER_HEAD } from "./layout";
+import { BOAT_PROBE_HEIGHT_M } from "./names";
+
+export { PIER_BOAT } from "./names";
 
 /**
  * The motor boat and the sea it drives on (stage 12E, docs/adr/0020): its looks, where it is moored,
@@ -13,17 +16,6 @@ import { PIER_DECK, PIER_HEAD } from "./layout";
  * seconds, radians unless a name says degrees; +x east (sea), +z south; yaw 0 = +z, towards +x
  * positive (the convention of the follower).
  */
-
-/** Names of the boat's objects in the built scene. */
-export const PIER_BOAT = {
-  /** The id of the vehicle target (`{ kind: "vehicle", vehicleId }`). */
-  id: "boat",
-  /** The pivot the boat's mesh hangs on: the driver moves and tilts it. */
-  pivot: "pier:boat",
-  mesh: "pier:boat:mesh",
-  /** Turkish name, said in the status and the "Aletler" menu. */
-  label: "Tekne",
-} as const;
 
 /**
  * The boat's hull and fittings, bow towards +z (so yaw 0 heads south like every heading), the
@@ -91,7 +83,7 @@ export const MOTOR_BOAT = {
   /** Click volume: an upright cylinder over the boat (it covers the bow and the stern of the 4.2 m hull). */
   click: { radiusM: 2, heightM: 1.2 },
   /** The test probe clicks this high over the water. */
-  probeHeightM: 0.4,
+  probeHeightM: BOAT_PROBE_HEIGHT_M,
 } as const;
 
 /** Where the boat is moored and where the character steps aboard. */

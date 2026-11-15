@@ -1,5 +1,5 @@
 import { districtAt } from "@/config/districts";
-import { PIER_BOAT } from "@/config/pier/boat";
+import { PIER_BOAT } from "@/config/pier/names";
 import { SEAT_TEXT, VEHICLE_TEXT } from "@/config/usables";
 import {
   useActivityStore,
