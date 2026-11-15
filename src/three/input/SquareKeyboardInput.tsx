@@ -147,6 +147,12 @@ export function SquareKeyboardInput({
       clearControl(life.boat.control);
       return;
     }
+    if (sim.activity.kind === "riding" && sim.activity.phase !== "waiting") {
+      // Riding a ride of the fun fair (perhaps high up): the walking keys do nothing. "İn" or Escape
+      // stops the ride and gets off. Still waiting on the platform, a key walk leaves (`takeOver`).
+      haltKeyWalk(sim, motion);
+      return;
+    }
     if (sim.activity.kind === "driving") {
       // The keys steer the boat (its driver reads the control); they do not stand the character up.
       controlFromKeys(keys, life.boat.control);

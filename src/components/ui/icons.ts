@@ -31,6 +31,8 @@ export {
   Phone,
   PersonStanding,
   Play,
+  RotateCw,
+  Sailboat,
   Settings,
   Ship,
   Signpost,

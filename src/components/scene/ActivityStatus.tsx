@@ -59,9 +59,21 @@ export function ActivityStatus() {
   const [message, setMessage] = useState<{ text: string; id: number }>({ text: "", id: 0 });
   const shown = ready && active !== null;
   const standUpPanel = useRef<HTMLDivElement>(null);
+  const standUpButton = useRef<HTMLButtonElement>(null);
+  const focusLeave = active?.focusLeave === true;
   // Gone while it had the focus (stood up, or a route ran to its end): the focus goes to "Aletler".
   // Only once it is really gone: a refused request (a dialog, a transition) leaves it where it is.
   useFocusHandOff(shown, standUpPanel, menuOrPage);
+
+  // A ride of the fun fair boarded from the "Aletler" menu (which stays, the character is still in the
+  // district): the focus goes on to the ride's "İn" button, as it does for the boat.
+  useEffect(() => {
+    if (!shown || !focusLeave) return;
+    const menu = document.querySelector<HTMLElement>(`[${ACTIVITY_MENU_ATTRIBUTE}]`);
+    if (menu !== null && document.activeElement === menu) {
+      standUpButton.current?.focus({ preventScroll: true });
+    }
+  }, [shown, focusLeave]);
 
   useEffect(() => {
     if (!ready) return undefined;
@@ -108,6 +120,7 @@ export function ActivityStatus() {
             ref={standUpPanel}
           >
             <Button
+              ref={standUpButton}
               variant="secondary"
               size="md"
               aria-label={active?.leave?.label ?? ACTIVITY_TEXT.standUpLabel}

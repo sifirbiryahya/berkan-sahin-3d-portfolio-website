@@ -165,6 +165,20 @@ export const CHARACTER = {
        */
       seesawLegs: { thighDeg: -115, shinDeg: 125, spreadDeg: 16 },
       /**
+       * Fun-fair postures (stage 12F). Astride a carousel horse: the thighs open to either side of the
+       * horse and a little forward, the knees bend so the feet hang by its flanks, the hands hold the
+       * pole in front. On the swinging ship the legs are as sitting and the hands hold the bar (the
+       * seesaw's arms, `sitHold`).
+       */
+      astride: {
+        thighDeg: -22,
+        shinDeg: 40,
+        spreadDeg: 34,
+        upperArmDeg: -48,
+        forearmDeg: -42,
+        armOutDeg: 6,
+      },
+      /**
        * Apparatus postures (stage 12C). Climbing: the arms reach up and the knees come up in turn
        * (`swingDeg` each way, `speed` radians per second of the free clock). Hanging from a bar:
        * the arms are nearly straight up (-180 is up), the hands change over, the legs dangle and

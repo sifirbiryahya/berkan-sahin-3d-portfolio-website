@@ -1,6 +1,8 @@
 import type { Quaternion, Vector3 } from "three";
 
 import { CHARACTER } from "@/config/character";
+import type { RideId } from "@/config/lunapark/names";
+import { RIDES } from "@/config/lunapark/rides";
 import { BOAT_DOCK } from "@/config/pier/boat";
 import type { SquareTarget } from "@/config/squareLife";
 import { degToRad, type Vec3 } from "@/lib/geometry";
@@ -118,6 +120,30 @@ export type PlayerActivity =
       phase: "boarding" | "driving" | "returning";
       /** The way back was broken off (a click on the water or a key) and the ride goes on: said once. */
       resumed: boolean;
+    }
+  | {
+      /**
+       * On a ride of the fun fair (the wheel, the carousel, the ship; stage 12F). `waiting`: at the
+       * ride's boarding point while it brings a slot there; `boarding`: settling onto the seat over
+       * the first `SEATING.sitDownS` (`elapsedS` restarts then); `running`: carried by the ride;
+       * `stopping`: "İn" was pressed and the ride is bringing the rider's slot back (a second press
+       * or `RIDE_SIM.stopTimeoutS` gets off at once). The follower is the rider's place on the
+       * ground, written each frame without raising `moveVersion` (as driving the boat does).
+       */
+      kind: "riding";
+      rideId: RideId;
+      /** The rider's place on the ride (a cabin, a horse, a bench); -1 while waiting. */
+      slot: number;
+      posture: Posture;
+      version: ActivityVersion;
+      elapsedS: number;
+      /** Seconds in the current phase (stopping gives up after a while). */
+      phaseS: number;
+      /** Where the character stood and faced before it boarded (the body slides from there). */
+      from: { x: number; z: number; yaw: number };
+      phase: "waiting" | "boarding" | "running" | "stopping";
+      /** The ride does not move (reduced motion): the character only sits, and is told so. */
+      still: boolean;
     }
   | { kind: "petting"; animalId: string; version: ActivityVersion; elapsedS: number };
 
@@ -283,6 +309,17 @@ export function leaveApparatus(sim: PlayerSim): void {
       BOAT_DOCK.boarding.z,
       degToRad(BOAT_DOCK.boardingYawDeg),
     );
+    sim.follower.speed = 0;
+    sim.activity = { kind: "none" };
+    sim.mount = null;
+    return;
+  }
+  if (activity.kind === "riding") {
+    // Off a ride (a link or a district from the bar, wherever the ride has got to): the character
+    // stands at the ride's boarding point and the walk starts there. The ride stops by itself, empty
+    // (the driver derives what it does from the activity).
+    const { boarding } = RIDES[activity.rideId];
+    stepPlayerTo(sim, boarding.x, boarding.z, degToRad(boarding.yawDeg));
     sim.follower.speed = 0;
     sim.activity = { kind: "none" };
     sim.mount = null;

@@ -74,6 +74,9 @@ export type Posture =
   | "sit"
   | "swing"
   | "seesaw"
+  /** Fun-fair postures (stage 12F): sitting with the hands on a bar (the swinging ship), astride a horse. */
+  | "sitHold"
+  | "astride"
   | "crouch"
   | "climb"
   | "hang"
@@ -454,6 +457,23 @@ function applySitup(params: PoseParams, out: Pose, t: number): void {
   towards(out.head, degToRad(mixRep(p.headDeg, rep)), t);
 }
 
+/**
+ * Astride a carousel horse: the thighs open to either side and a little forward, the knees bend so the
+ * feet hang by the flanks, the hands hold the pole in front.
+ */
+function applyAstride(out: Pose, t: number): void {
+  const a = POSTURE_DEG.astride;
+  for (const thigh of [out.thighL, out.thighR]) towards(thigh, degToRad(a.thighDeg), t);
+  for (const shin of [out.shinL, out.shinR]) towards(shin, degToRad(a.shinDeg), t);
+  const spread = degToRad(a.spreadDeg);
+  out.thighL.z = mix(out.thighL.z, spread, t);
+  out.thighR.z = mix(out.thighR.z, -spread, t);
+  for (const arm of [out.upperArmL, out.upperArmR]) towards(arm, degToRad(a.upperArmDeg), t);
+  for (const forearm of [out.forearmL, out.forearmR]) towards(forearm, degToRad(a.forearmDeg), t);
+  out.upperArmL.z = mix(out.upperArmL.z, degToRad(a.armOutDeg), t);
+  out.upperArmR.z = mix(out.upperArmR.z, -degToRad(a.armOutDeg), t);
+}
+
 /** Sliding: seated with the legs straight out in front, the arms up and a little out. */
 function applySlide(out: Pose, t: number): void {
   const s = POSTURE_DEG.slide;
@@ -492,6 +512,7 @@ function applyPosture(params: PoseParams, posture: Posture, t: number, out: Pose
   if (posture === "pullup") return applyPullup(params, out, t);
   if (posture === "benchPress") return applyBenchPress(params, out, t);
   if (posture === "situp") return applySitup(params, out, t);
+  if (posture === "astride") return applyAstride(out, t);
   const sit = POSTURE_DEG.sit;
   // On the low seat of a seesaw the knees come up and the legs straddle the plank.
   const legs = posture === "seesaw" ? POSTURE_DEG.seesawLegs : sit;
@@ -504,11 +525,11 @@ function applyPosture(params: PoseParams, posture: Posture, t: number, out: Pose
     out.thighL.z = mix(out.thighL.z, straddle, t);
     out.thighR.z = mix(out.thighR.z, -straddle, t);
   }
-  const holds = posture === "swing" || posture === "seesaw";
+  const holds = posture === "swing" || posture === "seesaw" || posture === "sitHold";
   const arms =
     posture === "swing"
       ? POSTURE_DEG.swingArms
-      : posture === "seesaw"
+      : posture === "seesaw" || posture === "sitHold"
         ? POSTURE_DEG.seesawArms
         : sit;
   towards(out.upperArmL, degToRad(arms.upperArmDeg), t);
@@ -555,6 +576,17 @@ export function slideHipHeightM(): number {
  */
 export function seesawHipHeightM(): number {
   return hipAboveRootM(POSTURE_DEG.seesawLegs);
+}
+
+/**
+ * How high the hip joint is above the root of a rider astride a horse (model space): the knees
+ * hang bent, the rider's root this far below its hips.
+ */
+export function astrideHipHeightM(): number {
+  return hipAboveRootM({
+    thighDeg: POSTURE_DEG.astride.thighDeg,
+    shinDeg: POSTURE_DEG.astride.shinDeg,
+  });
 }
 
 /** The hip joint above the soles' level once the hips have sunk to the legs' reach (model space). */

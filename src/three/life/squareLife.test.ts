@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { ANIMALS } from "@/config/animals";
 import { CHARACTER } from "@/config/character";
 import { BOAT_DOCK, BOAT_RETURN, PIER_BOAT } from "@/config/pier";
+import type { RideId } from "@/config/lunapark/names";
+import { RIDES, RIDE_SIM } from "@/config/lunapark/rides";
 import { PARK_MOTION, SEESAW, SEESAW_REST_TILT } from "@/config/park";
 import { PETTING, SEATING, SIT_HIP_HEIGHT_M } from "@/config/squareLife";
 import { ALL_USABLES } from "@/config/usables";
@@ -17,6 +19,7 @@ import {
   requestMove,
   type PlayerSim,
 } from "../character/playerSim";
+import { rideAngle, rideStoppedForRider } from "../rides/rideRuntime";
 import { stepFollower } from "../movement/follower";
 import { getWorldGrid } from "../navigation/worldGrid";
 import { distanceToDock, isDocked, stepBoat } from "../vehicles/boatRuntime";
@@ -25,10 +28,12 @@ import {
   createSquareLife,
   driveBoatTo,
   petStandPoint,
+  rideModeOf,
   seesawTilt,
   squareClickVolumes,
   standUp,
   stepActivity,
+  stepRides,
   swingAngle,
   targetPoint,
   visit,
@@ -626,5 +631,284 @@ describe("driving the boat (stage 12E)", () => {
     expect(hasBoat()).toBe(true);
     pivot.visible = false;
     expect(hasBoat()).toBe(false);
+  });
+});
+
+describe("riding the fun fair's rides (stage 12F)", () => {
+  /** The longest the tests wait for a ride to bring a slot to the entrance (the wheel's worst stop is about 16 s). */
+  const RIDE_LIMIT_S = 60;
+  /** How long a ride is let to run before its motion is looked at. */
+  const RUN_S = 5;
+
+  /** One frame as the frame loops run it: the rides step first, then the activity (`FRAME_PRIORITY`). */
+  function frame(sim: PlayerSim, life: SquareLife, reduced: boolean): void {
+    stepRides(sim, life, DT, reduced);
+    stepActivity(sim, life, DT, reduced);
+    if (sim.activity.kind === "heading") stepFollower(sim.follower, DT);
+  }
+
+  function frames(sim: PlayerSim, life: SquareLife, seconds: number, reduced = false): void {
+    for (let t = 0; t < seconds; t += DT) frame(sim, life, reduced);
+  }
+
+  /** Runs frames until `done` holds or the limit is over; returns the seconds it took. */
+  function runUntil(
+    sim: PlayerSim,
+    life: SquareLife,
+    done: () => boolean,
+    reduced = false,
+    limitS = RIDE_LIMIT_S,
+  ): number {
+    let seconds = 0;
+    while (!done() && seconds < limitS) {
+      frame(sim, life, reduced);
+      seconds += DT;
+    }
+    return seconds;
+  }
+
+  function ridingOf(sim: PlayerSim) {
+    if (sim.activity.kind !== "riding") throw new Error("not riding");
+    return sim.activity;
+  }
+
+  function phaseOf(sim: PlayerSim): string {
+    return sim.activity.kind === "riding" ? sim.activity.phase : sim.activity.kind;
+  }
+
+  function atBoardingPoint(sim: PlayerSim, rideId: RideId): void {
+    const { boarding } = RIDES[rideId];
+    expect(sim.follower.x).toBeCloseTo(boarding.x, 6);
+    expect(sim.follower.z).toBeCloseTo(boarding.z, 6);
+  }
+
+  /** The character is at the ride's boarding point and has asked to board it. */
+  function startedAt(rideId: RideId, reduced = false): { sim: PlayerSim; life: SquareLife } {
+    const { sim, life } = freshSquare();
+    const { boarding } = RIDES[rideId];
+    placePlayer(sim, boarding, 0);
+    expect(visit(sim, life, { kind: "ride", rideId }, getWorldGrid(), reduced)).toBe(true);
+    // It stands at the entrance already: it arrives and starts riding.
+    frame(sim, life, reduced);
+    expect(sim.activity.kind).toBe("riding");
+    return { sim, life };
+  }
+
+  /** Boarded and running. */
+  function riding(rideId: RideId, reduced = false): { sim: PlayerSim; life: SquareLife } {
+    const started = startedAt(rideId, reduced);
+    runUntil(started.sim, started.life, () => phaseOf(started.sim) === "running", reduced);
+    expect(phaseOf(started.sim)).toBe("running");
+    // The next frame's ride step sees the new phase (the rides step before the activity).
+    frame(started.sim, started.life, reduced);
+    return started;
+  }
+
+  it("lists the rides as click volumes only while their pivot is seen, each naming its ride", () => {
+    const { life } = freshSquare();
+    const rideVolumes = () =>
+      squareClickVolumes(life).filter(
+        (volume) => volume.kind === "cylinder" && volume.target?.kind === "ride",
+      );
+    expect(rideVolumes()).toHaveLength(0);
+    const pivot = new Object3D();
+    life.rides.wheel.pivot = pivot;
+    // Two volumes: the loading platform and the body of the wheel.
+    expect(rideVolumes()).toHaveLength(RIDES.wheel.click.length);
+    for (const volume of rideVolumes()) {
+      expect(volume.kind === "cylinder" ? volume.target : null).toEqual({
+        kind: "ride",
+        rideId: "wheel",
+      });
+    }
+    pivot.visible = false;
+    expect(rideVolumes()).toHaveLength(0);
+  });
+
+  it("walks to the boarding point of a ride that is clicked and starts riding there", () => {
+    const { sim, life } = freshSquare();
+    expect(targetPoint(life, { kind: "ride", rideId: "carousel" })).toEqual({
+      x: RIDES.carousel.click[0]?.x,
+      z: RIDES.carousel.click[0]?.z,
+    });
+    expect(visit(sim, life, { kind: "ride", rideId: "ship" }, getWorldGrid(), false)).toBe(true);
+    runUntil(sim, life, () => sim.activity.kind !== "heading");
+    expect(sim.activity.kind).toBe("riding");
+    const { boarding } = RIDES.ship;
+    expect(Math.hypot(sim.follower.x - boarding.x, sim.follower.z - boarding.z)).toBeLessThan(
+      SEATING.arriveM + 1,
+    );
+  });
+
+  it("boards the wheel: waits for a cabin at the entrance, sits for sitDownS, then runs", () => {
+    const { sim, life } = startedAt("wheel");
+    expect(ridingOf(sim).phase).toBe("waiting");
+    // The visitor stands at the entrance and calls the ride; it brings a cabin there and stops.
+    expect(rideModeOf(sim, "wheel")).toBe("call");
+    expect(rideModeOf(sim, "ship")).toBe("idle");
+    runUntil(sim, life, () => phaseOf(sim) !== "waiting");
+    expect(ridingOf(sim).phase).toBe("boarding");
+    expect(ridingOf(sim).slot).toBeGreaterThanOrEqual(0);
+    expect(sim.mount).not.toBeNull();
+    runUntil(sim, life, () => phaseOf(sim) === "running");
+    expect(ridingOf(sim).phase).toBe("running");
+    expect(rideModeOf(sim, "wheel")).toBe("run");
+    frame(sim, life, false);
+    expect(life.rides.wheel.mode).toBe("run");
+  });
+
+  it("stands on the platform while it waits, and takes the ride's posture on boarding", () => {
+    const { sim, life } = startedAt("carousel");
+    expect(ridingOf(sim).phase).toBe("waiting");
+    expect(ridingOf(sim).posture).toBe("stand");
+    runUntil(sim, life, () => phaseOf(sim) !== "waiting");
+    expect(ridingOf(sim).posture).toBe(RIDES.carousel.posture);
+  });
+
+  it("boards at once when reduced motion comes on while it waits for a slot", () => {
+    const { sim, life } = startedAt("wheel");
+    // Half way through the wheel's stop (it has not brought a cabin yet).
+    expect(ridingOf(sim).phase).toBe("waiting");
+    expect(life.rides.wheel.rotary.mode).toBe("stopAt");
+    frame(sim, life, true);
+    frame(sim, life, true);
+    expect(ridingOf(sim).phase).toBe("running");
+    expect(ridingOf(sim).slot).toBeGreaterThanOrEqual(0);
+  });
+
+  it("is carried up: the wheel turns and the rider's seat rises", () => {
+    const { sim, life } = riding("wheel");
+    const start = rideAngle(life.rides.wheel);
+    frames(sim, life, RUN_S);
+    expect(rideAngle(life.rides.wheel)).toBeGreaterThan(start);
+    expect(sim.mount?.position.y).toBeGreaterThan(0);
+    // What follows the character (the camera) follows the rider's place on the ground.
+    expect(sim.follower.speed).toBe(0);
+    expect(sim.follower.x).toBeCloseTo(sim.mount?.position.x ?? NaN, 6);
+  });
+
+  it("gets off the wheel after it has stopped with the rider's cabin at the entrance", () => {
+    const { sim, life } = riding("wheel");
+    frames(sim, life, RUN_S);
+    standUp(sim, life, false);
+    expect(ridingOf(sim).phase).toBe("stopping");
+    expect(rideModeOf(sim, "wheel")).toBe("stopRider");
+    const seconds = runUntil(sim, life, () => sim.activity.kind !== "riding");
+    expect(seconds).toBeLessThanOrEqual(RIDE_SIM.stopTimeoutS);
+    expect(sim.activity.kind).toBe("none");
+    expect(sim.mount).toBeNull();
+    atBoardingPoint(sim, "wheel");
+    expect(sim.follower.speed).toBe(0);
+    expect(rideModeOf(sim, "wheel")).toBe("idle");
+  });
+
+  it("gets off at once on the second press (Hemen in), the ride not yet stopped", () => {
+    const { sim, life } = riding("wheel");
+    frames(sim, life, RUN_S);
+    standUp(sim, life, false);
+    expect(ridingOf(sim).phase).toBe("stopping");
+    expect(rideStoppedForRider(life.rides.wheel, ridingOf(sim).slot)).toBe(false);
+    standUp(sim, life, false);
+    expect(sim.activity.kind).toBe("none");
+    expect(sim.mount).toBeNull();
+    atBoardingPoint(sim, "wheel");
+  });
+
+  it("gets off at once when the ride has not stopped within stopTimeoutS", () => {
+    const { sim, life } = riding("wheel");
+    standUp(sim, life, false);
+    // The ride is not stepped: it never stops. Only the activity runs.
+    for (let t = 0; t < RIDE_SIM.stopTimeoutS - 1; t += 1) stepActivity(sim, life, 1, false);
+    expect(ridingOf(sim).phase).toBe("stopping");
+    stepActivity(sim, life, 2, false);
+    expect(sim.activity.kind).toBe("none");
+    atBoardingPoint(sim, "wheel");
+  });
+
+  it("puts the character at the boarding point when a click elsewhere or a district takes it off", () => {
+    const { sim, life } = riding("wheel");
+    frames(sim, life, RUN_S);
+    expect(sim.mount?.position.y).toBeGreaterThan(0);
+    leaveApparatus(sim);
+    expect(sim.activity.kind).toBe("none");
+    expect(sim.mount).toBeNull();
+    atBoardingPoint(sim, "wheel");
+    expect(sim.follower.speed).toBe(0);
+    // The ride stops by itself, empty: nothing asks it for anything and it turns slowly again.
+    expect(rideModeOf(sim, "wheel")).toBe("idle");
+    stepRides(sim, life, DT, false);
+    expect(life.rides.wheel.mode).toBe("idle");
+  });
+
+  it("is ended by a new walk, which starts where the character stood on the ground", () => {
+    const { sim, life } = riding("wheel");
+    frames(sim, life, RUN_S);
+    requestMove(sim, getWorldGrid(), { x: SPAWN_POINT.x, z: SPAWN_POINT.z });
+    const { x, z } = sim.follower;
+    stepActivity(sim, life, DT, false);
+    expect(sim.activity.kind).toBe("none");
+    expect(sim.follower.x).toBe(x);
+    expect(sim.follower.z).toBe(z);
+  });
+
+  it("sits astride a horse of the carousel, then gets off at its boarding point", () => {
+    const { sim, life } = riding("carousel");
+    expect(ridingOf(sim).posture).toBe("astride");
+    const start = rideAngle(life.rides.carousel);
+    frames(sim, life, RUN_S);
+    expect(rideAngle(life.rides.carousel)).toBeGreaterThan(start);
+    standUp(sim, life, false);
+    expect(ridingOf(sim).phase).toBe("stopping");
+    runUntil(sim, life, () => sim.activity.kind !== "riding");
+    expect(sim.activity.kind).toBe("none");
+    atBoardingPoint(sim, "carousel");
+  });
+
+  it("boards the ship at once (it rests), swings wider while ridden and settles when empty", () => {
+    const { sim, life } = riding("ship");
+    expect(ridingOf(sim).posture).toBe("sitHold");
+    const ship = life.rides.ship;
+    frames(sim, life, RUN_S);
+    const early = ship.pendulum.amplitude;
+    expect(early).toBeGreaterThan(0);
+    frames(sim, life, RUN_S);
+    expect(ship.pendulum.amplitude).toBeGreaterThan(early);
+    standUp(sim, life, false);
+    expect(ridingOf(sim).phase).toBe("stopping");
+    // "Hemen in" works while it still swings.
+    standUp(sim, life, false);
+    expect(sim.activity.kind).toBe("none");
+    atBoardingPoint(sim, "ship");
+    // Empty, the swing dies away.
+    frames(sim, life, RIDE_LIMIT_S);
+    expect(ship.pendulum.amplitude).toBe(0);
+  });
+
+  it("does not move a ride under reduced motion: the rider sits at once and gets off at once", () => {
+    for (const rideId of ["wheel", "carousel", "ship"] as const) {
+      const { sim, life } = startedAt(rideId, true);
+      expect(ridingOf(sim)).toMatchObject({ phase: "running", still: true });
+      expect(ridingOf(sim).slot).toBeGreaterThanOrEqual(0);
+      const angle = rideAngle(life.rides[rideId]);
+      frames(sim, life, RUN_S, true);
+      expect(rideAngle(life.rides[rideId])).toBe(angle);
+      standUp(sim, life, true);
+      expect(sim.activity.kind).toBe("none");
+      expect(sim.mount).toBeNull();
+      atBoardingPoint(sim, rideId);
+    }
+  });
+
+  it("leaves an idle wheel and carousel turning slowly and the ship at rest, all still when reduced", () => {
+    const { sim, life } = freshSquare();
+    const wheel = rideAngle(life.rides.wheel);
+    const carousel = rideAngle(life.rides.carousel);
+    frames(sim, life, RUN_S);
+    expect(rideAngle(life.rides.wheel)).toBeGreaterThan(wheel);
+    expect(rideAngle(life.rides.carousel)).toBeGreaterThan(carousel);
+    expect(life.rides.ship.pendulum.amplitude).toBe(0);
+    const still = rideAngle(life.rides.wheel);
+    frames(sim, life, RUN_S, true);
+    expect(rideAngle(life.rides.wheel)).toBe(still);
   });
 });

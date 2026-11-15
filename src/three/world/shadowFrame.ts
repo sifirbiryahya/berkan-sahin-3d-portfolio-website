@@ -1,4 +1,10 @@
-import { OPEN_DISTRICTS, boxContains, DISTRICTS, type DistrictId } from "@/config/districts";
+import {
+  DISTRICT_LIST,
+  DISTRICTS,
+  boxContains,
+  type District,
+  type DistrictId,
+} from "@/config/districts";
 import { LIGHTING } from "@/config/lighting";
 import { PLAZA_WALK_AREA } from "@/config/navigation";
 import { PLAZA } from "@/config/world";
@@ -13,16 +19,18 @@ export interface ShadowFrame {
 }
 
 /**
- * The region the player stands in: an open district when inside its outline, the square when on
- * its walkable disc, otherwise (on a path between them) the region it was in before, so walking
- * along the promenade never redraws the shadow.
+ * The region the player stands in: an open district when inside its outline (a reserved one has no
+ * shadow of its own), the square when on its walkable disc, otherwise (on a path between them) the
+ * region it was in before, so walking along the promenade never redraws the shadow. `districts` is
+ * every district there is (tests pass their own).
  */
 export function shadowRegionAt(
   point: { x: number; z: number },
   previous: ShadowRegion,
+  districts: readonly District[] = DISTRICT_LIST,
 ): ShadowRegion {
-  for (const district of OPEN_DISTRICTS) {
-    if (boxContains(district.bounds, point)) return district.id;
+  for (const district of districts) {
+    if (district.open && boxContains(district.bounds, point)) return district.id;
   }
   const { center, radius } = PLAZA_WALK_AREA;
   if (Math.hypot(point.x - center.x, point.z - center.z) <= radius) return "plaza";

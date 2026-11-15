@@ -1,6 +1,7 @@
 import { districtAt } from "@/config/districts";
+import { RIDE_LABELS } from "@/config/lunapark/names";
 import { PIER_BOAT } from "@/config/pier/names";
-import { SEAT_TEXT, VEHICLE_TEXT } from "@/config/usables";
+import { RIDE_BUTTON_TEXT, RIDE_TEXT, SEAT_TEXT, VEHICLE_TEXT } from "@/config/usables";
 import {
   useActivityStore,
   type ActiveUse,
@@ -12,6 +13,13 @@ import type { PlayerSim } from "../character/playerSim";
 import { seatOf, stationOf, type SquareLife } from "./squareLife";
 
 type DrivingActivity = Extract<PlayerSim["activity"], { kind: "driving" }>;
+type RidingActivity = Extract<PlayerSim["activity"], { kind: "riding" }>;
+
+/** What is said when the rider has boarded (under reduced motion with the note that the ride stands still). */
+function rideStartText(activity: RidingActivity): string {
+  const { started } = RIDE_TEXT[activity.rideId];
+  return activity.still ? `${started} ${RIDE_BUTTON_TEXT.stillNote}` : started;
+}
 
 /**
  * The id of the ride, and what is said when it takes this id: the way back and a ride that goes on
@@ -34,6 +42,10 @@ function activeId(sim: PlayerSim): string | null {
   if (activity.kind === "using") return activity.apparatusId;
   if (activity.kind === "exercising") return activity.stationId;
   if (activity.kind === "driving") return rideOf(activity).id;
+  // Waiting at the ride's entrance is not yet riding: nothing is said or shown until it is boarded.
+  if (activity.kind === "riding" && activity.phase !== "waiting") {
+    return activity.phase === "stopping" ? `${activity.rideId}:stopping` : activity.rideId;
+  }
   return null;
 }
 
@@ -64,6 +76,21 @@ export function describeActivity(sim: PlayerSim, life: SquareLife): ActiveUse | 
       startText: ride.text,
       endText: VEHICLE_TEXT.left,
       leave,
+    };
+  }
+  if (activity.kind === "riding" && activity.phase !== "waiting") {
+    const stopping = activity.phase === "stopping";
+    // While the ride is stopped the button shows that a second press gets off at once.
+    const leave = stopping
+      ? { text: RIDE_BUTTON_TEXT.leaveNow, label: RIDE_BUTTON_TEXT.leaveNowLabel }
+      : { text: RIDE_BUTTON_TEXT.leave, label: RIDE_BUTTON_TEXT.leaveLabel };
+    return {
+      id: stopping ? `${activity.rideId}:stopping` : activity.rideId,
+      label: RIDE_LABELS[activity.rideId],
+      startText: stopping ? RIDE_TEXT[activity.rideId].stopping : rideStartText(activity),
+      endText: RIDE_TEXT[activity.rideId].left,
+      leave,
+      focusLeave: true,
     };
   }
   if (activity.kind === "using") {

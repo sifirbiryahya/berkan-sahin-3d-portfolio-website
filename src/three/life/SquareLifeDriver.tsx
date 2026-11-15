@@ -1,6 +1,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import {
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   Shape,
@@ -20,6 +21,7 @@ import { useReducedMotion } from "../core/useReducedMotion";
 import { getProbe, type SceneProbe } from "../core/probe";
 import type { DistrictState } from "../world/districtState";
 import { publishActivityState } from "./activityStatus";
+import { rideAngle, rideSeatMatrix } from "../rides/rideRuntime";
 import { isDocked } from "../vehicles/boatRuntime";
 import { stepActivity, targetPoint, type SquareLife } from "./squareLife";
 
@@ -104,7 +106,8 @@ function publishLife(
     activity.kind === "seated" ||
     activity.kind === "using" ||
     activity.kind === "exercising" ||
-    activity.kind === "driving"
+    activity.kind === "driving" ||
+    activity.kind === "riding"
       ? activity.posture
       : "stand";
   const { vehicle } = probe.life;
@@ -115,6 +118,7 @@ function publishLife(
   vehicle.speed = state.speed;
   vehicle.phase = activity.kind === "driving" ? activity.phase : "none";
   vehicle.docked = isDocked(life.boat);
+  publishRide(probe, sim, life);
   probe.life.animal =
     activity.kind === "petting"
       ? activity.animalId
@@ -146,6 +150,29 @@ function publishLife(
   } else {
     screen.visible = false;
   }
+}
+
+const rideSeat = new Matrix4();
+
+/** The ride the character rides: which, how far it is along, the ride's turn and the seat's height (for the tests). */
+function publishRide(probe: SceneProbe, sim: PlayerSim, life: SquareLife): void {
+  const { activity } = sim;
+  const { ride } = probe.life;
+  if (activity.kind !== "riding") {
+    ride.id = "none";
+    ride.slot = -1;
+    ride.phase = "none";
+    ride.angle = 0;
+    ride.seatY = 0;
+    return;
+  }
+  const runtime = life.rides[activity.rideId];
+  ride.id = activity.rideId;
+  ride.slot = activity.slot;
+  ride.phase = activity.phase;
+  ride.angle = rideAngle(runtime);
+  ride.seatY =
+    activity.slot < 0 ? 0 : (rideSeatMatrix(runtime, activity.slot, rideSeat).elements[13] ?? 0);
 }
 
 function markOccupied(life: SquareLife, id: string): void {

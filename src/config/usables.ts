@@ -1,5 +1,7 @@
 import type { DistrictId } from "./districts";
 import { GYM_USABLES } from "./gym/usables";
+import { LUNAPARK_USABLES } from "./lunapark/usables";
+import type { RideId } from "./lunapark/names";
 import { PARK_USABLES } from "./park/usables";
 import { PIER_USABLES } from "./pier/usables";
 import type { SquareTarget } from "./squareLife";
@@ -29,6 +31,7 @@ export const DISTRICT_USABLES: Partial<Record<DistrictId, readonly Usable[]>> = 
   park: PARK_USABLES,
   gym: GYM_USABLES,
   pier: PIER_USABLES,
+  lunapark: LUNAPARK_USABLES,
 };
 
 /** Every usable of every district. */
@@ -61,6 +64,38 @@ export const VEHICLE_TEXT = {
   /** On the way back the button reads otherwise: a second press moors the boat at once. */
   leaveNow: "Hemen in",
   leaveNowLabel: "Hemen in: tekne yerine konur, karakter iskeleye çıkar",
+} as const;
+
+/**
+ * Riding the fun fair (stage 12F): what is said about each ride, and the button that ends it. The
+ * name of the button starts with its visible text (WCAG 2.5.3). While the ride is being stopped the
+ * button reads "Hemen in": a second press gets off at once.
+ */
+export const RIDE_TEXT: Record<RideId, { started: string; stopping: string; left: string }> = {
+  wheel: {
+    started: "Dönme dolaba binildi.",
+    stopping: "Dolap durduruluyor. Hemen inmek için yeniden basın.",
+    left: "Dönme dolaptan inildi.",
+  },
+  carousel: {
+    started: "Atlı karıncaya binildi.",
+    stopping: "Atlı karınca durduruluyor. Hemen inmek için yeniden basın.",
+    left: "Atlı karıncadan inildi.",
+  },
+  ship: {
+    started: "Gondola binildi.",
+    stopping: "Gondol durduruluyor. Hemen inmek için yeniden basın.",
+    left: "Gondoldan inildi.",
+  },
+};
+
+export const RIDE_BUTTON_TEXT = {
+  leave: "İn",
+  leaveLabel: "İn: karakter aletten iner",
+  leaveNow: "Hemen in",
+  leaveNowLabel: "Hemen in: alet durmadan karakter iner",
+  /** Added to what is said on boarding when the motion setting is reduced: the ride does not move. */
+  stillNote: "Hareketi azalt açık: alet çalışmıyor, karakter oturuyor.",
 } as const;
 
 /**

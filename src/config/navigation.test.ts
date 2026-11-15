@@ -30,6 +30,7 @@ import { GATE_CLEARANCE_M, OPEN_DISTRICTS, outdoorWalkBoxes } from "./districts"
 import { gardenObstacles } from "./garden";
 import { gymObstacles } from "./gym";
 import { parkObstacles } from "./park";
+import { lunaparkObstacles } from "./lunapark";
 import { pierObstacles } from "./pier";
 import { PIER } from "./scenery";
 import { COAST_X, FOUNTAIN, PLAZA, WORLD_HOUSE_LIST } from "./world";
@@ -152,7 +153,9 @@ describe("obstacles derived from the world layout", () => {
       // The gym's round solids: the posts of the pull-up bar and the rings, the shower and the palms.
       gymObstacles().filter((obstacle) => obstacle.kind === "circle").length +
       // The pier's round solids: its lamp posts and the bollards.
-      pierObstacles().filter((obstacle) => obstacle.kind === "circle").length;
+      pierObstacles().filter((obstacle) => obstacle.kind === "circle").length +
+      // The fun fair's round solids: the arch posts, the light posts, the wheel's and the ship's legs and the carousel.
+      lunaparkObstacles().filter((obstacle) => obstacle.kind === "circle").length;
     const circles = NAV_OBSTACLES.filter((obstacle) => obstacle.kind === "circle");
     expect(circles).toHaveLength(spots + 2); // + the fountain and the treehouse's tree
     const bigTree = TREES.round.find((spot) => (spot.scale ?? 1) > 1);

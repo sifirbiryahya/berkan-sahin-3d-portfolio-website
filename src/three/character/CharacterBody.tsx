@@ -39,7 +39,8 @@ export function postureOf(sim: PlayerSim): Posture {
     activity.kind === "seated" ||
     activity.kind === "using" ||
     activity.kind === "exercising" ||
-    activity.kind === "driving"
+    activity.kind === "driving" ||
+    activity.kind === "riding"
   ) {
     return activity.posture;
   }

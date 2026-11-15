@@ -48,8 +48,8 @@ const QUAY_CLEAR_INSET = 1;
 
 describe("the grid of the real world", () => {
   it("has a bounded cell count (a search stays cheap)", () => {
-    // The square, the paths and the open districts (docs/adr/0019): about 150 by 125 m.
-    expect(grid.cols * grid.rows).toBeLessThan(160_000);
+    // The square, the paths and the open districts (docs/adr/0019): about 150 by 140 m with the fun fair (12F).
+    expect(grid.cols * grid.rows).toBeLessThan(200_000);
     expect(grid.cellSize).toBe(NAV.cellSizeM);
   });
 

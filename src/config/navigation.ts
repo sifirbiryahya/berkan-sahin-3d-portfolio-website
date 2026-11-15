@@ -21,6 +21,7 @@ import {
 } from "./props";
 import { gardenObstacles } from "./garden";
 import { gymObstacles } from "./gym";
+import { lunaparkObstacles } from "./lunapark";
 import { parkObstacles } from "./park";
 import { pierObstacles } from "./pier";
 import { treehouseObstacle } from "./treehouse";
@@ -188,6 +189,7 @@ export const NAV_SOURCE: NavSource = {
     ...parkObstacles(),
     ...gardenObstacles(),
     ...gymObstacles(),
+    ...lunaparkObstacles(),
     ...pierObstacles(),
     treehouseObstacle(),
   ],

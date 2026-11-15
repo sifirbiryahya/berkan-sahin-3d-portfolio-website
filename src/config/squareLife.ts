@@ -12,6 +12,7 @@ import {
   parkBenchSeatId,
   swingSeatOffsets,
 } from "./park";
+import { LUNAPARK_BENCHES, lunaparkBenchSeatId, type RideId } from "./lunapark";
 import { PIER_BENCHES, pierBenchSeatId } from "./pier";
 import { BENCHES, CLUTTER } from "./props";
 
@@ -31,6 +32,8 @@ export type SquareTarget =
   | { kind: "station"; stationId: string }
   /** A vehicle to board and drive (the motor boat, stage 12E). */
   | { kind: "vehicle"; vehicleId: string }
+  /** A ride of the fun fair to board (stage 12F): the ferris wheel, the carousel, the swinging ship. */
+  | { kind: "ride"; rideId: RideId }
   | { kind: "animal"; animalId: string };
 
 /** The kinds of seat: a bench, a swing, a seesaw. */
@@ -162,13 +165,14 @@ function seesawSeat(index: number): Seat {
   };
 }
 
-/** Every seat of the square, the park, the gym and the pier: the benches, the swings and the seesaw's two ends. */
+/** Every seat of the square, the park, the gym, the pier and the fun fair: the benches, the swings and the seesaw's two ends. */
 export function deriveSeats(): Seat[] {
   return [
     ...BENCHES.map((spot, index) => benchSeat(`bench:${index}`, spot)),
     ...PARK_BENCHES.map((bench) => benchSeat(parkBenchSeatId(bench.id), bench)),
     ...GYM_BENCHES.map((bench) => benchSeat(gymBenchSeatId(bench.id), bench)),
     ...PIER_BENCHES.map((bench) => benchSeat(pierBenchSeatId(bench.id), bench)),
+    ...LUNAPARK_BENCHES.map((bench) => benchSeat(lunaparkBenchSeatId(bench.id), bench)),
     ...swingSeatOffsets().map((offset, index) => swingSeat(index, offset)),
     seesawSeat(0),
     seesawSeat(1),

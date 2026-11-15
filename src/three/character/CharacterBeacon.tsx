@@ -69,7 +69,10 @@ export function CharacterBeacon({ sim }: { sim: PlayerSim }) {
     if (!node || !ring || !chevron || !ringOutline || !chevronOutline) return;
 
     camera.updateMatrixWorld();
-    middle.set(sim.follower.x, GROUND_Y + characterHeightM * HALF, sim.follower.z);
+    // A rider is carried up (the top of the wheel): the mark goes with it, not with its place on the ground.
+    const baseY = sim.activity.kind === "riding" && sim.mount ? sim.mount.position.y : GROUND_Y;
+    const middleY = baseY + characterHeightM * HALF;
+    middle.set(sim.follower.x, middleY, sim.follower.z);
     camera.getWorldDirection(forward);
     const depth = toCharacter.copy(middle).sub(camera.position).dot(forward);
     const heightPx =
@@ -94,7 +97,7 @@ export function CharacterBeacon({ sim }: { sim: PlayerSim }) {
     chevron.opacity = ring.opacity;
     ringOutline.opacity = beacon.outline.opacity * share * idle.opacity;
     chevronOutline.opacity = ringOutline.opacity;
-    node.position.set(sim.follower.x, GROUND_Y + characterHeightM * HALF, sim.follower.z);
+    node.position.set(sim.follower.x, middleY, sim.follower.z);
     node.quaternion.copy(camera.quaternion);
     node.scale.setScalar(
       metresPerPixel(depth, size.height, CAMERA.fovDeg) *

@@ -21,6 +21,11 @@ export interface ActiveUse {
   endText?: string;
   /** The ride-ending button's words, when they are not "Kalk" (the boat: "İn"). */
   leave?: { text: string; label: string };
+  /**
+   * True for a ride of the fun fair (12F): the menu stays (the character is still in the district),
+   * so when the ride is boarded from it the focus moves to the ride's button ("İn").
+   */
+  focusLeave?: boolean;
 }
 
 /** The last route of an apparatus that ran to its end; `count` tells a new one from the old. */

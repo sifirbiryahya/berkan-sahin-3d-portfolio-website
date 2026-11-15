@@ -11,7 +11,7 @@ import { prefersReducedMotion } from "@/lib/reducedMotion";
 import { useInteractionStore } from "@/store/interaction";
 import { canWalk, useNavigationStore } from "@/store/navigation";
 
-import { moveOrPlace, type PlayerSim } from "../character/playerSim";
+import { leaveApparatus, moveOrPlace, type PlayerSim } from "../character/playerSim";
 import {
   driveBoatTo,
   endActivity,
@@ -141,7 +141,21 @@ export function PointerInput({
       if (sim.activity.kind === "driving" && commandWhileDriving(result)) return;
       const navigation = useNavigationStore.getState();
       const decided = decideCommand(result, navigation.phase, allowGround);
+      // A click that asks for nothing (the sky, a ground click that may not walk) leaves the rider be.
       if (decided === null) return;
+      if (sim.activity.kind === "riding") {
+        // The ride being ridden: nothing to do (as the boat while driving it).
+        if (
+          decided.kind === "visit" &&
+          decided.target.kind === "ride" &&
+          decided.target.rideId === sim.activity.rideId
+        ) {
+          return;
+        }
+        // Off a ride of the fun fair first (it may be high up): the character stands at its boarding
+        // point and the new walk starts there; the ride stops by itself, empty.
+        leaveApparatus(sim);
+      }
       // Off the slide, the bars or a gym station first: the new walk then starts on the ground (at the
       // route's exit, or where it stood before the station), not from a point half way up or inside
       // the equipment (which the end of the activity would move it away from).

@@ -2,6 +2,8 @@ import { Matrix4, Quaternion, Vector3, type Object3D } from "three";
 
 import { CHARACTER } from "@/config/character";
 import { GYM_STATIONS, type Station } from "@/config/gym";
+import { RIDES, RIDE_SIM } from "@/config/lunapark/rides";
+import type { RideId } from "@/config/lunapark/names";
 import type { ClickVolume } from "@/config/navigation";
 import { PARK_MOTION, SEESAW_REST_TILT } from "@/config/park";
 import { BOAT_DOCK, BOAT_RETURN, MOTOR_BOAT, PIER_BOAT } from "@/config/pier";
@@ -17,7 +19,7 @@ import { SEA_LEVEL } from "@/config/world";
 import { degToRad } from "@/lib/geometry";
 
 import { holdForPet, releaseAfterPet, type AnimalBrain } from "../animals/animalBrain";
-import { seesawHipHeightM, type Posture } from "../character/pose";
+import { astrideHipHeightM, seesawHipHeightM, type Posture } from "../character/pose";
 import {
   moveOrPlace,
   stepPlayerTo,
@@ -29,7 +31,18 @@ import type { GroundPoint } from "../navigation/shapes";
 import { createApparatusRuntimes, placeOnRoute, type ApparatusRuntime } from "./apparatus/using";
 import { POSTURE_OF_STATION, carryBarbell, placeOnStation } from "./exercise/place";
 import { exerciseRep } from "./exercise/rep";
-import { settleMount } from "./settle";
+import { mountOnSeat, settleMount } from "./settle";
+import {
+  RIDE_ORDER,
+  createRideRuntimes,
+  rideEntranceSlot,
+  rideReadyToBoard,
+  rideSeatMatrix,
+  rideStoppedForRider,
+  stepRide,
+  type RideMode,
+  type RideRuntimes,
+} from "../rides/rideRuntime";
 import {
   createBoatRuntime,
   distanceToDock,
@@ -43,12 +56,13 @@ import {
 import { isSteering } from "../vehicles/steer";
 
 /**
- * The small pleasures of the square, the park, the gym and the pier (stages 11, 12C, 12D and 12E),
+ * The small pleasures of the square, the park, the gym, the pier and the fun fair (stages 11, 12C, 12D, 12E and 12F),
  * the logic: a click on a seat, an apparatus, a station, the boat or an animal walks the character
  * there; on arrival it sits (a bench, a swing or a seesaw that then carries it), follows the route
  * of the apparatus (the slide, the monkey bars), takes the station and repeats its exercise until
- * it stands up, steps aboard the boat and drives it until it gets off, or crouches and pets the
- * animal. Any new walk or jump of the character ends it. Plain mutable state, stepped by the frame
+ * it stands up, steps aboard the boat and drives it until it gets off, boards a ride of the fun fair
+ * (a cabin of the ferris wheel, a horse of the carousel, a bench of the swinging ship) and is carried
+ * until it gets off, or crouches and pets the animal. Any new walk or jump of the character ends it. Plain mutable state, stepped by the frame
  * loop; nothing here renders.
  */
 
@@ -67,6 +81,8 @@ export interface SquareLife {
   pivots: Map<string, Object3D>;
   /** The motor boat of the pier (12E): where it is, what steers it. Moored while nobody drives. */
   boat: BoatRuntime;
+  /** The rides of the fun fair (12F): where each is in its motion. They turn or rest while nobody rides. */
+  rides: RideRuntimes;
   /** The last route of an apparatus the character walked to its end, and how many have been (the status reads it). */
   completed: { apparatusId: string; count: number } | null;
   /** The heart over a petted animal: whose, and how long it has shown. */
@@ -81,6 +97,7 @@ export function createSquareLife(): SquareLife {
     apparatus: createApparatusRuntimes(),
     pivots: new Map(),
     boat: createBoatRuntime(),
+    rides: createRideRuntimes(),
     completed: null,
     heart: null,
   };
@@ -156,7 +173,48 @@ export function squareClickVolumes(life: SquareLife): ClickVolume[] {
   };
   const { pivot } = life.boat;
   const boatSeen = pivot === null || pivot.visible;
-  return [...seats, ...stations, ...apparatus, ...animals, ...(boatSeen ? [boat] : [])];
+  return [
+    ...seats,
+    ...stations,
+    ...apparatus,
+    ...animals,
+    ...(boatSeen ? [boat] : []),
+    ...rideClickVolumes(life),
+  ];
+}
+
+/** Is the object drawn: itself and everything it hangs on is visible? */
+function isSeen(object: Object3D): boolean {
+  for (let node: Object3D | null = object; node !== null; node = node.parent) {
+    if (!node.visible) return false;
+  }
+  return true;
+}
+
+/**
+ * The rides as click volumes: round the boarding platform and round the body of each ride. Only a
+ * ride that is built and seen (its district is built and not hidden from afar) can be clicked.
+ */
+function rideClickVolumes(life: SquareLife): ClickVolume[] {
+  const volumes: ClickVolume[] = [];
+  for (const id of RIDE_ORDER) {
+    const { pivot, spec } = life.rides[id];
+    if (pivot === null || !isSeen(pivot)) continue;
+    spec.click.forEach((volume, index) => {
+      volumes.push({
+        kind: "cylinder",
+        circle: {
+          kind: "circle",
+          id: `ride:${id}:${index}`,
+          center: { x: volume.x, y: 0, z: volume.z },
+          radius: volume.radiusM,
+        },
+        heightM: volume.heightM,
+        target: { kind: "ride", rideId: id },
+      });
+    });
+  }
+  return volumes;
 }
 
 /** Where the character stands to pet an animal: a little away from it, on the side it comes from. */
@@ -218,6 +276,15 @@ export function endActivity(sim: PlayerSim, life: SquareLife, reducedMotion: boo
     }
     sim.follower.speed = 0;
   }
+  if (activity.kind === "riding") {
+    // Off the ride: the character stands at its boarding point, where it got on (not when a walk or
+    // a jump has already moved it since: the versions differ). The ride then stops by itself, empty.
+    if (sameVersion(activity.version, sim)) {
+      const { boarding } = RIDES[activity.rideId];
+      stepPlayerTo(sim, boarding.x, boarding.z, degToRad(boarding.yawDeg));
+    }
+    sim.follower.speed = 0;
+  }
   if (activity.kind === "using") {
     // Broken off half way on request (a key, "Kalk", a click): the body is back on the ground,
     // where the route would have ended. Not when a walk or a jump has already moved the character
@@ -250,6 +317,10 @@ export function standUp(sim: PlayerSim, life: SquareLife, reducedMotion: boolean
     leaveBoat(sim, life, reducedMotion);
     return;
   }
+  if (activity.kind === "riding") {
+    leaveRide(sim, life, reducedMotion);
+    return;
+  }
   if (activity.kind === "seated" || activity.kind === "exercising") {
     stepPlayerTo(sim, activity.from.x, activity.from.z, activity.from.yaw);
   }
@@ -275,6 +346,10 @@ export function targetPoint(life: SquareLife, target: SquareTarget): GroundPoint
       ? { x: life.boat.state.x, z: life.boat.state.z }
       : null;
   }
+  if (target.kind === "ride") {
+    const [volume] = RIDES[target.rideId].click;
+    return volume ? { x: volume.x, z: volume.z } : null;
+  }
   const brain = life.animals.get(target.animalId);
   return brain ? { x: brain.follower.x, z: brain.follower.z } : null;
 }
@@ -297,6 +372,10 @@ function goalOf(sim: PlayerSim, life: SquareLife, target: SquareTarget): GroundP
     return target.vehicleId === PIER_BOAT.id
       ? { x: BOAT_DOCK.boarding.x, z: BOAT_DOCK.boarding.z }
       : null;
+  }
+  if (target.kind === "ride") {
+    const { boarding } = RIDES[target.rideId];
+    return { x: boarding.x, z: boarding.z };
   }
   const brain = life.animals.get(target.animalId);
   if (!brain) return null;
@@ -358,9 +437,6 @@ function rideSeat(seat: Seat, pivot: Object3D, elapsedS: number, reducedMotion: 
 
 const riderMatrix = new Matrix4();
 const riderOffset = new Matrix4();
-const riderTurn = new Matrix4();
-const riderSink = new Matrix4();
-const unitScale = new Vector3();
 const yAxis = new Vector3(0, 1, 0);
 
 /** The rider's hips above the root of the character, in the world. */
@@ -387,15 +463,10 @@ function placeMount(
     pivot.updateMatrixWorld(true);
     const { offset, yawDeg } = seat.ride;
     riderOffset.makeTranslation(offset.x, offset.y, offset.z);
-    riderTurn.makeRotationY(degToRad(yawDeg));
+    riderMatrix.multiplyMatrices(pivot.matrixWorld, riderOffset);
     // A seesaw rider sits with its knees up (its own hip height); on a swing the legs hang.
     const hip = seat.kind === "seesaw" ? seesawHipHeightM() * CHARACTER.scale : riderHipM();
-    riderSink.makeTranslation(0, -hip, 0);
-    riderMatrix
-      .multiplyMatrices(pivot.matrixWorld, riderOffset)
-      .multiply(riderTurn)
-      .multiply(riderSink);
-    riderMatrix.decompose(position, quaternion, unitScale);
+    mountOnSeat(sim.mount, riderMatrix, degToRad(yawDeg), hip);
   } else {
     position.set(seat.ground.x, seat.seatHeightM - riderHipM(), seat.ground.z);
     quaternion.setFromAxisAngle(yAxis, degToRad(seat.yawDeg));
@@ -534,7 +605,6 @@ function placeBoatMount(
   elapsedS: number,
 ): void {
   sim.mount ??= { position: new Vector3(), quaternion: new Quaternion() };
-  const { position, quaternion } = sim.mount;
   const { pivot, state } = boat;
   if (pivot) {
     pivot.updateMatrixWorld(true);
@@ -546,10 +616,8 @@ function placeBoatMount(
   }
   const { rider } = MOTOR_BOAT;
   riderOffset.makeTranslation(rider.offset.x, rider.offset.y, rider.offset.z);
-  riderTurn.makeRotationY(degToRad(rider.yawDeg));
-  riderSink.makeTranslation(0, -riderHipM(), 0);
-  riderMatrix.multiplyMatrices(boatBase, riderOffset).multiply(riderTurn).multiply(riderSink);
-  riderMatrix.decompose(position, quaternion, unitScale);
+  riderMatrix.multiplyMatrices(boatBase, riderOffset);
+  mountOnSeat(sim.mount, riderMatrix, degToRad(rider.yawDeg), riderHipM());
   settleMount(sim.mount, from, elapsedS);
 }
 
@@ -664,6 +732,180 @@ function stepDriving(
   placeBoatMount(sim, life.boat, activity.from, activity.elapsedS);
 }
 
+type RidingActivity = Extract<PlayerSim["activity"], { kind: "riding" }>;
+
+/** The rider's hips above the root of the character for a posture of a ride, in the world. */
+function rideHipM(posture: Posture): number {
+  return posture === "astride" ? astrideHipHeightM() * CHARACTER.scale : riderHipM();
+}
+
+const rideSeatScratch = new Matrix4();
+
+/**
+ * Where the body of a rider is: on the ride's seat, worked out from the ride's motion state (the
+ * ride has been stepped this frame; the cabins and horses are instances with no object to ask), the
+ * hips sunk onto it. Over the first `sitDownS` of boarding it slides and turns there from where the
+ * character stood (`from`).
+ */
+function placeRideMount(sim: PlayerSim, life: SquareLife, activity: RidingActivity): void {
+  sim.mount ??= { position: new Vector3(), quaternion: new Quaternion() };
+  rideSeatMatrix(life.rides[activity.rideId], activity.slot, rideSeatScratch);
+  mountOnSeat(sim.mount, rideSeatScratch, 0, rideHipM(activity.posture));
+  settleMount(sim.mount, activity.from, activity.elapsedS);
+}
+
+/** The character is the rider's place: the camera and what follows the follower go with it. */
+function followRide(sim: PlayerSim): void {
+  const { follower, mount } = sim;
+  if (mount) {
+    follower.x = mount.position.x;
+    follower.z = mount.position.z;
+  }
+  follower.speed = 0;
+  follower.moving = false;
+  sim.target.x = follower.x;
+  sim.target.z = follower.z;
+}
+
+/**
+ * The character is at the ride's boarding point: it waits there, facing the ride, until a slot is
+ * at the entrance (the ride was called on the way and is stopping with one there). Under reduced
+ * motion nothing is animated: the slot is put at the entrance and the rider sits at once.
+ */
+function startRiding(
+  sim: PlayerSim,
+  life: SquareLife,
+  rideId: RideId,
+  reducedMotion: boolean,
+): void {
+  const runtime = life.rides[rideId];
+  const { boarding } = runtime.spec;
+  const from = { x: sim.follower.x, z: sim.follower.z, yaw: sim.follower.yaw };
+  sim.follower.yaw = degToRad(boarding.yawDeg);
+  sim.activity = {
+    kind: "riding",
+    rideId,
+    slot: -1,
+    // It stands on the platform while it waits; the ride's posture comes with boarding.
+    posture: "stand",
+    version: versionOf(sim),
+    elapsedS: 0,
+    phaseS: 0,
+    from: { ...from, yaw: sim.follower.yaw },
+    phase: "waiting",
+    still: reducedMotion,
+  };
+  if (!reducedMotion) return;
+  // A ride that stands still is called and ready at once.
+  stepRide(runtime, "call", -1, 0, true);
+  const activity = sim.activity;
+  if (activity.kind === "riding") beginBoarding(sim, life, activity, runtime.id, reducedMotion);
+}
+
+/** A slot is at the entrance: the rider takes it (over `sitDownS`, or at once under reduced motion). */
+function beginBoarding(
+  sim: PlayerSim,
+  life: SquareLife,
+  activity: RidingActivity,
+  rideId: RideId,
+  reducedMotion: boolean,
+): void {
+  const slot = rideEntranceSlot(life.rides[rideId]);
+  if (slot < 0) return;
+  activity.slot = slot;
+  activity.posture = life.rides[rideId].spec.posture;
+  activity.elapsedS = reducedMotion ? SEATING.sitDownS : 0;
+  activity.phase = reducedMotion ? "running" : "boarding";
+  activity.phaseS = 0;
+  placeRideMount(sim, life, activity);
+  followRide(sim);
+}
+
+/**
+ * How a ride is asked to move, by what the character does: called (it stops with a slot at the
+ * entrance) while the character is on its way, within `RIDE_SIM.callWithinM` of the boarding point,
+ * or waits or boards; running while it rides; bringing the rider's slot back when it asked to get
+ * off; otherwise idle.
+ */
+export function rideModeOf(sim: PlayerSim, rideId: RideId): RideMode {
+  const { activity } = sim;
+  if (activity.kind === "heading") {
+    if (activity.target.kind !== "ride" || activity.target.rideId !== rideId) return "idle";
+    const { boarding } = RIDES[rideId];
+    const near =
+      Math.hypot(sim.follower.x - boarding.x, sim.follower.z - boarding.z) <= RIDE_SIM.callWithinM;
+    return near ? "call" : "idle";
+  }
+  if (activity.kind !== "riding" || activity.rideId !== rideId) return "idle";
+  if (activity.phase === "running") return "run";
+  return activity.phase === "stopping" ? "stopRider" : "call";
+}
+
+/** One frame of every ride: each moves as the character's activity asks. `dt` is the frame time in seconds. */
+export function stepRides(
+  sim: PlayerSim,
+  life: SquareLife,
+  dt: number,
+  reducedMotion: boolean,
+): void {
+  const { activity } = sim;
+  for (let index = 0; index < RIDE_ORDER.length; index += 1) {
+    const id = RIDE_ORDER[index];
+    if (id === undefined) continue;
+    const slot = activity.kind === "riding" && activity.rideId === id ? activity.slot : -1;
+    stepRide(life.rides[id], rideModeOf(sim, id), slot, dt, reducedMotion);
+  }
+}
+
+/**
+ * "İn": a ride that runs is asked to stop and to bring the rider's slot to the entrance (`stopping`,
+ * "Dolap durduruluyor."); while it does, or before the ride has started, or under reduced motion
+ * (which animates nothing), the character gets off at once ("Hemen in").
+ */
+function leaveRide(sim: PlayerSim, life: SquareLife, reducedMotion: boolean): void {
+  const { activity } = sim;
+  if (activity.kind !== "riding") return;
+  if (reducedMotion || activity.phase !== "running") {
+    endActivity(sim, life, reducedMotion);
+    return;
+  }
+  activity.phase = "stopping";
+  activity.phaseS = 0;
+}
+
+/**
+ * One frame of a ride: it waits for a slot at the entrance, settles onto the seat, is carried, and
+ * on "İn" gets off once the ride has brought the slot back (or after `RIDE_SIM.stopTimeoutS`).
+ */
+function stepRiding(
+  sim: PlayerSim,
+  life: SquareLife,
+  activity: RidingActivity,
+  dt: number,
+  reducedMotion: boolean,
+): void {
+  const runtime = life.rides[activity.rideId];
+  activity.phaseS += dt;
+  if (activity.phase === "waiting") {
+    if (rideReadyToBoard(runtime))
+      beginBoarding(sim, life, activity, activity.rideId, reducedMotion);
+    return;
+  }
+  if (activity.phase === "boarding" && activity.elapsedS >= SEATING.sitDownS) {
+    activity.phase = "running";
+    activity.phaseS = 0;
+  }
+  if (
+    activity.phase === "stopping" &&
+    (rideStoppedForRider(runtime, activity.slot) || activity.phaseS >= RIDE_SIM.stopTimeoutS)
+  ) {
+    endActivity(sim, life, reducedMotion);
+    return;
+  }
+  placeRideMount(sim, life, activity);
+  followRide(sim);
+}
+
 /** What the character does on arrival at its target. */
 function arriveAt(
   sim: PlayerSim,
@@ -690,6 +932,10 @@ function arriveAt(
   if (target.kind === "vehicle") {
     if (target.vehicleId === PIER_BOAT.id) startDriving(sim, life, reducedMotion);
     else endActivity(sim, life, reducedMotion);
+    return;
+  }
+  if (target.kind === "ride") {
+    startRiding(sim, life, target.rideId, reducedMotion);
     return;
   }
   const brain = life.animals.get(target.animalId);
@@ -764,6 +1010,10 @@ export function stepActivity(
   }
   if (activity.kind === "driving") {
     stepDriving(sim, life, activity, dt, reducedMotion);
+    return;
+  }
+  if (activity.kind === "riding") {
+    stepRiding(sim, life, activity, dt, reducedMotion);
     return;
   }
   const seat = seatOf(life, activity.seatId);

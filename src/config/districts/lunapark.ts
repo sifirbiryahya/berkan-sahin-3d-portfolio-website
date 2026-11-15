@@ -2,15 +2,21 @@ import { PROMENADE_BOX } from "./paths";
 import { CONNECTOR_OVERLAP_M, DISTRICT_BUDGET, gateConnector } from "./shared";
 import type { District, GroundBox } from "./types";
 
-/** The fun fair, south of the promenade between the park and the gym. Reserved until stage 12F. */
+/**
+ * The fun fair, south of the promenade between the park and the gym (stage 12F, docs/adr/0019 and
+ * 0020): a fenced, paved area with an entrance arch on its north gate, a ticket booth, light
+ * strings, a ferris wheel, a carousel and a swinging ship. Its ground plan is `config/lunapark/`.
+ * The south strip (z 100 to 124) and the east edge are kept free for stage 12G.
+ */
 const BOUNDS: GroundBox = { minX: -72, maxX: -8, minZ: 50, maxZ: 124 };
 const GATE_WIDTH_M = 6;
 const GATE_X = -40;
+const ARRIVAL_Z = 96;
 
 export const LUNAPARK_DISTRICT: District = {
   id: "lunapark",
   label: "Lunapark",
-  open: false,
+  open: true,
   bounds: BOUNDS,
   gates: [
     {
@@ -27,7 +33,8 @@ export const LUNAPARK_DISTRICT: District = {
       ),
     },
   ],
-  arrival: { x: GATE_X, z: BOUNDS.minZ + 20 },
+  // South of the carousel, so the rides lie ahead of the camera (it looks north).
+  arrival: { x: GATE_X, z: ARRIVAL_Z },
   overWater: false,
   shell: { floor: { color: "#d9c9a3", surface: "paving" }, fence: true },
   budget: DISTRICT_BUDGET,

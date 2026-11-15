@@ -27,6 +27,7 @@ import { NavigationBridge } from "./interaction/NavigationBridge";
 import { createInitialPlayerSim } from "./interaction/spawn";
 import { useQualityPlan } from "./core/useQualityPlan";
 import { LabelProjector } from "./labels/LabelProjector";
+import { RideDriver } from "./rides/RideDriver";
 import { RoomPrefetcher } from "./rooms/RoomPrefetcher";
 import { RoomScene } from "./rooms/RoomScene";
 import { TransitionDriver } from "./transition/TransitionDriver";
@@ -157,6 +158,7 @@ export function Experience({ tier, view }: ExperienceProps) {
           districts={districts}
           active={squareShown}
         />
+        <RideDriver life={life} sim={sim} districts={districts} active={squareShown} />
         <ActivityBridge sim={sim} life={life} active={squareShown} />
         <Animals
           materials={materials}

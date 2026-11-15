@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { CAMERA } from "@/config/camera";
 import { WALK_BOUNDS, type WalkBounds } from "@/config/navigation";
 import { districtAt } from "@/config/districts";
+import { RIDES } from "@/config/lunapark/rides";
 import { SEA_AREA } from "@/config/pier";
 import { FRAME_PRIORITY, MAX_FRAME_DT_S } from "@/config/scene";
 import type { Vec3 } from "@/lib/geometry";
@@ -31,6 +32,8 @@ const pose: RigPose = {
   lookAt: { x: 0, y: 0, z: 0 },
 };
 const clamped = { x: 0, z: 0 };
+/** Where the camera follows a rider sideways (a share of its way from the boarding point). */
+const rideAnchor = { x: 0, z: 0 };
 const focus: Vec3 = { x: 0, y: 0, z: 0 };
 
 /** While a boat is driven the camera may follow it over the whole sea: the sea and the land together. */
@@ -78,6 +81,8 @@ export function CameraRig({
   const zoom = useRef<number>(CAMERA.distance.default);
   /** How much further the camera is from the character than the zoom says (driving a vehicle). */
   const extra = useRef(0);
+  /** How high the camera's focus is over the ground (riding a ride lifts it with the rider). */
+  const lift = useRef(0);
   /** How far the closer camera of a narrow screen is blended in: 0 = the screen's fit scale, 1 = capped. */
   const closeUp = useRef(0);
   const aspect = useRef(CAMERA.referenceAspect);
@@ -113,11 +118,31 @@ export function CameraRig({
       ? screenAspect
       : damp(aspect.current, screenAspect, CAMERA.smoothing.aspect, dt);
 
-    const driving = sim.activity.kind === "driving";
-    const extraGoal = driving ? CAMERA.vehicle.extraDistanceM : 0;
-    extra.current = snap ? extraGoal : damp(extra.current, extraGoal, CAMERA.vehicle.smoothing, dt);
+    const { activity } = sim;
+    const driving = activity.kind === "driving";
+    // On the ride (not yet while it waits on the platform for its slot).
+    const riding = activity.kind === "riding" && activity.phase !== "waiting";
+    const rideView =
+      activity.kind === "riding" && riding ? CAMERA.ride.byRide[activity.rideId] : null;
+    // Driving the boat or riding a ride of the fun fair: the camera backs off a little.
+    const extraGoal = driving ? CAMERA.vehicle.extraDistanceM : (rideView?.extraDistanceM ?? 0);
+    const extraRate = riding ? CAMERA.ride.smoothing : CAMERA.vehicle.smoothing;
+    extra.current = snap ? extraGoal : damp(extra.current, extraGoal, extraRate, dt);
+    // A rider lifted high (the top of the wheel): the camera's focus rises with it, by a share of the height.
+    const liftGoal = rideView && sim.mount ? sim.mount.position.y * rideView.liftShare : 0;
+    lift.current = snap ? liftGoal : damp(lift.current, liftGoal, CAMERA.ride.smoothing, dt);
+    // A rider is followed sideways by only a share of its way from the boarding point.
+    if (activity.kind === "riding" && rideView) {
+      const { boarding } = RIDES[activity.rideId];
+      const share = rideView.followShare;
+      rideAnchor.x = boarding.x + (sim.follower.x - boarding.x) * share;
+      rideAnchor.z = boarding.z + (sim.follower.z - boarding.z) * share;
+    } else {
+      rideAnchor.x = sim.follower.x;
+      rideAnchor.z = sim.follower.z;
+    }
     clampFollowTarget(
-      sim.follower,
+      rideAnchor,
       driving ? DRIVE_BOUNDS : WALK_BOUNDS,
       CAMERA.followBoundsInsetM,
       clamped,
@@ -132,8 +157,10 @@ export function CameraRig({
     }
 
     focus.x = followX.current;
+    focus.y = lift.current;
     focus.z = followZ.current;
-    const wanted = wantsCloseUp(sim.activity.kind, districtAt(sim.follower)?.id ?? null);
+    const closeUpKind = activity.kind === "riding" && !riding ? "none" : activity.kind;
+    const wanted = wantsCloseUp(closeUpKind, districtAt(sim.follower)?.id ?? null);
     closeUp.current = stepCloseUpBlend(closeUp.current, wanted, dt, snap);
     setCloseUpBlend(closeUp.current);
     const fitScale = closeUpScale(fitScaleForAspect(aspect.current), closeUp.current);

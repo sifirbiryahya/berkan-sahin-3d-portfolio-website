@@ -19,7 +19,11 @@ describe("the region the static shadow is drawn over (docs/adr/0019)", () => {
   });
 
   it("ignores a reserved district", () => {
-    expect(shadowRegionAt(mainGate(DISTRICTS.lunapark).approach, "plaza")).toBe("plaza");
+    // Every district is open by now: the park, closed, stands in for one that is only reserved.
+    const reserved = { ...DISTRICTS.park, open: false };
+    const inside = mainGate(reserved).approach;
+    expect(shadowRegionAt(inside, "plaza", [reserved])).toBe("plaza");
+    expect(shadowRegionAt(inside, "plaza", [DISTRICTS.park])).toBe("park");
   });
 
   it("frames the square as before and a district round its middle", () => {

@@ -1,0 +1,56 @@
+import { SHIP, SHIP_BEAMS, SHIP_BOXES, SHIP_STANDING_BEAMS } from "@/config/lunapark/ship";
+import { GROUND_Y } from "@/config/world";
+
+import { block } from "../parts/style";
+import type { LunaparkBatches } from "./batches";
+import { beam, turnedBox } from "./parts";
+
+const HALF = 1 / 2;
+const NO_TURN = { x: 0, y: 0, z: 0 } as const;
+/** The red trim on top of the platform, and how thick it is. */
+const TRIM_M = 0.08;
+const TRIM_OVERHANG_M = 0.1;
+
+/**
+ * The swinging ship's standing parts, in world coordinates: the two A-frames with their cross
+ * braces, the axle between them and the low platform the riders step from.
+ */
+export function addShipStanding(batches: LunaparkBatches): void {
+  for (const part of SHIP_STANDING_BEAMS) {
+    batches.flat.add(beam(part.from, part.to, part.size, part.color));
+  }
+  const { center, platform } = SHIP;
+  const z = center.z + platform.offsetZ;
+  batches.timber.add(
+    block({
+      size: { x: platform.width, y: platform.height, z: platform.depth },
+      at: { x: center.x, y: GROUND_Y + platform.height * HALF, z },
+      surface: "timber",
+      color: platform.color,
+      omit: ["ny"],
+    }),
+  );
+  batches.flat.add(
+    block({
+      size: {
+        x: platform.width + TRIM_OVERHANG_M,
+        y: TRIM_M,
+        z: platform.depth + TRIM_OVERHANG_M,
+      },
+      at: { x: center.x, y: GROUND_Y + platform.height + TRIM_M * HALF, z },
+      surface: null,
+      color: platform.trim,
+      omit: ["ny"],
+    }),
+  );
+}
+
+/** The ship itself, in the frame of its pivot (the axle): hull, benches, lap bars, arms and figurehead. */
+export function addShip(batches: LunaparkBatches): void {
+  for (const box of SHIP_BOXES) {
+    batches.ship.add(turnedBox(box.size, box.at, box.turn ?? NO_TURN, box.color));
+  }
+  for (const part of SHIP_BEAMS) {
+    batches.ship.add(beam(part.from, part.to, part.size, part.color));
+  }
+}

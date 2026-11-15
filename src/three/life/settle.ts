@@ -1,4 +1,4 @@
-import { MathUtils, Quaternion, Vector3 } from "three";
+import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 
 import { SEATING } from "@/config/squareLife";
 
@@ -29,4 +29,27 @@ export function settleMount(
   // `slerpQuaternions` copies its first argument into the receiver first: the target must be a copy.
   settledTurn.copy(mount.quaternion);
   mount.quaternion.slerpQuaternions(standingTurn, settledTurn, eased);
+}
+
+const mountMatrix = new Matrix4();
+const mountTurn = new Matrix4();
+const mountSink = new Matrix4();
+const mountScale = new Vector3();
+
+/**
+ * Where the body of a rider is on a seat: the seat's matrix in the world (where the hips rest), the
+ * body turned by `turnRad` about the seat's up to face as the rider does, and sunk by `hipM` so the
+ * hips, not the feet, rest on the seat. Writes `mount` in place; shared by the bench, the swing and
+ * the seesaw, the boat and the rides, so every seat carries its rider the same way.
+ */
+export function mountOnSeat(
+  mount: PlayerMount,
+  seat: Matrix4,
+  turnRad: number,
+  hipM: number,
+): void {
+  mountTurn.makeRotationY(turnRad);
+  mountSink.makeTranslation(0, -hipM, 0);
+  mountMatrix.copy(seat).multiply(mountTurn).multiply(mountSink);
+  mountMatrix.decompose(mount.position, mount.quaternion, mountScale);
 }

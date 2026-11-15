@@ -58,6 +58,8 @@ export const FRAME_PRIORITY = {
   squareKeys: -3.5,
   /** The boat is stepped (and the driver's keys read) before the activity seats the rider on it (stage 12E). */
   vehicle: -3.3,
+  /** The fun fair's rides are stepped before the activity seats the rider on them (stage 12F). */
+  rides: -3.25,
   /** The square's activities (sitting, swinging, petting) place a seated body before it is drawn. */
   life: -3.2,
   character: -3,

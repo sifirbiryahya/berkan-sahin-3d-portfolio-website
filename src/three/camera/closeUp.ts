@@ -13,8 +13,8 @@ import { damp } from "./rigMath";
  * they read the capped one too (`fitScaleInUse`): a closer camera hides far things sooner.
  */
 
-/** The activities that ask for the closer camera. Stage 12F adds riding a fun-fair ride here. */
-const CLOSE_UP_ACTIVITIES: readonly PlayerSim["activity"]["kind"][] = ["driving"];
+/** The activities that ask for the closer camera: driving the boat and riding a fun-fair ride (stage 12F). */
+const CLOSE_UP_ACTIVITIES: readonly PlayerSim["activity"]["kind"][] = ["driving", "riding"];
 /** The districts in which the camera is closer whatever the character does. */
 const CLOSE_UP_DISTRICTS: readonly DistrictId[] = ["pier"];
 

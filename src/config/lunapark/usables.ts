@@ -1,0 +1,37 @@
+import type { Usable } from "../usables";
+import { lunaparkBenchSeatId, RIDE_LABELS, RIDE_PROBE_HEIGHT_M } from "./names";
+
+/**
+ * What the character can use in the fun fair, listed in the "Aletler" menu (stage 12F): the three
+ * rides (a click on them means the same) and a bench by the path.
+ */
+export const LUNAPARK_USABLES: readonly Usable[] = [
+  {
+    id: "wheel",
+    label: RIDE_LABELS.wheel,
+    hint: "karakter kabine biner ve yukarı çıkar",
+    target: { kind: "ride", rideId: "wheel" },
+    probeHeightM: RIDE_PROBE_HEIGHT_M.wheel,
+  },
+  {
+    id: "carousel",
+    label: RIDE_LABELS.carousel,
+    hint: "karakter ata biner ve döner",
+    target: { kind: "ride", rideId: "carousel" },
+    probeHeightM: RIDE_PROBE_HEIGHT_M.carousel,
+  },
+  {
+    id: "ship",
+    label: RIDE_LABELS.ship,
+    hint: "karakter gemiye biner ve sallanır",
+    target: { kind: "ride", rideId: "ship" },
+    probeHeightM: RIDE_PROBE_HEIGHT_M.ship,
+  },
+  {
+    id: "lunapark-bench",
+    label: "Bank",
+    hint: "karakter oturur",
+    target: { kind: "seat", seatId: lunaparkBenchSeatId("n-west") },
+    probeHeightM: 0.5,
+  },
+];

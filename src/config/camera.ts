@@ -1,3 +1,5 @@
+import type { RideId } from "./lunapark/names";
+
 /**
  * The follow camera of the town square (docs/design/01: the character seen from behind and above,
  * a fixed angle, limited zoom, no rotation). Plain data; `src/three/camera` turns it into a rig.
@@ -32,6 +34,24 @@ export const CAMERA = {
    * show the sea ahead, at this smoothing rate (per second; it snaps under reduced motion).
    */
   vehicle: { extraDistanceM: 6, smoothing: 3 },
+  /**
+   * Riding a fun-fair ride (stage 12F): the camera rises with the rider, its focus height following
+   * `liftShare` of the rider's height (so a rider at the top of the wheel stays on the screen without
+   * the ground leaving it), and backs off `extraDistanceM`; both ease at `smoothing` (per second) and
+   * apply at once under reduced motion. Sideways the camera follows only `followShare` of the
+   * rider's way from the boarding point: the ride moves on the screen, the view does not sway with
+   * it. Per ride: the wheel lifts the camera with the rider and stays close (a rider at the top is
+   * small enough); the ship swings the rider 6.5 m each way every few seconds, so the camera stays
+   * put on its boarding point and the whole ship is in view.
+   */
+  ride: {
+    smoothing: 3,
+    byRide: {
+      wheel: { liftShare: 0.7, followShare: 0.3, extraDistanceM: 2 },
+      carousel: { liftShare: 0, followShare: 0.3, extraDistanceM: 4 },
+      ship: { liftShare: 0, followShare: 0, extraDistanceM: 8 },
+    } satisfies Record<RideId, { liftShare: number; followShare: number; extraDistanceM: number }>,
+  },
   /**
    * A closer camera on a narrow screen (stage 12F), while the character drives, rides or is on the
    * pier: the fit scale (4.66 on a 390 x 844 phone, which makes a boat 30 to 40 px wide; about 60 px with the cap) is capped at

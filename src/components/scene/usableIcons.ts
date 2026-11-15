@@ -3,9 +3,12 @@ import {
   ArrowUpDown,
   BicepsFlexed,
   Dumbbell,
+  FerrisWheel,
   Gamepad2,
   GripHorizontal,
   PersonStanding,
+  RotateCw,
+  Sailboat,
   Ship,
   TrendingDown,
   Wind,
@@ -32,6 +35,11 @@ export const USABLE_ICONS: Readonly<Record<string, LucideIcon>> = {
   // Pier
   boat: Ship,
   "pier-bench": Armchair,
+  // Fun fair
+  wheel: FerrisWheel,
+  carousel: RotateCw,
+  ship: Sailboat,
+  "lunapark-bench": Armchair,
 };
 
 /** Shown for a usable that has no icon of its own (the same as the "Aletler" button's). */

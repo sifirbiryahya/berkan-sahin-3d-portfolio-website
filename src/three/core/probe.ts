@@ -71,7 +71,8 @@ export interface SceneProbe {
    * (`usableScreen`, by id) and the first animal are (click targets).
    */
   life: {
-    activity: "none" | "heading" | "seated" | "using" | "exercising" | "driving" | "petting";
+    activity:
+      "none" | "heading" | "seated" | "using" | "exercising" | "driving" | "riding" | "petting";
     seat: string | null;
     animal: string | null;
     apparatus: string | null;
@@ -90,6 +91,18 @@ export interface SceneProbe {
       speed: number;
       phase: "none" | "boarding" | "driving" | "returning";
       docked: boolean;
+    };
+    /**
+     * The fun-fair ride the character rides (12F): which, its place on it, how far it is (`waiting`,
+     * `boarding`, `running`, `stopping`), the ride's turn in radians (the swing angle for the ship) and
+     * the height of the rider's seat over the ground. `id` "none" when it rides nothing.
+     */
+    ride: {
+      id: string;
+      slot: number;
+      phase: "none" | "waiting" | "boarding" | "running" | "stopping";
+      angle: number;
+      seatY: number;
     };
     swingScreen: { x: number; y: number; visible: boolean };
     usableScreen: Record<string, { x: number; y: number; visible: boolean }>;
@@ -175,6 +188,7 @@ export function getProbe(): SceneProbe {
       reps: 0,
       posture: "stand",
       vehicle: { x: 0, z: 0, yaw: 0, speed: 0, phase: "none", docked: true },
+      ride: { id: "none", slot: -1, phase: "none", angle: 0, seatY: 0 },
       swingScreen: { x: 0, y: 0, visible: false },
       usableScreen: {},
       animalScreen: { x: 0, y: 0, visible: false, id: null },
