@@ -35,7 +35,12 @@ function applyBlobAlpha(geometry: CircleGeometry | null): void {
 export function postureOf(sim: PlayerSim): Posture {
   const { activity } = sim;
   if (activity.kind === "petting") return "crouch";
-  if (activity.kind === "seated" || activity.kind === "using" || activity.kind === "exercising") {
+  if (
+    activity.kind === "seated" ||
+    activity.kind === "using" ||
+    activity.kind === "exercising" ||
+    activity.kind === "driving"
+  ) {
     return activity.posture;
   }
   return "stand";

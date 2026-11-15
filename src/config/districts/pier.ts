@@ -1,18 +1,23 @@
-import { COAST_X } from "../world";
 import { CONNECTOR_OVERLAP_M, DISTRICT_BUDGET, gateConnector } from "./shared";
 import type { District, GroundBox } from "./types";
 
 /**
- * The long pier out into the sea from the beach, a small boat at its end. Reserved until stage 12E.
+ * The pier out into the sea from the gym's beach, a motor boat moored at its head (stage 12E, docs/
+ * adr/0019 and 0020). The deck starts at the gym's east edge (the gate's posts stand on the sand,
+ * `x` 28) and runs out over the water; the head at its end is wider. The district stands over the
+ * sea: its shell draws no floor (the deck is the floor) and no fence. Its ground plan is
+ * `config/pier/`.
  */
-const BOUNDS: GroundBox = { minX: COAST_X - 4, maxX: COAST_X + 38, minZ: 66, maxZ: 72 };
+const BOUNDS: GroundBox = { minX: 28, maxX: 68, minZ: 65, maxZ: 73 };
 const GATE_WIDTH_M = 3;
 const GATE_Z = 69;
+/** In the middle of the deck, between the benches and the head: the boat is in view ahead and to the right. */
+const ARRIVAL_X = 52;
 
 export const PIER_DISTRICT: District = {
   id: "pier",
   label: "İskele",
-  open: false,
+  open: true,
   bounds: BOUNDS,
   gates: [
     {
@@ -20,7 +25,7 @@ export const PIER_DISTRICT: District = {
       side: "west",
       at: GATE_Z,
       width: GATE_WIDTH_M,
-      // From the gym's sand, a few metres inland.
+      // From the gym's boardwalk, a few metres inland.
       connector: gateConnector(
         BOUNDS,
         "west",
@@ -30,8 +35,9 @@ export const PIER_DISTRICT: District = {
       ),
     },
   ],
-  arrival: { x: BOUNDS.minX + 6, z: GATE_Z },
+  arrival: { x: ARRIVAL_X, z: GATE_Z },
   overWater: true,
+  // The color is the deck's planks; a district over water gets no floor drawn (the deck is the floor).
   shell: { floor: { color: "#b58e63", surface: "flat" }, fence: false },
   budget: DISTRICT_BUDGET,
 };

@@ -2,7 +2,8 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useRef, useState } from "react";
 
 import { CAMERA } from "@/config/camera";
-import { WALK_BOUNDS } from "@/config/navigation";
+import { WALK_BOUNDS, type WalkBounds } from "@/config/navigation";
+import { SEA_AREA } from "@/config/pier";
 import { FRAME_PRIORITY, MAX_FRAME_DT_S } from "@/config/scene";
 import type { Vec3 } from "@/lib/geometry";
 
@@ -30,6 +31,14 @@ const pose: RigPose = {
 const clamped = { x: 0, z: 0 };
 const focus: Vec3 = { x: 0, y: 0, z: 0 };
 
+/** While a boat is driven the camera may follow it over the whole sea: the sea and the land together. */
+const DRIVE_BOUNDS: WalkBounds = {
+  minX: Math.min(WALK_BOUNDS.minX, SEA_AREA.minX),
+  maxX: Math.max(WALK_BOUNDS.maxX, SEA_AREA.maxX),
+  minZ: Math.min(WALK_BOUNDS.minZ, SEA_AREA.minZ),
+  maxZ: Math.max(WALK_BOUNDS.maxZ, SEA_AREA.maxZ),
+};
+
 /**
  * The follow camera: a fixed angle behind and above the character, a zoom (wheel or pinch) between
  * limits and smoothing that does not depend on the frame rate. The point it follows is the
@@ -40,6 +49,10 @@ const focus: Vec3 = { x: 0, y: 0, z: 0 };
  * The orbit distance is the zoom times the fit scale of the screen (`framing.ts`): a tall phone
  * screen sees little sideways, so the camera backs off until all four houses are in the picture.
  * The aspect is smoothed too, so turning a phone between portrait and landscape glides.
+ *
+ * Driving a vehicle (the boat, stage 12E) the point it follows may lie anywhere on the sea
+ * (`DRIVE_BOUNDS`) and the camera backs off by `CAMERA.vehicle.extraDistanceM`, eased (at once
+ * under reduced motion), to show the water ahead; it comes back when the character gets off.
  *
  * It runs after the character's frame callback (`FRAME_PRIORITY`), so it always sees this frame's
  * position: without that the camera would trail by one frame and jitter while walking.
@@ -58,6 +71,8 @@ export function CameraRig({
   // The zoom goal lives here for the wheel and the pinch alike (one state, one set of limits).
   const [control] = useState(() => new ZoomControl());
   const zoom = useRef<number>(CAMERA.distance.default);
+  /** How much further the camera is from the character than the zoom says (driving a vehicle). */
+  const extra = useRef(0);
   const aspect = useRef(CAMERA.referenceAspect);
   const followX = useRef(sim.follower.x);
   const followZ = useRef(sim.follower.z);
@@ -90,7 +105,15 @@ export function CameraRig({
       ? screenAspect
       : damp(aspect.current, screenAspect, CAMERA.smoothing.aspect, dt);
 
-    clampFollowTarget(sim.follower, WALK_BOUNDS, CAMERA.followBoundsInsetM, clamped);
+    const driving = sim.activity.kind === "driving";
+    const extraGoal = driving ? CAMERA.vehicle.extraDistanceM : 0;
+    extra.current = snap ? extraGoal : damp(extra.current, extraGoal, CAMERA.vehicle.smoothing, dt);
+    clampFollowTarget(
+      sim.follower,
+      driving ? DRIVE_BOUNDS : WALK_BOUNDS,
+      CAMERA.followBoundsInsetM,
+      clamped,
+    );
     if (snap || jumped) {
       followX.current = clamped.x;
       followZ.current = clamped.z;
@@ -103,7 +126,7 @@ export function CameraRig({
     focus.x = followX.current;
     focus.z = followZ.current;
     const fitScale = fitScaleForAspect(aspect.current);
-    writeRigPose(focus, zoom.current, aspect.current, pose, fitScale);
+    writeRigPose(focus, zoom.current + extra.current, aspect.current, pose, fitScale);
     // The door transition: swing in towards the door of the house being entered or left.
     if (transition.dolly > 0 && transition.houseId !== null) {
       applyDolly(pose, transition.dolly, DOLLY_GOALS[transition.houseId]);

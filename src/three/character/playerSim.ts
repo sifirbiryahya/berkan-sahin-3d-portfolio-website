@@ -1,6 +1,7 @@
 import type { Quaternion, Vector3 } from "three";
 
 import { CHARACTER } from "@/config/character";
+import { BOAT_DOCK } from "@/config/pier/boat";
 import type { SquareTarget } from "@/config/squareLife";
 import { degToRad, type Vec3 } from "@/lib/geometry";
 
@@ -96,6 +97,27 @@ export type PlayerActivity =
       /** Where the character stood and faced before it took the station (it goes back there). */
       from: { x: number; z: number; yaw: number };
       rep: { amount: number; count: number };
+    }
+  | {
+      /**
+       * Driving a vehicle (the motor boat, 12E): the body sits on the vehicle's seat and goes where
+       * it goes (the driver of the vehicle writes the follower's place each frame without raising
+       * `moveVersion`: a new walk or a jump is what ends it). `boarding`: settling onto the seat
+       * over the first `SEATING.sitDownS`; `driving`: the keys and clicks steer; `returning`: the
+       * autopilot takes it back to the mooring ("İn" from far away).
+       */
+      kind: "driving";
+      vehicleId: string;
+      posture: Posture;
+      version: ActivityVersion;
+      elapsedS: number;
+      /** Seconds in the current phase (the way back gives up after a while). */
+      phaseS: number;
+      /** Where the character stood and faced before it boarded (the body slides from there). */
+      from: { x: number; z: number; yaw: number };
+      phase: "boarding" | "driving" | "returning";
+      /** The way back was broken off (a click on the water or a key) and the ride goes on: said once. */
+      resumed: boolean;
     }
   | { kind: "petting"; animalId: string; version: ActivityVersion; elapsedS: number };
 
@@ -243,13 +265,29 @@ export function stepPlayerTo(sim: PlayerSim, x: number, z: number, yaw: number):
 }
 
 /**
- * Off an apparatus, a seat or a station before a new walk is planned (a link or a district from the
- * bar): the body stands on the ground where the route ends (a slide) or where it stood before it
- * sat or took the station, so the walk starts there and not inside the obstacle. Nothing happens
- * when the character is doing none of these.
+ * Off an apparatus, a seat, a station or the boat before a new walk is planned (a link or a district
+ * from the bar): the body stands on the ground where the route ends (a slide), where it stood
+ * before it sat or took the station, or on the pier at the boat's boarding point, so the walk
+ * starts there and not inside the obstacle. Nothing happens when the character is doing none of
+ * these.
  */
 export function leaveApparatus(sim: PlayerSim): void {
   const { activity } = sim;
+  if (activity.kind === "driving") {
+    // Off the boat (a link or a district from the bar, wherever it is): the character stands on the
+    // pier at the boarding point and the walk starts there. The boat goes back to its mooring by
+    // itself (the driver moors a boat nobody drives).
+    stepPlayerTo(
+      sim,
+      BOAT_DOCK.boarding.x,
+      BOAT_DOCK.boarding.z,
+      degToRad(BOAT_DOCK.boardingYawDeg),
+    );
+    sim.follower.speed = 0;
+    sim.activity = { kind: "none" };
+    sim.mount = null;
+    return;
+  }
   if (activity.kind === "exercising" || activity.kind === "seated") {
     // Off a gym station or a seat: the walk starts where the character stood before it took it, not
     // inside the bench. The activity itself is ended by the new walk's version (squareLife), which

@@ -71,7 +71,7 @@ export interface SceneProbe {
    * (`usableScreen`, by id) and the first animal are (click targets).
    */
   life: {
-    activity: "none" | "heading" | "seated" | "using" | "exercising" | "petting";
+    activity: "none" | "heading" | "seated" | "using" | "exercising" | "driving" | "petting";
     seat: string | null;
     animal: string | null;
     apparatus: string | null;
@@ -79,6 +79,18 @@ export interface SceneProbe {
     station: string | null;
     reps: number;
     posture: string;
+    /**
+     * The motor boat of the pier (12E): where it is, which way it points (radians, 0 = +z), how fast
+     * it goes, what the character does with it and whether it is at its mooring.
+     */
+    vehicle: {
+      x: number;
+      z: number;
+      yaw: number;
+      speed: number;
+      phase: "none" | "boarding" | "driving" | "returning";
+      docked: boolean;
+    };
     swingScreen: { x: number; y: number; visible: boolean };
     usableScreen: Record<string, { x: number; y: number; visible: boolean }>;
     animalScreen: { x: number; y: number; visible: boolean; id: string | null };
@@ -162,6 +174,7 @@ export function getProbe(): SceneProbe {
       station: null,
       reps: 0,
       posture: "stand",
+      vehicle: { x: 0, z: 0, yaw: 0, speed: 0, phase: "none", docked: true },
       swingScreen: { x: 0, y: 0, visible: false },
       usableScreen: {},
       animalScreen: { x: 0, y: 0, visible: false, id: null },

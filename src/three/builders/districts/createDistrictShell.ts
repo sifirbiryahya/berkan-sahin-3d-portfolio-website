@@ -188,10 +188,15 @@ function floorGeometry(district: District): BufferGeometry {
 export function createDistrictShell(district: District, mats: MaterialSet): Group {
   const group = new Group();
   group.name = `district-shell:${district.id}`;
-  const floorMaterial = district.shell.floor.surface === "paving" ? mats.paving : mats.flat;
-  group.add(
-    new MeshBatch().add(floorGeometry(district)).toMesh("floor", floorMaterial, { receive: true }),
-  );
+  // A district over the sea lays no floor: its own deck is the floor (stage 12E).
+  if (!district.overWater) {
+    const floorMaterial = district.shell.floor.surface === "paving" ? mats.paving : mats.flat;
+    group.add(
+      new MeshBatch()
+        .add(floorGeometry(district))
+        .toMesh("floor", floorMaterial, { receive: true }),
+    );
+  }
   const timber = new MeshBatch();
   const boards = new MeshBatch();
   if (district.shell.fence) {

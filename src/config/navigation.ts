@@ -22,6 +22,7 @@ import {
 import { gardenObstacles } from "./garden";
 import { gymObstacles } from "./gym";
 import { parkObstacles } from "./park";
+import { pierObstacles } from "./pier";
 import { treehouseObstacle } from "./treehouse";
 import { PIER } from "./scenery";
 import type { SquareTarget } from "./squareLife";
@@ -187,6 +188,7 @@ export const NAV_SOURCE: NavSource = {
     ...parkObstacles(),
     ...gardenObstacles(),
     ...gymObstacles(),
+    ...pierObstacles(),
     treehouseObstacle(),
   ],
   pier: PIER,

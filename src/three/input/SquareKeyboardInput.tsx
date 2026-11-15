@@ -14,6 +14,7 @@ import { standUp, type SquareLife } from "../life/squareLife";
 import { turnToward } from "../movement/steering";
 import { isWalkable } from "../navigation/grid";
 import { getWorldGrid } from "../navigation/worldGrid";
+import { clearControl, controlFromKeys } from "../vehicles/steer";
 import { letterBlocked, typesText } from "./keyTargets";
 import {
   cameraForwardYaw,
@@ -67,6 +68,10 @@ function stepCharacter(sim: PlayerSim, motion: FloorMotion, dt: number): void {
  * that walks ends a click walk, a walk to a house (the navigation machine is told) and sitting or
  * petting. The character slides along what it bumps into (the walkable grid decides).
  *
+ * While the character drives the boat (stage 12E) the same keys steer it instead (the heading they
+ * point at on the screen, Shift boosts): they are written into the boat's control and the character
+ * stays aboard.
+ *
  * Keys are ignored in a text field, the letters on a focused control (WCAG 2.1.4: the arrows still
  * walk there, unless the control used them, as the house plaques and the districts list do), with
  * Ctrl, Alt or Meta held, while a dialog rests the scene and during a door transition.
@@ -104,7 +109,8 @@ export function SquareKeyboardInput({
       if (pressed) {
         if (event.ctrlKey || event.altKey || event.metaKey) return;
         if (event.defaultPrevented || typesText(event.target)) return;
-        if (letterBlocked(event.code, event.target, currentSettings().letterKeys)) return;
+        const driving = sim.activity.kind === "driving";
+        if (letterBlocked(event.code, event.target, currentSettings().letterKeys, driving)) return;
         if (!keysWalk()) return;
         // The arrows would scroll the page; here they walk.
         event.preventDefault();
@@ -120,7 +126,7 @@ export function SquareKeyboardInput({
       controller.abort();
       release();
     };
-  }, [enabled, keys]);
+  }, [enabled, keys, sim]);
 
   // Leaving (a room is shown, or the scene goes): a key walk must not leave its speed behind, or
   // the body would keep its gait on the spot.
@@ -138,8 +144,16 @@ export function SquareKeyboardInput({
     if (!keysWalk() || sim.hidden) {
       releaseSquareKeys(keys);
       haltKeyWalk(sim, motion);
+      clearControl(life.boat.control);
       return;
     }
+    if (sim.activity.kind === "driving") {
+      // The keys steer the boat (its driver reads the control); they do not stand the character up.
+      controlFromKeys(keys, life.boat.control);
+      haltKeyWalk(sim, motion);
+      return;
+    }
+    clearControl(life.boat.control);
     const walking = keys.up || keys.down || keys.left || keys.right;
     if (walking) takeOver(sim, life, reducedMotion);
     if (follower.moving) {

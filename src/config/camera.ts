@@ -27,6 +27,11 @@ export const CAMERA = {
   smoothing: { follow: 6, zoom: 8, aspect: 7 },
   /** The followed point stays this far inside the walkable area's outline (nothing but lawn shows). */
   followBoundsInsetM: 2,
+  /**
+   * Driving a vehicle (stage 12E): the camera backs off this far (added to the zoom distance) to
+   * show the sea ahead, at this smoothing rate (per second; it snaps under reduced motion).
+   */
+  vehicle: { extraDistanceM: 6, smoothing: 3 },
   /** Metres of zoom per mouse-wheel notch. */
   wheelZoomStep: 2,
   /** Wheel movement that counts as one notch: a mouse notch is 100 px; a trackpad sends many small ones. */

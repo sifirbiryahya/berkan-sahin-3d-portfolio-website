@@ -6,16 +6,24 @@ import { CHARACTER } from "@/config/character";
 import { INTERACTION } from "@/config/interaction";
 import { CLICK_VOLUMES } from "@/config/navigation";
 import type { HouseId } from "@/config/routes";
-import { GROUND_Y } from "@/config/world";
+import { GROUND_Y, SEA_LEVEL } from "@/config/world";
 import { prefersReducedMotion } from "@/lib/reducedMotion";
 import { useInteractionStore } from "@/store/interaction";
-import { useNavigationStore } from "@/store/navigation";
+import { canWalk, useNavigationStore } from "@/store/navigation";
 
 import { moveOrPlace, type PlayerSim } from "../character/playerSim";
-import { squareClickVolumes, standUp, visit, type SquareLife } from "../life/squareLife";
+import {
+  driveBoatTo,
+  endActivity,
+  squareClickVolumes,
+  standUp,
+  visit,
+  type SquareLife,
+} from "../life/squareLife";
 import { whenIdle } from "../core/whenIdle";
 import { getWorldGrid } from "../navigation/worldGrid";
-import { pointerToNdc } from "./groundPick";
+import { isLandClick } from "./boatClick";
+import { intersectGroundPlane, pointerToNdc } from "./groundPick";
 import { pickTarget, type PickResult } from "./pickVolumes";
 import { decideCommand, hoverTarget, hoversTarget, isPlainLeftClick } from "./command";
 import { TapTracker, isTouchLike } from "./tap";
@@ -46,6 +54,9 @@ const CURSOR_DEFAULT = "";
  * - moving the mouse over a house lights it up and turns the cursor into a pointer;
  * - a click (left or right) or a tap on a seat or an animal walks there to sit, swing or pet it
  *   (stage 11); the cursor is a pointer over them too;
+ * - while the character drives the boat (stage 12E), a click or tap on the water sends the boat
+ *   there by itself (a plain left click too: the sea has no other meaning); a click on a house, on
+ *   another thing or on land gets the character off the boat first and then does what it always does;
  * - while the exit sequence is still running the same clicks are queued in the machine and carried
  *   out when it ends (the character cannot walk before then).
  *
@@ -97,8 +108,37 @@ export function PointerInput({
       );
     };
 
+    /**
+     * A click or tap while driving the boat. Returns true when it was dealt with (the boat was sent
+     * to a point on the water, or the click was of no use); false when the character got off and
+     * the click goes on as an ordinary one: a house, another thing, or the land (the pier's deck, the
+     * shore) get the character off the boat the way a house does (`endActivity`: the boat is
+     * moored and the character stands at the boarding point, where the walk then starts).
+     */
+    const commandWhileDriving = (result: PickResult | null): boolean => {
+      if (result === null || !canWalk(useNavigationStore.getState().phase)) return true;
+      if (result.kind === "ground" && !isLandClick(getWorldGrid(), result.point)) {
+        // The water: the ray meets the sea's surface (a little below the ground plane the pick used).
+        const sea = intersectGroundPlane(
+          raycaster.ray.origin,
+          raycaster.ray.direction,
+          SEA_LEVEL,
+          CHARACTER.input.maxPickDistanceM,
+        );
+        if (sea !== null && driveBoatTo(sim, life, sea.x, sea.z)) {
+          useInteractionStore.getState().dismissHint();
+        }
+        return true;
+      }
+      // The boat itself: nothing to do. A house, another thing or the land: off the boat first.
+      if (result.kind === "target" && result.target.kind === "vehicle") return true;
+      endActivity(sim, life, prefersReducedMotion());
+      return false;
+    };
+
     /** Carries out what a click or tap asks for (the decision itself is `decideCommand`). */
     const command = (result: PickResult | null, allowGround: boolean) => {
+      if (sim.activity.kind === "driving" && commandWhileDriving(result)) return;
       const navigation = useNavigationStore.getState();
       const decided = decideCommand(result, navigation.phase, allowGround);
       if (decided === null) return;

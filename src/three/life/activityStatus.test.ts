@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CHARACTER } from "@/config/character";
 import { PARK_APPARATUS } from "@/config/park";
+import { BOAT_DOCK, PIER_BOAT } from "@/config/pier/boat";
+import { VEHICLE_TEXT } from "@/config/usables";
 import { SPAWN_POINT } from "@/config/world";
 import { useActivityStore } from "@/store/activity";
 
@@ -138,5 +140,60 @@ describe("what the character is exercising on (docs/adr/0019, 12D)", () => {
       label: "Bank",
       startText: "Banka oturuldu.",
     });
+  });
+});
+
+describe("what the character is driving (stage 12E)", () => {
+  function onTheBoat() {
+    const { sim, life } = freshPark();
+    placePlayer(sim, BOAT_DOCK.boarding, 0);
+    visit(sim, life, { kind: "vehicle", vehicleId: PIER_BOAT.id }, getWorldGrid(), true);
+    stepActivity(sim, life, DT, true);
+    if (sim.activity.kind !== "driving") throw new Error("not driving");
+    return { sim, life, activity: sim.activity };
+  }
+
+  it("names the ride, its way back and the ride taken up again by their own id and words", () => {
+    const { sim, life, activity } = onTheBoat();
+    expect(describeActivity(sim, life)).toMatchObject({
+      id: PIER_BOAT.id,
+      label: PIER_BOAT.label,
+      startText: VEHICLE_TEXT.boarded,
+      endText: VEHICLE_TEXT.left,
+      leave: { text: VEHICLE_TEXT.leave },
+    });
+    activity.phase = "returning";
+    expect(describeActivity(sim, life)).toMatchObject({
+      id: `${PIER_BOAT.id}:returning`,
+      startText: VEHICLE_TEXT.returning,
+      // On the way back the button shows it, and a press there ends the ride at once.
+      leave: { text: VEHICLE_TEXT.leaveNow, label: VEHICLE_TEXT.leaveNowLabel },
+    });
+    activity.phase = "driving";
+    activity.resumed = true;
+    expect(describeActivity(sim, life)).toMatchObject({
+      id: `${PIER_BOAT.id}:resumed`,
+      startText: VEHICLE_TEXT.resumed,
+      leave: { text: VEHICLE_TEXT.leave },
+    });
+  });
+
+  it('publishes no district while driving, so "Aletler" does not come and go as the boat drifts', () => {
+    const { sim, life } = onTheBoat();
+    useActivityStore.setState({ districtId: "pier" });
+    publishActivityState(sim, life);
+    expect(useActivityStore.getState().districtId).toBeNull();
+    expect(useActivityStore.getState().active?.id).toBe(PIER_BOAT.id);
+    // Over the pier's bounds or out at sea: still none.
+    sim.follower.x = BOAT_DOCK.boarding.x;
+    sim.follower.z = BOAT_DOCK.boarding.z;
+    publishActivityState(sim, life);
+    expect(useActivityStore.getState().districtId).toBeNull();
+    // Off the boat the district comes back with the end of the ride, in the same write.
+    placePlayer(sim, BOAT_DOCK.boarding, 0);
+    sim.activity = { kind: "none" };
+    publishActivityState(sim, life);
+    expect(useActivityStore.getState().districtId).toBe("pier");
+    expect(useActivityStore.getState().active).toBeNull();
   });
 });

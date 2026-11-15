@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { PARK_USABLES } from "@/config/park";
-import { ACTIVITY_TEXT, STAND_UP_TEXT, usableButtonLabel } from "@/config/usables";
+import { ACTIVITY_TEXT, STAND_UP_TEXT, VEHICLE_TEXT, usableButtonLabel } from "@/config/usables";
 import { useActivityStore } from "@/store/activity";
 import { useSceneStore } from "@/store/scene";
 
@@ -168,5 +168,31 @@ describe("ActivityStatus", () => {
     expect(region).toHaveTextContent("Tahterevalliye binildi.");
     act(() => useActivityStore.getState().setActive(null));
     expect(region).toHaveTextContent(STAND_UP_TEXT);
+  });
+
+  it('hands the keyboard from "Aletler" to "İn" when the character boards the boat', () => {
+    render(<ActivityStatus />);
+    act(() => {
+      useSceneStore.getState().setStatus("ready");
+      useActivityStore.getState().setDistrict("pier");
+    });
+    const toggle = screen.getByRole("button", { name: "Aletler" });
+    act(() => toggle.focus());
+    expect(toggle).toHaveFocus();
+    // Driving: the district is none (the mooring lies outside the pier) and the ride begins.
+    act(() => {
+      useActivityStore.setState({
+        districtId: null,
+        active: {
+          id: "boat",
+          label: "Tekne",
+          startText: VEHICLE_TEXT.boarded,
+          endText: VEHICLE_TEXT.left,
+          leave: { text: VEHICLE_TEXT.leave, label: VEHICLE_TEXT.leaveLabel },
+        },
+      });
+    });
+    expect(screen.queryByRole("button", { name: "Aletler" })).toBeNull();
+    expect(screen.getByRole("button", { name: VEHICLE_TEXT.leaveLabel })).toHaveFocus();
   });
 });

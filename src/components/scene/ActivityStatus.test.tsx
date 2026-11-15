@@ -1,12 +1,36 @@
-import { describe, expect, it } from "vitest";
+import { act, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { STAND_UP_TEXT } from "@/config/usables";
+import { PIER_BOAT } from "@/config/pier/boat";
+import { STAND_UP_TEXT, VEHICLE_TEXT } from "@/config/usables";
+import { useActivityStore } from "@/store/activity";
+import { useSceneStore } from "@/store/scene";
 
-import { activityAnnouncement } from "./ActivityStatus";
+import { ActivityStatus, activityAnnouncement } from "./ActivityStatus";
 
 const seesaw = { id: "seesaw:1", label: "Tahterevalli", startText: "Tahterevalliye binildi." };
 const bench = { id: "park-bench:swings", label: "Bank", startText: "Banka oturuldu." };
 const none = { active: null, completed: null };
+const LEAVE = { text: VEHICLE_TEXT.leave, label: VEHICLE_TEXT.leaveLabel };
+const ride = (id: string, startText: string) => ({
+  id,
+  label: PIER_BOAT.label,
+  startText,
+  endText: VEHICLE_TEXT.left,
+  leave: LEAVE,
+});
+const boarded = ride(PIER_BOAT.id, VEHICLE_TEXT.boarded);
+const returning = ride(`${PIER_BOAT.id}:returning`, VEHICLE_TEXT.returning);
+const resumed = ride(`${PIER_BOAT.id}:resumed`, VEHICLE_TEXT.resumed);
+
+beforeEach(() => {
+  useActivityStore.getState().reset();
+  useSceneStore.getState().reset();
+});
+afterEach(() => {
+  useActivityStore.getState().reset();
+  useSceneStore.getState().reset();
+});
 
 describe("what the activity status says (docs/adr/0019, 12C)", () => {
   it("says a seat taken, also when the character goes straight from one seat to another", () => {
@@ -29,5 +53,50 @@ describe("what the activity status says (docs/adr/0019, 12C)", () => {
       activityAnnouncement({ active: null, completed: done }, { active: slide, completed: null }),
     ).toBe(done.doneText);
     expect(activityAnnouncement(none, { active: seesaw, completed: null })).toBe(STAND_UP_TEXT);
+  });
+
+  it("tells the boat's ride from its way back and from the ride taken up again", () => {
+    expect(activityAnnouncement({ active: boarded, completed: null }, none)).toBe(
+      VEHICLE_TEXT.boarded,
+    );
+    expect(
+      activityAnnouncement(
+        { active: returning, completed: null },
+        { active: boarded, completed: null },
+      ),
+    ).toBe(VEHICLE_TEXT.returning);
+    // The way back broken off: not "Tekneye binildi." again.
+    const taken = activityAnnouncement(
+      { active: resumed, completed: null },
+      { active: returning, completed: null },
+    );
+    expect(taken).toBe(VEHICLE_TEXT.resumed);
+    expect(taken).not.toBe(VEHICLE_TEXT.boarded);
+  });
+
+  it('says the boat\'s own words when the ride ends, not "Kalkıldı."', () => {
+    expect(activityAnnouncement(none, { active: boarded, completed: null })).toBe(
+      VEHICLE_TEXT.left,
+    );
+    expect(VEHICLE_TEXT.left).not.toBe(STAND_UP_TEXT);
+  });
+});
+
+describe("the stand-up button of the boat", () => {
+  it('reads "İn" while driving, "Kalk" for a seat, and says "Tekneden inildi." when it ends', () => {
+    render(<ActivityStatus />);
+    act(() => useSceneStore.getState().setStatus("ready"));
+    act(() => useActivityStore.getState().setActive(boarded));
+    const leave = screen.getByRole("button", { name: VEHICLE_TEXT.leaveLabel });
+    expect(leave).toHaveTextContent(VEHICLE_TEXT.leave);
+    expect(screen.queryByRole("button", { name: /^Kalk/ })).toBeNull();
+    expect(screen.getByTestId("activity-status")).toHaveTextContent(VEHICLE_TEXT.boarded);
+
+    act(() => useActivityStore.getState().setActive(null));
+    expect(screen.getByTestId("activity-status")).toHaveTextContent("Tekneden inildi.");
+    expect(screen.queryByRole("button", { name: VEHICLE_TEXT.leaveLabel })).toBeNull();
+
+    act(() => useActivityStore.getState().setActive(seesaw));
+    expect(screen.getByRole("button", { name: /^Kalk/ })).toBeInTheDocument();
   });
 });

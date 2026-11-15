@@ -56,6 +56,8 @@ export const FRAME_PRIORITY = {
   roomKeys: -3.5,
   /** The keys walk the character outdoors the same way, before its own step (docs/adr/0019). */
   squareKeys: -3.5,
+  /** The boat is stepped (and the driver's keys read) before the activity seats the rider on it (stage 12E). */
+  vehicle: -3.3,
   /** The square's activities (sitting, swinging, petting) place a seated body before it is drawn. */
   life: -3.2,
   character: -3,
@@ -186,6 +188,8 @@ export const BOAT_MOTION = {
   swaySpeed: 0.21,
   /** Each boat starts this far (radians) further into the cycle than the previous one. */
   phaseStep: 1.7,
+  /** The moored motor boat (stage 12E): it bobs and sways like the sailing ships, a little livelier (it is small). */
+  motor: { bobAmplitude: 0.07, pitchAmplitude: 0.025, rollAmplitude: 0.04, swayDeg: 2, phase: 0.6 },
 } as const;
 
 /** The probe's renderer counters are refreshed every this many frames (cheap, production too). */

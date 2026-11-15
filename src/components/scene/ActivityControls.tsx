@@ -6,7 +6,12 @@ import { Button } from "@/components/ui/Button";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { Gamepad2 } from "@/components/ui/icons";
 import { MAIN_CONTENT_ID } from "@/config/site";
-import { ACTIVITY_TEXT, DISTRICT_USABLES, usableButtonLabel } from "@/config/usables";
+import {
+  ACTIVITY_TEXT,
+  DISTRICT_USABLES,
+  STAND_UP_ATTRIBUTE,
+  usableButtonLabel,
+} from "@/config/usables";
 import { useActivityStore } from "@/store/activity";
 import { useSceneStore } from "@/store/scene";
 
@@ -28,8 +33,16 @@ export const ACTIVITY_MENU_ATTRIBUTE = "data-activity-menu";
  * a click elsewhere or Tab out of it closes it (after Escape the focus goes back to the button).
  * The names start with the visible name (WCAG 2.5.3).
  */
-function mainContent(): HTMLElement | null {
-  return document.getElementById(MAIN_CONTENT_ID);
+/**
+ * Where the keyboard goes when "Aletler" goes away while it has the focus: to the stand-up button
+ * when the character has just started something (choosing the boat drives off: the pier's bounds
+ * are left and the menu goes), otherwise to the page.
+ */
+function standUpOrMain(): HTMLElement | null {
+  return (
+    document.querySelector<HTMLElement>(`[${STAND_UP_ATTRIBUTE}] button`) ??
+    document.getElementById(MAIN_CONTENT_ID)
+  );
 }
 
 export function ActivityMenu() {
@@ -45,8 +58,9 @@ export function ActivityMenu() {
   const available = walks && usables.length > 0;
   const shown = open && available;
   const count = usables.length;
-  // Gone while it had the focus (the character walked out of the park): the focus goes to the page.
-  useFocusHandOff(available, item, mainContent);
+  // Gone while it had the focus (the character walked out of the park, or boarded the boat): the
+  // focus goes to the stand-up button if there is one, else to the page.
+  useFocusHandOff(available, item, standUpOrMain);
 
   useEffect(() => {
     if (!shown) return undefined;

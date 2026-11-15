@@ -17,6 +17,10 @@ export interface ActiveUse {
   label: string;
   /** Said when it is taken ("Tahterevalliye binildi."). */
   startText: string;
+  /** Said when it ends, instead of "Kalkıldı." (the boat: "Tekneden inildi."). */
+  endText?: string;
+  /** The ride-ending button's words, when they are not "Kalk" (the boat: "İn"). */
+  leave?: { text: string; label: string };
 }
 
 /** The last route of an apparatus that ran to its end; `count` tells a new one from the old. */

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { ANIMALS } from "@/config/animals";
 import { CHARACTER } from "@/config/character";
+import { BOAT_DOCK, BOAT_RETURN, PIER_BOAT } from "@/config/pier";
 import { PARK_MOTION, SEESAW, SEESAW_REST_TILT } from "@/config/park";
 import { PETTING, SEATING, SIT_HIP_HEIGHT_M } from "@/config/squareLife";
 import { ALL_USABLES } from "@/config/usables";
@@ -18,8 +19,11 @@ import {
 } from "../character/playerSim";
 import { stepFollower } from "../movement/follower";
 import { getWorldGrid } from "../navigation/worldGrid";
+import { distanceToDock, isDocked, stepBoat } from "../vehicles/boatRuntime";
 import {
+  boatModeOf,
   createSquareLife,
+  driveBoatTo,
   petStandPoint,
   seesawTilt,
   squareClickVolumes,
@@ -53,12 +57,14 @@ function walkUntilThere(sim: PlayerSim, life: SquareLife, reduced = false): void
 }
 
 describe("square click volumes", () => {
-  it("has one per seat, per gym station, per apparatus and per animal, each naming its target", () => {
+  it("has one per seat, per gym station, per apparatus, per animal and the boat, each naming its target", () => {
     const { life } = freshSquare();
     const volumes = squareClickVolumes(life);
     expect(volumes).toHaveLength(
-      life.seats.length + life.stations.length + life.apparatus.size + life.animals.size,
+      life.seats.length + life.stations.length + life.apparatus.size + life.animals.size + 1,
     );
+    // The boat's volume follows the boat and names the vehicle.
+    expect(volumes.at(-1)).toMatchObject({ target: { kind: "vehicle", vehicleId: PIER_BOAT.id } });
     expect(life.seats.some((seat) => seat.kind === "bench")).toBe(true);
     expect(life.seats.some((seat) => seat.kind === "swing")).toBe(true);
     expect(life.seats.some((seat) => seat.kind === "seesaw")).toBe(true);
@@ -404,5 +410,221 @@ describe("the Aletler list (docs/adr/0019, 12C)", () => {
       const { sim, life } = freshSquare();
       expect(visit(sim, life, usable.target, getWorldGrid(), true), usable.id).toBe(true);
     }
+  });
+});
+
+describe("driving the boat (stage 12E)", () => {
+  const { boarding, dockRadiusM, mooredM } = BOAT_DOCK;
+  /** Out at sea, farther from the mooring than the dock radius and clear of the pier. */
+  const FAR = { x: BOAT_DOCK.x + 60, z: BOAT_DOCK.z + 40 };
+
+  /** The character at the boarding point steps aboard (reduced motion: at once, seated). */
+  function boarded(reduced: boolean): { sim: PlayerSim; life: SquareLife } {
+    const { sim, life } = freshSquare();
+    placePlayer(sim, boarding, 0);
+    const target = { kind: "vehicle", vehicleId: PIER_BOAT.id } as const;
+    expect(visit(sim, life, target, getWorldGrid(), reduced)).toBe(true);
+    walkUntilThere(sim, life, reduced);
+    expect(sim.activity.kind).toBe("driving");
+    return { sim, life };
+  }
+
+  function drivingOf(sim: PlayerSim) {
+    if (sim.activity.kind !== "driving") throw new Error("not driving");
+    return sim.activity;
+  }
+
+  function atBoardingPoint(sim: PlayerSim): void {
+    expect(sim.follower.x).toBeCloseTo(boarding.x, 6);
+    expect(sim.follower.z).toBeCloseTo(boarding.z, 6);
+  }
+
+  /** The boat is somewhere out at sea, at rest. */
+  function sailTo(life: SquareLife, at: { x: number; z: number }): void {
+    life.boat.state.x = at.x;
+    life.boat.state.z = at.z;
+  }
+
+  function settle(sim: PlayerSim, life: SquareLife): void {
+    for (let t = 0; t <= SEATING.sitDownS + DT; t += DT) stepActivity(sim, life, DT, false);
+  }
+
+  /** Steps the boat and the character's ride together, as the frame loops do, until it is over. */
+  function runUntilOver(sim: PlayerSim, life: SquareLife, limitS: number): number {
+    let seconds = 0;
+    while (sim.activity.kind === "driving" && seconds < limitS) {
+      stepBoat(life.boat, boatModeOf(sim), DT);
+      stepActivity(sim, life, DT, false);
+      seconds += DT;
+    }
+    return seconds;
+  }
+
+  it("steps aboard: the boat at its mooring, the character on it, seated after sitDownS", () => {
+    const { sim, life } = boarded(false);
+    expect(drivingOf(sim)).toMatchObject({
+      vehicleId: PIER_BOAT.id,
+      phase: "boarding",
+      resumed: false,
+    });
+    expect(isDocked(life.boat)).toBe(true);
+    expect(sim.mount).not.toBeNull();
+    expect(boatModeOf(sim)).toBe("idle");
+    settle(sim, life);
+    expect(drivingOf(sim).phase).toBe("driving");
+    expect(boatModeOf(sim)).toBe("driving");
+  });
+
+  it("is seated at once under reduced motion", () => {
+    const { sim } = boarded(true);
+    expect(drivingOf(sim).phase).toBe("driving");
+  });
+
+  it("tells the boat's driver how to run it by the phase", () => {
+    expect(boatModeOf(freshSquare().sim)).toBe("idle");
+    const { sim } = boarded(false);
+    const activity = drivingOf(sim);
+    expect(boatModeOf(sim)).toBe("idle");
+    activity.phase = "driving";
+    expect(boatModeOf(sim)).toBe("driving");
+    activity.phase = "returning";
+    expect(boatModeOf(sim)).toBe("returning");
+  });
+
+  it("is steered to a point on the water, but not while it settles onto the seat", () => {
+    const { sim, life } = boarded(false);
+    expect(driveBoatTo(sim, life, FAR.x, FAR.z)).toBe(false);
+    expect(life.boat.pilot.active).toBe(false);
+    settle(sim, life);
+    expect(driveBoatTo(sim, life, FAR.x, FAR.z)).toBe(true);
+    expect(life.boat.pilot.active).toBe(true);
+    const idle = freshSquare();
+    expect(driveBoatTo(idle.sim, idle.life, FAR.x, FAR.z)).toBe(false);
+  });
+
+  it("gets off at once near the mooring, the boat moored and the character at the boarding point", () => {
+    const { sim, life } = boarded(true);
+    sailTo(life, { x: BOAT_DOCK.x + dockRadiusM - 1, z: BOAT_DOCK.z });
+    life.boat.state.speed = 3;
+    standUp(sim, life, false);
+    expect(sim.activity.kind).toBe("none");
+    expect(sim.mount).toBeNull();
+    expect(isDocked(life.boat)).toBe(true);
+    atBoardingPoint(sim);
+  });
+
+  it("sails back first from far out, then gets off at the boarding point", () => {
+    const { sim, life } = boarded(true);
+    sailTo(life, FAR);
+    standUp(sim, life, false);
+    expect(drivingOf(sim).phase).toBe("returning");
+    expect(boatModeOf(sim)).toBe("returning");
+    expect(life.boat.pilot.active).toBe(true);
+    // Still on the boat, away from the pier.
+    expect(distanceToDock(life.boat)).toBeGreaterThan(dockRadiusM);
+    const seconds = runUntilOver(sim, life, BOAT_RETURN.timeoutS + 5);
+    expect(seconds).toBeLessThanOrEqual(BOAT_RETURN.timeoutS + DT);
+    expect(sim.activity.kind).toBe("none");
+    expect(isDocked(life.boat)).toBe(true);
+    expect(distanceToDock(life.boat)).toBeLessThanOrEqual(mooredM);
+    atBoardingPoint(sim);
+  });
+
+  it("gets off at once from far out under reduced motion (nothing is animated)", () => {
+    const { sim, life } = boarded(true);
+    sailTo(life, FAR);
+    standUp(sim, life, true);
+    expect(sim.activity.kind).toBe("none");
+    expect(isDocked(life.boat)).toBe(true);
+    atBoardingPoint(sim);
+  });
+
+  it("gets off at once when asked again on the way back", () => {
+    const { sim, life } = boarded(true);
+    sailTo(life, FAR);
+    standUp(sim, life, false);
+    expect(drivingOf(sim).phase).toBe("returning");
+    standUp(sim, life, false);
+    expect(sim.activity.kind).toBe("none");
+    expect(isDocked(life.boat)).toBe(true);
+    atBoardingPoint(sim);
+  });
+
+  it("puts the boat at its mooring itself when the way back takes longer than the timeout", () => {
+    const { sim, life } = boarded(true);
+    sailTo(life, FAR);
+    standUp(sim, life, false);
+    // The boat is not stepped: it never gets anywhere.
+    for (let t = 0; t < BOAT_RETURN.timeoutS - 1; t += 1) stepActivity(sim, life, 1, false);
+    expect(drivingOf(sim).phase).toBe("returning");
+    stepActivity(sim, life, 2, false);
+    expect(sim.activity.kind).toBe("none");
+    expect(isDocked(life.boat)).toBe(true);
+    atBoardingPoint(sim);
+  });
+
+  it("goes back to the wheel when a click on the water breaks the way back off", () => {
+    const { sim, life } = boarded(true);
+    sailTo(life, FAR);
+    standUp(sim, life, false);
+    expect(driveBoatTo(sim, life, FAR.x + 10, FAR.z)).toBe(true);
+    expect(drivingOf(sim)).toMatchObject({ phase: "driving", resumed: true });
+    expect(boatModeOf(sim)).toBe("driving");
+    expect(life.boat.pilot.boost).toBe(false);
+  });
+
+  it("goes back to the wheel when a key is held on the way back", () => {
+    const { sim, life } = boarded(true);
+    sailTo(life, FAR);
+    standUp(sim, life, false);
+    stepActivity(sim, life, DT, false);
+    expect(drivingOf(sim).phase).toBe("returning");
+    life.boat.control.forward = 1;
+    stepActivity(sim, life, DT, false);
+    expect(drivingOf(sim)).toMatchObject({ phase: "driving", resumed: true });
+    // The ride is over only when the visitor asks again; the keys, not the autopilot, drive.
+    for (let i = 0; i < 60; i += 1) {
+      stepBoat(life.boat, boatModeOf(sim), DT);
+      stepActivity(sim, life, DT, false);
+    }
+    expect(sim.activity.kind).toBe("driving");
+    expect(life.boat.pilot.active).toBe(false);
+  });
+
+  it("is over when the character is moved elsewhere: the boat is moored, the character stays", () => {
+    const { sim, life } = boarded(true);
+    sailTo(life, FAR);
+    requestMove(sim, getWorldGrid(), { x: SPAWN_POINT.x, z: SPAWN_POINT.z });
+    const { x, z } = sim.follower;
+    stepActivity(sim, life, DT, false);
+    expect(sim.activity.kind).toBe("none");
+    expect(isDocked(life.boat)).toBe(true);
+    expect(sim.follower.x).toBe(x);
+    expect(sim.follower.z).toBe(z);
+  });
+
+  it("leaves the character at the boarding point when a link or a district takes it off the boat", () => {
+    const { sim, life } = boarded(true);
+    sailTo(life, FAR);
+    leaveApparatus(sim);
+    expect(sim.activity.kind).toBe("none");
+    expect(sim.mount).toBeNull();
+    atBoardingPoint(sim);
+    expect(sim.follower.speed).toBe(0);
+    // The boat itself is moored by its driver once nobody drives it (`dockBoat`).
+    expect(life.boat.state.x).toBe(FAR.x);
+  });
+
+  it("shows the boat as a click volume only while its pivot is seen", () => {
+    const { life } = freshSquare();
+    const pivot = new Object3D();
+    life.boat.pivot = pivot;
+    const hasBoat = () =>
+      squareClickVolumes(life).some(
+        (volume) => volume.kind === "cylinder" && volume.target?.kind === "vehicle",
+      );
+    expect(hasBoat()).toBe(true);
+    pivot.visible = false;
+    expect(hasBoat()).toBe(false);
   });
 });

@@ -20,6 +20,7 @@ import { useReducedMotion } from "../core/useReducedMotion";
 import { getProbe, type SceneProbe } from "../core/probe";
 import type { DistrictState } from "../world/districtState";
 import { publishActivityState } from "./activityStatus";
+import { isDocked } from "../vehicles/boatRuntime";
 import { stepActivity, targetPoint, type SquareLife } from "./squareLife";
 
 const HALF = 0.5;
@@ -83,8 +84,8 @@ function screenOf(
 }
 
 /**
- * Publish the activity and the click points of the first swing seat, of every usable of the park
- * and the gym (seats, apparatus and stations) and of the first animal.
+ * Publish the activity and the click points of the first swing seat, of every usable of the park,
+ * the gym and the pier (seats, apparatus, stations and the boat) and of the first animal.
  */
 function publishLife(
   probe: SceneProbe,
@@ -100,9 +101,20 @@ function publishLife(
   probe.life.station = activity.kind === "exercising" ? activity.stationId : null;
   probe.life.reps = activity.kind === "exercising" ? activity.rep.count : 0;
   probe.life.posture =
-    activity.kind === "seated" || activity.kind === "using" || activity.kind === "exercising"
+    activity.kind === "seated" ||
+    activity.kind === "using" ||
+    activity.kind === "exercising" ||
+    activity.kind === "driving"
       ? activity.posture
       : "stand";
+  const { vehicle } = probe.life;
+  const { state } = life.boat;
+  vehicle.x = state.x;
+  vehicle.z = state.z;
+  vehicle.yaw = state.yaw;
+  vehicle.speed = state.speed;
+  vehicle.phase = activity.kind === "driving" ? activity.phase : "none";
+  vehicle.docked = isDocked(life.boat);
   probe.life.animal =
     activity.kind === "petting"
       ? activity.animalId

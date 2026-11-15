@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { PersonStanding } from "@/components/ui/icons";
 import { MAIN_CONTENT_ID } from "@/config/site";
-import { ACTIVITY_TEXT, STAND_UP_TEXT } from "@/config/usables";
+import { ACTIVITY_TEXT, STAND_UP_ATTRIBUTE, STAND_UP_TEXT } from "@/config/usables";
 import { useActivityStore, type ActivityState } from "@/store/activity";
 import { useSceneStore } from "@/store/scene";
 
@@ -27,7 +27,9 @@ export function activityAnnouncement(
   // A new seat or apparatus, also straight from another one (reduced motion moves in one frame).
   if (state.active !== null && state.active.id !== previous.active?.id)
     return state.active.startText;
-  if (state.active === null && previous.active !== null) return STAND_UP_TEXT;
+  if (state.active === null && previous.active !== null) {
+    return previous.active.endText ?? STAND_UP_TEXT;
+  }
   return null;
 }
 
@@ -45,8 +47,9 @@ function standUp(): void {
 
 /**
  * The status of the character's activity (docs/adr/0019, 12C): a polite live region that says what
- * it does (WCAG 4.1.3), and, while it sits or uses an apparatus, a "Kalk" button above the bar that
- * stands it up (Escape does the same, unless something else used the key first).
+ * it does (WCAG 4.1.3), and, while it sits, uses an apparatus or drives the boat, a "Kalk" button
+ * ("İn" for the boat, also out at sea) above the bar that ends it (Escape does the same, unless
+ * something else used the key first).
  */
 export function ActivityStatus() {
   const ready = useSceneStore((state) => state.status === "ready");
@@ -87,15 +90,20 @@ export function ActivityStatus() {
       <div className="pointer-events-none fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(7rem,calc(var(--safe-bottom)+6.5rem))] z-(--z-raised) flex items-end gap-2 *:pointer-events-auto sm:right-[max(1rem,var(--safe-right))]">
         <ActivityMenu />
         {shown ? (
-          <GlassPanel data-stand-up padding="none" className="p-1" ref={standUpPanel}>
+          <GlassPanel
+            {...{ [STAND_UP_ATTRIBUTE]: "" }}
+            padding="none"
+            className="p-1"
+            ref={standUpPanel}
+          >
             <Button
               variant="secondary"
               size="md"
-              aria-label={ACTIVITY_TEXT.standUpLabel}
+              aria-label={active?.leave?.label ?? ACTIVITY_TEXT.standUpLabel}
               leadingIcon={<PersonStanding aria-hidden className="size-4" />}
               onClick={standUp}
             >
-              {ACTIVITY_TEXT.standUp}
+              {active?.leave?.text ?? ACTIVITY_TEXT.standUp}
             </Button>
           </GlassPanel>
         ) : null}

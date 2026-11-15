@@ -30,6 +30,7 @@ import { GATE_CLEARANCE_M, OPEN_DISTRICTS, outdoorWalkBoxes } from "./districts"
 import { gardenObstacles } from "./garden";
 import { gymObstacles } from "./gym";
 import { parkObstacles } from "./park";
+import { pierObstacles } from "./pier";
 import { PIER } from "./scenery";
 import { COAST_X, FOUNTAIN, PLAZA, WORLD_HOUSE_LIST } from "./world";
 
@@ -77,8 +78,16 @@ describe("walk area", () => {
       expect(WALK_BOUNDS.minX, box.id).toBeLessThanOrEqual(box.minX);
       expect(WALK_BOUNDS.minZ, box.id).toBeLessThanOrEqual(box.minZ);
       expect(WALK_BOUNDS.maxZ, box.id).toBeGreaterThanOrEqual(box.maxZ);
-      if (!box.overWater) expect(WALK_BOUNDS.maxX).toBeLessThanOrEqual(PLAZA_WALK_AREA.maxX);
+      // An over-water box (the pier's deck) reaches past the coast: the bounds hold it whole.
+      if (box.overWater) expect(WALK_BOUNDS.maxX, box.id).toBeGreaterThanOrEqual(box.maxX);
     }
+    expect(WALK_AREA.boxes.some((box) => box.overWater)).toBe(true);
+    // The land boxes alone never push the bounds past the coast.
+    const landOnly = walkBounds({
+      ...WALK_AREA,
+      boxes: WALK_AREA.boxes.filter((box) => !box.overWater),
+    });
+    expect(landOnly.maxX).toBeLessThanOrEqual(PLAZA_WALK_AREA.maxX);
     const wet = walkBounds({
       kind: "union",
       disc: PLAZA_WALK_AREA,
@@ -141,7 +150,9 @@ describe("obstacles derived from the world layout", () => {
       // The park's round solids: the feet of the monkey bars, the spring riders, the trees, the lamps, the bins and the fountain.
       parkObstacles().filter((obstacle) => obstacle.kind === "circle").length +
       // The gym's round solids: the posts of the pull-up bar and the rings, the shower and the palms.
-      gymObstacles().filter((obstacle) => obstacle.kind === "circle").length;
+      gymObstacles().filter((obstacle) => obstacle.kind === "circle").length +
+      // The pier's round solids: its lamp posts and the bollards.
+      pierObstacles().filter((obstacle) => obstacle.kind === "circle").length;
     const circles = NAV_OBSTACLES.filter((obstacle) => obstacle.kind === "circle");
     expect(circles).toHaveLength(spots + 2); // + the fountain and the treehouse's tree
     const bigTree = TREES.round.find((spot) => (spot.scale ?? 1) > 1);
