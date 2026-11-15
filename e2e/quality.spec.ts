@@ -3,6 +3,8 @@ import path from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { isIgnorableGlLog } from "./glLog";
+
 /**
  * Quality tiers and the post-processing of the high tier (docs/adr/0011): the `?quality=` and
  * `?fx=off` URL switches, and that the lazily loaded post-processing chunk is requested only when
@@ -47,8 +49,8 @@ function watch(page: Page) {
     // Every console type and the driver lines too: nothing may report a GL error.
     if (GL_ERROR.test(message.text())) glErrors.push(`${message.type()}: ${message.text()}`);
     if (message.type() === "error" || message.type() === "warning") {
-      // Chromium's software GL driver talks about itself; that is not our code.
-      if (!/GL Driver Message/i.test(message.text())) {
+      // Software driver chatter and the harmless HLSL warnings of a real GPU (X4122, X4008).
+      if (!isIgnorableGlLog(message.text())) {
         problems.push(`${message.type()}: ${message.text()}`);
       }
     }
