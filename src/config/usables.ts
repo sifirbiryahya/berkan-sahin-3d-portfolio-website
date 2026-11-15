@@ -14,6 +14,8 @@ export interface Usable {
   id: string;
   /** Turkish name, the visible text of the menu button. */
   label: string;
+  /** Set when the visible name is English ("Bench press"): it is marked up so it is read as such (WCAG 3.1.2). */
+  labelLang?: "en";
   /** What happens, said after the name in the button's accessible name ("Kaydırak: karakter kayar"). */
   hint: string;
   /** What a click on it would aim at: the walk goes there and the use starts on arrival. */

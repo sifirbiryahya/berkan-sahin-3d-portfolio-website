@@ -66,6 +66,21 @@ describe("ActivityMenu (docs/adr/0019, 12C)", () => {
     expect(screen.getByRole("button", { name: "Kaydırak: karakter kayar" })).toBeInTheDocument();
   });
 
+  it("shows an icon before each name and marks an English name as such (WCAG 3.1.2)", () => {
+    readyInPark();
+    const toggle = menu();
+    if (!toggle) throw new Error("no menu");
+    fireEvent.click(toggle);
+    for (const usable of PARK_USABLES) {
+      const option = screen.getByRole("button", { name: usableButtonLabel(usable) });
+      expect(option.querySelector("svg[aria-hidden='true']")).not.toBeNull();
+      const name = screen.getByText(usable.label);
+      if (usable.labelLang === undefined) expect(name).not.toHaveAttribute("lang");
+      else expect(name).toHaveAttribute("lang", usable.labelLang);
+    }
+    expect(screen.getByText("Monkey bar")).toHaveAttribute("lang", "en");
+  });
+
   it("moves with the arrows, Home and End, and closes on Escape with the focus back on the button", () => {
     readyInPark();
     const toggle = menu();

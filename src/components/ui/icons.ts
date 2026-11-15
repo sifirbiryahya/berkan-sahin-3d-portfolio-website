@@ -4,8 +4,11 @@
  */
 export {
   Anchor,
+  Armchair,
   ArrowLeft,
   ArrowRight,
+  ArrowUpDown,
+  BicepsFlexed,
   Briefcase,
   Check,
   ChevronDown,
@@ -18,6 +21,7 @@ export {
   Flower2,
   Gamepad2,
   GraduationCap,
+  GripHorizontal,
   House,
   Info,
   LoaderCircle,
@@ -28,14 +32,17 @@ export {
   PersonStanding,
   Play,
   Settings,
+  Ship,
   Signpost,
   Sprout,
   Trees,
+  TrendingDown,
   TrendingUp,
   TriangleAlert,
   User,
   Volume2,
   VolumeX,
+  Wind,
   X,
 } from "lucide-react";
 export type { LucideIcon } from "lucide-react";

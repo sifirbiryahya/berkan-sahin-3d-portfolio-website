@@ -20,6 +20,7 @@ export const GYM_USABLES: readonly Usable[] = [
   {
     id: "bench-press",
     label: "Bench press",
+    labelLang: "en",
     hint: "karakter halter kaldırır",
     target: { kind: "station", stationId: STATION_IDS.benchPress },
     probeHeightM: 0.8,

@@ -23,6 +23,7 @@ export const PARK_USABLES: readonly Usable[] = [
   {
     id: "monkey-bars",
     label: "Monkey bar",
+    labelLang: "en",
     hint: "karakter asılıp geçer",
     target: { kind: "apparatus", apparatusId: "monkey-bars" },
     probeHeightM: 1.5,

@@ -16,6 +16,7 @@ import { useActivityStore } from "@/store/activity";
 import { useSceneStore } from "@/store/scene";
 
 import { nextDistrictIndex } from "./DistrictMenu";
+import { usableIcon } from "./usableIcons";
 import { useFocusHandOff } from "./useFocusHandOff";
 
 const OPTION_CLASS =
@@ -132,26 +133,30 @@ export function ActivityMenu() {
         className="absolute right-0 bottom-full mb-2 max-h-[calc(100svh-12rem)] max-w-[calc(100vw-1.5rem)] min-w-52 overflow-y-auto p-1.5"
       >
         <ul ref={list} id={listId} aria-label={ACTIVITY_TEXT.listLabel}>
-          {usables.map((usable, index) => (
-            <li key={usable.id}>
-              <button
-                ref={(element) => {
-                  buttons.current[index] = element;
-                }}
-                type="button"
-                aria-label={usableButtonLabel(usable)}
-                data-usable={usable.id}
-                className={OPTION_CLASS}
-                onClick={() => {
-                  useActivityStore.getState().requestUse(usable.id);
-                  setOpen(false);
-                  toggle.current?.focus();
-                }}
-              >
-                <span>{usable.label}</span>
-              </button>
-            </li>
-          ))}
+          {usables.map((usable, index) => {
+            const Icon = usableIcon(usable.id);
+            return (
+              <li key={usable.id}>
+                <button
+                  ref={(element) => {
+                    buttons.current[index] = element;
+                  }}
+                  type="button"
+                  aria-label={usableButtonLabel(usable)}
+                  data-usable={usable.id}
+                  className={OPTION_CLASS}
+                  onClick={() => {
+                    useActivityStore.getState().requestUse(usable.id);
+                    setOpen(false);
+                    toggle.current?.focus();
+                  }}
+                >
+                  <Icon aria-hidden className="size-4 shrink-0 text-secondary" />
+                  <span lang={usable.labelLang}>{usable.label}</span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       </GlassPanel>
     </div>
