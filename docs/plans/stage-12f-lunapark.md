@@ -329,6 +329,35 @@ Ağlar (her biri bir çizim çağrısı):
   - `test(e2e): ride the fun fair`
   - `docs: ADR addenda and progress of stage 12F`
 
+### B sonucu (tamamlandı, 2026-11-15)
+
+- B1–B7 yapıldı. Ayrıntılar ADR-0019 "Ek: Aşama 12F" ve ADR-0020 "Ek: binilen aletler" içinde.
+- **Doğrulama:**
+  - `npm run check` ve `format:check` yeşil: 216 test dosyası, 2776 test.
+  - Lunapark bölgesi 13 çağrı, 11 406 üçgen (düşük katmanda 9 850).
+  - Bakış noktaları her katmanda ≤ 113 çağrı ve ≤ 152 000 üçgen. Lunapark görünümü 113 çağrı (hedef ≤ 115), gym 107 (hedef ≤ 118).
+  - **E2E** (GPU, 2 worker): tam takım 676 geçti, 46 atlandı, kalan yok. Son düzeltmelerden sonra `lunapark`, `pier` ve `park` iki projede yeniden yeşil.
+- **Denetimden sonra düzeltilenler:**
+  - Hiçbir şey istemeyen bir tıklama (gökyüzü, çim) karakteri dolabın tepesinden indiriyordu. Binilen alete tıklamak da indirip yeniden sıraya sokuyordu. İkisi de artık yok sayılıyor.
+  - Beklerken hareketi azalt açılırsa karakter platformda sonsuza kadar bekliyordu. Artık yuva hemen girişe geliyor.
+  - Beklerken yürüme tuşları çalışmıyordu (gondol "Hemen in" sonrası yaklaşık 14 s sönerken çıkış yoktu). Artık tuşlar karakteri platformdan çıkarıyor.
+  - Karakter beklerken yerde çömeliyordu. Artık ayakta bekliyor, oturma duruşu binişte geliyor.
+  - Kamera gemiyle sallanıyordu (±32 px, yaklaşık 3,5 s'de bir). Kamera ayarları artık alet başına; gemide kamera sabit durup bütün gemiyi gösteriyor.
+  - Dolabın tepesindeki karakter 1440 px'te yaklaşık 15 px'ti. Ek uzaklık 8 m'den 2 m'ye indi, karakter artık yaklaşık 77 px.
+  - Dar ekrandaki karakter işareti binerken yerde kalıyordu. Artık koltuk yüksekliğinde çiziliyor.
+  - Lunapark göründüğü ilk karede aletler eski konumlarında çiziliyordu. Artık gizliyken de konumlar yazılıyor.
+  - "Durduruluyor" duyurusuna "Hemen inmek için yeniden basın." eklendi.
+- **Plandan sapmalar:**
+  - Bölge başına ayrıntı sınırı gerekmedi (gym 107).
+  - Doğma noktası 96'dan 98 çağrıya çıktı, çünkü dolap meydandan görünüyor. Sınırın altında olduğu için bırakıldı.
+- **Notlar** (görsel kalite aşamasına ya da 12G'ye):
+  - "Lunapark" bölge etiketi, bölgenin içindeyken ampullü tabelanın üstüne biniyor; 1440 px'te varışta "Bahçe" etiketi de oraya düşüyor.
+  - Gece ampulleri zayıf: dolap jantında az ampul var, tabela ampulleri küçük, gemide ışık yok, ışık zincirlerinin altında ışık havuzu yok.
+  - Gemi sade, kırmızı bir gövde (direk, bayrak ya da baş figürü belirgin değil). Gişe çoğu açıdan dolabın arkasında kalıyor.
+  - Atlı karıncada binici turun bir kısmında tentenin altında kalıyor.
+  - 1440 px'te varışta dolabın tepesi ekrandan taşıyor. Lunaparkın güney yarısı 12G'nin hızlı treni gelene kadar boş görünüyor.
+  - Hareketi azalt binerken değiştirilirse duyurulmuyor (alet doğru davranıyor).
+
 ---
 
 ## Doğrulama (her bölümün sonunda)
