@@ -19,6 +19,8 @@ export interface WorldMotionProps {
   world: Group;
   /** The districts built so far: the swings and the seesaw stand in the park, built after the square. */
   districts: DistrictState;
+  /** False while a room is shown: the square is out of sight and nothing in it moves. */
+  active: boolean;
 }
 
 /** The swing seats of the playground (pivots), in seat order. */
@@ -87,9 +89,10 @@ function settleBarbell(barbell: Object3D | null, dt: number | null): void {
  * frame), the fountain jets pulse (one scale), the empty swings sway a little (one rotation
  * each), an empty seesaw settles to its rest tilt and a barbell that was let go returns to its rack.
  * Own accumulated time, nothing allocated per frame, nothing at all under reduced motion
- * (the flags keep the wave they were built with, the swings hang still). Renders nothing.
+ * (the flags keep the wave they were built with, the swings hang still), nothing while `active` is
+ * false (a room is shown). Renders nothing.
  */
-export function WorldMotion({ world, districts }: WorldMotionProps) {
+export function WorldMotion({ world, districts, active }: WorldMotionProps) {
   const flags = useRef<BufferGeometry | null>(null);
   const jets = useRef<Object3D | null>(null);
   const swings = useRef<Object3D[]>([]);
@@ -114,6 +117,7 @@ export function WorldMotion({ world, districts }: WorldMotionProps) {
   }, [world]);
 
   useFrame((_, delta) => {
+    if (!active) return;
     // A district was built or torn down: its swings may have come or gone.
     if (seenRevision.current !== districts.revision) {
       seenRevision.current = districts.revision;

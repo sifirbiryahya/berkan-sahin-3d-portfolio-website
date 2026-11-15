@@ -143,7 +143,7 @@ export function BoatDriver({ life, sim, materials, districts, active }: BoatDriv
   return (
     <>
       <primitive object={boat} dispose={null} />
-      <Wake boat={life.boat} />
+      <Wake boat={life.boat} active={active} />
     </>
   );
 }

@@ -100,9 +100,10 @@ function stepWake(wake: WakeMesh, boat: BoatRuntime, dt: number): void {
  * while there is one: the boat is faster than `BOAT_WAKE.minSpeedMps`, and while the last points of
  * the trail fade out). The trail is a preallocated ring buffer; each frame it is aged and written
  * into the ribbon's arrays, so nothing is allocated per frame. Shown under reduced motion too (it
- * is a still picture of where the boat has been, not an animation). Freed on unmount.
+ * is a still picture of where the boat has been, not an animation). Does nothing while `active` is
+ * false (a room is shown). Freed on unmount.
  */
-export function Wake({ boat }: { boat: BoatRuntime }) {
+export function Wake({ boat, active }: { boat: BoatRuntime; active: boolean }) {
   const wake = useMemo(() => createWakeMesh(), []);
 
   useEffect(
@@ -114,6 +115,8 @@ export function Wake({ boat }: { boat: BoatRuntime }) {
   );
 
   useFrame((_, delta) => {
+    // A room is shown: the square is out of sight, so its trail neither ages nor is written.
+    if (!active) return;
     stepWake(wake, boat, Math.min(delta, MAX_FRAME_DT_S));
   }, FRAME_PRIORITY.ambient);
 
