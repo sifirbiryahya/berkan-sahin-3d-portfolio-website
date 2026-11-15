@@ -6,6 +6,8 @@ export const ROUTES = {
   cv: "/cv",
   posts: "/paylasimlar",
   contact: "/iletisim",
+  /** Not a house and not in the menus: linked from the contact form's note (docs/adr/0005). */
+  privacy: "/gizlilik",
 } as const;
 
 /**

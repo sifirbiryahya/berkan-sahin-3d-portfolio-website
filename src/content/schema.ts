@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 
 const text = z.string().trim().min(1);
 
@@ -118,14 +118,38 @@ export const contactPageSchema = z.object({
   submitting: text,
   /** Short privacy note under the form (KVKK): what the data is used for. */
   privacyNote: text,
+  /** Text of the link after the note that opens the privacy page (/gizlilik). */
+  privacyLinkLabel: text,
   invalidSummary: text,
   success: z.object({ title: text, body: text, again: text }),
   errors: z.object({ generic: text, rateLimited: text }),
   quote: z.object({ text, author: text }),
 });
 
+/** The privacy page (/gizlilik): short sections of plain text, no markup. */
+export const privacySchema = z.object({
+  /** True while the text is sample text (shows the "Yer tutucu" badge); the real text is not. */
+  placeholder: z.boolean(),
+  heading: text,
+  intro: text,
+  /** Section ids are DOM ids and React keys, so they must be unique. */
+  sections: z
+    .array(z.object({ id: text, heading: text, paragraphs: z.array(text).min(1) }))
+    .min(1)
+    .refine(
+      (sections) => new Set(sections.map((section) => section.id)).size === sections.length,
+      "Bölüm kimlikleri benzersiz olmalı.",
+    ),
+  /** The closing line that points requests to the contact page, with the link's own text. */
+  requests: z.object({ text, linkLabel: text }),
+  updatedLabel: text,
+  /** The day the text was last changed, `YYYY-MM-DD`. */
+  updatedAt: z.iso.date(),
+});
+
 export type About = z.infer<typeof aboutSchema>;
 export type ContactPage = z.infer<typeof contactPageSchema>;
+export type Privacy = z.infer<typeof privacySchema>;
 export type AboutFact = About["facts"][number];
 export type Cv = z.infer<typeof cvSchema>;
 export type EducationItem = z.infer<typeof educationItemSchema>;

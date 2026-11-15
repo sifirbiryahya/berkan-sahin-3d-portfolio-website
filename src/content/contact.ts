@@ -13,8 +13,8 @@ export const contactPage = contactPageSchema.parse({
   honeypotLabel: "Bu alanı boş bırakın",
   submit: "Gönder",
   submitting: "Gönderiliyor…",
-  privacyNote:
-    "Bilgileriniz yalnızca size yanıt vermek için kullanılır; üçüncü kişilerle paylaşılmaz.",
+  privacyNote: "Bilgileriniz yalnızca size yanıt vermek için kullanılır.",
+  privacyLinkLabel: "Gizlilik bilgilendirmesi",
   invalidSummary: "Lütfen işaretli alanları düzeltin.",
   success: {
     title: "Mesajınız gönderildi",

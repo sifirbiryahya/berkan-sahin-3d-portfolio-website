@@ -16,6 +16,7 @@ const PAGES = [
   { path: "/paylasimlar", heading: "Paylaşımlar" },
   { path: "/paylasimlar/sitemiz-yayinda", heading: "3D Kişisel Portfolio Sitemiz Yayınlandı!" },
   { path: "/iletisim", heading: "İletişim" },
+  { path: "/gizlilik", heading: "Gizlilik" },
 ] as const;
 
 test("developer-only /design-system answers 404 in a production build", async ({ request }) => {
@@ -43,6 +44,30 @@ for (const { path, heading } of PAGES) {
       expect(problems.filter((problem) => !/GL Driver Message/i.test(problem))).toEqual([]);
     });
 
+    test("breaks no rule of the enforced Content-Security-Policy", async ({ page }) => {
+      await page.addInitScript(() => {
+        const seen: string[] = [];
+        Object.assign(window, { __cspViolations: seen });
+        document.addEventListener("securitypolicyviolation", (event) => {
+          seen.push(`${event.effectiveDirective} ${event.blockedURI}`);
+        });
+      });
+
+      await page.goto(path);
+      // The square loads most of its code and assets after the first paint: wait for all of it.
+      if (path === "/") {
+        await page.waitForSelector('[data-scene-status="ready"]', {
+          timeout: SCENE_READY_TIMEOUT_MS,
+        });
+      }
+      await page.waitForLoadState("networkidle");
+
+      const violations = await page.evaluate(
+        () => (window as unknown as { __cspViolations: string[] }).__cspViolations,
+      );
+      expect(violations).toEqual([]);
+    });
+
     test("has no axe violations", async ({ page }) => {
       await page.goto(path);
 
@@ -60,8 +85,11 @@ for (const { path, heading } of PAGES) {
       expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
       expect(headers["permissions-policy"]).toContain("camera=()");
       expect(headers["cross-origin-opener-policy"]).toBe("same-origin");
+      // One enforced policy (docs/adr/0005); the Report-Only twin is gone.
+      expect(headers["content-security-policy"]).toContain("default-src 'self'");
+      expect(headers["content-security-policy"]).toContain("media-src 'self'");
       expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'");
-      expect(headers["content-security-policy-report-only"]).toContain("default-src 'self'");
+      expect(headers["content-security-policy-report-only"]).toBeUndefined();
       expect(headers["strict-transport-security"]).toContain("max-age=");
       expect(headers["x-powered-by"]).toBeUndefined();
     });

@@ -7,7 +7,8 @@ import { CV_DOWNLOAD } from "@/config/site";
 
 import { about } from "./about";
 import { cv } from "./cv";
-import { aboutSchema, cvSchema, profileSchema, skillItemSchema } from "./schema";
+import { privacy } from "./privacy";
+import { aboutSchema, cvSchema, privacySchema, profileSchema, skillItemSchema } from "./schema";
 
 const PUBLIC_DIR = path.join(process.cwd(), "public");
 /** The real CV is tens of kilobytes; the old placeholder PDF was under one. */
@@ -96,5 +97,38 @@ describe("aboutSchema", () => {
     const bad = { ...about, facts: [{ id: "x", icon: "rocket", label: "x" }] };
 
     expect(aboutSchema.safeParse(bad).success).toBe(false);
+  });
+});
+
+describe("privacySchema", () => {
+  it("accepts the real privacy text, which is final (not a placeholder)", () => {
+    expect(privacySchema.safeParse(privacy).success).toBe(true);
+    expect(privacy.placeholder).toBe(false);
+  });
+
+  it("gives every section an id of its own and at least one paragraph", () => {
+    const ids = privacy.sections.map((section) => section.id);
+
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const section of privacy.sections) expect(section.paragraphs.length).toBeGreaterThan(0);
+  });
+
+  it("tells what the site really does: the form, the e-mail service, settings and hosting", () => {
+    const text = JSON.stringify(privacy);
+
+    for (const word of ["Resend", "localStorage", "Vercel", "KVKK", "çerez"]) {
+      expect(text).toContain(word);
+    }
+  });
+
+  it("rejects a section without paragraphs", () => {
+    const bad = { ...privacy, sections: [{ id: "x", heading: "x", paragraphs: [] }] };
+
+    expect(privacySchema.safeParse(bad).success).toBe(false);
+  });
+
+  it("rejects an update date that is not a calendar day", () => {
+    expect(privacySchema.safeParse({ ...privacy, updatedAt: "15 Kasım 2026" }).success).toBe(false);
+    expect(privacySchema.safeParse({ ...privacy, updatedAt: "2026-13-40" }).success).toBe(false);
   });
 });

@@ -61,6 +61,17 @@ test.describe("/iletisim form", () => {
     ]);
   });
 
+  test("the privacy note links to the privacy page, which links back to the contact page", async ({
+    page,
+  }) => {
+    await page.getByRole("link", { name: "Gizlilik bilgilendirmesi" }).click();
+
+    await expect(page).toHaveURL(new RegExp("/gizlilik$"));
+    await expect(page.getByRole("heading", { level: 1, name: "Gizlilik" })).toBeVisible();
+    await page.getByRole("main").getByRole("link", { name: "İletişim" }).click();
+    await expect(page).toHaveURL(new RegExp("/iletisim$"));
+  });
+
   test("does not scroll horizontally on desktop or phone", async ({ page }) => {
     for (const viewport of [DESKTOP, PHONE]) {
       await page.setViewportSize(viewport);

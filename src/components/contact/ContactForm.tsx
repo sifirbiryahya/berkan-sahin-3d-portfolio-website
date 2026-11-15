@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef } from "react";
 
 import { Button } from "@/components/ui/Button";
@@ -8,6 +9,7 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 import { CONTACT_MESSAGE_ROWS, CONTACT_SUBJECTS } from "@/config/contact";
+import { ROUTES } from "@/config/routes";
 import { contactPage } from "@/content/contact";
 import { CONTACT_FIELDS } from "@/lib/contact/schema";
 
@@ -158,7 +160,17 @@ export function ContactForm() {
         {loading ? contactPage.submitting : ""}
       </p>
 
-      <p className="text-center text-sm text-ink-muted">{contactPage.privacyNote}</p>
+      <p className="text-center text-sm text-ink-muted">
+        {contactPage.privacyNote}{" "}
+        {/* A real link, not prefetched: the page is a plain one and the form may sit in a room's dialog. */}
+        <Link
+          href={ROUTES.privacy}
+          prefetch={false}
+          className="font-medium text-ink underline underline-offset-2"
+        >
+          {contactPage.privacyLinkLabel}
+        </Link>
+      </p>
     </form>
   );
 }

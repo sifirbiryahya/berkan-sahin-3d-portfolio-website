@@ -20,6 +20,7 @@ const INTERIOR_PATHS = [
   "/paylasimlar",
   "/paylasimlar/sitemiz-yayinda",
   "/iletisim",
+  "/gizlilik",
 ] as const;
 
 const READY = '[data-scene-status="ready"]';

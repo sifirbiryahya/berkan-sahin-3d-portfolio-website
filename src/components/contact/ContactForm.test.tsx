@@ -52,6 +52,10 @@ describe("ContactForm", () => {
       "Diğer",
     ]);
     expect(screen.getByText(contactPage.privacyNote)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: contactPage.privacyLinkLabel })).toHaveAttribute(
+      "href",
+      "/gizlilik",
+    );
   });
 
   describe("validation", () => {
