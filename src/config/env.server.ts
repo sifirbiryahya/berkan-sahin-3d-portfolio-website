@@ -1,6 +1,6 @@
 import "server-only";
 
-import { z } from "zod";
+import { z } from "@/lib/zod";
 
 import { DEFAULT_FROM_EMAIL } from "./contact";
 

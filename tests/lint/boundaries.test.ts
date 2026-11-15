@@ -1,7 +1,7 @@
 import path from "node:path";
 
 import { ESLint } from "eslint";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 /**
  * Verifies the module boundary rules from eslint/boundaries.mjs against the real project config.
@@ -10,6 +10,14 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 const ROOT = process.cwd();
 const SETUP_TIMEOUT_MS = 60_000;
+/**
+ * Every case lints text with the whole project config; the first one pays ESLint's cold start (the
+ * Next.js and TypeScript presets, the type-aware parser), which stretches to 30-40 s when the
+ * whole suite runs in parallel and exceeds the global 30 s timeout. Raised for this file only.
+ */
+const LINT_TEST_TIMEOUT_MS = 90_000;
+
+vi.setConfig({ testTimeout: LINT_TEST_TIMEOUT_MS });
 
 let eslint: ESLint;
 
@@ -201,5 +209,37 @@ describe("src/app", () => {
       ``,
     ].join("\n");
     expect(await errorRulesFor(file, code)).toEqual([]);
+  });
+});
+
+describe("the bare zod package", () => {
+  const code = `import { z } from "zod";
+export const schema = z.string();
+`;
+
+  it.each([
+    "src/components/ui/Example.tsx",
+    "src/three/world/Example.tsx",
+    "src/config/example.ts",
+    "src/content/example.ts",
+    "src/lib/example.ts",
+    "src/app/example/page.tsx",
+  ])(
+    "%s must import z from @/lib/zod (it turns off Zod's code generation, ADR-0005)",
+    async (file) => {
+      expect(await errorRulesFor(file, code)).toEqual([IMPORT_RULE]);
+      expect(
+        await errorRulesFor(
+          file,
+          `import { z } from "@/lib/zod";
+export const schema = z.string();
+`,
+        ),
+      ).toEqual([]);
+    },
+  );
+
+  it("is allowed in src/lib/zod.ts, the wrapper itself", async () => {
+    expect(await errorRulesFor("src/lib/zod.ts", code)).toEqual([]);
   });
 });

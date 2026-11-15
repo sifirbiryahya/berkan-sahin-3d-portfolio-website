@@ -2,24 +2,22 @@ import type { NextConfig } from "next";
 
 const isProduction = process.env.NODE_ENV === "production";
 
-/** Directives that do not depend on how scripts are loaded; safe to enforce today. */
-const ENFORCED_CSP = [
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-].join("; ");
-
 /**
- * Full policy, report-only until the CSP strategy is decided (see docs/PLAN.md, stage 0C).
- * Next.js inline bootstrap scripts need 'unsafe-inline' unless a per-request nonce is used,
- * and a nonce forces dynamic rendering.
+ * The Content-Security-Policy, enforced (docs/adr/0005).
+ *
+ * Next.js writes inline bootstrap scripts into every page, so `script-src` needs 'unsafe-inline'
+ * unless a per-request nonce is used, and a nonce would make every page dynamic (no static
+ * interior pages, no three.js isolation); the pages stay static and the trade-off is accepted.
+ * 'unsafe-eval' is development only (React's debugging features and hot reload need it).
+ * Zod's own `new Function` probe is switched off in `src/lib/zod.ts`, so production needs no eval.
  */
-const REPORT_ONLY_CSP = [
+const CSP = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isProduction ? "" : " 'unsafe-eval'"}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
+  // Post videos, their caption tracks and the background music are same-origin files.
+  "media-src 'self'",
   "font-src 'self'",
   "connect-src 'self'",
   "worker-src 'self' blob:",
@@ -38,8 +36,7 @@ const SECURITY_HEADERS = [
     value: "camera=(), microphone=(), geolocation=(), payment=()",
   },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
-  { key: "Content-Security-Policy", value: ENFORCED_CSP },
-  { key: "Content-Security-Policy-Report-Only", value: REPORT_ONLY_CSP },
+  { key: "Content-Security-Policy", value: CSP },
   ...(isProduction
     ? [
         {

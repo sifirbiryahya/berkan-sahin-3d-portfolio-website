@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 
 import { FX_QUERY, QUALITY_QUERY_PARAM, QUALITY_TIERS, type QualityTier } from "@/config/quality";
 

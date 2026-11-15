@@ -48,4 +48,4 @@ Odası olan bir evin iç sayfası (şimdilik `/cv`) aynı adreste iki biçimde g
 
 ## Güvenlik başlıkları
 
-`next.config.ts` her yanıta `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, zorunlu kısmi `Content-Security-Policy` (script'ten bağımsız direktifler), tam `Content-Security-Policy-Report-Only` ve production'da `Strict-Transport-Security` ekler. CSP kararı: ADR-0005 (değişiklik gerekmedi; nonce kullanılmaz).
+`next.config.ts` her yanıta `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, zorunlu (enforced) tam `Content-Security-Policy` ve production'da `Strict-Transport-Security` ekler. CSP kararı: ADR-0005 (2026-11-15 eki: politika zorlanır, nonce kullanılmaz, Zod `jitless`).

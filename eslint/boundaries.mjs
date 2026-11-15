@@ -24,6 +24,11 @@ const APP_LAYER = String.raw`(^|/)app(/|$)`;
 const UPPER_OR_THREE_LAYER = String.raw`^(?!three(/|$))(.*/)?(components|three|app)(/|$)`;
 const COMPONENTS_OR_APP_LAYER = String.raw`(^|/)(components|app)(/|$)`;
 
+/** The bare `zod` package (and its subpaths): the app imports `z` from `@/lib/zod` (docs/adr/0005). */
+const ZOD_PACKAGE = String.raw`^zod(/|$)`;
+const MSG_ZOD_PACKAGE =
+  'Import Zod from "@/lib/zod": it turns off the code generation that an enforced CSP would report (docs/adr/0005).';
+
 const MSG_THREE_PACKAGE =
   "three, three/*, postprocessing and @react-three/* may only be imported inside src/three (ADR-0004).";
 const MSG_THREE_LAYER =
@@ -61,6 +66,7 @@ export const boundaryConfigs = [
           patterns: [
             importBan(THREE_PACKAGE, MSG_THREE_PACKAGE),
             importBan(THREE_LAYER, MSG_THREE_LAYER),
+            importBan(ZOD_PACKAGE, MSG_ZOD_PACKAGE),
           ],
         },
       ],
@@ -92,6 +98,7 @@ export const boundaryConfigs = [
           patterns: [
             importBan(COMPONENTS_LAYER, MSG_UPPER_LAYER),
             importBan(APP_LAYER, MSG_UPPER_LAYER),
+            importBan(ZOD_PACKAGE, MSG_ZOD_PACKAGE),
           ],
         },
       ],
@@ -108,6 +115,7 @@ export const boundaryConfigs = [
           patterns: [
             importBan(THREE_PACKAGE, MSG_THREE_PACKAGE),
             importBan(UPPER_OR_THREE_LAYER, MSG_SHARED_LAYER),
+            importBan(ZOD_PACKAGE, MSG_ZOD_PACKAGE),
           ],
         },
       ],
@@ -124,9 +132,20 @@ export const boundaryConfigs = [
     rules: {
       "no-restricted-imports": [
         "error",
-        { patterns: [importBan(THREE_PACKAGE, MSG_THREE_PACKAGE)] },
+        {
+          patterns: [
+            importBan(THREE_PACKAGE, MSG_THREE_PACKAGE),
+            importBan(ZOD_PACKAGE, MSG_ZOD_PACKAGE),
+          ],
+        },
       ],
       "no-restricted-syntax": ["error", dynamicImportBan(THREE_PACKAGE, MSG_THREE_PACKAGE)],
     },
+  },
+  {
+    // The one module that configures and re-exports Zod.
+    name: "boundaries/zod-wrapper",
+    files: ["src/lib/zod.ts"],
+    rules: { "no-restricted-imports": "off" },
   },
 ];

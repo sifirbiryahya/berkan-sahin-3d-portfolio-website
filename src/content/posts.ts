@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { compileMDX } from "next-mdx-remote/rsc";
 import { cache } from "react";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 
 import { POST_VIDEO_EXTENSIONS, POST_VIDEO_SIGNATURES, POSTS_DIR } from "@/config/posts";
 import { readingMinutes } from "@/lib/readingTime";

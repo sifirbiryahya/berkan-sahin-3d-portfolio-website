@@ -1,6 +1,10 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 
 export const DEFAULT_SITE_URL = "http://localhost:3000";
+
+/** `VERCEL_ENV` of the live deployment, and the protocol its address must use. */
+const VERCEL_PRODUCTION_ENV = "production";
+const PRODUCTION_PROTOCOL = "https://";
 
 const envSchema = z.object({
   NEXT_PUBLIC_SITE_URL: z.url({ protocol: /^https?$/ }).default(DEFAULT_SITE_URL),
@@ -24,10 +28,23 @@ export function parseEnv(source: Readonly<Record<string, string | undefined>>): 
     throw new Error(`Invalid environment variables:\n${z.prettifyError(result.error)}`);
   }
 
+  // The live site must name its own https address: the localhost default would end up in the
+  // sitemap, canonical and Open Graph links. VERCEL_ENV is only known on the server and at build
+  // time (it is not inlined into the client), which is exactly where those links are written.
+  if (
+    source.VERCEL_ENV === VERCEL_PRODUCTION_ENV &&
+    !source.NEXT_PUBLIC_SITE_URL?.startsWith(PRODUCTION_PROTOCOL)
+  ) {
+    throw new Error(
+      `Invalid environment variables:\nNEXT_PUBLIC_SITE_URL must be set to the site's ${PRODUCTION_PROTOCOL} address in production.`,
+    );
+  }
+
   return result.data;
 }
 
 // Next.js only inlines NEXT_PUBLIC_* when they are read as `process.env.NAME`, so read it explicitly.
 export const env: Env = parseEnv({
   NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
+  VERCEL_ENV: process.env.VERCEL_ENV,
 });

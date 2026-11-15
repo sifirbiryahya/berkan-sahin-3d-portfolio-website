@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 
 import {
   POST_COVER_PUBLIC_PREFIX,

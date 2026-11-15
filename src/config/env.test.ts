@@ -28,4 +28,26 @@ describe("parseEnv", () => {
   it("rejects an empty string instead of silently using the default", () => {
     expect(() => parseEnv({ NEXT_PUBLIC_SITE_URL: "" })).toThrow(/Invalid environment variables/);
   });
+
+  describe("on the live Vercel deployment", () => {
+    it("fails when the site URL is missing instead of using localhost", () => {
+      expect(() => parseEnv({ VERCEL_ENV: "production" })).toThrow(/NEXT_PUBLIC_SITE_URL/);
+    });
+
+    it("fails on a plain http address", () => {
+      expect(() =>
+        parseEnv({ VERCEL_ENV: "production", NEXT_PUBLIC_SITE_URL: "http://example.com" }),
+      ).toThrow(/https/);
+    });
+
+    it("accepts its https address", () => {
+      expect(
+        parseEnv({ VERCEL_ENV: "production", NEXT_PUBLIC_SITE_URL: "https://example.vercel.app" }),
+      ).toEqual({ NEXT_PUBLIC_SITE_URL: "https://example.vercel.app" });
+    });
+
+    it("leaves preview deployments free to use the default", () => {
+      expect(parseEnv({ VERCEL_ENV: "preview" }).NEXT_PUBLIC_SITE_URL).toBe(DEFAULT_SITE_URL);
+    });
+  });
 });
