@@ -126,6 +126,21 @@ Adlar değişmez. Türkçe ad kararı yine sizde.
   - `feat: icons in the usables list`
   - `fix: closer camera on narrow screens while driving or riding`
 
+### A sonucu (tamamlandı, 2026-11-15; commit b395741…1eee000)
+
+- A1–A8 yapıldı. `npm run check` ve `format:check` yeşil.
+- **E2E** (GPU, 2 worker): `room`, `quality`, `pier`, `park` ve `districts` masaüstü ve telefonda yeşil.
+  - Önceden hep kalan iki test artık geçiyor: `room.spec.ts:251` telefonda, `quality` yüksek katman GPU'da.
+- **A3:** sayfanın ilk yüklenen kodu yaklaşık 2,4 kB (gzip) küçüldü. `boat.ts` artık yalnızca sahnenin tembel yüklenen parçasında.
+- **A5:** `lg` (1024 px) altında, "Bölgeler" listesi açıkken "Aletler / Kalk" grubu gizlenir. 390 ve 768 px'te ekran görüntüsüyle doğrulandı.
+- **A7, plandan sapmalar:**
+  - Üst sınır 2,5 yerine **2,2**. 2,5'te sürerken tekne yaklaşık 55 px kalıyordu.
+  - Sınır, sert bir kesme yerine 0'dan 1'e yumuşakça karıştırılır (`closeUp.ts`).
+  - **İskelenin varış noktası x 52'den 56'ya alındı.** Yakın kamerayla telefonda tekne ekranın sağ kenarında kesiliyordu.
+  - Sonuç (390 × 844): iskelede tekne yaklaşık 90 px, sürerken yaklaşık 60 px geniş. Önce 30–40 px'ti.
+- **A6:** simgeler `usableIcons.ts` içindedir. Bir kullanılabilir şeyin simgesi yoksa birim testi kalır; bölüm B'nin aletleri de simge almak zorundadır.
+- **Not:** `gym/usables.ts`, `stations` ve `park/equipment` üzerinden orta büyüklükte bir veri zincirini arayüz koduna taşıyor. Küçük bir kazanç; Aşama 13'e bırakıldı.
+
 ---
 
 ## Bölüm B: Lunapark
