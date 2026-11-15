@@ -250,6 +250,7 @@ test.describe("the walkable CV room", () => {
 
   test("the mouse never walks (a click hands it to the view), the toolbar button walks up to the projection", async ({
     page,
+    isMobile,
   }) => {
     await enterRoom(page);
 
@@ -274,7 +275,8 @@ test.describe("the walkable CV room", () => {
         { timeout: WALK_TIMEOUT_MS },
       )
       .toBe(true);
-    await expect(page.locator('[data-room-look="false"]')).toBeVisible();
+    // The mouse-look layer is not rendered on a coarse pointer (RoomLookOverlay).
+    if (!isMobile) await expect(page.locator('[data-room-look="false"]')).toBeVisible();
     // Nothing walked meanwhile: the character is where it was and still.
     await expect
       .poll(() => scene(page, (probe) => probe.player.moving), { timeout: WALK_TIMEOUT_MS })
