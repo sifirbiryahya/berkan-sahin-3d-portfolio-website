@@ -96,6 +96,9 @@ export const RIDE_BUTTON_TEXT = {
   leaveNowLabel: "Hemen in: alet durmadan karakter iner",
   /** Added to what is said on boarding when the motion setting is reduced: the ride does not move. */
   stillNote: "Hareketi azalt açık: alet çalışmıyor, karakter oturuyor.",
+  /** Said when the motion setting changes while riding: the ride stops, or runs again. */
+  motionOn: "Hareketi azalt açıldı: alet durdu.",
+  motionOff: "Hareketi azalt kapandı: alet yeniden çalışıyor.",
 } as const;
 
 /**

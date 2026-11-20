@@ -2,7 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { PIER_BOAT } from "@/config/pier/boat";
-import { STAND_UP_TEXT, VEHICLE_TEXT } from "@/config/usables";
+import { RIDE_BUTTON_TEXT, STAND_UP_TEXT, VEHICLE_TEXT } from "@/config/usables";
 import { useActivityStore } from "@/store/activity";
 import { useBarMenuStore } from "@/store/barMenu";
 import { useSceneStore } from "@/store/scene";
@@ -82,6 +82,17 @@ describe("what the activity status says (docs/adr/0019, 12C)", () => {
       VEHICLE_TEXT.left,
     );
     expect(VEHICLE_TEXT.left).not.toBe(STAND_UP_TEXT);
+  });
+
+  it("says a change of the motion setting while riding, each time it changes", () => {
+    const wheel = { id: "wheel", label: "Dönme dolap", startText: "Dolaba binildi." };
+    const stopped = { ...wheel, id: "wheel:motion1", startText: RIDE_BUTTON_TEXT.motionOn };
+    const running = { ...wheel, id: "wheel:motion2", startText: RIDE_BUTTON_TEXT.motionOff };
+    const said = (active: typeof wheel, previous: typeof wheel) =>
+      activityAnnouncement({ active, completed: null }, { active: previous, completed: null });
+    expect(said(stopped, wheel)).toBe("Hareketi azalt açıldı: alet durdu.");
+    expect(said(running, stopped)).toBe("Hareketi azalt kapandı: alet yeniden çalışıyor.");
+    expect(said(running, running)).toBeNull();
   });
 });
 

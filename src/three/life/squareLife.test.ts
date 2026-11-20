@@ -899,6 +899,28 @@ describe("riding the fun fair's rides (stage 12F)", () => {
     }
   });
 
+  it("counts a change of the motion setting while riding, and not while waiting", () => {
+    for (const rideId of ["wheel", "carousel", "ship"] as const) {
+      const { sim, life } = riding(rideId);
+      expect(ridingOf(sim)).toMatchObject({ still: false, motionChanges: 0 });
+      // Reduced motion turned on while riding: the ride stands still and the change is counted once.
+      frames(sim, life, 1, true);
+      expect(ridingOf(sim)).toMatchObject({ phase: "running", still: true, motionChanges: 1 });
+      // ...and turned off again: it runs again, a second change.
+      frames(sim, life, 1, false);
+      expect(ridingOf(sim)).toMatchObject({ still: false, motionChanges: 2 });
+      frames(sim, life, 1, false);
+      expect(ridingOf(sim).motionChanges).toBe(2);
+    }
+  });
+
+  it("does not count the setting while the rider only waits on the platform", () => {
+    const { sim, life } = startedAt("ship");
+    expect(ridingOf(sim).phase).not.toBe("running");
+    frame(sim, life, true);
+    expect(ridingOf(sim)).toMatchObject({ still: true, motionChanges: 0 });
+  });
+
   it("leaves an idle wheel and carousel turning slowly and the ship at rest, all still when reduced", () => {
     const { sim, life } = freshSquare();
     const wheel = rideAngle(life.rides.wheel);

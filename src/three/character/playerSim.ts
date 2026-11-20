@@ -144,6 +144,11 @@ export type PlayerActivity =
       phase: "waiting" | "boarding" | "running" | "stopping";
       /** The ride does not move (reduced motion): the character only sits, and is told so. */
       still: boolean;
+      /**
+       * How many times the motion setting changed while the rider was on the ride: each change is
+       * announced once (`activityStatus.ts`), so it is part of the announcement's id.
+       */
+      motionChanges: number;
     }
   | { kind: "petting"; animalId: string; version: ActivityVersion; elapsedS: number };
 

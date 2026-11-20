@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHARACTER } from "@/config/character";
 import { PARK_APPARATUS } from "@/config/park";
 import { BOAT_DOCK, PIER_BOAT } from "@/config/pier/boat";
-import { VEHICLE_TEXT } from "@/config/usables";
+import { RIDES } from "@/config/lunapark/rides";
+import { RIDE_BUTTON_TEXT, RIDE_TEXT, VEHICLE_TEXT } from "@/config/usables";
 import { SPAWN_POINT } from "@/config/world";
 import { useActivityStore } from "@/store/activity";
 
@@ -195,5 +196,55 @@ describe("what the character is driving (stage 12E)", () => {
     publishActivityState(sim, life);
     expect(useActivityStore.getState().districtId).toBe("pier");
     expect(useActivityStore.getState().active).toBeNull();
+  });
+});
+
+describe("what the character is riding (stage 12F)", () => {
+  function onTheWheel() {
+    const { sim, life } = freshPark();
+    placePlayer(sim, RIDES.wheel.boarding, 0);
+    visit(sim, life, { kind: "ride", rideId: "wheel" }, getWorldGrid(), true);
+    stepActivity(sim, life, DT, true);
+    if (sim.activity.kind !== "riding") throw new Error("not riding");
+    return { sim, life, activity: sim.activity };
+  }
+
+  it("says that the ride stands still when it was boarded under reduced motion", () => {
+    const { sim, life } = onTheWheel();
+    expect(describeActivity(sim, life)).toMatchObject({
+      id: "wheel",
+      startText: `${RIDE_TEXT.wheel.started} ${RIDE_BUTTON_TEXT.stillNote}`,
+    });
+  });
+
+  it("gives each change of the motion setting its own id and words", () => {
+    const { sim, life, activity } = onTheWheel();
+    // Reduced motion turned off while riding.
+    activity.still = false;
+    activity.motionChanges = 1;
+    expect(describeActivity(sim, life)).toMatchObject({
+      id: "wheel:motion1",
+      startText: RIDE_BUTTON_TEXT.motionOff,
+    });
+    // ...and on again.
+    activity.still = true;
+    activity.motionChanges = 2;
+    expect(describeActivity(sim, life)).toMatchObject({
+      id: "wheel:motion2",
+      startText: RIDE_BUTTON_TEXT.motionOn,
+    });
+  });
+
+  it("publishes the change to the store, so the status says it", () => {
+    const { sim, life, activity } = onTheWheel();
+    publishActivityState(sim, life);
+    expect(useActivityStore.getState().active?.id).toBe("wheel");
+    activity.still = false;
+    activity.motionChanges = 1;
+    publishActivityState(sim, life);
+    expect(useActivityStore.getState().active).toMatchObject({
+      id: "wheel:motion1",
+      startText: "Hareketi azalt kapandı: alet yeniden çalışıyor.",
+    });
   });
 });

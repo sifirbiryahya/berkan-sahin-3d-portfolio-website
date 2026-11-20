@@ -15,10 +15,25 @@ import { seatOf, stationOf, type SquareLife } from "./squareLife";
 type DrivingActivity = Extract<PlayerSim["activity"], { kind: "driving" }>;
 type RidingActivity = Extract<PlayerSim["activity"], { kind: "riding" }>;
 
-/** What is said when the rider has boarded (under reduced motion with the note that the ride stands still). */
+/**
+ * What is said when the rider has boarded (under reduced motion with the note that the ride stands
+ * still), or, when the motion setting changed since, that the ride stopped or runs again.
+ */
 function rideStartText(activity: RidingActivity): string {
+  if (activity.motionChanges > 0) {
+    return activity.still ? RIDE_BUTTON_TEXT.motionOn : RIDE_BUTTON_TEXT.motionOff;
+  }
   const { started } = RIDE_TEXT[activity.rideId];
   return activity.still ? `${started} ${RIDE_BUTTON_TEXT.stillNote}` : started;
+}
+
+/**
+ * The id of the ride the rider is on: the ride (or its stopping), and, after the motion setting was
+ * changed, the number of changes, so each one is a new announcement.
+ */
+function rideActivityId(activity: RidingActivity): string {
+  const base = activity.phase === "stopping" ? `${activity.rideId}:stopping` : activity.rideId;
+  return activity.motionChanges > 0 ? `${base}:motion${activity.motionChanges}` : base;
 }
 
 /**
@@ -44,7 +59,7 @@ function activeId(sim: PlayerSim): string | null {
   if (activity.kind === "driving") return rideOf(activity).id;
   // Waiting at the ride's entrance is not yet riding: nothing is said or shown until it is boarded.
   if (activity.kind === "riding" && activity.phase !== "waiting") {
-    return activity.phase === "stopping" ? `${activity.rideId}:stopping` : activity.rideId;
+    return rideActivityId(activity);
   }
   return null;
 }
@@ -85,7 +100,7 @@ export function describeActivity(sim: PlayerSim, life: SquareLife): ActiveUse | 
       ? { text: RIDE_BUTTON_TEXT.leaveNow, label: RIDE_BUTTON_TEXT.leaveNowLabel }
       : { text: RIDE_BUTTON_TEXT.leave, label: RIDE_BUTTON_TEXT.leaveLabel };
     return {
-      id: stopping ? `${activity.rideId}:stopping` : activity.rideId,
+      id: rideActivityId(activity),
       label: RIDE_LABELS[activity.rideId],
       startText: stopping ? RIDE_TEXT[activity.rideId].stopping : rideStartText(activity),
       endText: RIDE_TEXT[activity.rideId].left,

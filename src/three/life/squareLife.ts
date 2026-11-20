@@ -794,6 +794,7 @@ function startRiding(
     from: { ...from, yaw: sim.follower.yaw },
     phase: "waiting",
     still: reducedMotion,
+    motionChanges: 0,
   };
   if (!reducedMotion) return;
   // A ride that stands still is called and ready at once.
@@ -886,6 +887,12 @@ function stepRiding(
 ): void {
   const runtime = life.rides[activity.rideId];
   activity.phaseS += dt;
+  // The motion setting may change while the character is on the ride: the ride stops or goes on, and
+  // the status bar says so (once per change). While it only waits on the platform nothing is said.
+  if (activity.still !== reducedMotion) {
+    activity.still = reducedMotion;
+    if (activity.phase !== "waiting") activity.motionChanges += 1;
+  }
   if (activity.phase === "waiting") {
     if (rideReadyToBoard(runtime))
       beginBoarding(sim, life, activity, activity.rideId, reducedMotion);
