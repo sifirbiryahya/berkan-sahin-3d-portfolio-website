@@ -20,6 +20,7 @@ import {
   aspectOrPrevious,
   clampFollowTarget,
   damp,
+  elevationForDistance,
   writeRigPose,
   type RigPose,
 } from "./rigMath";
@@ -83,6 +84,8 @@ export function CameraRig({
   const extra = useRef(0);
   /** How high the camera's focus is over the ground (riding a ride lifts it with the rider). */
   const lift = useRef(0);
+  /** How many degrees lower (or higher) than the zoom's elevation the camera is (a ride may ask for its own). */
+  const elevationShift = useRef(0);
   /** How far the closer camera of a narrow screen is blended in: 0 = the screen's fit scale, 1 = capped. */
   const closeUp = useRef(0);
   const aspect = useRef(CAMERA.referenceAspect);
@@ -128,6 +131,13 @@ export function CameraRig({
     const extraGoal = driving ? CAMERA.vehicle.extraDistanceM : (rideView?.extraDistanceM ?? 0);
     const extraRate = riding ? CAMERA.ride.smoothing : CAMERA.vehicle.smoothing;
     extra.current = snap ? extraGoal : damp(extra.current, extraGoal, extraRate, dt);
+    // A ride with its own elevation (the carousel, whose canopy hides the rider): ease towards it.
+    const baseElevation = elevationForDistance(zoom.current + extra.current, aspect.current);
+    const shiftGoal =
+      rideView?.elevationDeg === undefined ? 0 : rideView.elevationDeg - baseElevation;
+    elevationShift.current = snap
+      ? shiftGoal
+      : damp(elevationShift.current, shiftGoal, CAMERA.ride.smoothing, dt);
     // A rider lifted high (the top of the wheel): the camera's focus rises with it, by a share of the height.
     const liftGoal = rideView && sim.mount ? sim.mount.position.y * rideView.liftShare : 0;
     lift.current = snap ? liftGoal : damp(lift.current, liftGoal, CAMERA.ride.smoothing, dt);
@@ -164,7 +174,14 @@ export function CameraRig({
     closeUp.current = stepCloseUpBlend(closeUp.current, wanted, dt, snap);
     setCloseUpBlend(closeUp.current);
     const fitScale = closeUpScale(fitScaleForAspect(aspect.current), closeUp.current);
-    writeRigPose(focus, zoom.current + extra.current, aspect.current, pose, fitScale);
+    writeRigPose(
+      focus,
+      zoom.current + extra.current,
+      aspect.current,
+      pose,
+      fitScale,
+      elevationShift.current,
+    );
     // The door transition: swing in towards the door of the house being entered or left.
     if (transition.dolly > 0 && transition.houseId !== null) {
       applyDolly(pose, transition.dolly, DOLLY_GOALS[transition.houseId]);

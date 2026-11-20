@@ -102,11 +102,22 @@ export interface RigPose {
 /**
  * The camera pose for a target point, a (smoothed) zoom, the screen aspect and that aspect's fit
  * scale (`fitScaleForAspect` in `framing.ts`; 1 where the houses fit anyway): the orbit distance is
- * `zoom * fitScale`, the elevation follows the zoom alone.
+ * `zoom * fitScale`, the elevation follows the zoom alone (plus `elevationShiftDeg`, which a ride
+ * of the fun fair may ask for).
  */
-export function rigPose(target: Vec3, zoom: number, aspect: number, fitScale = 1): RigPose {
+export function rigPose(
+  target: Vec3,
+  zoom: number,
+  aspect: number,
+  fitScale = 1,
+  elevationShiftDeg = 0,
+): RigPose {
   const distance = zoom * fitScale;
-  const offset = cameraOffset(distance, elevationForDistance(zoom, aspect), CAMERA.azimuthDeg);
+  const offset = cameraOffset(
+    distance,
+    elevationForDistance(zoom, aspect) + elevationShiftDeg,
+    CAMERA.azimuthDeg,
+  );
   return {
     position: { x: target.x + offset.x, y: target.y + offset.y, z: target.z + offset.z },
     lookAt: {
@@ -127,9 +138,10 @@ export function writeRigPose(
   aspect: number,
   out: RigPose,
   fitScale = 1,
+  elevationShiftDeg = 0,
 ): RigPose {
   const distance = zoom * fitScale;
-  const elevation = degToRad(elevationForDistance(zoom, aspect));
+  const elevation = degToRad(elevationForDistance(zoom, aspect) + elevationShiftDeg);
   const azimuth = degToRad(CAMERA.azimuthDeg);
   const horizontal = Math.cos(elevation) * distance;
   out.position.x = target.x + Math.sin(azimuth) * horizontal;

@@ -1,5 +1,14 @@
 import type { RideId } from "./lunapark/names";
 
+/** How the camera follows one ride (`CAMERA.ride`). */
+export interface RideCameraSpec {
+  liftShare: number;
+  followShare: number;
+  extraDistanceM: number;
+  /** Elevation over the ground while riding (degrees); absent: the zoom decides, as when walking. */
+  elevationDeg?: number;
+}
+
 /**
  * The follow camera of the town square (docs/design/01: the character seen from behind and above,
  * a fixed angle, limited zoom, no rotation). Plain data; `src/three/camera` turns it into a rig.
@@ -42,15 +51,18 @@ export const CAMERA = {
    * rider's way from the boarding point: the ride moves on the screen, the view does not sway with
    * it. Per ride: the wheel lifts the camera with the rider and stays close (a rider at the top is
    * small enough); the ship swings the rider 6.5 m each way every few seconds, so the camera stays
-   * put on its boarding point and the whole ship is in view.
+   * put on its boarding point and the whole ship is in view. The carousel's canopy hides a rider on
+   * its far side from a high camera, so the camera drops to `elevationDeg` over the ground (the
+   * elevation otherwise follows the zoom, 15 to 26 degrees), eased like the other values. The value
+   * is tuned on screenshots at 1440 and 390 px (stage 15A): the rider must stay in view all round.
    */
   ride: {
     smoothing: 3,
     byRide: {
       wheel: { liftShare: 0.7, followShare: 0.3, extraDistanceM: 2 },
-      carousel: { liftShare: 0, followShare: 0.3, extraDistanceM: 4 },
+      carousel: { liftShare: 0, followShare: 0.3, extraDistanceM: 4, elevationDeg: 8 },
       ship: { liftShare: 0, followShare: 0, extraDistanceM: 8 },
-    } satisfies Record<RideId, { liftShare: number; followShare: number; extraDistanceM: number }>,
+    } as Record<RideId, RideCameraSpec>,
   },
   /**
    * A closer camera on a narrow screen (stage 12F), while the character drives, rides or is on the

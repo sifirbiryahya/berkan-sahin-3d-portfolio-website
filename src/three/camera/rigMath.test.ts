@@ -290,3 +290,43 @@ describe("aspectOrPrevious", () => {
     }
   });
 });
+
+describe("the elevation shift of a ride", () => {
+  it("lowers the camera over the same target without changing its orbit distance", () => {
+    const plain = rigPose(SPAWN_POINT, CAMERA.distance.default, 16 / 9);
+    const lowered = rigPose(SPAWN_POINT, CAMERA.distance.default, 16 / 9, 1, -5);
+    expect(lowered.position.y).toBeLessThan(plain.position.y);
+    const reach = (pose: RigPose) =>
+      Math.hypot(
+        pose.position.x - SPAWN_POINT.x,
+        pose.position.y - SPAWN_POINT.y,
+        pose.position.z - SPAWN_POINT.z,
+      );
+    expect(reach(lowered)).toBeCloseTo(reach(plain));
+    expect(lowered.lookAt).toEqual(plain.lookAt);
+  });
+
+  it("is the camera's elevation at the carousel's own value when it is eased all the way", () => {
+    const { elevationDeg } = CAMERA.ride.byRide.carousel;
+    expect(elevationDeg).toBeDefined();
+    const base = elevationForDistance(CAMERA.distance.default);
+    const pose = rigPose(
+      SPAWN_POINT,
+      CAMERA.distance.default,
+      16 / 9,
+      1,
+      (elevationDeg ?? 0) - base,
+    );
+    const rise = pose.position.y - SPAWN_POINT.y;
+    const run = Math.hypot(pose.position.x - SPAWN_POINT.x, pose.position.z - SPAWN_POINT.z);
+    expect((Math.atan2(rise, run) * 180) / Math.PI).toBeCloseTo(elevationDeg ?? 0);
+  });
+
+  it("is asked for by the carousel alone, and sits below the walking camera's lowest", () => {
+    expect(CAMERA.ride.byRide.wheel.elevationDeg).toBeUndefined();
+    expect(CAMERA.ride.byRide.ship.elevationDeg).toBeUndefined();
+    expect(CAMERA.ride.byRide.carousel.elevationDeg).toBeLessThan(
+      CAMERA.elevationDeg.atMinDistance,
+    );
+  });
+});
