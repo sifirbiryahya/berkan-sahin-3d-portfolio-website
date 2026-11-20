@@ -2,7 +2,8 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import Stats from "three/addons/libs/stats.module.js";
 
-import { BUDGET } from "@/config/budget";
+import { BUDGET, budgetDrawCalls } from "@/config/budget";
+import type { QualityTier } from "@/config/quality";
 import { DEV_TOOLS } from "@/config/scene";
 
 /** What the overlay last measured; tests may read it (development builds only). */
@@ -17,8 +18,9 @@ declare global {
   }
 }
 
-/** Frame-rate graph plus draw-call and triangle counters, checked against the budget. */
-function DevStats() {
+/** Frame-rate graph plus draw-call and triangle counters, checked against the budget of the tier. */
+function DevStats({ tier }: { tier: QualityTier }) {
+  const callBudget = budgetDrawCalls(tier);
   const gl = useThree((state) => state.gl);
   const frame = useRef(0);
   const warned = useRef(false);
@@ -49,9 +51,9 @@ function DevStats() {
     const { calls, triangles } = gl.info.render;
     window.__sceneInfo = { drawCalls: calls, triangles };
     if (text.current) {
-      text.current.textContent = `calls ${calls} / ${BUDGET.drawCalls}  tris ${triangles} / ${BUDGET.triangles}`;
+      text.current.textContent = `calls ${calls} / ${callBudget}  tris ${triangles} / ${BUDGET.triangles}`;
     }
-    if (!warned.current && (calls > BUDGET.drawCalls || triangles > BUDGET.triangles)) {
+    if (!warned.current && (calls > callBudget || triangles > BUDGET.triangles)) {
       warned.current = true;
       console.warn(`Scene over budget: ${calls} draw calls, ${triangles} triangles`);
     }
@@ -60,10 +62,10 @@ function DevStats() {
   return null;
 }
 
-export default function DevTools() {
+export default function DevTools({ tier }: { tier: QualityTier }) {
   return (
     <>
-      <DevStats />
+      <DevStats tier={tier} />
     </>
   );
 }

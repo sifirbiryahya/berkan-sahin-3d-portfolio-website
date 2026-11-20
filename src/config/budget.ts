@@ -9,8 +9,13 @@ import { ROOM_FEED, ROOM_SCREEN } from "./roomScreen";
  * dev stats overlay warns when the live renderer exceeds them. Plain data.
  */
 export const BUDGET = {
-  /** Draw calls for the main pass of the whole scene (the shadow pass adds roughly a quarter). */
-  drawCalls: 120,
+  /**
+   * Draw calls for the main pass of the whole scene (the shadow pass adds roughly a quarter), per
+   * quality tier: phones (`low`) at most 120, desktops (`medium`, `high`) at most 200 (the owner's
+   * rule of 2026-11-20, CLAUDE.md). The limit is never lifted; tests and
+   * scripts/measure-scene-budget.mjs (which mirrors these numbers) hold it. `budgetDrawCalls` picks the tier's.
+   */
+  drawCalls: { low: 120, medium: 200, high: 200 },
   /**
    * Triangles in the whole scene. 160k since the roses are built petal by petal (docs/adr/0017);
    * the low tier builds half the optional vegetation.
@@ -46,6 +51,11 @@ export const BUDGET = {
   /** Compressed bytes the scene may cost on a cold load (chunk + textures), in megabytes. */
   initialPayloadMegabytes: 10,
 } as const;
+
+/** The draw call limit of a quality tier (`BUDGET.drawCalls`). */
+export function budgetDrawCalls(tier: QualityTier): number {
+  return BUDGET.drawCalls[tier];
+}
 
 const BYTES_PER_PIXEL = 4;
 const HALF_FLOAT_RGBA_BYTES = 8;

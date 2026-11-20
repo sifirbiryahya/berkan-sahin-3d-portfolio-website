@@ -77,8 +77,12 @@ if (timeOfDay && !TIME_VALUES.includes(timeOfDay)) {
   process.exit(1);
 }
 const uncapped = args.includes("--uncapped");
-/** The budget of the scene seen from any point: keep in step with BUDGET in src/config/budget.ts. */
-const BUDGET_CALLS = 120;
+/**
+ * The budget of the scene seen from any point: keep in step with BUDGET in src/config/budget.ts
+ * (a unit test, tests/scripts/measureBudget.test.ts, compares them). The draw call limit depends on
+ * the quality tier that was measured.
+ */
+const BUDGET_CALLS = { low: 120, medium: 200, high: 200 };
 const BUDGET_TRIANGLES = 160_000;
 /** Time to wait between checks at a viewpoint. */
 const SETTLE_MS = 1500;
@@ -337,6 +341,8 @@ const first = results[0];
 const SOFTWARE_RENDERER = /swiftshader|llvmpipe|software/i;
 const softwareRenderer = SOFTWARE_RENDERER.test(String(first?.renderer ?? ""));
 const payload = pick("sceneChunkBytes") + pick("postfxBytes") + pick("textureBytes");
+const measuredTier = first?.quality ?? "medium";
+const callBudget = BUDGET_CALLS[measuredTier] ?? BUDGET_CALLS.medium;
 const out = [
   `## 3D budget: ${label} (median of ${runs} cold loads${query ? `, ?${query}` : ""}${timeOfDay ? `, time: ${timeOfDay}` : ""}${uncapped ? ", frame limiter off" : ""})`,
   "",
@@ -373,7 +379,7 @@ const out = [
   "",
   ...(viewpointRows
     ? [
-        `### Seen from where the visitor can stand (budget ${BUDGET_CALLS} calls, ${BUDGET_TRIANGLES} triangles)`,
+        `### Seen from where the visitor can stand (${measuredTier} tier: budget ${callBudget} calls, ${BUDGET_TRIANGLES} triangles)`,
         "",
         line(["viewpoint", "draw calls", "triangles", "within budget"]),
         line(["---", "---", "---", "---"]),
@@ -382,7 +388,7 @@ const out = [
             row.name,
             String(row.calls),
             String(row.triangles),
-            row.calls <= BUDGET_CALLS && row.triangles <= BUDGET_TRIANGLES ? "ok" : "OVER",
+            row.calls <= callBudget && row.triangles <= BUDGET_TRIANGLES ? "ok" : "OVER",
           ]),
         ),
         "",
