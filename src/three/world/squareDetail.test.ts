@@ -129,9 +129,9 @@ describe("the square's large props in the built world", () => {
   const props = world.children.filter((child) => child.userData[SQUARE_FAR_FLAG] === true);
   const lunapark = DISTRICTS.lunapark.arrival;
 
-  it("flags the fountain, the treehouse, the bushes, the rose bushes and the fences", () => {
+  it("flags the fountain, the stalls, the treehouse, the bushes, the rose bushes and the fences", () => {
     expect(props.map((child) => child.name).sort()).toEqual(
-      ["bushes", "fences", "fountain", "rose-bushes", "treehouse"].sort(),
+      ["bushes", "fences", "fountain", "market-stalls", "rose-bushes", "treehouse"].sort(),
     );
   });
 

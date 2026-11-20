@@ -16,6 +16,7 @@ import {
   ROSE_BUSHES,
   TREE,
   TREES,
+  MARKET_STALLS,
   WELLS,
   type PropSpot,
 } from "./props";
@@ -203,6 +204,7 @@ export const NAV_SOURCE: NavSource = {
     { kind: "rose-bush", spots: ROSE_BUSHES, radiusM: PROP_SOLID_RADIUS.rose, scaled: true },
     { kind: "bench", spots: BENCHES, radiusM: PROP_SOLID_RADIUS.bench, scaled: false },
     { kind: "well", spots: WELLS, radiusM: PROP_SOLID_RADIUS.well, scaled: true },
+    { kind: "market-stall", spots: MARKET_STALLS, radiusM: PROP_SOLID_RADIUS.stall, scaled: false },
     { kind: "flower-bed", spots: FLOWER_BEDS, radiusM: PROP_SOLID_RADIUS.bed, scaled: true },
     {
       kind: "planter",

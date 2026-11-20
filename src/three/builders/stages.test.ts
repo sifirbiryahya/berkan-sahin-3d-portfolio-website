@@ -25,6 +25,7 @@ const EXPECTED_CHILD_ORDER = [
   "planters",
   "lanterns",
   "fences",
+  "market-stalls",
   "clutter",
   "treehouse",
   "pier",

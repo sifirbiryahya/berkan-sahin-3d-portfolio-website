@@ -288,6 +288,13 @@ export const FOUNTAIN_BUILD = {
   upperColumn: { radius: 0.18, finialRadius: 0.32, finialHeight: 0.3 },
   stone: "#e5d9c0",
   stoneDark: "#cbbd9f",
+  /**
+   * Where the water and the column meet the baked basin model (`fountain-basin`, scaled 2.85 so its
+   * outer radius equals the old stepped basin's): the floor inside the rim, the radius the water
+   * fills (a little inside the model's inner wall) and the water surface under the rim. The
+   * model's own sizes are checked against these in createFountain.test.ts.
+   */
+  basinModel: { floorHeight: 0.4, waterRadius: 1.9, waterY: 0.62 },
 } as const;
 
 /**

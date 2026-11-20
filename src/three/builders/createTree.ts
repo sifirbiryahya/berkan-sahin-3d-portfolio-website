@@ -1,7 +1,8 @@
-import { Color, Group, Vector3, type BufferGeometry } from "three";
+import { Color, Group, Vector3, type BufferGeometry, type Material } from "three";
 
 import { BUILDER_COLORS } from "@/config/builders";
 import { FAR_TREE } from "@/config/flora";
+import { MODEL_BODY_PART, SQUARE_MODELS } from "@/config/models";
 import { CROWN, TREE, type TreeKind } from "@/config/props";
 
 import { paintBy } from "@/three/geometry/attributes";
@@ -9,6 +10,8 @@ import { MeshBatch } from "@/three/geometry/batch";
 import { mulberry32, type Random } from "@/three/geometry/rng";
 import { cylinderGeometry } from "@/three/geometry/shapes";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
+import { TRUNK_PART } from "@/three/models/modelParts";
+import type { ModelSet } from "@/three/models/modelSet";
 
 import { styled } from "./parts/style";
 import { crownLeaves, pineSkirt, smoothBlob } from "./trees/crown";
@@ -89,11 +92,39 @@ function pineCrown(random: Random, detail: TreeDetail): Crown {
 }
 
 /**
+ * A tree from a baked model (docs/adr/0021): the trunk and the crown are two parts of the file, so the
+ * per-instance tints reach the crown only. Meshes "trunk" (timber) and "foliage" (canopy).
+ */
+function modelTree(
+  name: string,
+  id: string,
+  trunkMaterial: Material,
+  mats: MaterialSet,
+  models: ModelSet,
+): Group {
+  const trunk = new MeshBatch().add(models.geometryOf(id, TRUNK_PART));
+  const foliage = new MeshBatch().add(models.geometryOf(id, MODEL_BODY_PART));
+  const group = new Group();
+  group.name = name;
+  group.add(
+    trunk.toMesh("trunk", trunkMaterial, { cast: true }),
+    foliage.toMesh("foliage", mats.canopy, { cast: true, receive: true }),
+  );
+  return group;
+}
+
+/**
  * A tree prototype (meshes "trunk", "foliage" and, for round trees, "leaves"); instanced across the
  * square, so every kind costs two or three draw calls. "round" is a soft, lumpy crown with leaves
- * over it, "cypress" one tall smooth crown, "pine" drooping tiers (docs/adr/0017).
+ * over it, "cypress" one tall smooth crown, "pine" drooping tiers (docs/adr/0017). With the baked
+ * tree models (`models`, docs/adr/0021) every kind is a trunk and a crown, two draw calls; a model
+ * that is missing falls back to the procedural tree.
  */
-export function createTree(options: TreeOptions, mats: MaterialSet): Group {
+export function createTree(options: TreeOptions, mats: MaterialSet, models?: ModelSet): Group {
+  const modelId = SQUARE_MODELS.tree[options.kind];
+  if (models?.has(modelId)) {
+    return modelTree(`tree:${options.kind}`, modelId, mats.timber, mats, models);
+  }
   const random = mulberry32(options.seed);
   const detail = options.detail ?? "full";
   const { radiusTop, radiusBottom, height, segments } = TREE.trunk;
@@ -126,9 +157,22 @@ export function createTree(options: TreeOptions, mats: MaterialSet): Group {
 
 /**
  * A cheap tree for the far forests (one smooth crown, a stub of a trunk, never casts a shadow).
- * Meshes "trunk" and "foliage".
+ * Meshes "trunk" and "foliage". The baked far-tree models (a few dozen triangles) replace the
+ * procedural ones when `models` has them.
  */
-export function createFarTree(kind: "round" | "pine", seed: number, mats: MaterialSet): Group {
+export function createFarTree(
+  kind: "round" | "pine",
+  seed: number,
+  mats: MaterialSet,
+  models?: ModelSet,
+): Group {
+  const modelId = SQUARE_MODELS.farTree[kind];
+  if (models?.has(modelId)) {
+    const tree = modelTree(`far-tree:${kind}`, modelId, mats.flat, mats, models);
+    // Far trees never cast a shadow (they would not be inside the shadow frustum anyway).
+    for (const mesh of tree.children) mesh.castShadow = false;
+    return tree;
+  }
   const { trunk } = FAR_TREE.round;
   const random = mulberry32(seed);
   const stub = new MeshBatch().add(

@@ -8,7 +8,8 @@ import {
 } from "three";
 import { describe, expect, it, vi } from "vitest";
 
-import { BUDGET } from "@/config/budget";
+import { BUDGET, budgetDrawCalls } from "@/config/budget";
+import { QUALITY, QUALITY_TIERS } from "@/config/quality";
 import {
   ALL_LANTERNS,
   ALL_PLANTERS,
@@ -18,6 +19,7 @@ import {
   FLOWER_BEDS,
   FLOWER_BUSHES,
   ROSE_BUSHES,
+  MARKET_STALLS,
   WELLS,
   distanceToSegment,
   FENCE,
@@ -44,11 +46,15 @@ import { buildWorld } from "./buildWorld";
 import { houseGroupName } from "./contract";
 import { CASTLE_FLAGS_MESH } from "./createCastleIsland";
 import { FOUNTAIN_JETS_MESH } from "./createFountain";
+import { loadModelSetFromDisk } from "@/three/models/testing";
+
 import { countStats } from "./stats";
 import { meshesOf } from "./testing";
 
 const mats: MaterialSet = createFlatMaterialSet();
-const world = buildWorld(mats);
+// The real baked models (public/models), as the browser loads them.
+const models = await loadModelSetFromDisk();
+const world = buildWorld(mats, { models });
 
 /** Draw calls reserved for the parts that are not built here (sea plane, sky dome and clouds). */
 const RESERVED_DRAW_CALLS = 5;
@@ -59,10 +65,16 @@ const TRIANGLE_TARGET = 140_000;
 describe("buildWorld totals", () => {
   const stats = countStats(world);
 
-  it("stays within the render budget, leaving room for sea and sky", () => {
-    expect(stats.meshes + RESERVED_DRAW_CALLS).toBeLessThanOrEqual(BUDGET.drawCalls);
-    expect(stats.triangles).toBeLessThanOrEqual(BUDGET.triangles);
-  });
+  it.each(QUALITY_TIERS)(
+    "stays within the render budget of the %s tier, leaving room for sea and sky",
+    (tier) => {
+      const built = buildWorld(mats, { models, foliageScale: QUALITY[tier].foliageScale });
+      const tierStats = countStats(built);
+      expect(tierStats.meshes + RESERVED_DRAW_CALLS).toBeLessThanOrEqual(budgetDrawCalls(tier));
+      expect(tierStats.triangles).toBeLessThanOrEqual(BUDGET.triangles);
+      disposeObject3D(built, new Set<Disposable>(allMaterials(mats)));
+    },
+  );
 
   it("stays near the planned size (at most 100 draw calls, 140k triangles)", () => {
     expect(stats.meshes).toBeLessThanOrEqual(DRAW_CALL_TARGET);
@@ -174,6 +186,7 @@ const PROP_GROUPS: { name: string; spots: readonly PropSpot[]; clearance: number
   { name: "rose bushes", spots: ROSE_BUSHES, clearance: PROP_CLEARANCE.bush },
   { name: "benches", spots: BENCHES, clearance: PROP_CLEARANCE.bench },
   { name: "wells", spots: WELLS, clearance: PROP_CLEARANCE.well },
+  { name: "market stalls", spots: MARKET_STALLS, clearance: PROP_CLEARANCE.stall },
   { name: "flower beds", spots: FLOWER_BEDS, clearance: PROP_CLEARANCE.bed },
   { name: "planters", spots: ALL_PLANTERS, clearance: PROP_CLEARANCE.planter },
   { name: "lanterns", spots: ALL_LANTERNS, clearance: PROP_CLEARANCE.lantern },
@@ -284,7 +297,7 @@ describe("prop layout: the quay", () => {
 
 describe("disposeObject3D on the whole world", () => {
   it("frees every geometry once and leaves the shared materials alone", () => {
-    const fresh = buildWorld(mats);
+    const fresh = buildWorld(mats, { models });
     const geometries = new Set<BufferGeometry>(meshesOf(fresh).map((mesh) => mesh.geometry));
     const geometrySpies = [...geometries].map((geometry) => vi.spyOn(geometry, "dispose"));
     const materialSpies = allMaterials(mats).map((material) => vi.spyOn(material, "dispose"));
@@ -299,7 +312,7 @@ describe("disposeObject3D on the whole world", () => {
     // Re-entry: every build creates its own geometries; none are shared across builds.
     const seen = new Set<BufferGeometry>();
     for (let i = 0; i < 3; i += 1) {
-      const fresh = buildWorld(mats);
+      const fresh = buildWorld(mats, { models });
       for (const mesh of meshesOf(fresh)) {
         expect(seen.has(mesh.geometry)).toBe(false);
         seen.add(mesh.geometry);

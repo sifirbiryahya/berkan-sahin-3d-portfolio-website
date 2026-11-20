@@ -1,6 +1,7 @@
 import { Color, ExtrudeGeometry, Group, Shape, ShapeGeometry, type BufferGeometry } from "three";
 
 import { BUILDER_COLORS } from "@/config/builders";
+import { SQUARE_MODELS } from "@/config/models";
 import { BOAT } from "@/config/scenery";
 import type { Vec3 } from "@/lib/geometry";
 
@@ -9,6 +10,7 @@ import { MeshBatch } from "@/three/geometry/batch";
 import { cylinderGeometry, place } from "@/three/geometry/shapes";
 import { trianglesGeometry } from "@/three/geometry/solid";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
+import type { ModelSet } from "@/three/models/modelSet";
 
 import { block, styled } from "./parts/style";
 import { toFlatColor } from "./parts/toFlatColor";
@@ -50,8 +52,21 @@ function sail(corners: readonly [Vec3, Vec3, Vec3], color: string, batch: MeshBa
  * and a jib and a flag on the masthead. It is one mesh on the plain `flat` material (one draw
  * call): the hull and the timber are painted with the colours the plaster and timber materials
  * would give them (`toFlatColor`). `palette` picks the colours from `BOAT.palettes`.
+ *
+ * With the baked ship models (`models`, docs/adr/0021) `palette` picks one of the three models
+ * instead (all are scaled to the length of this boat, bow towards +x, waterline at y = 0) and the
+ * boat is still one mesh on `flat`; a model that is missing falls back to this procedural boat.
  */
-export function createSailboat(mats: MaterialSet, palette = 0): Group {
+export function createSailboat(mats: MaterialSet, palette = 0, models?: ModelSet): Group {
+  const modelId = SQUARE_MODELS.boats[palette % SQUARE_MODELS.boats.length];
+  if (modelId && models?.has(modelId)) {
+    const modelGroup = new Group();
+    modelGroup.name = "sailboat";
+    modelGroup.add(
+      new MeshBatch().add(models.geometryOf(modelId)).toMesh("boat", mats.flat, { cast: true }),
+    );
+    return modelGroup;
+  }
   const { hull, mast, boom, sail: sails, flag } = BOAT;
   const colors = BOAT.palettes[palette % BOAT.palettes.length] ?? BOAT.palettes[0];
   const deckY = hull.height - hull.draft;

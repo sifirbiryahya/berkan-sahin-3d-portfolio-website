@@ -12,6 +12,7 @@ import {
   FENCE_RUNS,
   FLOWER_BEDS,
   FLOWER_BUSHES,
+  MARKET_STALLS,
   PLANTER,
   ROSE_BUSHES,
   TREE,
@@ -28,6 +29,7 @@ import { degToRad } from "@/lib/geometry";
 
 import { instanceMatrix, instantiate } from "@/three/geometry/instantiate";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
+import { emptyModelSet, type ModelSet } from "@/three/models/modelSet";
 import type { BuildStage } from "@/three/world/stagedBuild";
 
 import { beachGeometry } from "./createBeach";
@@ -48,6 +50,7 @@ import {
 import { createTuft, createWildflower } from "./createGroundCover";
 import { startHouse } from "./createHouse";
 import { createLantern } from "./createLantern";
+import { createMarketStalls } from "./createMarketStalls";
 import { createLighthouse } from "./createLighthouse";
 import { assembleMountains, mountainLayerGeometry } from "./createMountains";
 import { pathGeometries } from "./createPaths";
@@ -81,6 +84,11 @@ const SEEDS = {
 export interface WorldBuildOptions {
   /** Share of the optional vegetation (forests, tufts, flowers) to build: `QUALITY[tier].foliageScale`. */
   foliageScale?: number;
+  /**
+   * The baked models (docs/adr/0021). A model that is missing is drawn procedurally; without a set
+   * every object is (the stage tests that do not need the files).
+   */
+  models?: ModelSet;
 }
 
 /**
@@ -151,6 +159,7 @@ export function worldBuildStages(
 ): BuildStage<Group>[] {
   const weights = BUILD_STAGE_WEIGHTS;
   const foliageScale = options.foliageScale ?? 1;
+  const models = options.models ?? emptyModelSet();
   // The low tier (a share of the vegetation) gets the coarser trees too (docs/adr/0017).
   const treeDetail: TreeDetail = foliageScale < 1 ? "light" : "full";
   const stages: BuildStage<Group>[] = [];
@@ -197,23 +206,23 @@ export function worldBuildStages(
 
   add("fountain", weights.fountain, (world) => {
     const { x, y, z } = FOUNTAIN.position;
-    place(world, flagSquareFar(createFountain(mats)), x, y, z);
+    place(world, flagSquareFar(createFountain(mats, models)), x, y, z);
   });
 
   add("trees", weights.trees, (world) => {
     world.add(
       instantiate(
-        createTree({ kind: "round", seed: SEEDS.roundTree, detail: treeDetail }, mats),
+        createTree({ kind: "round", seed: SEEDS.roundTree, detail: treeDetail }, mats, models),
         spotMatrices(TREES.round),
         { name: "trees:round", tints: { foliage: TREE.tints } },
       ),
       instantiate(
-        createTree({ kind: "cypress", seed: SEEDS.cypress, detail: treeDetail }, mats),
+        createTree({ kind: "cypress", seed: SEEDS.cypress, detail: treeDetail }, mats, models),
         spotMatrices(TREES.cypress),
         { name: "trees:cypress", tints: { foliage: TREE.tints } },
       ),
       instantiate(
-        createTree({ kind: "pine", seed: SEEDS.pine, detail: treeDetail }, mats),
+        createTree({ kind: "pine", seed: SEEDS.pine, detail: treeDetail }, mats, models),
         spotMatrices(TREES.pine),
         {
           name: "trees:pine",
@@ -226,13 +235,13 @@ export function worldBuildStages(
   add("bushes", weights.bushes, (world) => {
     world.add(
       flagSquareFar(
-        instantiate(createBush(SEEDS.bush, false, mats), spotMatrices(BUSHES), {
+        instantiate(createBush(SEEDS.bush, false, mats, models), spotMatrices(BUSHES), {
           name: "bushes",
           tints: { foliage: BUSH.tints },
         }),
       ),
       flagSquareDetail(
-        instantiate(createBush(SEEDS.flowerBush, true, mats), spotMatrices(FLOWER_BUSHES), {
+        instantiate(createBush(SEEDS.flowerBush, true, mats, models), spotMatrices(FLOWER_BUSHES), {
           name: "flower-bushes",
           tints: { foliage: BUSH.tints, blossoms: BUSH.flowerTints },
         }),
@@ -259,14 +268,22 @@ export function worldBuildStages(
         instantiate(createLantern(mats), spotMatrices(ALL_LANTERNS), { name: "lanterns" }),
       ),
       flagSquareFar(
-        instantiate(createFence({ segments: 1 }, mats), fenceMatrices(), { name: "fences" }),
+        instantiate(createFence({ segments: 1 }, mats, models), fenceMatrices(), {
+          name: "fences",
+        }),
       ),
     );
   });
 
+  add("market", weights.clutter, (world) => {
+    world.add(flagSquareFar(createMarketStalls(MARKET_STALLS, mats, models)));
+  });
+
   add("clutter", weights.clutter, (world) => {
     world.add(
-      flagSquareDetail(createClutter({ benches: BENCHES, wells: WELLS, beds: FLOWER_BEDS }, mats)),
+      flagSquareDetail(
+        createClutter({ benches: BENCHES, wells: WELLS, beds: FLOWER_BEDS }, mats, models),
+      ),
     );
   });
 
@@ -282,7 +299,7 @@ export function worldBuildStages(
 
   BOATS.forEach((spot, index) => {
     add(`boat:${index}`, weights.boat, (world) => {
-      const boat = createSailboat(mats, spot.palette);
+      const boat = createSailboat(mats, spot.palette, models);
       boat.name = `sailboat:${index}`;
       boat.scale.setScalar(spot.scale);
       place(world, boat, spot.x, SEA_LEVEL, spot.z, spot.yawDeg);
@@ -290,7 +307,7 @@ export function worldBuildStages(
   });
 
   add("castle", weights.castle, (world) =>
-    place(world, createCastleIsland(mats), CASTLE.position.x, 0, CASTLE.position.z),
+    place(world, createCastleIsland(mats, models), CASTLE.position.x, 0, CASTLE.position.z),
   );
 
   // Optional vegetation: the share of it that the quality tier allows.
@@ -313,14 +330,22 @@ export function worldBuildStages(
     const trees = takeScaled(forestPlantings(), foliageScale);
     const of = (kind: "pine" | "round") => trees.filter((tree) => tree.kind === kind);
     world.add(
-      instantiate(createFarTree("round", SEEDS.farRound, mats), plantingMatrices(of("round")), {
-        name: "forest:round",
-        tints: { foliage: FOREST.tints },
-      }),
-      instantiate(createFarTree("pine", SEEDS.farPine, mats), plantingMatrices(of("pine")), {
-        name: "forest:pine",
-        tints: { foliage: FOREST.tints },
-      }),
+      instantiate(
+        createFarTree("round", SEEDS.farRound, mats, models),
+        plantingMatrices(of("round")),
+        {
+          name: "forest:round",
+          tints: { foliage: FOREST.tints },
+        },
+      ),
+      instantiate(
+        createFarTree("pine", SEEDS.farPine, mats, models),
+        plantingMatrices(of("pine")),
+        {
+          name: "forest:pine",
+          tints: { foliage: FOREST.tints },
+        },
+      ),
     );
   });
 

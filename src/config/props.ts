@@ -361,6 +361,7 @@ export const PROP_CLEARANCE = {
   well: 1.3,
   bed: 1.1,
   lantern: 0.3,
+  stall: 1.9,
   fence: 0.3,
   /** Distance a prop must keep from a door approach point. */
   approach: 1.5,
@@ -383,6 +384,8 @@ export const PROP_SOLID_RADIUS = {
   bench: 0.95,
   well: 0.95,
   bed: 0.95,
+  /** A market stall's counter (docs/adr/0021): wider than deep, so a circle around the counter. */
+  stall: 1.35,
 } as const;
 
 /** Distance from the fountain centre under which nothing may stand. */
@@ -436,6 +439,7 @@ const SPACING = {
   bench: 1.1,
   well: 2.2,
   bed: 1.9,
+  stall: 3.6,
   lantern: 0.5,
 } as const;
 
@@ -656,6 +660,58 @@ export const FLOWER_BEDS: readonly PropSpot[] = claim(
     { x: 3.0, z: 12.0, scale: 1 },
   ].map(scaled),
 );
+
+/**
+ * Two market stalls on the rim of the plaza, turned to face the fountain (the baked Fantasy Town
+ * stalls, docs/adr/0021; a plain procedural stall when the models are missing). They stand outside
+ * the "inner" part of the plaza, so the open square keeps its shape.
+ */
+export const MARKET_STALLS: readonly PropSpot[] = claim(
+  "stall",
+  PROP_CLEARANCE.stall,
+  facingCentre(
+    rimSpots(
+      [
+        { angleDeg: 140, rimOffset: -2.6 },
+        { angleDeg: 62, rimOffset: -2.6 },
+      ],
+      0,
+    ),
+  ),
+);
+
+/**
+ * A market stall (docs/adr/0021): the counter's height in metres (the models are baked at scale 2.4,
+ * so the counters are 0.89 m high) and the goods laid on it, each as a model, a place on the counter
+ * (x along the stall, z across it, metres from its middle) and a scale. One list per stall.
+ */
+export const MARKET_STALL = {
+  counterHeight: 0.89,
+  goods: [
+    [
+      { good: "apple", x: -0.7, z: -0.3, scale: 1.4, yawDeg: 20 },
+      { good: "apple", x: -0.45, z: 0.1, scale: 1.4, yawDeg: 80 },
+      { good: "apple", x: -0.2, z: -0.25, scale: 1.4, yawDeg: 140 },
+      { good: "apple", x: 0.05, z: 0.15, scale: 1.4, yawDeg: 200 },
+      { good: "loaf", x: 0.55, z: -0.15, scale: 1, yawDeg: 15 },
+      { good: "loaf", x: 0.6, z: 0.25, scale: 1, yawDeg: -10 },
+    ],
+    [
+      { good: "pumpkin", x: -0.6, z: -0.1, scale: 1.2, yawDeg: 40 },
+      { good: "pumpkin", x: -0.15, z: 0.15, scale: 1.2, yawDeg: 100 },
+      { good: "orange", x: 0.25, z: -0.25, scale: 1.5, yawDeg: 0 },
+      { good: "orange", x: 0.45, z: 0.05, scale: 1.5, yawDeg: 0 },
+      { good: "orange", x: 0.65, z: -0.2, scale: 1.5, yawDeg: 0 },
+      { good: "orange", x: 0.6, z: 0.25, scale: 1.5, yawDeg: 0 },
+    ],
+  ],
+  /** The plain stall of the fallback (no models): counter, two posts and a roof slab. */
+  fallback: {
+    counter: { x: 2.2, y: 0.89, z: 0.9, color: "#b9814d" },
+    post: { size: 0.14, height: 2.6, color: "#7a5230" },
+    roof: { x: 2.7, y: 0.12, z: 1.5, lift: 2.65, color: "#b8553a" },
+  },
+} as const;
 
 /** Spots turned to face the plaza centre (benches). */
 function facingCentre(spots: readonly PropSpot[]): PropSpot[] {

@@ -1,11 +1,13 @@
-import { Group, type BufferGeometry } from "three";
+import { Group, type BufferGeometry, type Matrix4 } from "three";
 
+import { CLUTTER_MODELS, type ModelMaterial } from "@/config/models";
 import { CLUTTER, type PropSpot } from "@/config/props";
 
 import { MeshBatch } from "@/three/geometry/batch";
 import { instanceMatrix } from "@/three/geometry/instantiate";
 import { cylinderGeometry, place } from "@/three/geometry/shapes";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
+import type { ModelSet } from "@/three/models/modelSet";
 
 import { crateStackParts, flowerBedParts, sackParts, wellParts } from "./parts/plazaProps";
 import { block, styled } from "./parts/style";
@@ -32,6 +34,41 @@ interface ClutterBatches {
   /** The flower beds' rose bushes: stems and leaves, and petals. */
   leaves: MeshBatch;
   petals: MeshBatch;
+}
+
+/** The batch a model of the given material joins (the clutter has a mesh for each of these). */
+function batchOfMaterial(batches: ClutterBatches, material: ModelMaterial): MeshBatch {
+  switch (material) {
+    case "timber":
+      return batches.wood;
+    case "stone":
+      return batches.stone;
+    case "flat":
+      return batches.cloth;
+    default:
+      throw new Error(`The clutter has no mesh for the "${material}" material`);
+  }
+}
+
+/** Piles of three crates: from the crate model when there is one, else from the procedural crate. */
+function addStacks(
+  spots: readonly PropSpot[],
+  batches: ClutterBatches,
+  matrixOf: (spot: PropSpot) => Matrix4,
+  models: ModelSet | undefined,
+): void {
+  const useModel = models?.has(CLUTTER_MODELS.crate) === true;
+  const batch =
+    useModel && models
+      ? batchOfMaterial(batches, models.materialOf(CLUTTER_MODELS.crate))
+      : batches.wood;
+  const height = useModel && models ? models.boundsOf(CLUTTER_MODELS.crate).max.y : undefined;
+  for (const spot of spots) {
+    const matrix = matrixOf(spot);
+    const crate = () =>
+      useModel && models ? [models.geometryOf(CLUTTER_MODELS.crate)] : crateParts();
+    for (const part of crateStackParts(crate, height)) batch.add(part, matrix);
+  }
 }
 
 /** A barrel standing on y = 0: staves and two iron hoops. */
@@ -117,12 +154,15 @@ export function benchParts(): BufferGeometry[] {
 }
 
 /**
- * The small clutter as up to three merged static meshes (one draw call each): "wood" holds the
- * barrels, crates, benches and the well frame, "cloth" the sacks, the water and roof of the well and
- * the soil and blossoms of the beds, "stone" the well rings and flower-bed kerbs. There are few
- * of them, so merging beats instancing (no per-instance matrices, a single draw per material).
+ * The small clutter as up to five merged static meshes (one draw call each): "wood" holds the
+ * well frame (and, without models, the barrels, crates and benches), "cloth" the sacks, the water
+ * and roof of the well, the soil and blossoms of the beds and the models of the benches, barrels
+ * and crates (they are plain vertex-coloured, like the cloth), "stone" the well rings and flower-bed
+ * kerbs. There are few of them, so merging beats instancing (no per-instance matrices, a single
+ * draw per material). A model that is missing from `models` (it failed to load, or the caller has
+ * none, as the rooms) is drawn procedurally.
  */
-export function createClutter(spots: ClutterSpots, mats: MaterialSet): Group {
+export function createClutter(spots: ClutterSpots, mats: MaterialSet, models?: ModelSet): Group {
   const batches: ClutterBatches = {
     wood: new MeshBatch(),
     cloth: new MeshBatch(),
@@ -132,16 +172,25 @@ export function createClutter(spots: ClutterSpots, mats: MaterialSet): Group {
   };
   const matrixOf = (spot: PropSpot) =>
     instanceMatrix({ x: spot.x, y: 0, z: spot.z }, spot.yawDeg, spot.scale);
-  const addAll = (list: readonly PropSpot[], parts: (index: number) => BufferGeometry[]) => {
+  const addAll = (
+    list: readonly PropSpot[],
+    modelId: string,
+    procedural: (index: number) => BufferGeometry[],
+  ) => {
+    const useModel = models?.has(modelId) === true;
+    // A model goes where the manifest says; the procedural pieces are timber, so they go in "wood".
+    const batch =
+      useModel && models ? batchOfMaterial(batches, models.materialOf(modelId)) : batches.wood;
     list.forEach((spot, index) => {
       const matrix = matrixOf(spot);
-      for (const part of parts(index)) batches.wood.add(part, matrix);
+      const parts = useModel && models ? [models.geometryOf(modelId)] : procedural(index);
+      for (const part of parts) batch.add(part, matrix);
     });
   };
-  addAll(spots.barrels ?? [], barrelParts);
-  addAll(spots.crates ?? [], crateParts);
-  addAll(spots.benches ?? [], benchParts);
-  addAll(spots.stacks ?? [], () => crateStackParts(crateParts));
+  addAll(spots.barrels ?? [], CLUTTER_MODELS.barrel, barrelParts);
+  addAll(spots.crates ?? [], CLUTTER_MODELS.crate, crateParts);
+  addAll(spots.benches ?? [], CLUTTER_MODELS.bench, benchParts);
+  addStacks(spots.stacks ?? [], batches, matrixOf, models);
   spots.sacks?.forEach((spot, index) => {
     const matrix = matrixOf(spot);
     for (const part of sackParts(index)) batches.cloth.add(part, matrix);

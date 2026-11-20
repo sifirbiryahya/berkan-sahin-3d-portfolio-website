@@ -24,6 +24,7 @@ import {
   ROSE_BUSHES,
   TREE,
   TREES,
+  MARKET_STALLS,
   WELLS,
 } from "./props";
 import { GATE_CLEARANCE_M, OPEN_DISTRICTS, outdoorWalkBoxes } from "./districts";
@@ -145,6 +146,7 @@ describe("obstacles derived from the world layout", () => {
       ROSE_BUSHES.length +
       BENCHES.length +
       WELLS.length +
+      MARKET_STALLS.length +
       FLOWER_BEDS.length +
       // The garden's bird bath and the posts of its pergola.
       gardenObstacles().filter((obstacle) => obstacle.kind === "circle").length +

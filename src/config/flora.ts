@@ -67,8 +67,8 @@ export const FLORA_ARC = { fromDeg: 120, toDeg: 350 } as const;
 export const FOREST = {
   seed: 71,
   /** Clumps and trees per clump at foliageScale 1 (the low tier builds a share of them). */
-  clumps: 26,
-  treesPerClump: { min: 8, max: 15 },
+  clumps: 36,
+  treesPerClump: { min: 9, max: 16 },
   clumpRadius: { min: 14, max: 30 },
   /** Clump centres: distance from the plaza centre. */
   distance: { min: PLAZA.radius + 24, max: 230 },
@@ -204,7 +204,7 @@ export const FOUNTAIN_JETS = {
     segments: 5,
     start: { r: 1.15, y: 2.4 },
     peak: { r: 1.5, y: 2.6 },
-    end: { r: 1.8, y: 0.9 },
+    end: { r: 1.7, y: 0.66 },
   },
   rim: {
     /** Stone knobs on the basin rim and the coping ring. */

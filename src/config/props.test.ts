@@ -13,6 +13,7 @@ import {
   FLOWER_BUSHES,
   PROP_CLEARANCE,
   TREES,
+  MARKET_STALLS,
   WELLS,
   distanceToSegment,
   type PropSpot,
@@ -27,6 +28,7 @@ const DRESSING: Record<string, readonly PropSpot[]> = {
   "flower bushes": FLOWER_BUSHES,
   benches: BENCHES,
   wells: WELLS,
+  "market stalls": MARKET_STALLS,
   "flower beds": FLOWER_BEDS,
 };
 

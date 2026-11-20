@@ -3,11 +3,12 @@ import { describe, expect, it } from "vitest";
 
 import { HOUSE, HOUSE_VARIANTS } from "@/config/builders";
 import { BUDGET } from "@/config/budget";
-import { BENCHES, FLOWER_BEDS, WELLS } from "@/config/props";
+import { BENCHES, FLOWER_BEDS, MARKET_STALLS, WELLS } from "@/config/props";
 import { BOATS, PIER } from "@/config/scenery";
 import { DOOR_FRONT_DISTANCE, WORLD_HOUSE_LIST, type WorldHouse } from "@/config/world";
 import { PART_ATTRIBUTES } from "@/three/geometry/attributes";
 import { createFlatMaterialSet, type MaterialSet } from "@/three/materials/createMaterialSet";
+import { loadModelSetFromDisk } from "@/three/models/testing";
 
 import { ANCHORS, HOUSE_ANCHORS, MESH_NAMES, houseGroupName } from "./contract";
 import { createBush } from "./createBush";
@@ -19,6 +20,7 @@ import { createGround } from "./createGround";
 import { createTuft, createWildflower } from "./createGroundCover";
 import { createHouse, type HouseOptions } from "./createHouse";
 import { createLantern } from "./createLantern";
+import { createMarketStalls } from "./createMarketStalls";
 import { createLighthouse } from "./createLighthouse";
 import { createMountains } from "./createMountains";
 import { createPier } from "./createPier";
@@ -32,6 +34,8 @@ import { countStats } from "./stats";
 import { meshesOf, positionHash } from "./testing";
 
 const mats: MaterialSet = createFlatMaterialSet();
+// The real baked models (public/models), as the browser loads them (docs/adr/0021).
+const models = await loadModelSetFromDisk();
 const RAY_HEIGHT = 50;
 /** A point on the water, past the quay (east of the pier start). */
 const PIER_REACH = 12;
@@ -44,19 +48,20 @@ function buildHouse(house: WorldHouse): Group {
   return createHouse(houseOptions(house), mats);
 }
 
+/** Every builder of the square, with the baked models. The procedural fallbacks are in FALLBACKS. */
 const BUILDERS: Record<string, () => Group> = {
   "house:cv": () => buildHouse(WORLD_HOUSE_LIST.find((h) => h.id === "cv") as WorldHouse),
   "house:about": () => buildHouse(WORLD_HOUSE_LIST.find((h) => h.id === "about") as WorldHouse),
   "house:posts": () => buildHouse(WORLD_HOUSE_LIST.find((h) => h.id === "posts") as WorldHouse),
   "house:contact": () => buildHouse(WORLD_HOUSE_LIST.find((h) => h.id === "contact") as WorldHouse),
-  fountain: () => createFountain(mats),
-  "tree:round": () => createTree({ kind: "round", seed: 1 }, mats),
-  "tree:cypress": () => createTree({ kind: "cypress", seed: 1 }, mats),
-  "tree:pine": () => createTree({ kind: "pine", seed: 1 }, mats),
-  "far-tree:round": () => createFarTree("round", 1, mats),
-  "far-tree:pine": () => createFarTree("pine", 1, mats),
-  bush: () => createBush(1, false, mats),
-  "flower-bush": () => createBush(1, true, mats),
+  fountain: () => createFountain(mats, models),
+  "tree:round": () => createTree({ kind: "round", seed: 1 }, mats, models),
+  "tree:cypress": () => createTree({ kind: "cypress", seed: 1 }, mats, models),
+  "tree:pine": () => createTree({ kind: "pine", seed: 1 }, mats, models),
+  "far-tree:round": () => createFarTree("round", 1, mats, models),
+  "far-tree:pine": () => createFarTree("pine", 1, mats, models),
+  bush: () => createBush(1, false, mats, models),
+  "flower-bush": () => createBush(1, true, mats, models),
   tuft: () => createTuft(mats),
   wildflower: () => createWildflower(mats),
   clutter: () =>
@@ -72,15 +77,18 @@ const BUILDERS: Record<string, () => Group> = {
         sacks: [ROOM_PROP_SPOT],
       },
       mats,
+      models,
     ),
-  fence: () => createFence({ segments: 3 }, mats),
+  "market-stalls": () => createMarketStalls(MARKET_STALLS, mats, models),
+  fence: () => createFence({ segments: 3 }, mats, models),
   planter: () => createPlanter(1, mats),
   lantern: () => createLantern(mats),
   pier: () => createPier(mats),
-  sailboat: () => createSailboat(mats),
-  "sailboat:2": () => createSailboat(mats, BOATS[2]?.palette ?? 0),
+  sailboat: () => createSailboat(mats, 0, models),
+  "sailboat:1": () => createSailboat(mats, 1, models),
+  "sailboat:2": () => createSailboat(mats, BOATS[2]?.palette ?? 0, models),
   lighthouse: () => createLighthouse(mats),
-  "castle-island": () => createCastleIsland(mats),
+  "castle-island": () => createCastleIsland(mats, models),
   mountains: () => createMountains(mats),
   ground: () => createGround(mats),
   park: () => createPark(mats),
@@ -88,31 +96,59 @@ const BUILDERS: Record<string, () => Group> = {
   treehouse: () => createTreehouse(mats),
 };
 
+/**
+ * The builders that have a baked model draw a procedural object when the model is missing (a file
+ * failed to load): those versions stay tested, under the caps they had before the models.
+ */
+const FALLBACKS: Record<string, () => Group> = {
+  "fountain (procedural)": () => createFountain(mats),
+  "tree:round (procedural)": () => createTree({ kind: "round", seed: 1 }, mats),
+  "tree:cypress (procedural)": () => createTree({ kind: "cypress", seed: 1 }, mats),
+  "tree:pine (procedural)": () => createTree({ kind: "pine", seed: 1 }, mats),
+  "far-tree:round (procedural)": () => createFarTree("round", 1, mats),
+  "far-tree:pine (procedural)": () => createFarTree("pine", 1, mats),
+  "bush (procedural)": () => createBush(1, false, mats),
+  "flower-bush (procedural)": () => createBush(1, true, mats),
+  "fence (procedural)": () => createFence({ segments: 3 }, mats),
+  "sailboat (procedural)": () => createSailboat(mats),
+  "castle-island (procedural)": () => createCastleIsland(mats),
+  "market-stalls (procedural)": () => createMarketStalls(MARKET_STALLS, mats),
+  "clutter (procedural)": () =>
+    createClutter({ benches: BENCHES, wells: WELLS, beds: FLOWER_BEDS }, mats),
+};
+
 /** Where the sample room props (barrel, crate, stack, sack) of the clutter check stand. */
 const ROOM_PROP_SPOT = { x: 0, z: 0 } as const;
 
-/** Total triangle caps for the small builders (a regression alarm, not a design limit). */
+/**
+ * Total triangle caps for the small builders (a regression alarm, not a design limit). The baked
+ * models are far lighter than the procedural trees were (a tree is 100 to 200 triangles, docs/adr/0021);
+ * the castle, the stalls with their goods and the ship are the heavier ones.
+ */
 const BUILDER_TRIANGLE_CAP: Record<string, number> = {
-  fountain: 1200,
-  "tree:round": 5000,
-  "tree:cypress": 3000,
-  "tree:pine": 600,
-  "far-tree:round": 100,
+  fountain: 1600,
+  "tree:round": 150,
+  "tree:cypress": 100,
+  "tree:pine": 250,
+  "far-tree:round": 80,
   "far-tree:pine": 100,
-  bush: 600,
-  // Roses built petal by petal (config/flowers.ts, docs/adr/0017).
-  "flower-bush": 1000,
+  bush: 80,
+  // The baked bush and the roses, built petal by petal (config/flowers.ts, docs/adr/0017).
+  "flower-bush": 600,
   tuft: 30,
   wildflower: 80,
-  clutter: 7500,
-  fence: 400,
+  clutter: 5200,
+  "market-stalls": 2500,
+  fence: 300,
   planter: 1200,
   lantern: 200,
   pier: 500,
-  sailboat: 400,
-  "sailboat:2": 400,
+  sailboat: 450,
+  "sailboat:1": 500,
+  // The small ship is the heaviest of the three models.
+  "sailboat:2": 1800,
   lighthouse: 900,
-  "castle-island": 3000,
+  "castle-island": 9000,
   mountains: 20000,
   ground: 11000,
   // The district's own budget (config/districts/shared.ts) less its shell.
@@ -120,6 +156,27 @@ const BUILDER_TRIANGLE_CAP: Record<string, number> = {
   garden: 45000,
   treehouse: 3500,
 };
+
+/** The caps the procedural fallbacks had before the models (docs/adr/0017). */
+const FALLBACK_TRIANGLE_CAP: Record<string, number> = {
+  "fountain (procedural)": 1200,
+  "tree:round (procedural)": 5000,
+  "tree:cypress (procedural)": 3000,
+  "tree:pine (procedural)": 600,
+  "far-tree:round (procedural)": 100,
+  "far-tree:pine (procedural)": 100,
+  "bush (procedural)": 600,
+  "flower-bush (procedural)": 1000,
+  "fence (procedural)": 400,
+  "sailboat (procedural)": 400,
+  "castle-island (procedural)": 3000,
+  "market-stalls (procedural)": 200,
+  "clutter (procedural)": 7500,
+};
+
+/** Every builder under test: the real ones and the procedural fallbacks. */
+const ALL_BUILDERS: Record<string, () => Group> = { ...BUILDERS, ...FALLBACKS };
+const ALL_CAPS: Record<string, number> = { ...BUILDER_TRIANGLE_CAP, ...FALLBACK_TRIANGLE_CAP };
 
 describe("houses stay within the budget", () => {
   for (const house of WORLD_HOUSE_LIST) {
@@ -133,9 +190,9 @@ describe("houses stay within the budget", () => {
 });
 
 describe("small builders stay within their caps", () => {
-  for (const [name, cap] of Object.entries(BUILDER_TRIANGLE_CAP)) {
+  for (const [name, cap] of Object.entries(ALL_CAPS)) {
     it(`${name} <= ${cap} triangles`, () => {
-      const build = BUILDERS[name];
+      const build = ALL_BUILDERS[name];
       expect(build).toBeDefined();
       const stats = countStats((build as () => Group)());
       expect(stats.triangles).toBeGreaterThan(0);
@@ -145,7 +202,7 @@ describe("small builders stay within their caps", () => {
 });
 
 describe("builder contract", () => {
-  for (const [name, build] of Object.entries(BUILDERS)) {
+  for (const [name, build] of Object.entries(ALL_BUILDERS)) {
     describe(name, () => {
       const group = build();
 

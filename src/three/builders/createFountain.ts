@@ -2,6 +2,7 @@ import { CircleGeometry, Color, Group, LatheGeometry, Vector2, type BufferGeomet
 
 import { BUILDER_COLORS, FOUNTAIN_BUILD as F } from "@/config/builders";
 import { FOUNTAIN_JETS } from "@/config/flora";
+import { SQUARE_MODELS } from "@/config/models";
 import { FOUNTAIN } from "@/config/world";
 
 import { paint, paintBy, prepare } from "@/three/geometry/attributes";
@@ -9,6 +10,7 @@ import { MeshBatch } from "@/three/geometry/batch";
 import { coneGeometry, cylinderGeometry, place } from "@/three/geometry/shapes";
 import { applyWorldUV } from "@/three/geometry/uv";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
+import type { ModelSet } from "@/three/models/modelSet";
 import { surfaceUV } from "@/three/materials/surfaces";
 
 import { styled } from "./parts/style";
@@ -17,18 +19,25 @@ import { styled } from "./parts/style";
  * The outline of the whole fountain, bottom to top as (radius, height) pairs, turned about the
  * vertical axis. Going up the outside and down the inside keeps every face looking outwards.
  */
-function profile(): Vector2[] {
+function profile(withBasin: boolean): Vector2[] {
   const { basinRadius: radius, rimHeight, pillarHeight: top } = FOUNTAIN;
   const bowlTop = F.bowl.y + F.bowl.height;
+  // The baked basin model brings its own steps, wall and floor: then only the column starts here.
+  const floor = withBasin ? F.basinModel.floorHeight : F.floorHeight;
+  const basin: [number, number][] = withBasin
+    ? []
+    : [
+        [radius + F.step.extraRadius, 0],
+        [radius + F.step.extraRadius, F.step.height],
+        [radius, F.step.height],
+        [radius, rimHeight],
+        [radius - F.wallThickness, rimHeight],
+        [radius - F.wallThickness, F.floorHeight],
+      ];
   const points: [number, number][] = [
-    [radius + F.step.extraRadius, 0],
-    [radius + F.step.extraRadius, F.step.height],
-    [radius, F.step.height],
-    [radius, rimHeight],
-    [radius - F.wallThickness, rimHeight],
-    [radius - F.wallThickness, F.floorHeight],
-    [F.column.radius * 2, F.floorHeight],
-    [F.column.radius, F.floorHeight + F.column.flareHeight],
+    ...basin,
+    [F.column.radius * 2, floor],
+    [F.column.radius, floor + F.column.flareHeight],
     [F.column.radius, F.bowl.y],
     [F.bowl.radius, bowlTop],
     [F.bowl.radius - F.bowl.wallThickness, bowlTop],
@@ -120,9 +129,10 @@ const dark = new Color(F.stoneDark);
  * The central fountain: stepped basin with knobs on the rim, column, upper bowl and finial, a disc
  * of water and the water jets (a spout and falling arcs).
  */
-export function createFountain(mats: MaterialSet): Group {
+export function createFountain(mats: MaterialSet, models?: ModelSet): Group {
+  const basinModel = models?.has(SQUARE_MODELS.fountainBasin) ? models : null;
   const { tileSizeM, aspect } = surfaceUV("stone");
-  const lathe = prepare(new LatheGeometry(profile(), F.segments));
+  const lathe = prepare(new LatheGeometry(profile(basinModel !== null), F.segments));
   // Lathe normals are averaged across the profile's sharp corners (rims look rounded and dark);
   // flat facet normals suit the low-poly look and keep every edge crisp.
   lathe.computeVertexNormals();
@@ -132,16 +142,26 @@ export function createFountain(mats: MaterialSet): Group {
     out.lerpColors(dark, light, Math.min(1, position.y / FOUNTAIN.pillarHeight)),
   );
 
-  const waterRadius = FOUNTAIN.basinRadius - F.wallThickness;
+  const waterRadius = basinModel
+    ? F.basinModel.waterRadius
+    : FOUNTAIN.basinRadius - F.wallThickness;
+  const waterY = basinModel ? F.basinModel.waterY : FOUNTAIN.rimHeight - F.waterDepth;
   const water = place(prepare(new CircleGeometry(waterRadius, F.segments)), {
-    position: { x: 0, y: FOUNTAIN.rimHeight - F.waterDepth, z: 0 },
+    position: { x: 0, y: waterY, z: 0 },
     rotation: { x: -Math.PI / 2, y: 0, z: 0 },
   });
 
   const group = new Group();
   group.name = "fountain";
+  if (basinModel) {
+    group.add(
+      new MeshBatch()
+        .add(basinModel.geometryOf(SQUARE_MODELS.fountainBasin))
+        .toMesh("basin", mats.flat, { cast: true, receive: true }),
+    );
+  }
   group.add(
-    rimKnobs()
+    (basinModel ? [] : rimKnobs())
       .reduce((batch, knob) => batch.add(knob), new MeshBatch().add(lathe))
       .toMesh("stone", mats.stone, { cast: true, receive: true }),
     new MeshBatch().add(paint(water, BUILDER_COLORS.water)).toMesh("water", mats.flat, {

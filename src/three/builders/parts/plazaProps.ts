@@ -36,10 +36,16 @@ export function emptyParts(): PartLists {
   return { wood: [], cloth: [], stone: [], leaves: [], petals: [] };
 }
 
-/** Two crates side by side and a third on top, turned a little (`crate` builds one crate). */
-export function crateStackParts(crate: () => BufferGeometry[]): BufferGeometry[] {
-  const { size } = CLUTTER.crate;
-  const { sideOffset, topTurnDeg } = CLUTTER.stack;
+/**
+ * Two crates side by side and a third on top, turned a little (`crate` builds one crate, `size`
+ * is its height and the width the pair is spread by: a model's measured size, or the procedural one).
+ */
+export function crateStackParts(
+  crate: () => BufferGeometry[],
+  size: number = CLUTTER.crate.size,
+): BufferGeometry[] {
+  const sideOffset = (CLUTTER.stack.sideOffset * size) / CLUTTER.crate.size;
+  const { topTurnDeg } = CLUTTER.stack;
   const at = (x: number, y: number, yawDeg: number): BufferGeometry[] =>
     crate().map((part) =>
       place(part, { position: { x, y, z: 0 }, rotation: { x: 0, y: degToRad(yawDeg), z: 0 } }),

@@ -295,6 +295,21 @@ export const CASTLE = {
     crownLift: 0.6,
     coneShare: 0.8,
   },
+  /**
+   * The castle built from the baked Castle Kit pieces (docs/adr/0021), which are one metre wide
+   * blocks: the keep and the towers are stacks of a base, a mid piece and a roof, the walls a row of
+   * tiles.
+   */
+  model: {
+    /** Scale of the keep's stack (its footprint is this many metres wide). */
+    keepScale: 7.5,
+    /** A tower's footprint as a share of its cylinder's diameter in `towers`. */
+    towerWidthShare: 0.95,
+    /** Scale of a wall tile (its length, and 0.5 of it the thickness); the run is divided into whole tiles. */
+    wallScale: 4.33,
+    /** Scale of the small trees on the island (the far-tree models are about 5.5 m tall). */
+    treeScale: 0.75,
+  },
   /** Flags on the tower tips (the cloth waves, see `FLAG_WAVE`). */
   flag: {
     width: 3,
