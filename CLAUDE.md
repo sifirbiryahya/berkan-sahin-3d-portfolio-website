@@ -21,3 +21,4 @@
 - Aşamaya başlamadan önce docs/PLAN.md'deki ilgili aşama bölümünü ve docs/adr/ klasörünü oku. Her aşama plan modunda sunulur, onay beklenir.
 - Komutlar: npm run dev | build | lint | typecheck | test (+ start, format, format:check, test:e2e, check).
 - Modül sınırı: src/three ve src/components birbirini import etmez (ESLint zorlar; tek istisna components/scene/SceneLoader.tsx). three/R3F importu src/three dışında yasak.
+- Çizim çağrısı bütçesi kalite katmanına göre (sahibin kararı, 2026-11-20): `low` (telefonlar) görünüm başına en çok 120, `medium` ve `high` (masaüstü) en çok 200. Değerler `src/config/budget.ts`'tedir; sınır kaldırılmaz, testler ve `scripts/measure-scene-budget.mjs` korur. Yeni içerik mümkünse mevcut malzeme ağlarına katılır.
