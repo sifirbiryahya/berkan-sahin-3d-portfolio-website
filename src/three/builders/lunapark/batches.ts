@@ -18,6 +18,8 @@ import { MeshBatch, type ShadowFlags } from "@/three/geometry/batch";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
 import { cabinMatrix, horseMatrix } from "@/three/rides/rideSeats";
 
+import { toFlatColor } from "../parts/toFlatColor";
+
 /**
  * The batches the fun fair is merged into, one per mesh (one draw call each; docs/adr/0019, 12F):
  * the steps of the build only add parts to them and `mergeSteps` makes the meshes. A batch holds
@@ -29,7 +31,10 @@ import { cabinMatrix, horseMatrix } from "@/three/rides/rideSeats";
 export interface LunaparkBatches {
   /** Plain vertex colours, standing: the arch, the booth, the posts, the legs and A-frames, the paths. */
   flat: MeshBatch;
-  /** Timber with its texture, standing: the loading platforms, the booth's counter, benches. */
+  /**
+   * Timber, standing: the loading platforms, the booth's counter, benches. It is not a mesh of its
+   * own: at the merge its colours are baked with the timber's look (`toFlatColor`) and it joins `flat`.
+   */
   timber: MeshBatch;
   /** The bulbs that stand still: the signs and the light strings (glass: they shine at night). */
   bulbs: MeshBatch;
@@ -121,10 +126,14 @@ export function mergeSteps(
     batch.isEmpty ? null : batch.toMesh(name, material, shadows);
   return [
     () => {
+      // The timber parts take the colours the timber material would give them and ride on `flat`.
+      if (!batches.timber.isEmpty) {
+        const timber = batches.timber.toMesh("timber", mats.timber, SOLID);
+        batches.flat.add(toFlatColor(timber.geometry, "timber", mats));
+      }
       const flat = merge(batches.flat, LUNAPARK_NAMES.flat, mats.flat, SOLID);
-      const timber = merge(batches.timber, LUNAPARK_NAMES.timber, mats.timber, SOLID);
       const bulbs = merge(batches.bulbs, LUNAPARK_NAMES.bulbs, mats.glass, GLOWING);
-      for (const mesh of [flat, timber, bulbs]) if (mesh) group.add(mesh);
+      for (const mesh of [flat, bulbs]) if (mesh) group.add(mesh);
     },
     () => {
       const hub = pivotGroup(LUNAPARK_NAMES.wheelHub, WHEEL.center.x, WHEEL.hubY, WHEEL.center.z);

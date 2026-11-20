@@ -36,8 +36,8 @@ const mats = createFlatMaterialSet();
 const gym = DISTRICTS.gym;
 
 const HALF = 1 / 2;
-/** The shell (floor, gate posts and name board) is built apart: a floor, timber and planks. */
-const SHELL_CALLS = 3;
+/** The shell (floor, gate posts and name board) is built apart: a floor and a timber mesh. */
+const SHELL_CALLS = 2;
 /** The quality tiers' foliage scales (config/quality.ts: low 0.5, medium and high 1). */
 const LOW_TIER_SCALE = 0.5;
 
@@ -321,7 +321,7 @@ describe("the gym's staged build (docs/adr/0019)", () => {
     const stages = districtBuildStages(mats, undefined, [gym]);
     for (const stage of stages.slice(0, -1)) {
       stage.run(target);
-      expect(meshNames(target), stage.name).toEqual(["floor", "timber", "planks"]);
+      expect(meshNames(target), stage.name).toEqual(["floor", "timber"]);
     }
     stages[stages.length - 1]?.run(target);
     const names = meshNames(target);

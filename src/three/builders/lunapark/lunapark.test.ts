@@ -33,8 +33,8 @@ const mats = createFlatMaterialSet();
 const lunapark = DISTRICTS.lunapark;
 
 const HALF = 1 / 2;
-/** The shell (floor, fence timber and planks) is built apart: three calls. */
-const SHELL_CALLS = 3;
+/** The shell (floor, fence and name boards in one timber mesh) is built apart: two calls. */
+const SHELL_CALLS = 2;
 /** The quality tiers' foliage scales (config/quality.ts: low 0.5, medium and high 1). */
 const LOW_TIER_SCALE = 0.5;
 /** The plan's own target under the district's limit (docs/plans/stage-12f-lunapark.md, B2). */
@@ -44,7 +44,6 @@ const TRIANGLE_TARGET = 25_000;
 /** The fun fair's meshes, in the order they are added. */
 const MESH_NAMES = [
   LUNAPARK_NAMES.flat,
-  LUNAPARK_NAMES.timber,
   LUNAPARK_NAMES.bulbs,
   LUNAPARK_NAMES.wheel,
   LUNAPARK_NAMES.wheelBulbs,
@@ -239,7 +238,7 @@ describe("the fun fair's build cost", () => {
     }
   });
 
-  it("is ten meshes on every tier (the thinning leaves out parts, not calls)", () => {
+  it("is nine meshes on every tier (the thinning leaves out parts, not calls)", () => {
     expect(full.meshes).toBe(MESH_NAMES.length);
     expect(medium.meshes).toBe(MESH_NAMES.length);
     expect(low.meshes).toBe(MESH_NAMES.length);
@@ -255,7 +254,7 @@ describe("the fun fair's meshes", () => {
   const fullGroup = createLunapark(mats);
   const lowGroup = createLunapark(mats, LOW_TIER_SCALE);
 
-  it("are named and counted: ten, each once", () => {
+  it("are named and counted: nine, each once", () => {
     for (const group of [fullGroup, lowGroup]) {
       expect(group.name).toBe(LUNAPARK_NAMES.group);
       const names: string[] = [];
@@ -316,12 +315,12 @@ describe("the fun fair's staged build (docs/adr/0019)", () => {
     expect(stages[stages.length - 1]?.name).toBe("district:lunapark:content");
   });
 
-  it("adds only the shell to the scene until its last stage, then its ten meshes", () => {
+  it("adds only the shell to the scene until its last stage, then its nine meshes", () => {
     const target = createDistrictsGroup();
     const stages = districtBuildStages(mats, undefined, [lunapark]);
     for (const stage of stages.slice(0, -1)) {
       stage.run(target);
-      expect(meshNames(target), stage.name).toEqual(["floor", "timber", "planks"]);
+      expect(meshNames(target), stage.name).toEqual(["floor", "timber"]);
     }
     stages[stages.length - 1]?.run(target);
     const names = meshNames(target);

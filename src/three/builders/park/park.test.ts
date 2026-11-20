@@ -289,8 +289,8 @@ describe("the park on the navigation grid", () => {
 });
 
 describe("the park's build cost", () => {
-  /** The shell (floor, fence and gate posts, name boards) is built apart: three calls. */
-  const SHELL_CALLS = 3;
+  /** The shell (floor, fence and gate posts, name boards) is built apart: two calls. */
+  const SHELL_CALLS = 2;
   const full = countStats(createPark(mats));
   const thin = countStats(createPark(mats, 0.5));
 

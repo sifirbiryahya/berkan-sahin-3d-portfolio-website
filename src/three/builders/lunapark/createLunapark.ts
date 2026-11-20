@@ -14,7 +14,7 @@ import { addShip, addShipStanding } from "./ship";
 /**
  * The fun fair's build in small steps (docs/adr/0019, 12F): the paths, the arch and the booth, the
  * light strings and the benches, each ride's standing parts and its moving parts, and the merging
- * into ten meshes (`lunapark:flat`, `timber`, `bulbs` standing; `wheel`, `wheel-bulbs`, `cabins`,
+ * into nine meshes (`lunapark:flat` (the timber parts too, with the timber's colours), `bulbs` standing; `wheel`, `wheel-bulbs`, `cabins`,
  * `carousel`, `carousel-bulbs`, `horses`, `ship` moving, each on a named pivot the ride driver
  * turns). `foliageScale` below 1 (the low tier) hangs only half of the light strings and leaves out
  * the wheel's cross lattice and the canopy's scalloped hem; the cabins and the horses are always

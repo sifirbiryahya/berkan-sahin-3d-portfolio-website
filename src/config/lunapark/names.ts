@@ -26,7 +26,6 @@ export const RIDE_PROBE_HEIGHT_M: Record<RideId, number> = { wheel: 3, carousel:
 export const LUNAPARK_NAMES = {
   group: "lunapark:group",
   flat: "lunapark:flat",
-  timber: "lunapark:timber",
   bulbs: "lunapark:bulbs",
   wheel: "lunapark:wheel",
   wheelBulbs: "lunapark:wheel-bulbs",

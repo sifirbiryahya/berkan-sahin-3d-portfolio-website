@@ -91,7 +91,7 @@ describe("the district build (docs/adr/0019)", () => {
   it("adds only the garden's shell to the scene until its last stage, then its six meshes", () => {
     const target = createDistrictsGroup();
     const stages = districtBuildStages(mats, undefined, [DISTRICTS.garden]);
-    const shellMeshes = ["floor", "timber", "planks"];
+    const shellMeshes = ["floor", "timber"];
     const meshNames = () => {
       const names: string[] = [];
       target.traverse((object) => {
@@ -152,7 +152,7 @@ describe("the district build (docs/adr/0019)", () => {
     };
     for (const stage of stages.slice(0, -1)) {
       stage.run(target);
-      expect(meshNames(), stage.name).toEqual(["floor", "timber", "planks"]);
+      expect(meshNames(), stage.name).toEqual(["floor", "timber"]);
     }
     stages[stages.length - 1]?.run(target);
     const names = meshNames();
@@ -202,10 +202,10 @@ describe("the district build (docs/adr/0019)", () => {
 });
 
 describe("the district shell", () => {
-  it("is a floor, the fence with its gate posts and the name boards: three meshes", () => {
+  it("is a floor, the fence with its gate posts and the name boards: two meshes", () => {
     const shell = createDistrictShell(DISTRICTS.park, mats);
     const meshes = shell.children.filter((child): child is Mesh => child instanceof Mesh);
-    expect(meshes.map((mesh) => mesh.name)).toEqual(["floor", "timber", "planks"]);
+    expect(meshes.map((mesh) => mesh.name)).toEqual(["floor", "timber"]);
   });
 
   it("leaves every gate open", () => {

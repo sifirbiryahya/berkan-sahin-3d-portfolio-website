@@ -81,8 +81,8 @@ function addFenceRun(batch: MeshBatch, run: Run): void {
   }
 }
 
-/** The two tall posts of a gate (timber) and the name board over its gap (planks). */
-function addGate(timber: MeshBatch, boards: MeshBatch, district: District, gate: DistrictGate) {
+/** The two tall posts of a gate and the name board over its gap (the same timber mesh: planks use the same texture pack). */
+function addGate(timber: MeshBatch, district: District, gate: DistrictGate) {
   const { point } = gatePose(district, gate);
   const alongX = gate.side === "north" || gate.side === "south";
   const { gatePost, board } = DISTRICT_SHELL;
@@ -103,7 +103,7 @@ function addGate(timber: MeshBatch, boards: MeshBatch, district: District, gate:
     );
   }
   const span = gate.width + gatePost.size * 2;
-  boards.add(
+  timber.add(
     block({
       size: alongX
         ? { x: span, y: board.height, z: board.thickness }
@@ -113,7 +113,7 @@ function addGate(timber: MeshBatch, boards: MeshBatch, district: District, gate:
         y: GROUND_Y + gatePost.height - board.belowTop - board.height * HALF,
         z: point.z,
       },
-      surface: "planks",
+      surface: "timber",
       color: board.color,
     }),
   );
@@ -181,8 +181,8 @@ function floorGeometry(district: District): BufferGeometry {
 
 /**
  * The shell of a district (docs/adr/0019): its floor, the fence along its outline with gaps at the
- * gates, the gate posts and a name board over each gap. Three meshes at most (floor, timber,
- * planks), in world coordinates, so the group stays at the origin. Pure: it only needs the shared
+ * gates, the gate posts and a name board over each gap. Two meshes at most (floor, timber: the
+ * boards are timber too, one draw call less per district), in world coordinates, so the group stays at the origin. Pure: it only needs the shared
  * materials.
  */
 export function createDistrictShell(district: District, mats: MaterialSet): Group {
@@ -198,14 +198,11 @@ export function createDistrictShell(district: District, mats: MaterialSet): Grou
     );
   }
   const timber = new MeshBatch();
-  const boards = new MeshBatch();
   if (district.shell.fence) {
     for (const run of fenceRuns(district)) addFenceRun(timber, run);
   }
-  for (const gate of district.gates) addGate(timber, boards, district, gate);
+  for (const gate of district.gates) addGate(timber, district, gate);
   if (!timber.isEmpty)
     group.add(timber.toMesh("timber", mats.timber, { cast: true, receive: true }));
-  if (!boards.isEmpty)
-    group.add(boards.toMesh("planks", mats.planks, { cast: true, receive: true }));
   return group;
 }

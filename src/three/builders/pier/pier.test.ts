@@ -40,8 +40,8 @@ const CORNERS = (box: GroundBox) => [
 ];
 /** The quality tiers' foliage scales (config/quality.ts: low 0.5, medium and high 1). */
 const LOW_TIER_SCALE = 0.5;
-/** The shell of a district over the sea: the gate posts and the name board (no floor, no fence). */
-const SHELL_CALLS = 3;
+/** The shell of a district over the sea: the gate posts and the name board in one timber mesh (no floor, no fence). */
+const SHELL_CALLS = 1;
 
 describe("the pier on the district registry (docs/adr/0019, 12E)", () => {
   it("is open, over the water, without a fence, with its gate on the west", () => {
