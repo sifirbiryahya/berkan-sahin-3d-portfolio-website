@@ -11,7 +11,8 @@ import type { District, GroundBox } from "./types";
 const BOUNDS: GroundBox = { minX: -72, maxX: -8, minZ: 50, maxZ: 124 };
 const GATE_WIDTH_M = 6;
 const GATE_X = -40;
-const ARRIVAL_Z = 96;
+/** 4 m south of where it was first put (z 96): the camera then shows the wheel's top at 1440 x 900. */
+const ARRIVAL_Z = 100;
 
 export const LUNAPARK_DISTRICT: District = {
   id: "lunapark",

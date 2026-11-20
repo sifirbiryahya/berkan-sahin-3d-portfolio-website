@@ -61,8 +61,8 @@ export const GROUND = {
     radii: [PLAZA.radius + 0.6, PLAZA.radius + 6, PLAZA.radius + 16, PLAZA.radius + 40],
     colors: ["#dcc38e", "#b9b368", "#9fb856", "#97b84c"],
   },
-  /** The far land: one flat quad, just below the cobbles. */
-  far: { y: -0.04, color: "#97b84c", minX: -520, minZ: -520, maxZ: 130 },
+  /** The far land: one flat quad, just below the cobbles. It reaches z 175: the south strip of the fun fair (z 100 to 124) and the camera behind its arrival need ground below the screen. */
+  far: { y: -0.04, color: "#97b84c", minX: -520, minZ: -520, maxZ: 175 },
   /** The stone edge of the quay along `COAST_X`; south of `BEACH_START_Z` the shore is sand. */
   quay: { thickness: 1, bottom: SEA_LEVEL - 1, zMin: -250, zMax: BEACH_START_Z, color: "#cdbf9f" },
   /** The invisible ground-picking plane covers the walkable land (not the sea). */

@@ -1,8 +1,10 @@
 import { Color } from "three";
 import { describe, expect, it } from "vitest";
 
+import { CAMERA } from "@/config/camera";
+import { DISTRICTS } from "@/config/districts";
 import { LAND_HILLS } from "@/config/flora";
-import { GROUND, LAND_RADIUS } from "@/config/scenery";
+import { BEACH, GROUND, LAND_RADIUS } from "@/config/scenery";
 import { COAST_X, GROUND_Y, PLAZA } from "@/config/world";
 
 import {
@@ -116,6 +118,13 @@ describe("farLandGeometry", () => {
     let down = 0;
     for (let i = 0; i < normal.count; i += 3) if (normal.getY(i) <= 0) down += 1;
     expect(down).toBe(0);
+  });
+
+  it("reaches the camera's furthest back-off behind the fun fair's south edge (no gap under the screen)", () => {
+    expect(GROUND.far.maxZ).toBeGreaterThanOrEqual(
+      DISTRICTS.lunapark.bounds.maxZ + CAMERA.distance.max,
+    );
+    expect(BEACH.endZ).toBe(GROUND.far.maxZ);
   });
 
   it("stays flat, just below the cobbles, on the near land", () => {

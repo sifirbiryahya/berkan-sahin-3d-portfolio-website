@@ -22,7 +22,7 @@ export const LUNAPARK_PATH = {
   /** From the gate to the carousel's apron, and from the apron to the arrival and beyond. */
   runs: [
     { id: "entry", box: { minX: -42.4, maxX: -37.6, minZ: 50, maxZ: 71.5 } },
-    { id: "arrival", box: { minX: -42.4, maxX: -37.6, minZ: 88.5, maxZ: 100 } },
+    { id: "arrival", box: { minX: -42.4, maxX: -37.6, minZ: 88.5, maxZ: 104 } },
   ] satisfies readonly { id: string; box: GroundBox }[],
 } as const;
 

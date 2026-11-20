@@ -128,10 +128,10 @@ export const LIGHT_POSTS: readonly LightPost[] = [
   { id: "n2e", x: -36.5, z: 63 },
   { id: "n3w", x: -43.5, z: 69 },
   { id: "n3e", x: -36.5, z: 69 },
-  { id: "s1w", x: -43.5, z: 92 },
-  { id: "s1e", x: -36.5, z: 92 },
-  { id: "s2w", x: -43.5, z: 99 },
-  { id: "s2e", x: -36.5, z: 99 },
+  { id: "s1w", x: -43.5, z: 96 },
+  { id: "s1e", x: -36.5, z: 96 },
+  { id: "s2w", x: -43.5, z: 103 },
+  { id: "s2e", x: -36.5, z: 103 },
 ];
 
 export const LIGHT_STRINGS: readonly LightString[] = [
@@ -178,6 +178,6 @@ export interface LunaparkBench {
 export const LUNAPARK_BENCHES: readonly LunaparkBench[] = [
   { id: "n-west", x: -44.9, z: 60, yawDeg: 90 },
   { id: "n-east", x: -35.1, z: 66, yawDeg: -90 },
-  { id: "s-west", x: -44.9, z: 95.5, yawDeg: 90 },
-  { id: "s-east", x: -35.1, z: 95.5, yawDeg: -90 },
+  { id: "s-west", x: -44.9, z: 99.5, yawDeg: 90 },
+  { id: "s-east", x: -35.1, z: 99.5, yawDeg: -90 },
 ];
