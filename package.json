@@ -19,6 +19,7 @@
     "format:check": "prettier --check .",
     "images:placeholders": "node scripts/generate-placeholder-images.mjs",
     "images:interiors": "node scripts/render-interiors.mjs",
+    "models:bake": "node scripts/bake-models.mjs",
     "check:three-chunks": "node scripts/find-three-chunks.mjs",
     "check": "npm run lint && npm run typecheck && npm run test && npm run build && npm run check:three-chunks",
     "prepare": "husky"

@@ -1,0 +1,373 @@
+{
+  "defaults": {
+    "scale": 1,
+    "yawDeg": 0,
+    "centerXZ": false,
+    "groundY": true,
+    "offset": [0, 0, 0],
+    "gain": 1
+  },
+  "licences": {
+    "cc0-1.0": {
+      "name": "CC0 1.0",
+      "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    }
+  },
+  "packs": {
+    "castle-kit": {
+      "title": "Castle Kit",
+      "url": "https://kenney.nl/assets/castle-kit"
+    },
+    "coaster-kit": {
+      "title": "Coaster Kit",
+      "url": "https://kenney.nl/assets/coaster-kit"
+    },
+    "fantasy-town-kit": {
+      "title": "Fantasy Town Kit",
+      "url": "https://kenney.nl/assets/fantasy-town-kit"
+    },
+    "food-kit": {
+      "title": "Food Kit",
+      "url": "https://kenney.nl/assets/food-kit"
+    },
+    "nature-kit": {
+      "title": "Nature Kit",
+      "url": "https://kenney.nl/assets/nature-kit"
+    },
+    "pirate-kit": {
+      "title": "Pirate Kit",
+      "url": "https://kenney.nl/assets/pirate-kit"
+    },
+    "watercraft-pack": {
+      "title": "Watercraft Pack",
+      "url": "https://kenney.nl/assets/watercraft-pack"
+    }
+  },
+  "models": [
+    {
+      "id": "barrel",
+      "pack": "pirate-kit",
+      "source": "barrel.glb",
+      "scale": 0.65,
+      "centerXZ": true,
+      "material": "flat",
+      "maxTriangles": 200,
+      "licence": "cc0-1.0"
+    },
+    {
+      "id": "bench",
+      "pack": "coaster-kit",
+      "source": "bench.glb",
+      "scale": 2.15,
+      "yawDeg": 180,
+      "centerXZ": true,
+      "material": "flat",
+      "maxTriangles": 150,
+      "licence": "cc0-1.0",
+      "remap": [
+        {
+          "from": "#9198b6",
+          "to": "#b9a98a",
+          "tolerance": 0.3
+        },
+        {
+          "from": "#c06e4c",
+          "to": "#b07a48",
+          "tolerance": 0.2
+        }
+      ]
+    },
+    {
+      "id": "boat-sail-a",
+      "pack": "watercraft-pack",
+      "source": "boat-sail-a.glb",
+      "scale": 1.7,
+      "yawDeg": 90,
+      "centerXZ": true,
+      "offset": [0, -0.5, 0],
+      "material": "flat",
+      "maxTriangles": 450,
+      "licence": "cc0-1.0"
+    },
+    {
+      "id": "boat-sail-b",
+      "pack": "watercraft-pack",
+      "source": "boat-sail-b.glb",
+      "scale": 1.7,
+      "yawDeg": 90,
+      "centerXZ": true,
+      "offset": [0, -0.5, 0],
+      "material": "flat",
+      "maxTriangles": 480,
+      "licence": "cc0-1.0"
+    },
+    {
+      "id": "bush",
+      "pack": "nature-kit",
+      "source": "plant_bushLarge.glb",
+      "scale": 6,
+      "material": "canopy",
+      "maxTriangles": 80,
+      "recolor": {
+        "grass": "#5b8a3a"
+      },
+      "licence": "cc0-1.0"
+    },
+    {
+      "id": "bush-flowering",
+      "pack": "nature-kit",
+      "source": "plant_bushDetailed.glb",
+      "scale": 4.2,
+      "material": "canopy",
+      "maxTriangles": 130,
+      "recolor": {
+        "grass": "#5b8a3a"
+      },
+      "licence": "cc0-1.0"
+    },
+    {
+      "id": "castle-tower-base",
+      "pack": "castle-kit",
+      "source": "tower-square-base.glb",
+      "centerXZ": true,
+      "material": "flat",
+      "maxTriangles": 60,
+      "licence": "cc0-1.0"
+    },
+    {
+      "id": "castle-tower-mid",
+      "pack": "castle-kit",
+      "source": "tower-square-mid-windows.glb",
+      "centerXZ": true,
+      "material": "flat",
+      "maxTriangles": 400,
+      "licence": "cc0-1.0"
+    },
+    {
+      "id": "castle-tower-roof",
+      "pack": "castle-kit",
+      "source": "tower-square-top-roof.glb",
+      "centerXZ": true,
+      "material": "flat",
+      "maxTriangles": 150,
+      "remap": [
+        {
+          "from": "#5c68c5",
+          "to": "#b8553a",
+          "tolerance": 0.3
+        }
+      ],
+      "licence": "cc0-1.0"
+    },
+    {
+      "id": "castle-wall",
+      "pack": "castle-kit",
+      "source": "wall-narrow.glb",
+      "centerXZ": true,
+      "material": "flat",
+      "maxTriangles": 150,
+      "licence": "cc0-1.0"
+    },
+    {
+      "id": "crate",
+      "pack": "pirate-kit",
+      "source": "crate.glb",
+      "scale": 0.75,
+      "centerXZ": true,
+      "material": "flat",
+      "maxTriangles": 100,
+      "licence": "cc0-1.0"
+    },
+    {
+      "id": "fence",
+      "pack": "fantasy-town-kit",
+      "source": "fence.glb",
+      "scale": 2.4,
+      "yawDeg": 90,
+      "centerXZ": true,
+      "offset": [1.2, 0, 0],
+      "material": "flat",
+      "maxTriangles": 120,
+      "licence": "cc0-1.0"
+    },
+    {
+      "id": "food-apple",
+      "pack": "food-kit",
+      "source": "apple.glb",
+      "centerXZ": true,
+      "material": "flat",
+      "maxTriangles": 150,
+      "licence": "cc0-1.0"
+    },
+    {
+      "id": "food-loaf",
+      "pack": "food-kit",
+      "source": "loaf.glb",
+      "centerXZ": true,
+      "material": "flat",
+      "maxTriangles": 130,
+      "licence": "cc0-1.0"
+    },
+    {
+      "id": "food-orange",
+      "pack": "food-kit",
+      "source": "orange.glb",
+      "centerXZ": true,
+      "material": "flat",
+      "maxTriangles": 130,
+      "licence": "cc0-1.0"
+    },
+    {
+      "id": "food-pumpkin",
+      "pack": "food-kit",
+      "source": "pumpkin.glb",
+      "centerXZ": true,
+      "material": "flat",
+      "maxTriangles": 200,
+      "licence": "cc0-1.0"
+    },
+    {
+      "id": "fountain-basin",
+      "pack": "fantasy-town-kit",
+      "source": "fountain-round.glb",
+      "scale": 2.85,
+      "material": "flat",
+      "maxTriangles": 1100,
+      "licence": "cc0-1.0",
+      "remap": [
+        {
+          "from": "#8a90ad",
+          "to": "#bcad8c",
+          "tolerance": 0.75
+        }
+      ]
+    },
+    {
+      "id": "ship-small",
+      "pack": "watercraft-pack",
+      "source": "ship-small.glb",
+      "scale": 0.6,
+      "yawDeg": 90,
+      "centerXZ": true,
+      "offset": [0, -0.4, 0],
+      "material": "flat",
+      "maxTriangles": 1800,
+      "licence": "cc0-1.0"
+    },
+    {
+      "id": "stall-green",
+      "pack": "fantasy-town-kit",
+      "source": "stall-green.glb",
+      "scale": 2.4,
+      "yawDeg": 270,
+      "material": "flat",
+      "maxTriangles": 350,
+      "licence": "cc0-1.0"
+    },
+    {
+      "id": "stall-red",
+      "pack": "fantasy-town-kit",
+      "source": "stall-red.glb",
+      "scale": 2.4,
+      "yawDeg": 270,
+      "material": "flat",
+      "maxTriangles": 300,
+      "licence": "cc0-1.0"
+    },
+    {
+      "id": "tree-cypress",
+      "pack": "nature-kit",
+      "source": "tree_tall.glb",
+      "scale": 4,
+      "material": "canopy",
+      "maxTriangles": 100,
+      "parts": [
+        {
+          "name": "trunk",
+          "materials": ["woodBark"]
+        }
+      ],
+      "recolor": {
+        "woodBark": "#6b4a30",
+        "leafsGreen": "#35603a"
+      },
+      "licence": "cc0-1.0"
+    },
+    {
+      "id": "tree-far-pine",
+      "pack": "nature-kit",
+      "source": "tree_pineTallA.glb",
+      "scale": 4.2,
+      "material": "canopy",
+      "maxTriangles": 100,
+      "parts": [
+        {
+          "name": "trunk",
+          "materials": ["woodBarkDark"]
+        }
+      ],
+      "recolor": {
+        "woodBarkDark": "#5e4128",
+        "leafsDark": "#2f6140"
+      },
+      "licence": "cc0-1.0"
+    },
+    {
+      "id": "tree-far-round",
+      "pack": "nature-kit",
+      "source": "tree_fat.glb",
+      "scale": 4.8,
+      "material": "canopy",
+      "maxTriangles": 80,
+      "parts": [
+        {
+          "name": "trunk",
+          "materials": ["woodBark"]
+        }
+      ],
+      "recolor": {
+        "woodBark": "#6b4a30",
+        "leafsGreen": "#5f8f3f"
+      },
+      "licence": "cc0-1.0"
+    },
+    {
+      "id": "tree-pine",
+      "pack": "nature-kit",
+      "source": "tree_pineRoundA.glb",
+      "scale": 4.6,
+      "material": "canopy",
+      "maxTriangles": 250,
+      "parts": [
+        {
+          "name": "trunk",
+          "materials": ["woodBarkDark"]
+        }
+      ],
+      "recolor": {
+        "woodBarkDark": "#5e4128",
+        "leafsDark": "#2f6140"
+      },
+      "licence": "cc0-1.0"
+    },
+    {
+      "id": "tree-round",
+      "pack": "nature-kit",
+      "source": "tree_default.glb",
+      "scale": 3.5,
+      "material": "canopy",
+      "maxTriangles": 150,
+      "parts": [
+        {
+          "name": "trunk",
+          "materials": ["woodBark"]
+        }
+      ],
+      "recolor": {
+        "woodBark": "#6b4a30",
+        "leafsGreen": "#6a9645"
+      },
+      "licence": "cc0-1.0"
+    }
+  ]
+}
