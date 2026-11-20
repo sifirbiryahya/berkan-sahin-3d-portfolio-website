@@ -1,0 +1,113 @@
+import { type BufferAttribute, BufferGeometry, Float32BufferAttribute } from "three";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+import { MODEL_MANIFEST } from "@/config/models";
+
+import { PART_ATTRIBUTES, paint, prepare } from "../geometry/attributes";
+import { mergeOrThrow } from "../geometry/merge";
+
+import { loadModels } from "./loadModels";
+import type { ModelSet } from "./modelSet";
+import { loadModelSetFromDisk } from "./testing";
+
+let models: ModelSet;
+
+beforeAll(async () => {
+  models = await loadModelSetFromDisk();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("ModelSet over the baked files", () => {
+  it("has every model of the manifest", () => {
+    for (const entry of MODEL_MANIFEST) expect(models.has(entry.id), entry.id).toBe(true);
+    expect(models.has("no-such-model")).toBe(false);
+  });
+
+  it("hands out geometry that follows the rule of `prepare` (merges into the material meshes)", () => {
+    for (const entry of MODEL_MANIFEST) {
+      const geometry = models.geometryOf(entry.id);
+      expect(geometry.index, entry.id).toBeNull();
+      expect(Object.keys(geometry.attributes).sort(), entry.id).toEqual(
+        [...PART_ATTRIBUTES].sort(),
+      );
+      const position = geometry.getAttribute("position");
+      expect(position.count % 3, entry.id).toBe(0);
+      expect(position.count, entry.id).toBeLessThanOrEqual(entry.maxTriangles * 3);
+      expect(geometry.getAttribute("color").itemSize).toBe(3);
+      expect(geometry.getAttribute("normal").count).toBe(position.count);
+      const uv = geometry.getAttribute("uv");
+      expect(uv.itemSize).toBe(2);
+      expect(uv.array.every((value) => value === 0)).toBe(true);
+    }
+  });
+
+  it("merges with the parts the builders make", () => {
+    const quad = new BufferGeometry();
+    quad.setAttribute("position", new Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3));
+    const built = paint(prepare(quad), "#ff0000");
+    const model = models.geometryOf("bench");
+    const count = model.getAttribute("position").count + 3;
+    const merged = mergeOrThrow([built, model], "test");
+    expect(merged.getAttribute("position").count).toBe(count);
+    expect(merged.getAttribute("color").count).toBe(count);
+    merged.dispose();
+  });
+
+  it("gives a fresh geometry on every call, so merging one never harms the next", () => {
+    const first = models.geometryOf("barrel");
+    const second = models.geometryOf("barrel");
+    expect(first).not.toBe(second);
+    first.translate(5, 5, 5);
+    first.dispose();
+    const position = second.getAttribute("position");
+    expect(Math.min(...position.array.filter((_, i) => i % 3 === 1))).toBeGreaterThanOrEqual(0);
+  });
+
+  it("stands the models on the ground and reports their bounds", () => {
+    const box = models.boundsOf("barrel");
+    expect(box.min.y).toBeCloseTo(0, 5);
+    expect(box.max.y).toBeGreaterThan(0.5);
+    expect(models.boundsOf("crate").max.y).toBeCloseTo(0.58, 1);
+  });
+
+  it("names the parts (the body first) and the material they belong on", () => {
+    expect(models.partsOf("bench")[0]).toBe("body");
+    expect(models.materialOf("bench")).toBe("flat");
+  });
+
+  it("throws for an unknown model or part", () => {
+    expect(() => models.geometryOf("no-such-model")).toThrow(/not loaded/);
+    expect(() => models.geometryOf("bench", "no-such-part")).toThrow(/no part/);
+  });
+
+  it("stores colours as linear numbers within a sane range", () => {
+    const color = models.geometryOf("bench").getAttribute("color") as BufferAttribute;
+    expect(color.array.every((value) => value >= 0 && value <= 4)).toBe(true);
+  });
+});
+
+describe("loadModels", () => {
+  it("leaves a model that cannot be loaded out of the set and warns once", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const progress: number[] = [];
+    // Relative URLs cannot be fetched in Node: every file fails, as when the server is down.
+    const set = await loadModels(["bench", "barrel", "no-such-model"], (fraction) =>
+      progress.push(fraction),
+    );
+    expect(set.has("bench")).toBe(false);
+    expect(set.has("barrel")).toBe(false);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]?.[0])).toContain("barrel, bench, no-such-model");
+    expect(progress.at(-1)).toBe(1);
+  });
+
+  it("is done at once when there is nothing to load", async () => {
+    const progress: number[] = [];
+    const set = await loadModels([], (fraction) => progress.push(fraction));
+    expect(set.has("bench")).toBe(false);
+    expect(progress).toEqual([1]);
+  });
+});

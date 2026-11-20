@@ -52,7 +52,7 @@ import { useWorldResources } from "./world/useWorldResources";
 import { WorldMotion } from "./world/WorldMotion";
 
 // Development tools: the import sits behind a build-time constant, so production drops the chunk.
-const DevTools: ComponentType | null =
+const DevTools: ComponentType<{ tier: QualityTier }> | null =
   process.env.NODE_ENV !== "production" ? lazy(() => import("./dev/DevTools")) : null;
 
 // Bloom and vignette (high tier only): their own chunk, requested only when they will run.
@@ -191,7 +191,7 @@ export function Experience({ tier, view }: ExperienceProps) {
       ) : null}
       {DevTools ? (
         <Suspense fallback={null}>
-          <DevTools />
+          <DevTools tier={tier} />
         </Suspense>
       ) : null}
     </>

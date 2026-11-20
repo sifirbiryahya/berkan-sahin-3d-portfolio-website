@@ -5,6 +5,7 @@ import type { Group, Material, MeshStandardMaterial, Texture } from "three";
 
 import { QUALITY, type QualityTier } from "@/config/quality";
 import type { TextureName } from "@/config/materials";
+import { SQUARE_MODEL_IDS } from "@/config/models";
 
 import { loadTracker } from "../core/loadTracker";
 import { getProbe } from "../core/probe";
@@ -15,6 +16,7 @@ import {
   type TextureMaps,
 } from "../materials/createMaterialSet";
 import { configureTexture, listTextureFiles } from "../materials/textures";
+import { loadModelSet } from "../models/modelCache";
 
 import { acquireWorldBuild, worldBuildKey, type WorldBuildHooks } from "./worldBuildCache";
 
@@ -35,6 +37,9 @@ const BUILD_HOOKS: WorldBuildHooks = {
   },
 };
 
+/** The models' share of the loading percentage (module level, like the build hooks). */
+const reportModelProgress = (fraction: number) => loadTracker.report("models", fraction);
+
 /** A material that can carry a normal map (the stone, roof and rock materials). */
 function hasNormalMap(material: Material): material is MeshStandardMaterial {
   return "normalMap" in material;
@@ -42,8 +47,9 @@ function hasNormalMap(material: Material): material is MeshStandardMaterial {
 
 /**
  * The single owner of the scene's GPU resources: textures, the shared material set and the built
- * world (all its geometries). It suspends while the textures load (drei's `useTexture`) and while
- * the world is built in small stages (`worldBuildCache`, so the main thread is handed back between
+ * world (all its geometries). It suspends while the textures and the baked models load (drei's
+ * `useTexture`, `loadModelSet`; both downloads run at the same time) and while the world is built in
+ * small stages (`worldBuildCache`, so the main thread is handed back between
  * them), and frees everything on unmount.
  *
  * Disposal is deferred by one tick and cancelled when the component retains the build again:
@@ -65,7 +71,10 @@ export function useWorldResources(buildTier: QualityTier, liveTier: QualityTier)
   const anisotropy = Math.min(settings.anisotropy, gl.capabilities.getMaxAnisotropy());
   const { foliageScale } = settings;
 
+  // Started before the textures suspend, so the model files download at the same time.
+  const modelsLoad = loadModelSet(SQUARE_MODEL_IDS, reportModelProgress);
   const textures = useTexture(files.map((file) => file.url));
+  const models = use(modelsLoad);
   const build = acquireWorldBuild(
     worldBuildKey(
       files.map((file) => file.url),
@@ -86,7 +95,7 @@ export function useWorldResources(buildTier: QualityTier, liveTier: QualityTier)
       });
       // The textures are in (useTexture resolved): the build is what is left to wait for.
       loadTracker.report("textures", 1);
-      return { materials: createMaterialSet(loaded), textures: [...textures] };
+      return { materials: createMaterialSet(loaded), textures: [...textures], models };
     },
     { ...BUILD_HOOKS, foliageScale },
   );

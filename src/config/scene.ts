@@ -83,9 +83,15 @@ export const READY_AFTER_FRAMES = 2;
 
 /**
  * How the single loading percentage is split: the texture download (drei's loading manager), the
- * staged world build and the shader precompile. The shares add up to 1.
+ * baked model files (docs/adr/0021), the staged world build and the shader precompile. The shares
+ * add up to 1.
  */
-export const LOAD_PROGRESS_SHARES = { textures: 0.5, build: 0.3, compile: 0.2 } as const;
+export const LOAD_PROGRESS_SHARES = {
+  textures: 0.4,
+  models: 0.1,
+  build: 0.3,
+  compile: 0.2,
+} as const;
 
 /** The loading percentage is whole numbers from 0 to this. */
 export const PROGRESS_MAX_PERCENT = 100;
@@ -136,12 +142,15 @@ export const WORLD_BUILD_UNCLAIMED_TTL_MS = 10_000;
  */
 export const LOADING_STAGES = [
   {
-    untilPercent: Math.round(LOAD_PROGRESS_SHARES.textures * PROGRESS_MAX_PERCENT),
+    untilPercent: Math.round(
+      (LOAD_PROGRESS_SHARES.textures + LOAD_PROGRESS_SHARES.models) * PROGRESS_MAX_PERCENT,
+    ),
     label: "Dokular yükleniyor",
   },
   {
     untilPercent: Math.round(
-      (LOAD_PROGRESS_SHARES.textures + LOAD_PROGRESS_SHARES.build) * PROGRESS_MAX_PERCENT,
+      (LOAD_PROGRESS_SHARES.textures + LOAD_PROGRESS_SHARES.models + LOAD_PROGRESS_SHARES.build) *
+        PROGRESS_MAX_PERCENT,
     ),
     label: "Meydan kuruluyor",
   },

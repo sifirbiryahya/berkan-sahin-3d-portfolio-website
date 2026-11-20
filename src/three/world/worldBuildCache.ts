@@ -5,14 +5,20 @@ import { WORLD_BUILD_UNCLAIMED_TTL_MS } from "@/config/scene";
 import { worldBuildStages, createWorldGroup } from "../builders/buildWorld";
 import { disposeObject3D, type Disposable } from "../geometry/dispose";
 import { allMaterials, disposeMaterialSet, type MaterialSet } from "../materials/createMaterialSet";
+import { holdModelSet, releaseModelSet } from "../models/modelCache";
+import { emptyModelSet, type ModelSet } from "../models/modelSet";
 
 import { runStagedBuild, type YieldFn } from "./stagedBuild";
 
-/** Everything one world build owns: the group (its geometries), the shared materials and textures. */
+/**
+ * Everything one world build owns: the group (its geometries), the shared materials and textures,
+ * and a hold on the loaded models it draws (null when it was built without any).
+ */
 export interface BuiltWorld {
   world: Group;
   materials: MaterialSet;
   textures: Texture[];
+  models: ModelSet | null;
 }
 
 export interface WorldBuildHooks {
@@ -97,6 +103,7 @@ function freeBuilt(built: BuiltWorld): void {
   disposeObject3D(built.world, keep);
   disposeMaterialSet(built.materials);
   releaseTextures(built.textures);
+  if (built.models) releaseModelSet(built.models);
 }
 
 /**
@@ -110,25 +117,27 @@ function freeBuilt(built: BuiltWorld): void {
  */
 export function acquireWorldBuild(
   key: string,
-  create: () => { materials: MaterialSet; textures: Texture[] },
+  create: () => { materials: MaterialSet; textures: Texture[]; models?: ModelSet },
   hooks: WorldBuildHooks = {},
 ): WorldBuild {
   const existing = cache.get(key);
   if (existing) return existing;
 
-  const { materials, textures } = create();
+  const { materials, textures, models = null } = create();
   holdTextures(textures);
+  if (models) holdModelSet(models);
   // The materials and textures exist now and nothing owns them yet: if setting up the build throws
   // (before it is cached and can be freed), they would leak on the GPU. Free them and rethrow.
   let world: Group | null = null;
   try {
     world = createWorldGroup();
-    return startBuild(key, { world, materials, textures }, hooks);
+    return startBuild(key, { world, materials, textures, models }, hooks);
   } catch (error) {
-    if (world) freeBuilt({ world, materials, textures });
+    if (world) freeBuilt({ world, materials, textures, models });
     else {
       disposeMaterialSet(materials);
       releaseTextures(textures);
+      if (models) releaseModelSet(models);
     }
     throw error;
   }
@@ -156,7 +165,10 @@ function startBuild(key: string, built: BuiltWorld, hooks: WorldBuildHooks): Wor
 
   const promise: TrackedPromise<BuiltWorld> = runStagedBuild(
     built.world,
-    worldBuildStages(materials, { foliageScale: hooks.foliageScale ?? 1 }),
+    worldBuildStages(materials, {
+      foliageScale: hooks.foliageScale ?? 1,
+      models: built.models ?? emptyModelSet(),
+    }),
     {
       signal: abort.signal,
       onProgress: hooks.onProgress,

@@ -63,6 +63,14 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // The baked CC0 models (docs/adr/0021): small files that only change with a new bake, so the
+        // same rule as the textures.
+        source: "/models/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" },
+        ],
+      },
+      {
         // Post videos (docs/adr/0018): megabytes each; a new video ships under a new file name.
         source: "/videos/:path*",
         headers: [

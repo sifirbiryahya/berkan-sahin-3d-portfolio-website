@@ -40,7 +40,7 @@ export interface LoadTracker {
  * cannot jump backwards when a later part starts at zero.
  */
 export function createLoadTracker(publish: (percent: number) => void): LoadTracker {
-  const parts: LoadParts = { textures: 0, build: 0, compile: 0 };
+  const parts = Object.fromEntries(PARTS.map((part) => [part, 0])) as LoadParts;
   let published = 0;
   return {
     report: (part, fraction) => {

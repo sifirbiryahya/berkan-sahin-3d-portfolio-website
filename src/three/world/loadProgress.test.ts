@@ -15,33 +15,29 @@ describe("LOAD_PROGRESS_SHARES", () => {
 
 describe("combineProgress", () => {
   it("is 0 when nothing is done and 100 when everything is", () => {
-    expect(combineProgress({ textures: 0, build: 0, compile: 0 })).toBe(0);
-    expect(combineProgress({ textures: 1, build: 1, compile: 1 })).toBe(PERCENT);
+    expect(combineProgress({ textures: 0, models: 0, build: 0, compile: 0 })).toBe(0);
+    expect(combineProgress({ textures: 1, models: 1, build: 1, compile: 1 })).toBe(PERCENT);
   });
 
   it("weights each part by its share", () => {
-    const { textures, build, compile } = LOAD_PROGRESS_SHARES;
-    expect(combineProgress({ textures: 1, build: 0, compile: 0 })).toBe(
-      Math.round(textures * PERCENT),
-    );
-    expect(combineProgress({ textures: 0, build: 1, compile: 0 })).toBe(
-      Math.round(build * PERCENT),
-    );
-    expect(combineProgress({ textures: 0, build: 0, compile: 1 })).toBe(
-      Math.round(compile * PERCENT),
-    );
+    const { textures, models, build, compile } = LOAD_PROGRESS_SHARES;
+    const none = { textures: 0, models: 0, build: 0, compile: 0 };
+    expect(combineProgress({ ...none, textures: 1 })).toBe(Math.round(textures * PERCENT));
+    expect(combineProgress({ ...none, models: 1 })).toBe(Math.round(models * PERCENT));
+    expect(combineProgress({ ...none, build: 1 })).toBe(Math.round(build * PERCENT));
+    expect(combineProgress({ ...none, compile: 1 })).toBe(Math.round(compile * PERCENT));
   });
 
   it("clamps out-of-range and broken values", () => {
-    expect(combineProgress({ textures: 5, build: -3, compile: Number.NaN })).toBe(
+    expect(combineProgress({ textures: 5, models: 0, build: -3, compile: Number.NaN })).toBe(
       Math.round(LOAD_PROGRESS_SHARES.textures * PERCENT),
     );
   });
 
   it("normalises shares that do not add up to 1 and survives all-zero shares", () => {
-    const done = { textures: 1, build: 1, compile: 1 };
-    expect(combineProgress(done, { textures: 2, build: 2, compile: 2 })).toBe(PERCENT);
-    expect(combineProgress(done, { textures: 0, build: 0, compile: 0 })).toBe(0);
+    const done = { textures: 1, models: 1, build: 1, compile: 1 };
+    expect(combineProgress(done, { textures: 2, models: 2, build: 2, compile: 2 })).toBe(PERCENT);
+    expect(combineProgress(done, { textures: 0, models: 0, build: 0, compile: 0 })).toBe(0);
   });
 });
 
@@ -54,6 +50,8 @@ describe("createLoadTracker", () => {
       ["textures", 0.1], // goes back: ignored
       ["textures", 0.7],
       ["textures", 1],
+      ["models", 0.5],
+      ["models", 1],
       ["build", 0],
       ["build", 0.5],
       ["build", 0.4], // goes back: ignored
@@ -82,6 +80,7 @@ describe("createLoadTracker", () => {
     const tracker = createLoadTracker(() => undefined);
     tracker.report("build", 1);
     tracker.report("compile", 1);
+    tracker.report("models", 1);
     tracker.report("textures", 1);
     expect(tracker.current()).toBe(PERCENT);
   });
