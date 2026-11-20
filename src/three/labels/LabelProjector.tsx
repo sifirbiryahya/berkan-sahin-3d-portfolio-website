@@ -2,7 +2,13 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { Vector3, type Camera, type Group } from "three";
 
-import { DISTRICT_SHELL, OPEN_DISTRICTS, mainGate, type DistrictId } from "@/config/districts";
+import {
+  DISTRICT_SHELL,
+  OPEN_DISTRICTS,
+  districtAt,
+  mainGate,
+  type DistrictId,
+} from "@/config/districts";
 import { houseClickHeightM } from "@/config/navigation";
 import { HOUSES, type HouseId } from "@/config/routes";
 import { FRAME_PRIORITY } from "@/config/scene";
@@ -18,10 +24,12 @@ import {
 } from "@/store/labelScreen";
 
 import { ANCHORS, houseGroupName } from "../builders/contract";
+import { fitScaleInUse } from "../camera/closeUp";
 import { houseCorners } from "../camera/framing";
 import type { PlayerSim } from "../character/playerSim";
 import type { DistrictState } from "../world/districtState";
 import { getProbe, type HouseScreen } from "../core/probe";
+import { districtLabelAllowed } from "./districtLabelRule";
 import { writeScreen } from "./projectLabel";
 
 const HALF = 1 / 2;
@@ -67,16 +75,24 @@ const DISTRICT_ANCHORS: readonly { id: DistrictId; point: Vector3 }[] = OPEN_DIS
 
 /**
  * Is a projected point a place for a district's label? In front of the camera (checked by
- * `project`), on the screen and not farther than the district is drawn.
+ * `project`), on the screen, not farther than the district is drawn, and allowed by the rule for
+ * the district the character stands in (`districtLabelAllowed`).
  */
 function districtLabelShown(
+  id: DistrictId,
+  characterIn: DistrictId | null,
   point: Vector3,
   camera: Camera,
   size: { width: number; height: number },
 ): boolean {
   const onScreen =
     placed.x >= 0 && placed.x <= size.width && placed.y >= 0 && placed.y <= size.height;
-  return onScreen && camera.position.distanceTo(point) <= DISTRICT_SHELL.view.hideBeyondM;
+  if (!onScreen) return false;
+  const distance = camera.position.distanceTo(point);
+  return (
+    distance <= DISTRICT_SHELL.view.hideBeyondM &&
+    districtLabelAllowed(id, characterIn, distance, fitScaleInUse(size.width / size.height))
+  );
 }
 
 /** The screen box around the corners of a house; the house counts as visible only if all are in front. */
@@ -207,12 +223,13 @@ export function LabelProjector({
       }
     }
     publishLabelFrame();
+    const characterIn = districtAt(sim.follower)?.id ?? null;
     for (const anchor of DISTRICT_ANCHORS) {
       const placement = districtLabelPlacement(anchor.id);
       placement.visible =
         districts.groups.has(anchor.id) &&
         project(anchor.point, camera, size, placed) &&
-        districtLabelShown(anchor.point, camera, size);
+        districtLabelShown(anchor.id, characterIn, anchor.point, camera, size);
       if (placement.visible) {
         placement.x = placed.x;
         placement.y = placed.y;

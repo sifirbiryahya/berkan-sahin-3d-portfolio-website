@@ -79,6 +79,12 @@ export const INTERACTION = {
     houseRangeM: 46,
     /** ...and come back only this much closer (no blinking while walking along that circle). */
     houseRangeHysteresisM: 4,
+    /**
+     * While the character is inside a district, the other districts' labels show only within this
+     * distance of the camera (times the screen's fit scale), and the label of the district it is in
+     * is hidden (it would sit on that district's own sign).
+     */
+    insideRangeM: 70,
   },
   /**
    * The ring on the ground for a walk that waits for the exit to end (docs/adr/0010): the same ring
