@@ -18,8 +18,10 @@ import type { QualityTier } from "@/config/quality";
 import { FRAME_PRIORITY, MAX_FRAME_DT_S } from "@/config/scene";
 
 import type { PlayerSim } from "../character/playerSim";
+import { fitScaleInUse } from "../camera/closeUp";
 import { useReducedMotion } from "../core/useReducedMotion";
 import { birdGeometry } from "../builders/birds/birdGeometry";
+import { squareLifeVisible } from "../world/squareDetail";
 import type { DayState } from "../world/timeOfDay";
 import {
   createBirdPose,
@@ -148,6 +150,7 @@ function stepBirds(
   sim: PlayerSim,
   reducedMotion: boolean,
   night: number,
+  pigeonsNear: boolean,
 ): void {
   const { gulls, pigeons, flights, pigeonStates, pose, player } = flocks;
   gulls.time.value = time;
@@ -157,6 +160,9 @@ function stepBirds(
   flights.forEach((flight, index) => setBird(gulls, index, gullPose(flight, time, pose), 1));
   finish(gulls);
 
+  // Far from the plaza the pigeons are neither drawn nor stepped.
+  pigeons.mesh.visible = pigeonsNear;
+  if (!pigeonsNear) return;
   player.x = sim.follower.x;
   player.z = sim.follower.z;
   pigeonStates.forEach((pigeon, index) => {
@@ -184,6 +190,8 @@ export interface BirdsProps {
 export function Birds({ tier, sim, day, active }: BirdsProps) {
   const root = useRef<Group>(null);
   const time = useRef(0);
+  /** The camera is near enough to the plaza to see the pigeons (`SQUARE_DETAIL.life`). */
+  const pigeonsNear = useRef(true);
   const reducedMotion = useReducedMotion();
   const flocks = useMemo((): BirdFlocks => {
     const gullCount = GULLS.count[tier];
@@ -209,11 +217,17 @@ export function Birds({ tier, sim, day, active }: BirdsProps) {
     };
   }, [flocks]);
 
-  useFrame((_, delta) => {
+  useFrame(({ camera, size }, delta) => {
     if (!active) return;
+    pigeonsNear.current = squareLifeVisible(
+      camera.position.x,
+      camera.position.z,
+      pigeonsNear.current,
+      fitScaleInUse(size.width / size.height),
+    );
     const dt = Math.min(delta, MAX_FRAME_DT_S);
     if (!reducedMotion) time.current += dt;
-    stepBirds(flocks, dt, time.current, sim, reducedMotion, day.live.night);
+    stepBirds(flocks, dt, time.current, sim, reducedMotion, day.live.night, pigeonsNear.current);
   }, FRAME_PRIORITY.ambient);
 
   return <group ref={root} name="birds" />;

@@ -55,3 +55,11 @@ export const DISTRICT_DETAIL_FLAG = "districtDetail";
  * visible whenever the static shadow map is drawn (docs/adr/0019, 12E).
  */
 export const SQUARE_DETAIL_FLAG = "squareDetail";
+
+/**
+ * `userData` key of a large prop of the square (the fountain, the treehouse, the bushes, the quay
+ * fences): a group or mesh flagged with it, and added directly to the world, is hidden when the
+ * camera is further than `SQUARE_DETAIL.far` from it. Like `SQUARE_DETAIL_FLAG` it casts shadows
+ * and the limits keep it visible whenever the static shadow map is drawn.
+ */
+export const SQUARE_FAR_FLAG = "squareFar";

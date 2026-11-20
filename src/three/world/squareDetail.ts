@@ -2,12 +2,13 @@ import { Box3, type Object3D } from "three";
 
 import type { GroundBox } from "@/config/districts";
 import { SQUARE_DETAIL } from "@/config/squareDetail";
+import { PLAZA } from "@/config/world";
 
-import { SQUARE_DETAIL_FLAG } from "@/three/builders/contract";
+import { SQUARE_DETAIL_FLAG, SQUARE_FAR_FLAG } from "@/three/builders/contract";
 
 import { detailVisible } from "./detailVisibility";
 
-/** How far the square's small props are drawn (`SQUARE_DETAIL.view`). */
+/** How far a layer of the square's props is drawn (`SQUARE_DETAIL.view` or `SQUARE_DETAIL.far`). */
 export interface SquareDetailView {
   beyondM: number;
   hysteresisM: number;
@@ -15,6 +16,8 @@ export interface SquareDetailView {
 
 /** The flagged props of a world: found by `updateSquareDetail`, one ground box each. */
 export interface SquareDetailState {
+  /** The `userData` key that marks this layer's props (`SQUARE_DETAIL_FLAG` or `SQUARE_FAR_FLAG`). */
+  flag: string;
   objects: Object3D[];
   boxes: GroundBox[];
   /** The world's child count at the last scan: a stage that adds a child makes a new scan. */
@@ -38,8 +41,8 @@ export function squareDetailLimits(
   return out;
 }
 
-export function createSquareDetail(): SquareDetailState {
-  return { objects: [], boxes: [], scannedChildren: -1 };
+export function createSquareDetail(flag: string = SQUARE_DETAIL_FLAG): SquareDetailState {
+  return { flag, objects: [], boxes: [], scannedChildren: -1 };
 }
 
 const scratchBox = new Box3();
@@ -63,16 +66,17 @@ function scan(state: SquareDetailState, world: Object3D): void {
   world.updateWorldMatrix(true, true);
   state.scannedChildren = world.children.length;
   for (const child of world.children) {
-    if (child.userData[SQUARE_DETAIL_FLAG] !== true || state.objects.includes(child)) continue;
+    if (child.userData[state.flag] !== true || state.objects.includes(child)) continue;
     state.objects.push(child);
     state.boxes.push(groundBoxOf(child));
   }
 }
 
 /**
- * Shows or hides the square's small props (the world's children flagged with
- * `SQUARE_DETAIL_FLAG`) for a viewer at (x, z) (the character): hidden beyond `view.beyondM` from their box, shown
- * again once `view.hysteresisM` closer. No allocation once the props are found.
+ * Shows or hides a layer of the square's props (the world's children flagged with the state's
+ * flag: `SQUARE_DETAIL_FLAG` for the small props, `SQUARE_FAR_FLAG` for the large ones) for a viewer at (x, z) (the character): hidden beyond `view.beyondM` from their box, shown
+ * again once `view.hysteresisM` closer. No allocation once the props are found. Returns whether a prop
+ * was shown again by this call (the static shadow map may have been drawn without it).
  */
 export function updateSquareDetail(
   state: SquareDetailState,
@@ -80,12 +84,47 @@ export function updateSquareDetail(
   x: number,
   z: number,
   view: SquareDetailView = SQUARE_DETAIL.view,
-): void {
+): boolean {
   if (state.scannedChildren !== world.children.length) scan(state, world);
+  let shown = false;
   for (let i = 0; i < state.objects.length; i += 1) {
     const object = state.objects[i];
     const box = state.boxes[i];
     if (!object || !box) continue;
-    object.visible = detailVisible(box, x, z, object.visible, view.beyondM, view.hysteresisM);
+    const visible = detailVisible(box, x, z, object.visible, view.beyondM, view.hysteresisM);
+    if (visible && !object.visible) shown = true;
+    object.visible = visible;
   }
+  return shown;
+}
+
+/** A new state for the large props (`SQUARE_FAR_FLAG`; drawn within `SQUARE_DETAIL.far`). */
+export function createSquareFar(): SquareDetailState {
+  return createSquareDetail(SQUARE_FAR_FLAG);
+}
+
+/** The plaza disc's ground box: what the square's animals and pigeons are measured to. */
+const PLAZA_BOX: GroundBox = {
+  minX: PLAZA.center.x - PLAZA.radius,
+  maxX: PLAZA.center.x + PLAZA.radius,
+  minZ: PLAZA.center.z - PLAZA.radius,
+  maxZ: PLAZA.center.z + PLAZA.radius,
+};
+
+const lifeLimits = { beyondM: 0, hysteresisM: 0 };
+
+/**
+ * Whether the square's living things (cats, dogs, pigeons) are drawn and stepped, seen from a
+ * camera at (x, z): hidden beyond `SQUARE_DETAIL.life` from the plaza (scaled by the screen's fit
+ * scale), shown again once the hysteresis closer. No allocation.
+ */
+export function squareLifeVisible(
+  x: number,
+  z: number,
+  wasVisible: boolean,
+  fitScale: number,
+  view: SquareDetailView = SQUARE_DETAIL.life,
+): boolean {
+  const { beyondM, hysteresisM } = squareDetailLimits(fitScale, lifeLimits, view);
+  return detailVisible(PLAZA_BOX, x, z, wasVisible, beyondM, hysteresisM);
 }

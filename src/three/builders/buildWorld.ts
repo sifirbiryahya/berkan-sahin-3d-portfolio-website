@@ -33,7 +33,7 @@ import type { BuildStage } from "@/three/world/stagedBuild";
 import { beachGeometry } from "./createBeach";
 import { createBush } from "./createBush";
 import { createRoseBush } from "./flowers/createRoseBush";
-import { SQUARE_DETAIL_FLAG } from "./contract";
+import { SQUARE_DETAIL_FLAG, SQUARE_FAR_FLAG } from "./contract";
 import { createCastleIsland } from "./createCastleIsland";
 import { createClutter } from "./createClutter";
 import { createFence } from "./createFence";
@@ -89,6 +89,15 @@ export interface WorldBuildOptions {
  */
 function flagSquareDetail<T extends Object3D>(group: T): T {
   group.userData[SQUARE_DETAIL_FLAG] = true;
+  return group;
+}
+
+/**
+ * Flag a large prop of the square so it is hidden from the far districts, further out than the
+ * small props (`SQUARE_FAR_FLAG`). It must be added directly to the world.
+ */
+function flagSquareFar<T extends Object3D>(group: T): T {
+  group.userData[SQUARE_FAR_FLAG] = true;
   return group;
 }
 
@@ -188,7 +197,7 @@ export function worldBuildStages(
 
   add("fountain", weights.fountain, (world) => {
     const { x, y, z } = FOUNTAIN.position;
-    place(world, createFountain(mats), x, y, z);
+    place(world, flagSquareFar(createFountain(mats)), x, y, z);
   });
 
   add("trees", weights.trees, (world) => {
@@ -216,10 +225,12 @@ export function worldBuildStages(
 
   add("bushes", weights.bushes, (world) => {
     world.add(
-      instantiate(createBush(SEEDS.bush, false, mats), spotMatrices(BUSHES), {
-        name: "bushes",
-        tints: { foliage: BUSH.tints },
-      }),
+      flagSquareFar(
+        instantiate(createBush(SEEDS.bush, false, mats), spotMatrices(BUSHES), {
+          name: "bushes",
+          tints: { foliage: BUSH.tints },
+        }),
+      ),
       flagSquareDetail(
         instantiate(createBush(SEEDS.flowerBush, true, mats), spotMatrices(FLOWER_BUSHES), {
           name: "flower-bushes",
@@ -227,10 +238,12 @@ export function worldBuildStages(
         }),
       ),
       // The rim's rose bushes: real rose bushes, a colour each.
-      instantiate(createRoseBush(mats), spotMatrices(ROSE_BUSHES), {
-        name: "rose-bushes",
-        tints: { blossoms: RIM_ROSES.tints },
-      }),
+      flagSquareFar(
+        instantiate(createRoseBush(mats), spotMatrices(ROSE_BUSHES), {
+          name: "rose-bushes",
+          tints: { blossoms: RIM_ROSES.tints },
+        }),
+      ),
     );
   });
 
@@ -245,7 +258,9 @@ export function worldBuildStages(
       flagSquareDetail(
         instantiate(createLantern(mats), spotMatrices(ALL_LANTERNS), { name: "lanterns" }),
       ),
-      instantiate(createFence({ segments: 1 }, mats), fenceMatrices(), { name: "fences" }),
+      flagSquareFar(
+        instantiate(createFence({ segments: 1 }, mats), fenceMatrices(), { name: "fences" }),
+      ),
     );
   });
 
@@ -257,7 +272,7 @@ export function worldBuildStages(
 
   add("treehouse", weights.treehouse, (world) => {
     const { x, z } = treehousePosition();
-    place(world, createTreehouse(mats), x, 0, z, treehouseYawDeg());
+    place(world, flagSquareFar(createTreehouse(mats)), x, 0, z, treehouseYawDeg());
   });
 
   add("pier", weights.pier, (world) => place(world, createPier(mats), PIER.startX, 0, PIER.z));

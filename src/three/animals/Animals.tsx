@@ -23,6 +23,7 @@ import { FRAME_PRIORITY, MAX_FRAME_DT_S } from "@/config/scene";
 import { PLAZA } from "@/config/world";
 
 import type { PlayerSim } from "../character/playerSim";
+import { fitScaleInUse } from "../camera/closeUp";
 import { useReducedMotion } from "../core/useReducedMotion";
 import { animalMesh, createAnimal, disposeAnimal } from "../builders/animals/createAnimal";
 import type { MaterialSet } from "../materials/createMaterialSet";
@@ -30,6 +31,7 @@ import { isWalkable } from "../navigation/grid";
 import { planRoute } from "../navigation/planner";
 import type { GroundPoint } from "../navigation/shapes";
 import { getWorldGrid } from "../navigation/worldGrid";
+import { squareLifeVisible } from "../world/squareDetail";
 import type { SquareLife } from "../life/squareLife";
 import { createBrain, stepBrain, type AnimalBrain, type BrainWorld } from "./animalBrain";
 import { createPose, easePose, targetPose, type AnimalPose } from "./animalPose";
@@ -140,12 +142,15 @@ export interface AnimalsProps {
 /**
  * The cats and dogs of the square. Each is one skinned mesh (one draw call); their blob shadows are
  * one instanced mesh. Every frame each brain is stepped (rest, wander, flee, follow), the pose eases
- * towards what the activity asks for, and the bones are set. Under reduced motion they rest where
+ * towards what the activity asks for, and the bones are set. They are hidden, and their brains not
+ * stepped, while the camera is far from the plaza (`SQUARE_DETAIL.life`). Under reduced motion they rest where
  * they are and their poses jump instead of blending. Nothing is allocated per frame.
  */
 export function Animals({ materials, tier, sim, life, active }: AnimalsProps) {
   const root = useRef<Group>(null);
   const time = useRef(0);
+  /** The camera is near enough to the plaza to see the animals (`SQUARE_DETAIL.life`). */
+  const near = useRef(true);
   const reducedMotion = useReducedMotion();
   const world = useMemo(() => squareWorld(), []);
   const actors = useMemo(
@@ -196,8 +201,13 @@ export function Animals({ materials, tier, sim, life, active }: AnimalsProps) {
     };
   }, [shadows]);
 
-  useFrame((_, delta) => {
+  useFrame(({ camera, size }, delta) => {
     if (!active) return;
+    const fitScale = fitScaleInUse(size.width / size.height);
+    near.current = squareLifeVisible(camera.position.x, camera.position.z, near.current, fitScale);
+    if (root.current) root.current.visible = near.current;
+    // Hidden from the far districts: not drawn and not stepped (their brains rest until the camera is back).
+    if (!near.current) return;
     const dt = Math.min(delta, MAX_FRAME_DT_S);
     time.current += dt;
     placePlayer(world, sim);

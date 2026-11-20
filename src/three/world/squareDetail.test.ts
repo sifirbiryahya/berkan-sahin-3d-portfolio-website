@@ -6,15 +6,17 @@ import { DISTRICTS } from "@/config/districts";
 import { SQUARE_DETAIL } from "@/config/squareDetail";
 import { PLAZA } from "@/config/world";
 
-import { SQUARE_DETAIL_FLAG } from "@/three/builders/contract";
+import { SQUARE_DETAIL_FLAG, SQUARE_FAR_FLAG } from "@/three/builders/contract";
 import { buildWorld } from "@/three/builders/buildWorld";
 import { createFlatMaterialSet } from "@/three/materials/createMaterialSet";
 
 import { detailVisible } from "./detailVisibility";
 import {
   createSquareDetail,
+  createSquareFar,
   groundBoxOf,
   squareDetailLimits,
+  squareLifeVisible,
   updateSquareDetail,
 } from "./squareDetail";
 
@@ -86,9 +88,15 @@ describe("the square's props in the built world", () => {
   });
 
   it("keeps them drawn whenever the static shadow map is drawn (camera within reach of the square)", () => {
-    expect(SQUARE_DETAIL.view.beyondM - SQUARE_DETAIL.view.hysteresisM).toBeGreaterThan(
-      CAMERA.distance.max + SHADOW_MARGIN_M,
-    );
+    for (const layer of [SQUARE_DETAIL.view, SQUARE_DETAIL.far]) {
+      expect(layer.beyondM - layer.hysteresisM).toBeGreaterThan(
+        CAMERA.distance.max + SHADOW_MARGIN_M,
+      );
+    }
+  });
+
+  it("makes the far layer reach further than the small props", () => {
+    expect(SQUARE_DETAIL.far.beyondM).toBeGreaterThan(SQUARE_DETAIL.view.beyondM);
   });
 
   it("hides them from the camera at the gym (a 16:9 screen)", () => {
@@ -113,5 +121,74 @@ describe("the square's props in the built world", () => {
         ).toEqual(props.map(() => true));
       }
     }
+  });
+});
+
+describe("the square's large props in the built world", () => {
+  const world = buildWorld(createFlatMaterialSet());
+  const props = world.children.filter((child) => child.userData[SQUARE_FAR_FLAG] === true);
+  const lunapark = DISTRICTS.lunapark.arrival;
+
+  it("flags the fountain, the treehouse, the bushes, the rose bushes and the fences", () => {
+    expect(props.map((child) => child.name).sort()).toEqual(
+      ["bushes", "fences", "fountain", "rose-bushes", "treehouse"].sort(),
+    );
+  });
+
+  it("never flags the houses, the trees or the mountains (the horizon stays)", () => {
+    const small = new Set([
+      "trees:round",
+      "trees:cypress",
+      "trees:pine",
+      "forest:round",
+      "forest:pine",
+    ]);
+    for (const child of world.children) {
+      if (small.has(child.name)) expect(child.userData[SQUARE_FAR_FLAG]).toBeUndefined();
+    }
+  });
+
+  it("hides them from the camera at the fun-fair and shows them again from the square", () => {
+    const state = createSquareFar();
+    const limits = squareDetailLimits(1, { beyondM: 0, hysteresisM: 0 }, SQUARE_DETAIL.far);
+    updateSquareDetail(state, world, lunapark.x, lunapark.z + CAMERA.distance.default, limits);
+    expect(props.map((child) => child.visible)).toEqual(props.map(() => false));
+    updateSquareDetail(state, world, 0, PLAZA.radius + CAMERA.distance.default, limits);
+    expect(props.map((child) => child.visible)).toEqual(props.map(() => true));
+  });
+
+  it("reports when a prop is shown again, so the static shadow map can be drawn once more", () => {
+    const state = createSquareFar();
+    const limits = squareDetailLimits(1, { beyondM: 0, hysteresisM: 0 }, SQUARE_DETAIL.far);
+    expect(updateSquareDetail(state, world, lunapark.x, lunapark.z + 24, limits)).toBe(false);
+    expect(updateSquareDetail(state, world, 0, PLAZA.radius + 24, limits)).toBe(true);
+    expect(updateSquareDetail(state, world, 0, PLAZA.radius + 24, limits)).toBe(false);
+  });
+});
+
+describe("squareLifeVisible (cats, dogs and pigeons)", () => {
+  const { beyondM, hysteresisM } = SQUARE_DETAIL.life;
+  const edge = PLAZA.radius;
+
+  it("is shown from cameras near the plaza and hidden from the far districts", () => {
+    expect(squareLifeVisible(0, edge + CAMERA.distance.max, true, 1)).toBe(true);
+    expect(squareLifeVisible(0, edge + beyondM - 1, true, 1)).toBe(true);
+    expect(squareLifeVisible(0, edge + beyondM + 1, true, 1)).toBe(false);
+    expect(
+      squareLifeVisible(DISTRICTS.lunapark.arrival.x, DISTRICTS.lunapark.arrival.z, true, 1),
+    ).toBe(false);
+  });
+
+  it("comes back only once the hysteresis closer", () => {
+    expect(squareLifeVisible(0, edge + beyondM - 1, false, 1)).toBe(false);
+    expect(squareLifeVisible(0, edge + beyondM - hysteresisM - 1, false, 1)).toBe(true);
+  });
+
+  it("grows with the screen's fit scale", () => {
+    expect(squareLifeVisible(0, edge + beyondM + 1, true, 2)).toBe(true);
+  });
+
+  it("stays drawn whenever the camera is within the zoom limit of the plaza", () => {
+    expect(beyondM - hysteresisM).toBeGreaterThan(CAMERA.distance.max);
   });
 });

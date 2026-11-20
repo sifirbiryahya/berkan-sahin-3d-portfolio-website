@@ -3,9 +3,15 @@ import { useState } from "react";
 import type { Group } from "three";
 
 import { FRAME_PRIORITY } from "@/config/scene";
+import { SQUARE_DETAIL } from "@/config/squareDetail";
 
 import { fitScaleInUse } from "../camera/closeUp";
-import { createSquareDetail, squareDetailLimits, updateSquareDetail } from "./squareDetail";
+import {
+  createSquareDetail,
+  createSquareFar,
+  squareDetailLimits,
+  updateSquareDetail,
+} from "./squareDetail";
 
 export interface SquareDetailVisibilityProps {
   /** The built square: its flagged prop groups are shown or hidden by the camera's distance. */
@@ -17,17 +23,30 @@ export interface SquareDetailVisibilityProps {
 /**
  * Hides the square's small props (lanterns, planters, benches, wells, flower bushes) when the
  * camera is far from the square, as the far districts' detail is (`updateSquareDetail`); the limits
- * grow with the screen's fit scale. Runs with the districts' visibility each frame. Renders nothing.
+ * grow with the screen's fit scale. The large props (fountain, treehouse, bushes, fences) go in a
+ * second, further layer (`SQUARE_DETAIL.far`). Runs with the districts' visibility each frame. Renders nothing.
  */
 export function SquareDetailVisibility({ world, active }: SquareDetailVisibilityProps) {
   const [state] = useState(createSquareDetail);
   const [limits] = useState(() => ({ beyondM: 0, hysteresisM: 0 }));
+  const [farState] = useState(createSquareFar);
+  const [farLimits] = useState(() => ({ beyondM: 0, hysteresisM: 0 }));
 
-  useFrame(({ camera, size }) => {
+  useFrame(({ camera, gl, size }) => {
     if (!active) return;
     const scale = fitScaleInUse(size.width / size.height);
     const { position } = camera;
     updateSquareDetail(state, world, position.x, position.z, squareDetailLimits(scale, limits));
+    const farShown = updateSquareDetail(
+      farState,
+      world,
+      position.x,
+      position.z,
+      squareDetailLimits(scale, farLimits, SQUARE_DETAIL.far),
+    );
+    // A large prop that comes back into view may have been left out of the static shadow map (it is
+    // drawn once per region): draw it again, as for a district.
+    if (farShown) gl.shadowMap.needsUpdate = true;
   }, FRAME_PRIORITY.districts);
 
   return null;
