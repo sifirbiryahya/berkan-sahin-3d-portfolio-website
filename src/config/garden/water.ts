@@ -60,7 +60,7 @@ export const GARDEN_POND = {
     /** The first few pads carry a flower: its radius and colours. */
     flowers: 4,
     flowerRadius: 0.13,
-    flowerColors: ["#f27aa0", "#fff0f4"],
+    flowerColors: ["#f6f1e7", "#f4e08a"],
     flowerPetals: {
       count: 8,
       inner: 0.2,

@@ -199,7 +199,7 @@ export const PETTING = {
     seconds: 1.8,
     sizeM: 0.5,
     liftM: 0.8,
-    color: "#e8527a",
+    color: "#c8302a",
     /** The outline in a unit box (point at the bottom): a start and cubic curves (c1, c2, end). */
     outline: {
       start: { x: 0.5, y: 0.05 },

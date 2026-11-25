@@ -339,7 +339,7 @@ function addLifeguardTower(batches: GymBatches): void {
   const { cabin } = tower;
   const { band } = cabin;
   const cabinY = deckTop + cabin.height * HALF;
-  // The cabin's walls are open towards the sea (+z): a back and two sides, and a coral band round.
+  // The cabin's walls are open towards the sea (+z): a back and two sides, and a red band round.
   sink.paint(
     paintedBox(
       { x: cabin.width, y: cabin.height, z: cabin.depth * cabin.wallShare },
@@ -508,7 +508,7 @@ export function addShow(batches: GymBatches, foliageScale: number): void {
 
 /**
  * The sign over the gate: two poles up from the gate posts, a dark board between them and "GYM" in
- * bulbs on its south face, with a frame of coral bulbs round it (the bulbs are on the glass batch, so
+ * bulbs on its south face, with a frame of warm white bulbs round it (the bulbs are on the glass batch, so
  * they shine at night).
  */
 export function addGateSign(batches: GymBatches): void {

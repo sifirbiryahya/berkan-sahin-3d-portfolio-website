@@ -1,5 +1,6 @@
 import { GYM_DISTRICT } from "../districts/gym";
 import type { GroundBox } from "../districts/types";
+import { PALETTE } from "../palette";
 
 /**
  * The open-air gym's ground plan (stage 12D, docs/adr/0019): a rubber platform with a low painted
@@ -12,19 +13,18 @@ import type { GroundBox } from "../districts/types";
 
 export const GYM_BOUNDS: GroundBox = GYM_DISTRICT.bounds;
 
-/** Miami beach palette: turquoise and pink painted steel on dark green-grey rubber. */
+/** Iron gym palette: matte black frames, gunmetal and chrome, rubber black floor, brick red and safety orange accents. */
 export const GYM_COLORS = {
-  teal: "#1fb5ad",
-  tealDark: "#0f7f7a",
-  pink: "#ff5c8a",
-  coral: "#ff8a5c",
-  sun: "#ffd166",
-  white: "#f4f1ea",
-  steel: "#c3ccd2",
-  steelDark: "#5d6a72",
-  rubber: "#39443f",
-  rubberLine: "#d9efe9",
-  cushion: "#2c3a3d",
+  black: PALETTE.charcoal,
+  gunmetal: PALETTE.gunmetal,
+  chrome: PALETTE.chrome,
+  steel: PALETTE.steel,
+  brick: PALETTE.brick,
+  safety: PALETTE.safety,
+  white: PALETTE.bone,
+  rubber: "#25282b",
+  rubberLine: PALETTE.steel,
+  cushion: PALETTE.rubberBlack,
   boardwalk: "#b9976a",
   path: "#d8d0c0",
 } as const;
@@ -47,8 +47,8 @@ export const GYM_PLATFORM = {
     postSize: 0.11,
     barSize: 0.07,
     postSpacingM: 2.6,
-    postColor: GYM_COLORS.pink,
-    barColor: GYM_COLORS.teal,
+    postColor: GYM_COLORS.black,
+    barColor: GYM_COLORS.gunmetal,
     /** The rail's thickness as a navigation obstacle. */
     solidDepthM: 0.2,
   },

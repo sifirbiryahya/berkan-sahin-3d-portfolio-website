@@ -109,7 +109,7 @@ export const LIGHTING = {
       haloPower: 26,
       haloStrength: 1.1,
       /** Wide golden glow over the horizon on the sun's side. */
-      glowColor: "#ffc690",
+      glowColor: "#ffc474",
       glowPower: 2.8,
       glowStrength: 0.38,
     },

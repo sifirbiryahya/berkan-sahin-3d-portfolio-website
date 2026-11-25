@@ -166,16 +166,16 @@ export const ROSE_BUSH_SHAPE = {
 
 /**
  * Rose colours. The red is deep and cool (a warm sunset light turns an orange-red brown); the
- * others are classic garden roses.
+ * others are strong, non-pastel garden roses (no pink, owner palette rule).
  */
 export const ROSE_COLORS = {
   red: "#b3122e",
   crimson: "#8e0f2a",
-  pink: "#f27aa0",
-  blush: "#f7c4cf",
+  scarlet: "#d43a24",
+  cream: "#f3e6c4",
   white: "#f6f1e7",
   yellow: "#f4c542",
-  coral: "#f0715a",
+  orange: "#e8741f",
 } as const;
 
 /** The little five-petalled flowers in the grass (and other small flowers): flat open stars. */
@@ -203,7 +203,7 @@ export const SMALL_FLOWER = {
  */
 export const FLOWER_SPECIES_IDS = [
   "tulip",
-  "lavender",
+  "rosemary",
   "daisy",
   "poppy",
   "hydrangea",
@@ -268,7 +268,7 @@ export const FLOWER_STYLE = {
 
 export const FLOWER_SPECIES = {
   tulip: {
-    palette: ["#d7263d", "#f4c542", "#f27aa0", "#9b59b6", "#f08a3c"],
+    palette: ["#d7263d", "#f4c542", "#f6f1e7", "#c0392b", "#f08a3c"],
     maxTriangles: 100,
     flowers: { min: 3, max: 4 },
     reach: 0.2,
@@ -292,8 +292,9 @@ export const FLOWER_SPECIES = {
       color: "#4d8a3a",
     },
   },
-  lavender: {
-    palette: ["#8a6cc7", "#7b5cb8", "#9d82d6"],
+  /** Rosemary (was lavender): grey-green foliage with small white and pale-blue flower spikes. */
+  rosemary: {
+    palette: ["#e8eef2", "#a9bfd2", "#f6f1e7"],
     maxTriangles: 130,
     spikes: { min: 3, max: 4 },
     reach: 0.2,
@@ -307,7 +308,7 @@ export const FLOWER_SPECIES = {
       width: 0.045,
       bendDeg: 50,
       tiltDeg: { min: 20, max: 45 },
-      color: "#7c9a6a",
+      color: "#6b8c78",
     },
   },
   daisy: {
@@ -368,7 +369,7 @@ export const FLOWER_SPECIES = {
     },
   },
   hydrangea: {
-    palette: ["#6f8fd6", "#d97bb5", "#f2f0f8", "#8e6fc7"],
+    palette: ["#6f8fd6", "#2f5fb0", "#f2f0ea", "#d7263d"],
     maxTriangles: 110,
     /** The leafy mound (a squashed low icosahedron) the ball-shaped flower heads sit on. */
     shrub: { radius: 0.5, height: 0.42, color: "#3f7a3a", shade: [0.8, 1] as ShadeRange },
@@ -382,7 +383,7 @@ export const FLOWER_SPECIES = {
     },
   },
   iris: {
-    palette: ["#6a4fb3", "#8a63c9", "#e8d44d"],
+    palette: ["#2f5fb0", "#3b6fc4", "#e8d44d"],
     maxTriangles: 80,
     flowers: { min: 2, max: 3 },
     reach: 0.18,

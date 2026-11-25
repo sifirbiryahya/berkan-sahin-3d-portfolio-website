@@ -25,7 +25,7 @@ export const GARDEN_PERGOLA = {
   woodDark: "#a88a60",
   /** The climbing vine round each post. */
   vine: { radius: 0.045, sides: 3, color: "#4a7d37", heightShare: 0.9 },
-  /** Wisteria: hanging clusters of flowers (a cone each) under the rafters. */
+  /** Hanging ivy and vine clusters (a cone each) under the rafters; green, no purple blooms. */
   wisteria: {
     clusters: 36,
     /** The longest cluster still clears the character's head (see structures.test.ts). */
@@ -33,7 +33,7 @@ export const GARDEN_PERGOLA = {
     radius: 0.09,
     sides: 5,
     shade: [0.75, 1] as readonly [number, number],
-    colors: ["#8e6bbf", "#a98bd6", "#7a57a8"],
+    colors: ["#3f7a3a", "#4f8f45", "#2f6a34"],
     /** The clusters hang this far in from the pergola's edge. */
     inset: 0.25,
     /** A second, shorter and thinner cluster hangs beside each: its length and radius (shares), its offset (metres). */
@@ -119,7 +119,7 @@ export const ROSE_ARCH = {
     bloomTip: 0.25,
     bloomRoll: 0.5,
   },
-  bloomColor: ROSE_COLORS.pink,
+  bloomColor: ROSE_COLORS.scarlet,
   seed: 13,
 } as const;
 

@@ -1,5 +1,6 @@
 import { degToRad } from "@/lib/geometry";
 
+import { PALETTE } from "./palette";
 import { COAST_X, PLAZA, PLAZA_SCALE, SEA_LEVEL } from "./world";
 
 /**
@@ -140,7 +141,7 @@ export const LIGHTHOUSE = {
   band: { y: 4, height: 1.4, grow: 0.03, color: "#c8452f" },
   gallery: { radius: 1.65, height: 0.25, color: "#8a7a66" },
   lantern: { radius: 0.8, height: 1.3, segments: 10 },
-  cap: { radius: 1.15, height: 1.3, segments: 10, color: "#ffd9c4" },
+  cap: { radius: 1.15, height: 1.3, segments: 10, color: PALETTE.brick },
 } as const;
 
 export interface BoatSpot {
@@ -486,7 +487,7 @@ export const MOUNTAINS = {
   /** The valleys at the foot of a layer fade towards this colour (greener, darker). */
   foot: { color: "#6a9a9c", height: 0.4 },
   /** Snow: colour, how softly it starts, and how much flat ground holds more of it. */
-  snow: { color: "#f6f2ff", soft: 0.1, slopeBias: 0.22, shade: 0.88 },
+  snow: { color: "#f6f4ee", soft: 0.1, slopeBias: 0.22, shade: 0.88 },
   /** Alternating bands of rock: how many over the layer height, and how much they darken. */
   strata: { bands: 8, amount: 0.07 },
   /** Spurs and gullies: vertical streaks of light and dark (noise along the arc) over the faces. */

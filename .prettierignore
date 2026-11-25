@@ -8,3 +8,4 @@ package-lock.json
 docs/design
 docs/BRIEF.md
 public
+.claude/worktrees

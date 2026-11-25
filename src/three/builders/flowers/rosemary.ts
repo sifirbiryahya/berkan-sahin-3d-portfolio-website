@@ -14,10 +14,10 @@ import {
   type SpeciesBuilder,
 } from "./parts";
 
-const SPEC = FLOWER_SPECIES.lavender;
+const SPEC = FLOWER_SPECIES.rosemary;
 
-/** A round tuft of thin stems, each ending in a tapered spike of small flowers. */
-export const lavenderClump: SpeciesBuilder = (random, color) => {
+/** A round tuft of thin grey-green stems, each ending in a tapered spike of small pale flowers (rosemary). */
+export const rosemaryClump: SpeciesBuilder = (random, color) => {
   const clump = emptyClump();
   const { head } = SPEC;
   const count = whole(random, SPEC.spikes);

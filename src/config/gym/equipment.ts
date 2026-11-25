@@ -29,8 +29,8 @@ export const PULLUP = {
   cap: 0.2,
   /** The soles hang this high over the ground when the arms are straight. */
   hangClearanceM: 0.35,
-  frameColor: GYM_COLORS.pink,
-  barColor: GYM_COLORS.steelDark,
+  frameColor: GYM_COLORS.black,
+  barColor: GYM_COLORS.gunmetal,
 } as const;
 
 /** The barbell the bench press lifts (a moving mesh of its own, `GYM_NAMES.barbell`). */
@@ -42,8 +42,8 @@ export const BARBELL = {
   plate: { radius: 0.22, thickness: 0.05, offsets: [0.83, 0.89], segments: 14 },
   collar: { size: 0.07, offset: 0.95 },
   barColor: GYM_COLORS.steel,
-  plateColor: GYM_COLORS.steelDark,
-  plateRimColor: GYM_COLORS.coral,
+  plateColor: GYM_COLORS.gunmetal,
+  plateRimColor: GYM_COLORS.safety,
 } as const;
 
 /** The bench press: a flat bench along z (the head at -z, the hips at z = 0) and a rack behind the head. */
@@ -67,7 +67,7 @@ export const BENCH_PRESS = {
   },
   /** Half the depth (across the bench) of its navigation footprint: room for the barbell's plates. */
   solidHalfDepth: 0.95,
-  frameColor: GYM_COLORS.teal,
+  frameColor: GYM_COLORS.gunmetal,
   padColor: GYM_COLORS.cushion,
 } as const;
 
@@ -92,9 +92,9 @@ export const SITUP = {
   },
   support: { size: 0.1, footWidth: 0.7, footSize: 0.08, zs: [-0.95, 0.65] },
   solidHalfDepth: 0.5,
-  frameColor: GYM_COLORS.pink,
+  frameColor: GYM_COLORS.black,
   padColor: GYM_COLORS.cushion,
-  rollerColor: GYM_COLORS.sun,
+  rollerColor: GYM_COLORS.safety,
 } as const;
 
 /** The decline in radians, where the builders and the fit need it. */
@@ -111,7 +111,7 @@ export const PARALLEL_BARS = {
   postSize: 0.09,
   footSize: 0.09,
   footLength: 0.9,
-  color: GYM_COLORS.pink,
+  color: GYM_COLORS.brick,
   railColor: GYM_COLORS.steel,
   /** The end posts stand this far in from the rails' ends. */
   postInset: 0.15,
@@ -128,8 +128,8 @@ export const RINGS_FRAME = {
   foot: { length: 1.3, size: 0.12 },
   /** The rings hang this far either side of the middle, on straps down to this height. */
   rings: { spread: 0.38, height: 2.25, radius: 0.12, barSize: 0.025, sides: 6, strapSize: 0.03 },
-  frameColor: GYM_COLORS.teal,
-  ringColor: GYM_COLORS.coral,
+  frameColor: GYM_COLORS.gunmetal,
+  ringColor: GYM_COLORS.safety,
   strapColor: GYM_COLORS.white,
   essential: false,
 } as const;
@@ -144,13 +144,13 @@ export const SQUAT_RACK = {
   foot: { length: 1.4, size: 0.1 },
   hook: { height: 1.55, length: 0.16, size: 0.06 },
   safety: { height: 0.75, length: 0.7, size: 0.05 },
-  frameColor: GYM_COLORS.teal,
+  frameColor: GYM_COLORS.black,
   barColor: GYM_COLORS.steel,
   barSize: 0.04,
   /** The bar's length and the plates on it (radius, thickness, distance from the middle). */
   barLength: 2.1,
   plate: { radius: 0.2, thickness: 0.05, offset: 0.8, segments: 12 },
-  plateColor: GYM_COLORS.steelDark,
+  plateColor: GYM_COLORS.gunmetal,
   essential: true,
 } as const;
 
@@ -169,12 +169,12 @@ export const DUMBBELL_RACK = {
   /** Detail of stage 15E: a lip on each shelf, feet, a back brace and a steel cap on every dumbbell head. */
   detail: {
     lip: { heightM: 0.07, thicknessM: 0.03 },
-    lipColor: GYM_COLORS.steelDark,
+    lipColor: GYM_COLORS.gunmetal,
     foot: { heightM: 0.05, depthM: 0.09, overhangM: 0.04 },
     cap: { share: 0.55, lengthM: 0.025, color: GYM_COLORS.steel },
   },
-  frameColor: GYM_COLORS.coral,
-  colors: [GYM_COLORS.pink, GYM_COLORS.teal, GYM_COLORS.sun, GYM_COLORS.steelDark],
+  frameColor: GYM_COLORS.black,
+  colors: [GYM_COLORS.brick, GYM_COLORS.safety, GYM_COLORS.steel, GYM_COLORS.gunmetal],
   /** Footprint as a navigation obstacle. */
   solid: { width: 1.6, depth: 0.7 },
   essential: false,

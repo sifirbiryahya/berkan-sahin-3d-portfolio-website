@@ -176,10 +176,10 @@ const WALK_HINT =
 
 /** Blossom colours of the potted plants the walkable rooms add (the presets have their own). */
 const ROOM_BLOOMS = {
-  rose: "#e8527a",
+  scarlet: "#c8302a",
   gold: "#f6c445",
   cream: "#f4ede0",
-  lilac: "#a58be0",
+  ember: "#e8741f",
 } as const;
 
 /**
@@ -335,7 +335,7 @@ export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
     ],
     extraItems: [
       ceilingProjector(DOCUMENT_AT),
-      ...cozyLeftSide([ROOM_BLOOMS.rose, ROOM_BLOOMS.lilac], 0),
+      ...cozyLeftSide([ROOM_BLOOMS.scarlet, ROOM_BLOOMS.ember], 0),
     ],
   },
   posts: {
@@ -408,7 +408,7 @@ export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
     ],
     extraItems: [
       ceilingProjector(DOCUMENT_AT),
-      ...cozyLeftSide([ROOM_BLOOMS.lilac, ROOM_BLOOMS.rose], 2),
+      ...cozyLeftSide([ROOM_BLOOMS.ember, ROOM_BLOOMS.scarlet], 2),
     ],
   },
 };

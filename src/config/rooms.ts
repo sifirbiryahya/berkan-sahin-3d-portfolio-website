@@ -269,7 +269,7 @@ export const ROOM_PROPS = {
         "#2f5d8a",
         "#d9a441",
         "#3d7a56",
-        "#6b3f78",
+        "#5c1a1b",
         "#c9783a",
         "#e8d9b8",
         "#2c3e5a",
@@ -380,7 +380,7 @@ export const ROOM_PROPS = {
     pin: "#d63b2f",
     photo: { minWidth: 0.2, maxWidth: 0.34, aspect: 0.82, maxTiltDeg: 9, margin: 0.05 },
     attempts: 40,
-    paletteSkies: ["#4a8fd6", "#f2a65a", "#7a5fc8", "#5ec2b5", "#e9788a"],
+    paletteSkies: ["#4a8fd6", "#f2a65a", "#2c4a78", "#5ec2b5", "#c8552a"],
     paletteGrounds: ["#3d7a4a", "#2d5f8a", "#6b4a30", "#a85a3c", "#2a3f6b"],
     card: "#f6efe0",
   },
@@ -626,7 +626,7 @@ export const ROOM_RENDER = {
   aspect: 16 / 9,
 } as const;
 
-const BLOOMS = ["#e8527a", "#f6c445", "#f4ede0", "#ff8a3d", "#a58be0"] as const;
+const BLOOMS = ["#c8302a", "#f6c445", "#f4ede0", "#ff8a3d", "#8e2b22"] as const;
 
 /** The camera most rooms share: close to the front, looking a little left of the props. */
 const EYE_Y = 1.45;

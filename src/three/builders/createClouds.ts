@@ -44,7 +44,7 @@ function cloudTop(spec: CloudSpec): number {
 }
 
 /**
- * Peach underneath, white on top, with a warm tint on the side of each puff that faces the sun.
+ * Warm grey-gold underneath, white on top, with a warm tint on the side of each puff that faces the sun.
  * `sunLocal` is the sun's horizontal direction in the cloud's own frame.
  */
 function paintPuff(

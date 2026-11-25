@@ -87,8 +87,8 @@ export const PLANTER = {
     ROSE_COLORS.red,
     ROSE_COLORS.yellow,
     ROSE_COLORS.white,
-    ROSE_COLORS.coral,
-    ROSE_COLORS.pink,
+    ROSE_COLORS.orange,
+    ROSE_COLORS.scarlet,
     ROSE_COLORS.crimson,
   ],
 } as const;
@@ -143,8 +143,8 @@ export const BUSH = {
     ROSE_COLORS.red,
     ROSE_COLORS.yellow,
     ROSE_COLORS.white,
-    ROSE_COLORS.coral,
-    ROSE_COLORS.pink,
+    ROSE_COLORS.orange,
+    ROSE_COLORS.scarlet,
   ],
 } as const;
 
@@ -204,10 +204,10 @@ export const CLUTTER = {
     /** Rose bushes: how many, how far from the middle, their size and stems. */
     roses: { count: 3, spread: 0.42, scale: 1.35, stems: 6 },
     palettes: [
-      [ROSE_COLORS.red, ROSE_COLORS.pink, ROSE_COLORS.white],
-      [ROSE_COLORS.yellow, ROSE_COLORS.coral, ROSE_COLORS.white],
-      [ROSE_COLORS.blush, ROSE_COLORS.pink, ROSE_COLORS.crimson],
-      [ROSE_COLORS.crimson, ROSE_COLORS.yellow, ROSE_COLORS.coral],
+      [ROSE_COLORS.red, ROSE_COLORS.scarlet, ROSE_COLORS.white],
+      [ROSE_COLORS.yellow, ROSE_COLORS.orange, ROSE_COLORS.white],
+      [ROSE_COLORS.cream, ROSE_COLORS.scarlet, ROSE_COLORS.crimson],
+      [ROSE_COLORS.crimson, ROSE_COLORS.yellow, ROSE_COLORS.orange],
     ],
   },
   /** A grain sack: a squashed lump with a tied neck. */

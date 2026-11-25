@@ -125,7 +125,7 @@ export const GROUND_COVER = {
   flowers: {
     count: 120,
     radius: { min: PLAZA.radius + 1.6, max: 70 },
-    colors: ["#f4ede0", "#f2c14e", "#e46a8a", "#a58be0", "#ff9a52"],
+    colors: ["#f4ede0", "#f2c14e", "#f6e27a", "#e8741f", "#ff9a52"],
     /** The head is a small open five-petalled flower (`smallFlower`) at the top of the stem. */
     head: { radius: 0.12, y: 0.3 },
     stem: { radius: 0.025, height: 0.3, segments: 3 },
@@ -182,8 +182,8 @@ export const HOUSE_FLORA = {
         ROSE_COLORS.red,
         ROSE_COLORS.yellow,
         ROSE_COLORS.white,
-        ROSE_COLORS.coral,
-        ROSE_COLORS.pink,
+        ROSE_COLORS.orange,
+        ROSE_COLORS.scarlet,
       ],
     },
   },

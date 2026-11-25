@@ -21,8 +21,8 @@ export const ROSE_BEDS = {
   /** Bushes per bed (across x, along z). */
   rows: 2,
   perRow: 2,
-  /** Saturated, so the beds read as red, pink, white and yellow from the camera. */
-  colors: ["#d4122e", "#ef4f8b", "#fff6e6", "#ffc61a"],
+  /** Saturated, so the beds read as red, oxblood, white and yellow from the camera. */
+  colors: ["#d4122e", "#7a1020", "#fff6e6", "#ffc61a"],
   /** The soil covers this share of the kerb; the bushes spread over this share of the bed. */
   soil: { x: 0.9, z: 0.86, thickness: 0.02 },
   bushSpread: { x: 0.8, z: 0.6 },
@@ -62,10 +62,10 @@ export const RIM_ROSES = {
   prototype: { scale: 1.8, stems: 8, seed: 61 },
   tints: [
     ROSE_COLORS.red,
-    ROSE_COLORS.pink,
+    ROSE_COLORS.scarlet,
     ROSE_COLORS.white,
     ROSE_COLORS.crimson,
-    ROSE_COLORS.blush,
+    ROSE_COLORS.cream,
   ],
   count: 10,
   rimOffset: -0.9,

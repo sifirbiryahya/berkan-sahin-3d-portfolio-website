@@ -68,7 +68,7 @@ export function addPergola(batches: GardenBatches): void {
   addWisteria(batches);
 }
 
-/** Wisteria: clusters of purple flowers (cones, point down) hanging from under the rafters. */
+/** Wisteria: clusters of green vine (cones, point down) hanging from under the rafters. */
 function addWisteria(batches: GardenBatches): void {
   const { center, length, depth, postHeight, beam, wisteria } = GARDEN_PERGOLA;
   const random = mulberry32(wisteria.seed);

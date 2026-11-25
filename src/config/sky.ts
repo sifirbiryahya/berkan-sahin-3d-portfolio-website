@@ -39,8 +39,8 @@ export const CLOUDS = {
   /** Front-to-back depth of a cluster as a share of its width. */
   depthShare: 0.18,
   colors: {
-    underside: "#f7c2aa",
-    middle: "#ffe8d8",
+    underside: "#cdb590",
+    middle: "#f4ead6",
     top: "#ffffff",
     /** Added towards the sun on the side of a puff that faces it. */
     sunlit: "#ffd4a0",

@@ -46,7 +46,7 @@ describe("createClouds", () => {
     );
   });
 
-  it("paints a warm peach underside and a whiter top, with finite colours", () => {
+  it("paints a warm grey-gold underside and a whiter top, with finite colours", () => {
     // One cloud only turns about y and moves, so the lowest vertex is on its flat bottom and the
     // highest on its top.
     const mesh = createClouds(1, mats, SUN_ANGLE);

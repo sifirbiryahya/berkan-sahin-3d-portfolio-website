@@ -69,7 +69,7 @@ export const LUNAPARK_ARCH = {
   } satisfies BulbSign,
   /** The bulbs that frame the board: spacing along its edge. */
   frame: { spacingM: 0.9, radiusM: 0.1, insetM: 0.18 },
-  colors: { post: "#d94f4f", board: "#2a2433", cap: "#ffd23f" },
+  colors: { post: "#d94f4f", board: "#2b2f33", cap: "#ffd23f" },
   /** Each post is solid for walkers within this radius. */
   solidM: 0.55,
 } as const;
@@ -123,7 +123,7 @@ export const TICKET_BOOTH = {
   roofOverhangM: 0.35,
   roofM: 0.25,
   /** The window on its west face (the side of the counter), above the counter. */
-  window: { height: 1, length: 2, thickness: 0.06, offsetY: 0.7, color: "#2a2433" },
+  window: { height: 1, length: 2, thickness: 0.06, offsetY: 0.7, color: "#2b2f33" },
   /** The sign's bulbs stand this far in front of its board. */
   bulbLiftM: 0.06,
   /** The counter on its west face (towards the path). */
@@ -140,7 +140,7 @@ export const TICKET_BOOTH = {
     wall: "#e9d2a4",
     roof: "#d9483b",
     counter: "#9b6a45",
-    board: "#2a2433",
+    board: "#2b2f33",
     trim: "#f4f1ea",
   },
   /** Solid for walkers: its footprint and a small margin. */

@@ -1,5 +1,6 @@
 import { GYM_DISTRICT } from "../districts/gym";
 import { DISTRICT_SHELL } from "../districts/shell";
+import { PALETTE } from "../palette";
 import { GYM_COLORS } from "./layout";
 
 /**
@@ -118,7 +119,7 @@ const SIGN_BOARD_BOTTOM_Y = DISTRICT_SHELL.labelHeightM + LABEL_CLEARANCE_M;
 
 /**
  * The sign over the gym's gate (stage 15E): "GYM" in bulbs on a board, on two poles that reach up
- * from the shell's gate posts, facing south (the way the camera looks in from). Miami colours. World
+ * from the shell's gate posts, facing south (the way the camera looks in from). Iron gym colours. World
  * coordinates, metres. Everything is derived from the gym's gate and the shell: the poles stand on
  * the gate posts (outside the walkable gate corridor, so they need no obstacle of their own), the
  * board sits on their south face and hangs above the DOM name label that floats over the gate at
@@ -134,7 +135,7 @@ export const GYM_GATE_SIGN = {
   /** The poles stand on the gate posts: this far to each side of the gate's middle. */
   poleOffsetX: (SIGN_GATE.width + DISTRICT_SHELL.gatePost.size) / 2,
   poleHeightM: SIGN_BOARD_BOTTOM_Y + SIGN_BOARD.height + POLE_OVERSHOOT_M,
-  poleColor: "#e8576b",
+  poleColor: GYM_COLORS.black,
   /** The board: width, height, thickness and the height of its bottom edge. */
   board: { ...SIGN_BOARD, bottomY: SIGN_BOARD_BOTTOM_Y },
   /** The board's middle plane: against the poles' south face. */
@@ -142,9 +143,9 @@ export const GYM_GATE_SIGN = {
   boardColor: "#24324a",
   /** The bulbs are this far in front of the board. */
   bulbLiftM: 0.08,
-  sign: { text: "GYM", dotSpacingM: 0.3, dotRadiusM: 0.1, color: "#46e0d4" },
-  /** A line of coral bulbs frames the board: spacing and size. */
-  frame: { spacingM: 0.55, radiusM: 0.085, insetM: 0.16, color: "#ff6f91" },
+  sign: { text: "GYM", dotSpacingM: 0.3, dotRadiusM: 0.1, color: PALETTE.amberBulb },
+  /** A line of warm white bulbs frames the board: spacing and size. */
+  frame: { spacingM: 0.55, radiusM: 0.085, insetM: 0.16, color: PALETTE.warmWhite },
 } as const;
 
 /** A lifeguard tower: a cabin on stilts with a ladder, looking out to sea. */
@@ -170,7 +171,7 @@ export const LIFEGUARD_TOWER = {
     wallShare: 0.08,
     /** A window in each side wall and in the back wall: size, height of its middle over the deck, glass inset. */
     window: { width: 0.5, height: 0.5, riseShare: 0.55, frameM: 0.06 },
-    /** The coral band on the back wall: its height and thickness (shares of the cabin's), how far up, how far in. */
+    /** The red band on the back wall: its height and thickness (shares of the cabin's), how far up, how far in. */
     band: { heightShare: 0.18, depthShare: 0.1, riseShare: 0.7, insetShare: 0.09 },
   },
   /** The ladder at the back (west). */
@@ -186,8 +187,8 @@ export const LIFEGUARD_TOWER = {
   },
   deckColor: "#c9a878",
   bodyColor: GYM_COLORS.white,
-  accentColor: GYM_COLORS.coral,
-  legColor: GYM_COLORS.steelDark,
+  accentColor: PALETTE.scarlet,
+  legColor: GYM_COLORS.gunmetal,
   essential: false,
 } as const;
 
@@ -198,7 +199,7 @@ export const SHOWER_POST = {
   postSize: 0.11,
   head: { radius: 0.2, height: 0.08, segments: 8, reach: 0.3 },
   tap: { size: 0.07, height: 1.0, reach: 0.12 },
-  base: { radius: 0.5, height: 0.04, segments: 8, color: GYM_COLORS.steelDark },
+  base: { radius: 0.5, height: 0.04, segments: 8, color: GYM_COLORS.gunmetal },
   color: GYM_COLORS.steel,
   essential: false,
 } as const;

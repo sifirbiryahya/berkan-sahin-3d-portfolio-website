@@ -3,7 +3,7 @@ import { FLOWER_SPECIES, type FlowerSpeciesId } from "@/config/flowers";
 import { daisyClump } from "./daisy";
 import { hydrangeaClump } from "./hydrangea";
 import { irisClump } from "./iris";
-import { lavenderClump } from "./lavender";
+import { rosemaryClump } from "./rosemary";
 import type { SpeciesBuilder } from "./parts";
 import { poppyClump } from "./poppy";
 import { sunflowerClump } from "./sunflower";
@@ -12,7 +12,7 @@ import { tulipClump } from "./tulip";
 /** The builder of every species of the garden's flower beds (the roses are `roseBushParts`). */
 export const SPECIES_BUILDERS: Record<FlowerSpeciesId, SpeciesBuilder> = {
   tulip: tulipClump,
-  lavender: lavenderClump,
+  rosemary: rosemaryClump,
   daisy: daisyClump,
   poppy: poppyClump,
   hydrangea: hydrangeaClump,

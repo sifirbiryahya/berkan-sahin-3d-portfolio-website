@@ -270,7 +270,7 @@ export const BUILDER_COLORS = {
   trunk: "#6b4a30",
   fence: "#9a7a52",
   /** Tint of the terracotta pots (the roof texture is already terracotta). */
-  terracotta: "#ffe3d0",
+  terracotta: "#c2a088",
   lanternMetal: "#3b2f27",
 } as const;
 

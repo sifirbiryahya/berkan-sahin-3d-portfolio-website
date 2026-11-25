@@ -74,6 +74,31 @@
           "from": "#c06e4c",
           "to": "#b07a48",
           "tolerance": 0.2
+        },
+        {
+          "from": "#d1d1e2",
+          "to": "#d6d6d2",
+          "tolerance": 0.12
+        },
+        {
+          "from": "#f2bf99",
+          "to": "#c8a272",
+          "tolerance": 0.2
+        },
+        {
+          "from": "#585abf",
+          "to": "#24467a",
+          "tolerance": 0.12
+        },
+        {
+          "from": "#b8c1e7",
+          "to": "#8a939b",
+          "tolerance": 0.35
+        },
+        {
+          "from": "#8b91ae",
+          "to": "#5f6770",
+          "tolerance": 0.2
         }
       ]
     },
@@ -85,7 +110,34 @@
       "source": "trash.glb",
       "scale": 2.4,
       "centerXZ": true,
-      "maxTriangles": 80
+      "maxTriangles": 80,
+      "remap": [
+        {
+          "from": "#d1d1e2",
+          "to": "#d6d6d2",
+          "tolerance": 0.12
+        },
+        {
+          "from": "#f2bf99",
+          "to": "#c8a272",
+          "tolerance": 0.2
+        },
+        {
+          "from": "#585abf",
+          "to": "#24467a",
+          "tolerance": 0.12
+        },
+        {
+          "from": "#b8c1e7",
+          "to": "#8a939b",
+          "tolerance": 0.35
+        },
+        {
+          "from": "#8b91ae",
+          "to": "#5f6770",
+          "tolerance": 0.2
+        }
+      ]
     },
     {
       "id": "boat-sail-a",
@@ -295,7 +347,34 @@
       "source": "stall-information.glb",
       "scale": 2.8,
       "centerXZ": true,
-      "maxTriangles": 240
+      "maxTriangles": 240,
+      "remap": [
+        {
+          "from": "#d1d1e2",
+          "to": "#d6d6d2",
+          "tolerance": 0.12
+        },
+        {
+          "from": "#f2bf99",
+          "to": "#c8a272",
+          "tolerance": 0.2
+        },
+        {
+          "from": "#585abf",
+          "to": "#24467a",
+          "tolerance": 0.12
+        },
+        {
+          "from": "#b8c1e7",
+          "to": "#8a939b",
+          "tolerance": 0.35
+        },
+        {
+          "from": "#8b91ae",
+          "to": "#5f6770",
+          "tolerance": 0.2
+        }
+      ]
     },
     {
       "licence": "cc0-1.0",
@@ -305,7 +384,34 @@
       "source": "park-entrance.glb",
       "scale": 5,
       "centerXZ": true,
-      "maxTriangles": 1000
+      "maxTriangles": 1000,
+      "remap": [
+        {
+          "from": "#d1d1e2",
+          "to": "#d6d6d2",
+          "tolerance": 0.12
+        },
+        {
+          "from": "#f2bf99",
+          "to": "#c8a272",
+          "tolerance": 0.2
+        },
+        {
+          "from": "#585abf",
+          "to": "#24467a",
+          "tolerance": 0.12
+        },
+        {
+          "from": "#b8c1e7",
+          "to": "#8a939b",
+          "tolerance": 0.35
+        },
+        {
+          "from": "#8b91ae",
+          "to": "#5f6770",
+          "tolerance": 0.2
+        }
+      ]
     },
     {
       "licence": "cc0-1.0",
@@ -315,7 +421,34 @@
       "source": "stall-drinks.glb",
       "scale": 2.8,
       "centerXZ": true,
-      "maxTriangles": 300
+      "maxTriangles": 300,
+      "remap": [
+        {
+          "from": "#d1d1e2",
+          "to": "#d6d6d2",
+          "tolerance": 0.12
+        },
+        {
+          "from": "#f2bf99",
+          "to": "#c8a272",
+          "tolerance": 0.2
+        },
+        {
+          "from": "#585abf",
+          "to": "#24467a",
+          "tolerance": 0.12
+        },
+        {
+          "from": "#b8c1e7",
+          "to": "#8a939b",
+          "tolerance": 0.35
+        },
+        {
+          "from": "#8b91ae",
+          "to": "#5f6770",
+          "tolerance": 0.2
+        }
+      ]
     },
     {
       "licence": "cc0-1.0",
@@ -325,7 +458,34 @@
       "source": "stall-food.glb",
       "scale": 2.8,
       "centerXZ": true,
-      "maxTriangles": 420
+      "maxTriangles": 420,
+      "remap": [
+        {
+          "from": "#d1d1e2",
+          "to": "#d6d6d2",
+          "tolerance": 0.12
+        },
+        {
+          "from": "#f2bf99",
+          "to": "#c8a272",
+          "tolerance": 0.2
+        },
+        {
+          "from": "#585abf",
+          "to": "#24467a",
+          "tolerance": 0.12
+        },
+        {
+          "from": "#b8c1e7",
+          "to": "#8a939b",
+          "tolerance": 0.35
+        },
+        {
+          "from": "#8b91ae",
+          "to": "#5f6770",
+          "tolerance": 0.2
+        }
+      ]
     },
     {
       "licence": "cc0-1.0",
@@ -383,7 +543,34 @@
       "source": "queue-straight.glb",
       "scale": 2.4,
       "centerXZ": true,
-      "maxTriangles": 100
+      "maxTriangles": 100,
+      "remap": [
+        {
+          "from": "#d1d1e2",
+          "to": "#d6d6d2",
+          "tolerance": 0.12
+        },
+        {
+          "from": "#f2bf99",
+          "to": "#c8a272",
+          "tolerance": 0.2
+        },
+        {
+          "from": "#585abf",
+          "to": "#24467a",
+          "tolerance": 0.12
+        },
+        {
+          "from": "#b8c1e7",
+          "to": "#8a939b",
+          "tolerance": 0.35
+        },
+        {
+          "from": "#8b91ae",
+          "to": "#5f6770",
+          "tolerance": 0.2
+        }
+      ]
     },
     {
       "id": "ship-small",
