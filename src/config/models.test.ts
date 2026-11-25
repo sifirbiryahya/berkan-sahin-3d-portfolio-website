@@ -13,6 +13,8 @@ const ROOT = process.cwd();
 const KB = 1024;
 /** The plan's target for all baked models together (docs/plans/stage-15-visual-quality.md). */
 const TOTAL_BYTES_TARGET = 1.5 * KB * KB;
+/** The files one room loads for its furniture: its models and its three atlas pictures (stage 15G). */
+const ROOM_GROUP_BYTES_TARGET = 2 * KB * KB;
 
 const VERTEX_COLOR_MODELS = MODEL_MANIFEST.filter((entry) => !entry.atlas);
 const ATLAS_MODELS = MODEL_MANIFEST.filter((entry) => entry.atlas);
@@ -94,12 +96,31 @@ describe("MODEL_MANIFEST", () => {
     }
   });
 
-  it("serves no more than the size target in total", () => {
-    const total = MODEL_MANIFEST.reduce(
+  it("serves no more than the size target in total (the textured models load with their room)", () => {
+    const total = VERTEX_COLOR_MODELS.reduce(
       (sum, entry) => sum + statSync(path.join(ROOT, "public", modelUrl(entry))).size,
       0,
     );
     expect(total).toBeLessThanOrEqual(TOTAL_BYTES_TARGET);
+  });
+
+  it("keeps the files of one room's furniture (models and atlas pictures) within the room target", () => {
+    const groups = new Set(ATLAS_MODELS.map((entry) => entry.atlas?.group ?? ""));
+    expect(groups.size).toBeGreaterThan(1);
+    for (const group of groups) {
+      const models = ATLAS_MODELS.filter((entry) => entry.atlas?.group === group).reduce(
+        (sum, entry) => sum + statSync(path.join(ROOT, "public", modelUrl(entry))).size,
+        0,
+      );
+      const pictures = atlasFiles(group)
+        .filter(({ file }) => !file.includes(".low."))
+        .reduce(
+          (sum, { file }) =>
+            sum + statSync(path.join(ROOT, "public", "models", "atlas", file)).size,
+          0,
+        );
+      expect(models + pictures, group).toBeLessThanOrEqual(ROOM_GROUP_BYTES_TARGET);
+    }
   });
 
   it("names the low variant of an atlas model only on the low tier, and only when it has one", () => {

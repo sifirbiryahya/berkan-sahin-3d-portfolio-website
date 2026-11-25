@@ -1,3 +1,4 @@
+import type { ShelfSpec } from "@/config/roomModels";
 import { ROOM_PROPS, type RoomItem } from "@/config/rooms";
 import { degToRad } from "@/lib/geometry";
 
@@ -17,6 +18,9 @@ const CORK_HEIGHT = 0.025;
 const JAR_SEGMENTS = 7;
 const BOX_TRINKET = { width: 0.16, height: 0.1, depth: 0.12 };
 const JAR_CORK = 0.8;
+/** A bookcase model's boards are about this thick, and a row of books starts this far in from its sides. */
+const MODEL_BOARD_THICKNESS = 0.03;
+const MODEL_BOOK_INSET = 0.04;
 
 /**
  * A bookcase against its back (local z = -depth / 2): a dark carcass, `shelves` boards, rows of books
@@ -69,59 +73,98 @@ export function buildBookcase(kit: RoomKit, item: BookcaseItem, random: Random):
     });
   }
 
-  const rules = { ...bookcase.books, colorCount: bookcase.books.colors.length };
-  const bookDepth = depth * bookcase.bookDepthShare;
   for (let i = 0; i < shelves; i += 1) {
-    const floorY = bodyBottom + bookcase.board + i * pitch;
-    const clear = pitch - bookcase.board - SHELF_HEIGHT_MARGIN;
-    const books = layoutBooks(random, innerWidth - bookcase.board, clear, rules);
-    let edge = 0;
-    for (const book of books) {
-      const tilt = degToRad(book.tiltDeg);
-      const foot = -innerWidth / HALF + bookcase.board / HALF + book.x + book.width / HALF;
-      kit.box("flat", {
-        size: { x: book.width, y: book.height, z: bookDepth },
-        at: {
-          x: foot + (Math.sin(tilt) * book.height) / HALF,
-          y: floorY + bookcase.books.lift + (Math.cos(tilt) * book.height) / HALF,
-          z: depth / HALF - bookDepth / HALF - between(random, 0, MAX_PULL),
-        },
-        rotation: { x: 0, y: 0, z: -tilt },
-        color: bookcase.books.colors[book.colorIndex] ?? "#fff",
+    fillShelf(kit, random, {
+      innerWidth,
+      floorY: bodyBottom + bookcase.board + i * pitch,
+      clear: pitch - bookcase.board - SHELF_HEIGHT_MARGIN,
+      bookDepth: depth * bookcase.bookDepthShare,
+      frontZ: depth / HALF,
+      edgeInset: bookcase.board,
+    });
+  }
+}
+
+/** One shelf's worth of books (and now and then a jar or a box on its free end), standing on `floorY`. */
+interface ShelfRow {
+  /** Width between the two sides. */
+  innerWidth: number;
+  floorY: number;
+  /** Free height above the board. */
+  clear: number;
+  bookDepth: number;
+  /** Where the fronts of the books stand (local z). */
+  frontZ: number;
+  /** The row starts this far in from each side. */
+  edgeInset: number;
+}
+
+function fillShelf(kit: RoomKit, random: Random, row: ShelfRow): void {
+  const { bookcase } = ROOM_PROPS;
+  const { innerWidth, floorY, clear, bookDepth, frontZ, edgeInset } = row;
+  const rules = { ...bookcase.books, colorCount: bookcase.books.colors.length };
+  const books = layoutBooks(random, innerWidth - edgeInset, clear, rules);
+  let edge = 0;
+  for (const book of books) {
+    const tilt = degToRad(book.tiltDeg);
+    const foot = -innerWidth / HALF + edgeInset / HALF + book.x + book.width / HALF;
+    kit.box("flat", {
+      size: { x: book.width, y: book.height, z: bookDepth },
+      at: {
+        x: foot + (Math.sin(tilt) * book.height) / HALF,
+        y: floorY + bookcase.books.lift + (Math.cos(tilt) * book.height) / HALF,
+        z: frontZ - bookDepth / HALF - between(random, 0, MAX_PULL),
+      },
+      rotation: { x: 0, y: 0, z: -tilt },
+      color: bookcase.books.colors[book.colorIndex] ?? "#fff",
+    });
+    edge = book.x + book.width + Math.sin(tilt) * book.height;
+  }
+  const free = innerWidth - edgeInset - edge;
+  if (free >= TRINKET_MIN_GAP && random() < bookcase.trinketChance) {
+    const x = -innerWidth / HALF + edgeInset / HALF + edge + free / HALF;
+    const z = frontZ - bookDepth / HALF;
+    if (random() < 1 / HALF) {
+      const { jars } = bookcase;
+      const color =
+        jars.colors[Math.floor(random() * jars.colors.length)] ?? jars.colors[0] ?? "#fff";
+      kit.cylinder("flat", {
+        radiusTop: jars.radius,
+        radiusBottom: jars.radius,
+        height: jars.height,
+        segments: JAR_SEGMENTS,
+        at: { x, y: floorY, z },
+        color,
       });
-      edge = book.x + book.width + Math.sin(tilt) * book.height;
-    }
-    const free = innerWidth - bookcase.board - edge;
-    if (free >= TRINKET_MIN_GAP && random() < bookcase.trinketChance) {
-      const x = -innerWidth / HALF + bookcase.board / HALF + edge + free / HALF;
-      const z = depth / HALF - bookDepth / HALF;
-      if (random() < 1 / HALF) {
-        const { jars } = bookcase;
-        const color =
-          jars.colors[Math.floor(random() * jars.colors.length)] ?? jars.colors[0] ?? "#fff";
-        kit.cylinder("flat", {
-          radiusTop: jars.radius,
-          radiusBottom: jars.radius,
-          height: jars.height,
-          segments: JAR_SEGMENTS,
-          at: { x, y: floorY, z },
-          color,
-        });
-        kit.cylinder("flat", {
-          radiusTop: jars.radius * JAR_CORK,
-          radiusBottom: jars.radius * JAR_CORK,
-          height: CORK_HEIGHT,
-          segments: JAR_SEGMENTS,
-          at: { x, y: floorY + jars.height, z },
-          color: jars.cork,
-        });
-      } else {
-        kit.box("timber", {
-          size: { x: BOX_TRINKET.width, y: BOX_TRINKET.height, z: BOX_TRINKET.depth },
-          at: { x, y: floorY + BOX_TRINKET.height / HALF, z },
-          color: bookcase.woodDark,
-        });
-      }
+      kit.cylinder("flat", {
+        radiusTop: jars.radius * JAR_CORK,
+        radiusBottom: jars.radius * JAR_CORK,
+        height: CORK_HEIGHT,
+        segments: JAR_SEGMENTS,
+        at: { x, y: floorY + jars.height, z },
+        color: jars.cork,
+      });
+    } else {
+      kit.box("timber", {
+        size: { x: BOX_TRINKET.width, y: BOX_TRINKET.height, z: BOX_TRINKET.depth },
+        at: { x, y: floorY + BOX_TRINKET.height / HALF, z },
+        color: bookcase.woodDark,
+      });
     }
   }
+}
+
+/** Books on every board of a bookcase model (`ROOM_MODEL_SHELVES`): the shelves of the model are bare. */
+export function addShelfBooks(kit: RoomKit, random: Random, spec: ShelfSpec): void {
+  spec.boardTops.forEach((floorY, index) => {
+    const ceiling = spec.boardTops[index + 1] ?? spec.topHeight;
+    fillShelf(kit, random, {
+      innerWidth: spec.innerWidth,
+      floorY,
+      clear: ceiling - floorY - SHELF_HEIGHT_MARGIN - MODEL_BOARD_THICKNESS,
+      bookDepth: spec.bookDepth,
+      frontZ: spec.frontZ,
+      edgeInset: MODEL_BOOK_INSET,
+    });
+  });
 }

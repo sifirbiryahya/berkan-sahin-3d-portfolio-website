@@ -348,7 +348,9 @@ describe("the atlas config mirrors", () => {
   });
 });
 
-describe("bakeAtlasGroups over the pilot models", () => {
+const BAKE_TIMEOUT_MS = 180_000;
+
+describe("bakeAtlasGroups over the room models", () => {
   const config = JSON.parse(
     readFileSync(path.join(ROOT, "src", "config", "modelAtlas.json"), "utf8"),
   ) as AtlasConfigJson;
@@ -374,71 +376,86 @@ describe("bakeAtlasGroups over the pilot models", () => {
     for (const dir of dirs) await rm(dir, { recursive: true, force: true });
   });
 
-  it("bakes the same bytes twice (deterministic), and they are the committed files", async () => {
-    const [first, second] = [await temp(), await temp()];
-    const a = await bakeAtlasGroups(options(first));
-    const b = await bakeAtlasGroups(options(second));
-    expect(a.failures).toEqual([]);
-    expect(b.failures).toEqual([]);
-    expect(a.written.size).toBe(b.written.size);
-    expect(a.written.size).toBeGreaterThan(0);
-    for (const file of a.written) {
-      const relative = path.relative(first, file);
-      const bytes = await readFile(file);
-      expect(bytes.equals(await readFile(path.join(second, relative))), relative).toBe(true);
-      // No stale output: `npm run models:bake` gives exactly the committed models (the WebP bytes
-      // belong to the encoder build, so only the GLBs are compared).
-      if (relative.endsWith(".glb")) {
-        const committed = await readFile(path.join(ROOT, "public", "models", relative));
-        expect(bytes.equals(committed), `${relative} is stale (run npm run models:bake)`).toBe(
-          true,
-        );
+  it(
+    "bakes the same bytes twice (deterministic), and they are the committed files",
+    async () => {
+      const [first, second] = [await temp(), await temp()];
+      const a = await bakeAtlasGroups(options(first));
+      const b = await bakeAtlasGroups(options(second));
+      expect(a.failures).toEqual([]);
+      expect(b.failures).toEqual([]);
+      expect(a.written.size).toBe(b.written.size);
+      expect(a.written.size).toBeGreaterThan(0);
+      for (const file of a.written) {
+        const relative = path.relative(first, file);
+        const bytes = await readFile(file);
+        expect(bytes.equals(await readFile(path.join(second, relative))), relative).toBe(true);
+        // No stale output: `npm run models:bake` gives exactly the committed models (the WebP bytes
+        // belong to the encoder build, so only the GLBs are compared).
+        if (relative.endsWith(".glb")) {
+          const committed = await readFile(path.join(ROOT, "public", "models", relative));
+          expect(bytes.equals(committed), `${relative} is stale (run npm run models:bake)`).toBe(
+            true,
+          );
+        }
       }
-    }
-    expect(a.atlases.map((atlas) => atlas.file).sort()).toEqual(
-      atlasFiles("room")
-        .map(({ file }) => file)
-        .sort(),
-    );
-  });
+      expect(a.atlases.map((atlas) => atlas.file).sort()).toEqual(
+        Object.keys(config.groups)
+          .flatMap((name) => atlasFiles(name))
+          .map(({ file }) => file)
+          .sort(),
+      );
+    },
+    BAKE_TIMEOUT_MS,
+  );
 
-  it("writes a low variant at lowTriangles next to each model, with the UVs inside the tile", async () => {
-    const out = await temp();
-    const result = await bakeAtlasGroups(options(out));
-    const group = config.groups.room;
-    if (!group) throw new Error("no room group");
-    const reference = Math.max(group.sizes.low.color, group.sizes.medium.color);
-    const placements = placeTiles(
-      entries.map((entry) => ({
-        id: entry.id,
-        cells: (entry.atlas.tile ?? group.tile) / group.tile,
-      })),
-      reference / group.tile,
-    );
-    for (const [index, entry] of entries.entries()) {
-      const full = readAtlasGlb(await readFile(path.join(out, entry.pack, `${entry.id}.glb`)));
-      const low = readAtlasGlb(await readFile(path.join(out, entry.pack, `${entry.id}.low.glb`)));
-      expect(atlasTriangleCount(full), entry.id).toBeLessThanOrEqual(entry.maxTriangles);
-      expect(atlasTriangleCount(low), entry.id).toBeLessThanOrEqual(entry.lowTriangles ?? 0);
-      expect(atlasTriangleCount(low), entry.id).toBeLessThan(atlasTriangleCount(full));
-      const placement = placements[index];
-      if (!placement) throw new Error("no placement");
-      const rect = innerRect(placement, group.tile, group.padding);
-      for (const part of [full, low]) {
-        part.uvs.forEach((value, i) => {
-          const origin = i % 2 === 0 ? rect.x : rect.y;
-          expect(value * reference).toBeGreaterThanOrEqual(origin - 1e-3);
-          expect(value * reference).toBeLessThanOrEqual(origin + rect.size + 1e-3);
-        });
+  it(
+    "writes a low variant at lowTriangles next to each model, with the UVs inside the tile",
+    async () => {
+      const out = await temp();
+      const result = await bakeAtlasGroups(options(out));
+      for (const [name, group] of Object.entries(config.groups)) {
+        const members = entries.filter((entry) => entry.atlas.group === name);
+        const reference = Math.max(group.sizes.low.color, group.sizes.medium.color);
+        const placements = placeTiles(
+          members.map((entry) => ({
+            id: entry.id,
+            cells: (entry.atlas.tile ?? group.tile) / group.tile,
+          })),
+          reference / group.tile,
+        );
+        for (const [index, entry] of members.entries()) {
+          const full = readAtlasGlb(await readFile(path.join(out, entry.pack, `${entry.id}.glb`)));
+          const low = readAtlasGlb(
+            await readFile(path.join(out, entry.pack, `${entry.id}.low.glb`)),
+          );
+          expect(atlasTriangleCount(full), entry.id).toBeLessThanOrEqual(entry.maxTriangles);
+          expect(atlasTriangleCount(low), entry.id).toBeLessThanOrEqual(entry.lowTriangles ?? 0);
+          // A model that is already below its low cap has the same geometry in both files.
+          expect(atlasTriangleCount(low), entry.id).toBeLessThanOrEqual(atlasTriangleCount(full));
+          const placement = placements[index];
+          if (!placement) throw new Error("no placement");
+          const rect = innerRect(placement, group.tile, group.padding);
+          for (const part of [full, low]) {
+            part.uvs.forEach((value, i) => {
+              const origin = i % 2 === 0 ? rect.x : rect.y;
+              expect(value * reference).toBeGreaterThanOrEqual(origin - 1e-3);
+              expect(value * reference).toBeLessThanOrEqual(origin + rect.size + 1e-3);
+            });
+          }
+        }
       }
-    }
-    expect(result.rows.map((row) => row.id)).toEqual(entries.map((entry) => entry.id));
-  });
+      expect(result.rows.map((row) => row.id)).toEqual(entries.map((entry) => entry.id));
+    },
+    BAKE_TIMEOUT_MS,
+  );
 
   it("reports a model without a licence row, naming it, and writes nothing", async () => {
     const out = await temp();
+    const aboutOnly = entries.filter((entry) => entry.atlas.group === "room-about");
     const result = await bakeAtlasGroups({
       ...options(out),
+      entries: aboutOnly,
       check: (file) => {
         if (file.includes("sofa-02")) throw new Error("no row in public/models/LICENSES.md");
       },
@@ -490,7 +507,7 @@ describe("a missing source", () => {
             groundY: true,
             offset: [0, 0, 0],
             maxTriangles: 100,
-            atlas: { group: "room" },
+            atlas: { group: "room-about" },
           },
         ],
         config,

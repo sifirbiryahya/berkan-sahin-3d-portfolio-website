@@ -1,16 +1,26 @@
 import { Color, Matrix4, Mesh, type BufferGeometry, type Group } from "three";
 
+import { ROOM_MODEL_LAMPS, ROOM_MODEL_SHELVES } from "@/config/roomModels";
 import { ROOM_PROPS, ROOM_SHELL, type RoomItem, type RoomPreset } from "@/config/rooms";
 import type { PropSpot } from "@/config/props";
 
+import { MeshBatch } from "@/three/geometry/batch";
 import { instanceMatrix } from "@/three/geometry/instantiate";
 import { mulberry32, type Random } from "@/three/geometry/rng";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
+import type { ModelSet } from "@/three/models/modelSet";
 
 import { createClutter } from "./createClutter";
 import { createPlanter } from "./createPlanter";
-import { resolvePlacement, wallOpenings, type Placement } from "./roomLayout";
-import { buildBookcase } from "./parts/room/bookcase";
+import {
+  fallbackItem,
+  itemSize,
+  resolvePlacement,
+  wallOpenings,
+  type ModelItem,
+  type Placement,
+} from "./roomLayout";
+import { addShelfBooks, buildBookcase } from "./parts/room/bookcase";
 import {
   buildProjector,
   buildScreenCase,
@@ -18,10 +28,15 @@ import {
   buildShipWheel,
 } from "./parts/room/cvProps";
 import { buildGlobe, buildRug } from "./parts/room/decor";
-import { buildChair, buildChest, buildDesk } from "./parts/room/furniture";
-import { RoomKit } from "./parts/room/kit";
+import { buildChair, buildChest, buildDesk, desktopThings } from "./parts/room/furniture";
+import { ROOM_ANCHORS, RoomKit } from "./parts/room/kit";
 import { buildShell, type ShellOptions } from "./parts/room/shell";
-import { addFloorLantern, addLetterBasket, addWallLantern } from "./parts/room/smallProps";
+import {
+  addCoatStand,
+  addFloorLantern,
+  addLetterBasket,
+  addWallLantern,
+} from "./parts/room/smallProps";
 import {
   buildBanner,
   buildFrame,
@@ -54,6 +69,12 @@ interface PlantRequest {
   scale: number;
   bloom: string;
 }
+
+/**
+ * The mesh of a room's furniture models is named after its atlas group with this prefix. Its
+ * material belongs to the model set (never to the room), so the room's teardown leaves it alone.
+ */
+export const ROOM_ATLAS_MESH_PREFIX = "atlas:";
 
 const PLANT_SEED_BASE = 600;
 const WINDOW_PLANT_SCALE = 0.45;
@@ -107,9 +128,10 @@ function plantGroup(request: PlantRequest, index: number, mats: MaterialSet): Gr
  * candles are marked with "anchor:lamp" objects so a renderer can put lights there. Built once,
  * offline: `scripts/render-interiors.mjs` photographs it for the page backgrounds.
  */
-export function createRoom(options: RoomOptions, mats: MaterialSet): Group {
+export function createRoom(options: RoomOptions, mats: MaterialSet, models?: ModelSet): Group {
   const { preset, walkable = false, shell = {} } = options;
   const kit = new RoomKit();
+  const atlas = new Map<string, MeshBatch>();
   const random = mulberry32(preset.seed);
   buildShell(kit, ROOM_SHELL, wallOpenings(ROOM_SHELL, preset.items), shell);
 
@@ -122,14 +144,29 @@ export function createRoom(options: RoomOptions, mats: MaterialSet): Group {
   };
 
   for (const item of preset.items) {
-    const placement = resolvePlacement(ROOM_SHELL, item);
+    // A model that is not there is drawn as the procedural piece of furniture with the same job.
+    const drawn = item.kind === "model" && !hasModel(models, item.id) ? fallbackItem(item) : item;
+    if (drawn === null) continue;
+    const placement = resolvePlacement(ROOM_SHELL, drawn);
     kit.frame = instanceMatrix({ x: placement.x, y: 0, z: placement.z }, placement.yawDeg);
-    buildItem(kit, item, placement, preset, random, plants, clutter, walkable);
+    if (drawn.kind === "model" && models) {
+      addModelItem(kit, models, atlas, drawn, random, plants);
+    } else {
+      buildItem(kit, drawn, placement, preset, random, plants, clutter, walkable);
+    }
   }
   kit.frame = new Matrix4();
 
   const group = kit.toGroup(mats);
   group.name = `room:${preset.id}`;
+  // The furniture models: one mesh per atlas group, drawn with the one material of the group.
+  for (const [name, batch] of atlas) {
+    const material = models?.atlasMaterial(name);
+    if (material === undefined) continue;
+    group.add(
+      batch.toMesh(`${ROOM_ATLAS_MESH_PREFIX}${name}`, material, { cast: true, receive: true }),
+    );
+  }
   if (Object.values(clutter).some((list) => list.length > 0)) {
     group.add(
       createClutter(
@@ -145,6 +182,62 @@ export function createRoom(options: RoomOptions, mats: MaterialSet): Group {
   }
   plants.forEach((request, index) => group.add(plantGroup(request, index, mats)));
   return group;
+}
+
+/** Is the model loaded, with the material of its atlas group? */
+function hasModel(models: ModelSet | undefined, id: string): boolean {
+  if (!models?.has(id)) return false;
+  const group = models.atlasGroupOf(id);
+  return group !== undefined && models.atlasMaterial(group) !== undefined;
+}
+
+/**
+ * A furniture model at the item's frame: its geometry joins the batch of its atlas group, the
+ * small things of its top stand on it, the shelves of a bookcase model are filled with books, and
+ * a lamp model gets its light anchor.
+ */
+function addModelItem(
+  kit: RoomKit,
+  models: ModelSet,
+  atlas: Map<string, MeshBatch>,
+  item: ModelItem,
+  random: Random,
+  plants: PlantRequest[],
+): void {
+  const group = models.atlasGroupOf(item.id);
+  if (group === undefined) throw new Error(`Model "${item.id}" has no atlas group`);
+  const scale = item.scale ?? 1;
+  const batch = atlas.get(group) ?? new MeshBatch();
+  atlas.set(group, batch);
+  const lift = new Matrix4().makeTranslation(0, item.y, 0);
+  const geometry = models.geometryOf(item.id);
+  if (item.tint !== undefined) tintColors(geometry, new Color(item.tint));
+  batch.add(
+    geometry,
+    kit.frame
+      .clone()
+      .multiply(lift)
+      .multiply(new Matrix4().makeScale(scale, scale, scale)),
+  );
+
+  const size = itemSize(item);
+  const top = item.y + models.boundsOf(item.id).max.y * scale;
+  if (item.things) {
+    const tabletop = { width: size.width, depth: size.depth, top };
+    for (const plant of desktopThings(kit, item.things, tabletop, random)) {
+      plants.push({ frame: kit.frame, at: plant, scale: DESK_PLANT_SCALE, bloom: plant.bloom });
+    }
+  }
+  const shelves = ROOM_MODEL_SHELVES[item.id];
+  if (item.books && shelves) addShelfBooks(kit, random, shelves);
+  const lamp = ROOM_MODEL_LAMPS[item.id];
+  if (lamp) {
+    kit.anchor(ROOM_ANCHORS.lamp, {
+      x: lamp.x * scale,
+      y: item.y + lamp.y * scale,
+      z: lamp.z * scale,
+    });
+  }
 }
 
 function buildItem(
@@ -248,6 +341,12 @@ function buildItem(
       break;
     case "shipModel":
       buildShipModel(kit, item);
+      break;
+    case "coatStand":
+      addCoatStand(kit);
+      break;
+    case "model":
+      // A model item is handled by `addModelItem`; its stand-in is another kind.
       break;
   }
 }

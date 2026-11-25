@@ -11,6 +11,8 @@ import { buildRoomGrid, getRoomGrid, roomObstacles } from "./roomGrid";
 import { walkPreset } from "./walkPreset";
 
 const ROOMS = Object.values(INTERIOR_ROOMS);
+/** A model raised less than this stands on the floor (`isStanding`). */
+const FLOOR_LEVEL = 0.02;
 
 describe("roomWalkArea", () => {
   const area = roomWalkArea();
@@ -36,13 +38,20 @@ describe("roomObstacles", () => {
     const obstacles = roomObstacles(ROOM_PRESETS.cv);
     const kinds = obstacles.map((obstacle) => obstacle.id.split(":")[0]);
 
-    expect(kinds).toContain("desk");
-    expect(kinds).toContain("bookcase");
+    expect(kinds).toContain("model");
+    expect(kinds).toContain("floorLantern");
     expect(kinds).not.toContain("rug");
     expect(kinds).not.toContain("window");
     expect(kinds).not.toContain("frame");
-    // One chest of the CV room sits on top of another: only those on the floor are in the way.
-    expect(kinds.filter((kind) => kind === "chest")).toHaveLength(2);
+    // A model on the desk, a ship on a bookshelf and a lamp hung from the ceiling are lifted off
+    // the floor: only the furniture that stands on it is in the way.
+    const standing = ROOM_PRESETS.cv.items.filter(
+      (item) => item.kind === "model" && item.y < FLOOR_LEVEL,
+    );
+    expect(kinds.filter((kind) => kind === "model")).toHaveLength(standing.length);
+    expect(standing.length).toBeLessThan(
+      ROOM_PRESETS.cv.items.filter((item) => item.kind === "model").length,
+    );
   });
 });
 

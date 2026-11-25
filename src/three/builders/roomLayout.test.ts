@@ -458,7 +458,7 @@ describe("preset layouts", () => {
       "barrel leaves the room",
     );
     expect(
-      bad({ kind: "chest", place: { x: 3.4, z: -1.2, yawDeg: -90 }, y: 0, width: 1 }).join(),
+      bad({ kind: "chest", place: { x: 2.2, z: -1.0, yawDeg: 0 }, y: 0, width: 1 }).join(),
     ).toContain("overlaps");
     expect(bad({ kind: "barrel", place: { x: -3, z: 1, yawDeg: 0 }, scale: 1 }).join()).toContain(
       "calm part",

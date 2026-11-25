@@ -1,4 +1,4 @@
-import { MeshStandardMaterial } from "three";
+import { DoubleSide, MeshStandardMaterial } from "three";
 
 import type { AtlasTextures } from "./atlasTextures";
 
@@ -15,9 +15,14 @@ export function createAtlasMaterial(textures: AtlasTextures): MeshStandardMateri
   return new MeshStandardMaterial({
     name: `atlas-${textures.group}`,
     map: textures.color,
+    // The geometry's colour is white; a room may tint a piece of furniture through it (`tint` of a model item).
+    vertexColors: true,
     ...(textures.normal ? { normalMap: textures.normal } : {}),
     roughnessMap: textures.orm,
     metalnessMap: textures.orm,
     ...ATLAS_SURFACE,
+    // The sources are double-sided surfaces (a table top, a cushion): after the simplification some
+    // of their triangles face against their normals, which a front-face-only material would cut out.
+    side: DoubleSide,
   });
 }

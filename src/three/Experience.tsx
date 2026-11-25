@@ -176,16 +176,18 @@ export function Experience({ tier, view }: ExperienceProps) {
       </group>
       {room !== null ? (
         // A new visit of a room is a new scene: the character appears on the threshold again.
-        <RoomScene
-          key={room.id}
-          room={room}
-          tier={tier}
-          materials={materials}
-          square={squareGroup}
-          day={day}
-        />
+        <Suspense fallback={null}>
+          <RoomScene
+            key={room.id}
+            room={room}
+            tier={tier}
+            materials={materials}
+            square={squareGroup}
+            day={day}
+          />
+        </Suspense>
       ) : null}
-      <RoomPrefetcher materials={materials} />
+      <RoomPrefetcher materials={materials} tier={tier} />
       {postFx ? (
         <Suspense fallback={null}>
           <PostFX materials={materials} />

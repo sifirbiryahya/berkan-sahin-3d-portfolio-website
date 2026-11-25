@@ -704,40 +704,337 @@
       "licence": "cc0-1.0"
     },
     {
-      "id": "sofa-02",
+      "id": "metal-office-desk",
       "pack": "polyhaven",
       "centerXZ": true,
       "atlas": {
-        "group": "room"
+        "group": "room-cv",
+        "tile": 1024
       },
       "licence": "cc0-1.0",
-      "source": "sofa_02/sofa_02_1k.gltf",
+      "source": "metal_office_desk/metal_office_desk_1k.gltf",
+      "maxTriangles": 6000,
+      "lowTriangles": 3000
+    },
+    {
+      "id": "school-chair-01",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "atlas": {
+        "group": "room-cv"
+      },
+      "licence": "cc0-1.0",
+      "source": "SchoolChair_01/SchoolChair_01_1k.gltf",
       "maxTriangles": 3000,
       "lowTriangles": 1500
     },
     {
-      "id": "side-table-01",
+      "id": "wooden-bookshelf-worn",
       "pack": "polyhaven",
       "centerXZ": true,
       "atlas": {
-        "group": "room"
+        "group": "room-cv",
+        "tile": 1024
       },
       "licence": "cc0-1.0",
-      "source": "side_table_01/side_table_01_1k.gltf",
-      "maxTriangles": 3000,
-      "lowTriangles": 1500
+      "source": "wooden_bookshelf_worn/wooden_bookshelf_worn_1k.gltf",
+      "maxTriangles": 6000,
+      "lowTriangles": 3000
+    },
+    {
+      "id": "green-chair-01",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "atlas": {
+        "group": "room-cv"
+      },
+      "licence": "cc0-1.0",
+      "source": "GreenChair_01/GreenChair_01_1k.gltf",
+      "maxTriangles": 3500,
+      "lowTriangles": 1800
+    },
+    {
+      "id": "classic-nightstand-01",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "atlas": {
+        "group": "room-cv"
+      },
+      "licence": "cc0-1.0",
+      "source": "ClassicNightstand_01/ClassicNightstand_01_1k.gltf",
+      "maxTriangles": 2000,
+      "lowTriangles": 1000
+    },
+    {
+      "id": "caged-hanging-light",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "atlas": {
+        "group": "room-cv"
+      },
+      "licence": "cc0-1.0",
+      "source": "caged_hanging_light/caged_hanging_light_1k.gltf",
+      "maxTriangles": 2500,
+      "lowTriangles": 1200
+    },
+    {
+      "id": "binder-notebook",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "atlas": {
+        "group": "room-cv"
+      },
+      "licence": "cc0-1.0",
+      "source": "binder_notebook/binder_notebook_1k.gltf",
+      "maxTriangles": 1500,
+      "lowTriangles": 1000
+    },
+    {
+      "id": "seadogs-compass",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "atlas": {
+        "group": "room-cv"
+      },
+      "licence": "cc0-1.0",
+      "source": "seadogs_compass/seadogs_compass_1k.gltf",
+      "maxTriangles": 1500,
+      "lowTriangles": 800
+    },
+    {
+      "id": "sofa-02",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "atlas": {
+        "group": "room-about",
+        "tile": 1024
+      },
+      "licence": "cc0-1.0",
+      "source": "sofa_02/sofa_02_1k.gltf",
+      "maxTriangles": 4000,
+      "lowTriangles": 2000
+    },
+    {
+      "id": "coffee-table-round-01",
+      "pack": "polyhaven",
+      "scale": 0.65,
+      "centerXZ": true,
+      "atlas": {
+        "group": "room-about"
+      },
+      "licence": "cc0-1.0",
+      "source": "coffee_table_round_01/coffee_table_round_01_1k.gltf",
+      "maxTriangles": 2500,
+      "lowTriangles": 1200
     },
     {
       "id": "television-01",
       "pack": "polyhaven",
       "centerXZ": true,
       "atlas": {
-        "group": "room"
+        "group": "room-about"
       },
       "licence": "cc0-1.0",
       "source": "Television_01/Television_01_1k.gltf",
       "maxTriangles": 2000,
       "lowTriangles": 1000
+    },
+    {
+      "id": "chinese-console-table",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "atlas": {
+        "group": "room-about"
+      },
+      "licence": "cc0-1.0",
+      "source": "chinese_console_table/chinese_console_table_1k.gltf",
+      "maxTriangles": 4000,
+      "lowTriangles": 2000
+    },
+    {
+      "id": "potted-plant-04",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "atlas": {
+        "group": "room-about"
+      },
+      "licence": "cc0-1.0",
+      "source": "potted_plant_04/potted_plant_04_1k.gltf",
+      "maxTriangles": 3500,
+      "lowTriangles": 1800
+    },
+    {
+      "id": "rocking-chair-01",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "atlas": {
+        "group": "room-about"
+      },
+      "licence": "cc0-1.0",
+      "source": "Rockingchair_01/Rockingchair_01_1k.gltf",
+      "maxTriangles": 5000,
+      "lowTriangles": 2500
+    },
+    {
+      "id": "marble-bust-01",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "atlas": {
+        "group": "room-about"
+      },
+      "licence": "cc0-1.0",
+      "source": "marble_bust_01/marble_bust_01_1k.gltf",
+      "maxTriangles": 3000,
+      "lowTriangles": 1500
+    },
+    {
+      "id": "caged-hanging-light-about",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "atlas": {
+        "group": "room-about"
+      },
+      "licence": "cc0-1.0",
+      "source": "caged_hanging_light/caged_hanging_light_1k.gltf",
+      "maxTriangles": 2500,
+      "lowTriangles": 1200
+    },
+    {
+      "id": "mid-century-lounge-chair",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "atlas": {
+        "group": "room-posts",
+        "tile": 1024
+      },
+      "licence": "cc0-1.0",
+      "source": "mid_century_lounge_chair/mid_century_lounge_chair_1k.gltf",
+      "maxTriangles": 6000,
+      "lowTriangles": 3000
+    },
+    {
+      "id": "chinese-stool",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "atlas": {
+        "group": "room-posts"
+      },
+      "licence": "cc0-1.0",
+      "source": "chinese_stool/chinese_stool_1k.gltf",
+      "maxTriangles": 1500,
+      "lowTriangles": 800
+    },
+    {
+      "id": "wooden-display-shelves-01",
+      "pack": "polyhaven",
+      "yawDeg": 90,
+      "centerXZ": true,
+      "atlas": {
+        "group": "room-posts",
+        "tile": 1024
+      },
+      "licence": "cc0-1.0",
+      "source": "wooden_display_shelves_01/wooden_display_shelves_01_1k.gltf",
+      "maxTriangles": 4000,
+      "lowTriangles": 2000
+    },
+    {
+      "id": "steel-frame-shelves-01",
+      "pack": "polyhaven",
+      "scale": 0.1,
+      "centerXZ": true,
+      "atlas": {
+        "group": "room-posts"
+      },
+      "licence": "cc0-1.0",
+      "source": "steel_frame_shelves_01/steel_frame_shelves_01_1k.gltf",
+      "maxTriangles": 4000,
+      "lowTriangles": 2000
+    },
+    {
+      "id": "gothic-commode-01",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "atlas": {
+        "group": "room-posts"
+      },
+      "licence": "cc0-1.0",
+      "source": "GothicCommode_01/GothicCommode_01_1k.gltf",
+      "maxTriangles": 3000,
+      "lowTriangles": 1500
+    },
+    {
+      "id": "round-wooden-table-02",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "atlas": {
+        "group": "room-posts"
+      },
+      "licence": "cc0-1.0",
+      "source": "round_wooden_table_02/round_wooden_table_02_1k.gltf",
+      "maxTriangles": 3000,
+      "lowTriangles": 1500
+    },
+    {
+      "id": "wooden-table-03",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "atlas": {
+        "group": "room-contact",
+        "tile": 1024
+      },
+      "licence": "cc0-1.0",
+      "source": "WoodenTable_03/WoodenTable_03_1k.gltf",
+      "maxTriangles": 3000,
+      "lowTriangles": 1500
+    },
+    {
+      "id": "dining-chair-02",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "atlas": {
+        "group": "room-contact"
+      },
+      "licence": "cc0-1.0",
+      "source": "dining_chair_02/dining_chair_02_1k.gltf",
+      "maxTriangles": 4000,
+      "lowTriangles": 2000
+    },
+    {
+      "id": "painted-wooden-bench",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "atlas": {
+        "group": "room-contact"
+      },
+      "licence": "cc0-1.0",
+      "source": "painted_wooden_bench/painted_wooden_bench_1k.gltf",
+      "maxTriangles": 2000,
+      "lowTriangles": 1000
+    },
+    {
+      "id": "wooden-table-02",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "atlas": {
+        "group": "room-contact"
+      },
+      "licence": "cc0-1.0",
+      "source": "wooden_table_02/wooden_table_02_1k.gltf",
+      "maxTriangles": 1500,
+      "lowTriangles": 800
+    },
+    {
+      "id": "chinese-armchair",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "atlas": {
+        "group": "room-contact"
+      },
+      "licence": "cc0-1.0",
+      "source": "chinese_armchair/chinese_armchair_1k.gltf",
+      "maxTriangles": 3000,
+      "lowTriangles": 1500
     }
   ]
 }

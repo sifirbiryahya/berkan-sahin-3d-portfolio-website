@@ -25,13 +25,13 @@ export const INTERIOR_BACKDROPS: Record<HouseId, StaticImageData> = {
  * Where the lit window is in each room image, as a share of its width (percent). On a portrait
  * screen the 16:9 image is cropped to a narrow slice (object-fit: cover): the slice is centred on
  * this point, so the window (the light of the room) stays in view instead of the dark left wall.
- * The values were read off the four renders; update them with a new image.
+ * The values are where the first window's centre lands in each render (its projection through the preset's camera: `projectToScreen` of the window's middle, as a share of the width); update them with a new image or a moved window.
  */
 export const INTERIOR_BACKDROP_FOCUS_PERCENT: Record<HouseId, number> = {
-  about: 70,
-  cv: 78,
+  about: 66,
+  cv: 55,
   posts: 88,
-  contact: 80,
+  contact: 63,
 };
 
 /** `sizes` of the backdrop: on a portrait screen the image is as wide as the screen is tall (16:9 cover). */

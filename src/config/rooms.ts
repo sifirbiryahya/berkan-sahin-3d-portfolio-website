@@ -1,5 +1,6 @@
 import type { Vec3 } from "@/lib/geometry";
 
+import type { ModelRole } from "./roomModels";
 import type { HouseId } from "./routes";
 
 /**
@@ -118,7 +119,28 @@ export type RoomItem =
   /** A ship's wheel hung on a wall. */
   | { kind: "shipWheel"; place: WallPlace; y: number; radius: number }
   /** A model sailing ship on a stand; `y` lifts it onto a piece of furniture. */
-  | { kind: "shipModel"; place: FloorPlace; y: number; length: number };
+  | { kind: "shipModel"; place: FloorPlace; y: number; length: number }
+  /** A coat stand: a pole with hooks, a navy coat and a scarf on it. */
+  | { kind: "coatStand"; place: FloorPlace }
+  /**
+   * A textured model (docs/adr/0022) of `ROOM_MODEL_IDS`: it faces +z like the other furniture, stands
+   * flush against its wall (with `ROOM_MODEL_WALL_GAP`) or free on the floor, and is lifted by `y`
+   * (a television on a console, a lamp hung from the ceiling). `things` stand on its top (a desk, a
+   * console); `books` fill the shelves of a bookcase model (`ROOM_MODEL_SHELVES`). `role` says what
+   * it stands in for when the model did not load (`fallbackItem`).
+   */
+  | {
+      kind: "model";
+      id: string;
+      place: Place;
+      y: number;
+      scale?: number;
+      role: ModelRole;
+      things?: readonly DeskThing[];
+      books?: boolean;
+      /** Multiplies the model's colour (a pale wood made darker), sRGB hex. */
+      tint?: string;
+    };
 
 export type RoomItemKind = RoomItem["kind"];
 
@@ -301,16 +323,19 @@ export const ROOM_PROPS = {
     liftStep: 0.004,
     /** Border bands from the outside in: share of the half-size taken by each band, colour. */
     bands: [
-      { inset: 0, color: "#43252a" },
-      { inset: 0.07, color: "#8a7a5c" },
-      { inset: 0.11, color: "#2c3328" },
-      { inset: 0.2, color: "#633729" },
-      { inset: 0.3, color: "#6e5629" },
-      { inset: 0.36, color: "#33362a" },
+      { inset: 0, color: "#1d2b45" },
+      { inset: 0.06, color: "#c9b48a" },
+      { inset: 0.075, color: "#4a2f1f" },
+      { inset: 0.15, color: "#26385c" },
+      { inset: 0.2, color: "#8a6a43" },
+      { inset: 0.215, color: "#1d2b45" },
+      { inset: 0.27, color: "#5c3d24" },
+      { inset: 0.34, color: "#223452" },
+      { inset: 0.38, color: "#3d2616" },
     ],
     /** The medallion in the middle: an octagon (share of the short side) with a smaller one inside. */
-    medallion: { share: 0.34, color: "#6e5629", inner: "#2c3328", innerShare: 0.6, segments: 8 },
-    fringe: { length: 0.1, width: 0.02, gap: 0.06, color: "#e8d3a6" },
+    medallion: { share: 0.34, color: "#8a6a43", inner: "#1d2b45", innerShare: 0.6, segments: 8 },
+    fringe: { length: 0.1, width: 0.02, gap: 0.06, color: "#d8c8a4" },
   },
   globe: {
     baseRadius: 0.42,
@@ -358,7 +383,7 @@ export const ROOM_PROPS = {
     emblem: "#e3c27a",
     tail: 0.28,
     /** The faded kind on the calm side. */
-    dim: { cloth: "#4a2c30", trim: "#6a5230", emblem: "#7a6440" },
+    dim: { cloth: "#2c3a2e", trim: "#6a5230", emblem: "#7a6440" },
   },
   /** Dim framed paintings for the calm wall: dark, low contrast, never brighter than the plaster. */
   frame: {
@@ -500,6 +525,23 @@ export const ROOM_PROPS = {
     sailColor: "#f4ead2",
     stand: "#3b2a1c",
   },
+  /** A coat stand: round foot, pole, hooks in two rings, a coat and a scarf on it. */
+  coatStand: {
+    baseRadius: 0.24,
+    baseHeight: 0.05,
+    poleRadius: 0.022,
+    height: 1.78,
+    segments: 8,
+    hookLength: 0.14,
+    hookSize: 0.03,
+    /** Hooks per ring and the heights of the two rings (shares of the pole). */
+    hooks: 3,
+    rings: [0.9, 0.97],
+    wood: "#3d2616",
+    brass: "#e3b04b",
+    coat: { color: "#1f2a44", width: 0.42, height: 0.85, depth: 0.14, top: 0.9 },
+    scarf: { color: "#6e1f1f", width: 0.08, height: 0.5, depth: 0.05, top: 0.97 },
+  },
   laptop: {
     width: 0.36,
     depth: 0.25,
@@ -525,6 +567,7 @@ export const ROOM_PROPS = {
     plant: { width: 0.7, depth: 0.7 },
     letterBasket: { width: 0.6, depth: 0.6 },
     floorLantern: { width: 0.4, depth: 0.4 },
+    coatStand: { width: 0.5, depth: 0.5 },
   },
 } as const;
 
@@ -619,12 +662,21 @@ export const ROOM_RENDER = {
    * beyond the exposure, unlike the live PostFX gain; raise it to make the window bloom more.
    */
   glassGain: 1,
+  /**
+   * How many times the room's image-based light (`ENVIRONMENT.intensity.room`) lights the textured
+   * furniture in the offline pictures (the other materials have none): the live room has it on every
+   * material, and a picture of its furniture should read metal and leather the same.
+   */
+  furnitureEnvironment: 1,
   /** Film grain (an overlay of noise): breaks up banding in the dark half. */
   grain: 0.05,
   anisotropy: 8,
   /** Rooms are checked against the page backdrop's aspect. */
   aspect: 16 / 9,
 } as const;
+
+/** The worn bookshelf's whitewashed wood, darkened to walnut (`tint` of its model items). */
+export const BOOKSHELF_TINT = "#7a5a48";
 
 const BLOOMS = ["#c8302a", "#f6c445", "#f4ede0", "#ff8a3d", "#8e2b22"] as const;
 
@@ -689,39 +741,85 @@ export const ROOM_PRESETS: Record<RoomId, RoomPreset> = {
         curtains: true,
         plants: [BLOOMS[0], BLOOMS[1]],
       },
+      // The console under the window: a television between a bust and a plant.
       {
-        kind: "desk",
+        kind: "model",
+        id: "chinese-console-table",
         place: { wall: "back", at: 2.2 },
-        width: 2.3,
-        things: [
-          { thing: "lantern", u: 0.38, v: -0.1 },
-          { thing: "books", u: -0.4, v: -0.1, count: 3, yawDeg: 6 },
-          { thing: "openBook", u: -0.12, v: 0.15, yawDeg: -8 },
-          { thing: "inkwell", u: 0.1, v: 0.18 },
-        ],
+        y: 0,
+        role: "table",
       },
       {
-        kind: "chair",
-        place: { x: 1.8, z: -2.4, yawDeg: 168 },
-        style: "stool",
-        cushion: "#2f5d7a",
+        kind: "model",
+        id: "television-01",
+        place: { x: 2.2, z: -3.75, yawDeg: 0 },
+        y: 0.66,
+        role: "none",
+      },
+      {
+        kind: "model",
+        id: "marble-bust-01",
+        place: { x: 1.5, z: -3.75, yawDeg: 12 },
+        y: 0.66,
+        role: "none",
+      },
+      {
+        kind: "model",
+        id: "potted-plant-04",
+        place: { x: 2.85, z: -3.75, yawDeg: 0 },
+        y: 0.66,
+        role: "none",
       },
       { kind: "globe", place: { x: 0.55, z: -3.1, yawDeg: 0 } },
       { kind: "polaroid", place: { wall: "back", at: 0.55 }, y: 2.0, width: 0.8 },
       { kind: "banner", place: { wall: "back", at: 3.95 }, y: 1.75, width: 0.7, height: 2.0 },
       {
         kind: "bookcase",
-        place: { wall: "right", at: -2.4 },
+        place: { wall: "right", at: -2.2 },
         width: 1.6,
         height: 2.4,
         shelves: 5,
         seed: 3,
       },
-      { kind: "floorLantern", place: { x: 3.7, z: -3.4, yawDeg: 0 } },
-      { kind: "rug", place: { x: 1.2, z: -0.5, yawDeg: 6 }, width: 4.2, depth: 2.8 },
-      { kind: "chest", place: { x: 3.4, z: -1.2, yawDeg: -90 }, y: 0, width: 0.95 },
-      { kind: "barrel", place: { x: 2.9, z: -0.3, yawDeg: 0 }, scale: 1 },
-      { kind: "plant", place: { x: 3.4, z: -2.3, yawDeg: 0 }, y: 0, scale: 0.7, bloom: BLOOMS[3] },
+      { kind: "floorLantern", place: { x: 3.4, z: -3.6, yawDeg: 0 } },
+      { kind: "rug", place: { x: 2.2, z: -1.9, yawDeg: 0 }, width: 3.6, depth: 2.6 },
+      // The living room: a leather sofa facing the window, a coffee table under a hung lamp, a
+      // rocking chair.
+      {
+        kind: "model",
+        id: "sofa-02",
+        place: { x: 2.2, z: -1.0, yawDeg: 180 },
+        y: 0,
+        role: "seat",
+      },
+      {
+        kind: "model",
+        id: "coffee-table-round-01",
+        place: { x: 2.2, z: -2.3, yawDeg: 0 },
+        y: 0,
+        role: "table",
+      },
+      {
+        kind: "model",
+        id: "caged-hanging-light-about",
+        place: { x: 2.2, z: -2.3, yawDeg: 0 },
+        y: 2.3,
+        role: "lamp",
+      },
+      {
+        kind: "model",
+        id: "rocking-chair-01",
+        place: { x: 0.7, z: -1.2, yawDeg: 105 },
+        y: 0,
+        role: "seat",
+      },
+      {
+        kind: "plant",
+        place: { x: 4.15, z: -3.55, yawDeg: 0 },
+        y: 0,
+        scale: 0.7,
+        bloom: BLOOMS[3],
+      },
     ],
   },
   cv: {
@@ -771,43 +869,86 @@ export const ROOM_PRESETS: Record<RoomId, RoomPreset> = {
         curtains: false,
         plants: [],
       },
+      // The study: a big steel desk under the window with its lamp hung over it, an office chair, and
+      // a wall of bookshelves in the right corner.
       {
-        kind: "bookcase",
-        place: { wall: "back", at: 3.4 },
-        width: 2.2,
-        height: 2.7,
-        shelves: 6,
-        seed: 7,
-      },
-      {
-        kind: "bookcase",
-        place: { wall: "right", at: -2.0 },
-        width: 2.6,
-        height: 2.7,
-        shelves: 6,
-        seed: 9,
-      },
-      { kind: "chest", place: { x: 3.65, z: -0.6, yawDeg: -90 }, y: 0, width: 1.05 },
-      { kind: "chest", place: { x: 3.7, z: -0.55, yawDeg: -84 }, y: 0.5, width: 0.8 },
-      { kind: "chest", place: { x: 2.6, z: 0.2, yawDeg: -70 }, y: 0, width: 0.9 },
-      { kind: "floorLantern", place: { x: 2.4, z: -2.2, yawDeg: 0 } },
-      {
-        kind: "desk",
-        place: { x: 1.1, z: -3.0, yawDeg: 0 },
-        width: 1.6,
+        kind: "model",
+        id: "metal-office-desk",
+        place: { wall: "back", at: 1.5 },
+        y: 0,
+        role: "desk",
         things: [
-          { thing: "lantern", u: -0.3, v: -0.15 },
-          { thing: "openBook", u: 0.0, v: 0.05, yawDeg: 14 },
-          { thing: "inkwell", u: 0.33, v: -0.15 },
+          { thing: "lantern", u: -0.34, v: -0.15 },
+          { thing: "openBook", u: 0.1, v: 0.05, yawDeg: 14 },
         ],
       },
       {
-        kind: "chair",
-        place: { x: 1.1, z: -2.05, yawDeg: 188 },
-        style: "stool",
-        cushion: "#7a2f2a",
+        kind: "model",
+        id: "binder-notebook",
+        place: { x: 2.05, z: -3.74, yawDeg: 0 },
+        y: 0.788,
+        role: "none",
       },
-      { kind: "rug", place: { x: 1.9, z: -0.4, yawDeg: -4 }, width: 4, depth: 2.6 },
+      {
+        kind: "model",
+        id: "seadogs-compass",
+        place: { x: 1.0, z: -3.3, yawDeg: 25 },
+        y: 0.788,
+        role: "none",
+      },
+      {
+        kind: "model",
+        id: "caged-hanging-light",
+        place: { x: 1.5, z: -3.3, yawDeg: 0 },
+        y: 2.3,
+        role: "lamp",
+      },
+      {
+        kind: "model",
+        id: "school-chair-01",
+        place: { x: 1.45, z: -2.4, yawDeg: 188 },
+        y: 0,
+        role: "seat",
+      },
+      {
+        kind: "model",
+        id: "wooden-bookshelf-worn",
+        tint: BOOKSHELF_TINT,
+        place: { wall: "back", at: 3.55 },
+        y: 0,
+        role: "shelf",
+        books: true,
+      },
+      {
+        kind: "model",
+        id: "wooden-bookshelf-worn",
+        tint: BOOKSHELF_TINT,
+        place: { wall: "right", at: -2.2 },
+        y: 0,
+        role: "shelf",
+        books: true,
+      },
+      {
+        kind: "model",
+        id: "wooden-bookshelf-worn",
+        tint: BOOKSHELF_TINT,
+        place: { wall: "right", at: -0.8 },
+        y: 0,
+        role: "shelf",
+        books: true,
+      },
+      {
+        kind: "model",
+        id: "wooden-bookshelf-worn",
+        tint: BOOKSHELF_TINT,
+        place: { wall: "right", at: 0.6 },
+        y: 0,
+        role: "shelf",
+        books: true,
+      },
+      { kind: "shipModel", place: { x: 3.55, z: -3.65, yawDeg: 0 }, y: 2.063, length: 0.7 },
+      { kind: "floorLantern", place: { x: 4.05, z: 2.0, yawDeg: 0 } },
+      { kind: "rug", place: { x: 1.9, z: -0.5, yawDeg: -4 }, width: 4, depth: 2.6 },
     ],
   },
   posts: {
@@ -859,44 +1000,62 @@ export const ROOM_PRESETS: Record<RoomId, RoomPreset> = {
       },
       {
         kind: "photoBoard",
-        place: { wall: "back", at: 2.6 },
-        y: 1.7,
-        width: 3.2,
-        height: 1.5,
-        photos: 14,
+        place: { wall: "back", at: 2.4 },
+        y: 1.95,
+        width: 2.8,
+        height: 1.3,
+        photos: 12,
         seed: 31,
       },
+      // The media den: a record cabinet under the photo board, a side table under the window, and
+      // shelves along the right wall.
       {
-        kind: "photoString",
-        place: { wall: "back", at: 0 },
-        from: 1.1,
-        to: 4.1,
-        y: 2.72,
-        sag: 0.2,
-        photos: 6,
-        seed: 5,
-      },
-      {
-        kind: "desk",
-        place: { wall: "back", at: 2.6 },
-        width: 2.6,
+        kind: "model",
+        id: "gothic-commode-01",
+        place: { wall: "back", at: 2.4 },
+        y: 0,
+        role: "table",
         things: [
-          { thing: "lantern", u: 0.4, v: -0.1 },
-          { thing: "papers", u: -0.3, v: 0.05, yawDeg: 10 },
-          { thing: "books", u: -0.45, v: -0.15, count: 4, yawDeg: -4 },
-          { thing: "inkwell", u: 0.0, v: 0.12 },
+          { thing: "lantern", u: -0.3, v: 0 },
+          { thing: "books", u: 0.25, v: 0, count: 3, yawDeg: -4 },
         ],
       },
       {
-        kind: "chair",
-        place: { x: 2.4, z: -2.35, yawDeg: 175 },
-        style: "stool",
-        cushion: "#1f6f78",
+        kind: "model",
+        id: "round-wooden-table-02",
+        place: { wall: "right", at: -2.0 },
+        y: 0,
+        role: "table",
+        things: [{ thing: "mug", u: 0.1, v: 0.1 }],
+      },
+      {
+        kind: "model",
+        id: "wooden-display-shelves-01",
+        place: { wall: "right", at: 0.2 },
+        y: 0,
+        role: "shelf",
+        things: [
+          { thing: "books", u: -0.2, v: 0, count: 4, yawDeg: -4 },
+          { thing: "lantern", u: 0.3, v: 0 },
+        ],
+      },
+      {
+        kind: "model",
+        id: "steel-frame-shelves-01",
+        place: { wall: "right", at: 1.65 },
+        y: 0,
+        role: "shelf",
+        books: true,
       },
       { kind: "wallLantern", place: { wall: "right", at: -3.4 }, y: 2.0 },
       { kind: "rug", place: { x: 1.6, z: -0.2, yawDeg: 3 }, width: 4, depth: 2.6 },
-      { kind: "plant", place: { x: 4.2, z: -3.5, yawDeg: 0 }, y: 0, scale: 0.7, bloom: BLOOMS[0] },
-      { kind: "barrel", place: { x: 3.6, z: -1.0, yawDeg: 16 }, scale: 1 },
+      {
+        kind: "plant",
+        place: { x: 4.15, z: -3.55, yawDeg: 0 },
+        y: 0,
+        scale: 0.7,
+        bloom: BLOOMS[0],
+      },
     ],
   },
   contact: {
@@ -946,27 +1105,54 @@ export const ROOM_PRESETS: Record<RoomId, RoomPreset> = {
         curtains: true,
         plants: [BLOOMS[1], BLOOMS[0]],
       },
+      // The hall office: a writing table under the window with a leather chair, a visitor's chair,
+      // the cabinet for the post and the mailbox on the right wall.
       {
-        kind: "desk",
+        kind: "model",
+        id: "wooden-table-02",
         place: { wall: "back", at: 2.5 },
-        width: 2.4,
+        y: 0,
+        role: "desk",
         things: [
           { thing: "letters", u: -0.25, v: 0.1, yawDeg: -12, count: 6 },
           { thing: "inkwell", u: 0.05, v: 0.15 },
-          { thing: "lantern", u: 0.4, v: -0.15 },
+          { thing: "lantern", u: 0.38, v: -0.15 },
           { thing: "papers", u: -0.42, v: -0.12, yawDeg: 8 },
         ],
       },
       {
-        kind: "chair",
-        place: { x: 2.1, z: -2.4, yawDeg: 176 },
-        style: "stool",
-        cushion: "#a63a2f",
+        kind: "model",
+        id: "dining-chair-02",
+        place: { x: 2.5, z: -2.7, yawDeg: 176 },
+        y: 0,
+        role: "seat",
+      },
+      {
+        kind: "model",
+        id: "chinese-armchair",
+        place: { x: 3.8, z: -2.6, yawDeg: -35 },
+        y: 0,
+        role: "seat",
       },
       { kind: "mailbox", place: { wall: "right", at: -2.3 }, y: 1.6 },
       { kind: "wallLantern", place: { wall: "right", at: -3.4 }, y: 2.2 },
-      { kind: "letterBasket", place: { x: 3.0, z: -0.9, yawDeg: 20 } },
-      { kind: "chest", place: { x: 3.85, z: -1.5, yawDeg: -90 }, y: 0, width: 0.95 },
+      {
+        kind: "model",
+        id: "wooden-table-03",
+        place: { wall: "right", at: -0.7 },
+        y: 0,
+        role: "table",
+        things: [{ thing: "lantern", u: 0, v: 0 }],
+      },
+      { kind: "shipModel", place: { x: 4.2, z: -1.2, yawDeg: 0 }, y: 0.83, length: 0.5 },
+      { kind: "letterBasket", place: { x: 3.7, z: 0.9, yawDeg: 20 } },
+      {
+        kind: "model",
+        id: "painted-wooden-bench",
+        place: { wall: "right", at: 2.4 },
+        y: 0,
+        role: "table",
+      },
       { kind: "rug", place: { x: 1.8, z: -0.4, yawDeg: -7 }, width: 4, depth: 2.6 },
       { kind: "plant", place: { x: 4.1, z: -3.5, yawDeg: 0 }, y: 0, scale: 0.7, bloom: BLOOMS[1] },
     ],

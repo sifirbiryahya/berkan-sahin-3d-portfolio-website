@@ -1,6 +1,6 @@
 import { ROOM_LIGHT, ROOM_WINDOW_VIEW } from "./interiorRooms";
 import { ENVIRONMENT, pmremTargetSize } from "./lighting";
-import { estimateAtlasMegabytes } from "./modelAtlas";
+import { estimateLargestAtlasMegabytes } from "./modelAtlas";
 import { QUALITY, type QualityTier } from "./quality";
 import { TEXTURES } from "./materials";
 import { ROOM_FEED, ROOM_SCREEN } from "./roomScreen";
@@ -124,7 +124,7 @@ function pmremBytes(cubeSize: number): number {
  * while the square is hidden), the projection's picture (RGBA with mip maps) and, where the tier
  * draws shadows, the room's sun shadow map (docs/adr/0014) and the cube map of the window's
  * view (docs/adr/0017) and the atlas pictures of the room's textured furniture
- * (`estimateAtlasMegabytes`, docs/adr/0022). The posts room's picture is the feed's
+ * (`estimateLargestAtlasMegabytes`, docs/adr/0022; one group per room). The posts room's picture is the feed's
  * window, as tall as its picture however long the feed (docs/adr/0015); the covers it is drawn
  * from are decoded in the page's memory, not the GPU's.
  */
@@ -141,5 +141,9 @@ export function estimateRoomTextureMegabytes(
   if (QUALITY[tier].shadowMapSize > 0) bytes += ROOM_LIGHT.shadow.mapSize ** 2 * BYTES_PER_PIXEL;
   // The real view out of the window (docs/adr/0017): a half-float cube map without mip maps.
   bytes += ROOM_WINDOW_VIEW.size[tier] ** 2 * CUBE_FACES * HALF_FLOAT_RGBA_BYTES;
-  return estimateTextureMegabytes(tier) + estimateAtlasMegabytes(tier) + bytes / BYTES_PER_MEGABYTE;
+  return (
+    estimateTextureMegabytes(tier) +
+    estimateLargestAtlasMegabytes(tier) +
+    bytes / BYTES_PER_MEGABYTE
+  );
 }

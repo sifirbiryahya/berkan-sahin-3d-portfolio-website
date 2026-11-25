@@ -11,6 +11,7 @@ import {
   type Wall,
   type WallPlace,
 } from "@/config/rooms";
+import { MODEL_FALLBACK, ROOM_MODEL_WALL_GAP, modelSize } from "@/config/roomModels";
 import { degToRad, radToDeg, type Vec3 } from "@/lib/geometry";
 
 import { contactAo } from "@/three/geometry/ao";
@@ -382,6 +383,13 @@ export function itemSize(item: RoomItem): Size2 {
       return { width: item.radius * HALF, depth: props.shipWheel.depth };
     case "shipModel":
       return { width: item.length, depth: item.length * props.shipModel.beam };
+    case "model": {
+      const { width, depth } = modelSize(item.id);
+      const scale = item.scale ?? 1;
+      return { width: width * scale, depth: depth * scale };
+    }
+    case "coatStand":
+      return props.footprint.coatStand;
     case "globe":
     case "plant":
     case "letterBasket":
@@ -410,15 +418,51 @@ export function isStanding(item: RoomItem): boolean {
     case "crate":
     case "stack":
     case "sack":
+    case "coatStand":
       return true;
     case "projector":
       return item.mount !== "ceiling";
     case "chest":
     case "plant":
     case "shipModel":
+    case "model":
       return item.y < FLOOR_LEVEL;
     default:
       return false;
+  }
+}
+
+export type ModelItem = Extract<RoomItem, { kind: "model" }>;
+
+/**
+ * What a model item is drawn as when its model did not load (docs/adr/0022): the procedural piece
+ * of furniture with the same job, as wide as the model, standing in the same place; null for a small
+ * thing that is simply left out.
+ */
+export function fallbackItem(item: ModelItem): RoomItem | null {
+  const { width } = itemSize(item);
+  const height = modelSize(item.id).height * (item.scale ?? 1);
+  const { place } = item;
+  switch (item.role) {
+    case "desk":
+      return { kind: "desk", place, width, things: item.things ?? [] };
+    case "seat":
+      return { kind: "chair", place, style: "armchair", cushion: MODEL_FALLBACK.seatCushion };
+    case "shelf":
+      return {
+        kind: "bookcase",
+        place,
+        width,
+        height,
+        shelves: Math.max(2, Math.round(height * MODEL_FALLBACK.shelvesPerMetre)),
+        seed: MODEL_FALLBACK.bookcaseSeed,
+      };
+    case "table":
+      return { kind: "chest", place, y: item.y, width };
+    case "lamp":
+      return item.y < FLOOR_LEVEL ? { kind: "floorLantern", place } : null;
+    case "none":
+      return null;
   }
 }
 
@@ -438,7 +482,9 @@ export function resolvePlacement(room: RoomSize, item: RoomItem): Placement {
   const place: Place = item.place;
   if (!isWallPlace(place)) return { x: place.x, z: place.z, yawDeg: place.yawDeg };
   const at = item.kind === "photoString" ? (item.from + item.to) / HALF : place.at;
-  const point = wallPoint(room, place.wall, wallU(room, place.wall, at), 0, depth / HALF);
+  // A model stands a little off the wall: the skirting and the panelling are proud of it.
+  const gap = item.kind === "model" ? ROOM_MODEL_WALL_GAP : 0;
+  const point = wallPoint(room, place.wall, wallU(room, place.wall, at), 0, depth / HALF + gap);
   return { x: point.x, z: point.z, yawDeg: wallYawDeg(place.wall) };
 }
 
@@ -794,10 +840,11 @@ export function checkRoomLayout(preset: RoomPreset, room: RoomSize = ROOM_SHELL)
     if (window.kind !== "window") continue;
     const u = wallU(room, window.place.wall, window.place.at);
     for (const { item } of footprints) {
-      if (item.kind !== "bookcase" || !isWallPlace(item.place)) continue;
+      const tall = item.kind === "bookcase" || (item.kind === "model" && item.role === "shelf");
+      if (!tall || !isWallPlace(item.place)) continue;
       if (item.place.wall !== window.place.wall) continue;
       const itemU = wallU(room, item.place.wall, item.place.at);
-      if (Math.abs(itemU - u) < (window.width + item.width) / HALF) {
+      if (Math.abs(itemU - u) < (window.width + itemSize(item).width) / HALF) {
         problems.push("a bookcase stands in front of a window");
       }
     }

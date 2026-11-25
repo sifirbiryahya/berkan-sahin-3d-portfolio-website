@@ -41,6 +41,7 @@ const ATLAS_CONFIG = path.join(ROOT, "src", "config", "modelAtlas.json");
 const SOURCE_DIR = path.join(ROOT, "assets", "models");
 const OUT_DIR = path.join(ROOT, "public", "models");
 const LICENSES = path.join(OUT_DIR, "LICENSES.md");
+const BOUNDS_FILE = path.join(ROOT, "src", "config", "modelBounds.json");
 const KB = 1024;
 const METRE_DIGITS = 2;
 
@@ -139,6 +140,15 @@ if (atlasEntries.length > 0) {
       }
     },
   });
+  // The size of every atlas model, for the pure layout code (src/config/modelBounds.ts).
+  if (atlasResult.failures.length === 0) {
+    const bounds = Object.fromEntries(atlasResult.rows.map((row) => [row.id, row.size]));
+    await writeFile(
+      BOUNDS_FILE,
+      `${JSON.stringify(bounds, null, 2)}
+`,
+    );
+  }
   for (const file of atlasResult.written) written.add(file);
   totalBytes += atlasResult.totalBytes;
   failures.push(...atlasResult.failures);

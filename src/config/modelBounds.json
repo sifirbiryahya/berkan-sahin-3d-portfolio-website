@@ -1,0 +1,137 @@
+{
+  "metal-office-desk": {
+    "width": 2,
+    "height": 0.788,
+    "depth": 0.947
+  },
+  "school-chair-01": {
+    "width": 0.566,
+    "height": 1.006,
+    "depth": 0.675
+  },
+  "wooden-bookshelf-worn": {
+    "width": 1.374,
+    "height": 2.063,
+    "depth": 0.581
+  },
+  "green-chair-01": {
+    "width": 0.673,
+    "height": 1.059,
+    "depth": 0.664
+  },
+  "classic-nightstand-01": {
+    "width": 0.568,
+    "height": 0.7,
+    "depth": 0.424
+  },
+  "caged-hanging-light": {
+    "width": 1.162,
+    "height": 0.75,
+    "depth": 0.315
+  },
+  "binder-notebook": {
+    "width": 0.582,
+    "height": 0.023,
+    "depth": 0.2
+  },
+  "seadogs-compass": {
+    "width": 0.081,
+    "height": 0.087,
+    "depth": 0.144
+  },
+  "sofa-02": {
+    "width": 1.807,
+    "height": 0.709,
+    "depth": 0.818
+  },
+  "coffee-table-round-01": {
+    "width": 0.846,
+    "height": 0.319,
+    "depth": 0.846
+  },
+  "television-01": {
+    "width": 0.6,
+    "height": 0.457,
+    "depth": 0.471
+  },
+  "chinese-console-table": {
+    "width": 1.72,
+    "height": 0.66,
+    "depth": 0.339
+  },
+  "potted-plant-04": {
+    "width": 0.167,
+    "height": 0.267,
+    "depth": 0.183
+  },
+  "rocking-chair-01": {
+    "width": 0.708,
+    "height": 0.995,
+    "depth": 0.833
+  },
+  "marble-bust-01": {
+    "width": 0.272,
+    "height": 0.515,
+    "depth": 0.3
+  },
+  "caged-hanging-light-about": {
+    "width": 1.162,
+    "height": 0.75,
+    "depth": 0.315
+  },
+  "mid-century-lounge-chair": {
+    "width": 1.009,
+    "height": 1.169,
+    "depth": 1.19
+  },
+  "chinese-stool": {
+    "width": 0.599,
+    "height": 0.631,
+    "depth": 0.506
+  },
+  "wooden-display-shelves-01": {
+    "width": 1.078,
+    "height": 1.556,
+    "depth": 0.372
+  },
+  "steel-frame-shelves-01": {
+    "width": 1.097,
+    "height": 2.141,
+    "depth": 0.502
+  },
+  "gothic-commode-01": {
+    "width": 1.201,
+    "height": 1.212,
+    "depth": 0.581
+  },
+  "round-wooden-table-02": {
+    "width": 0.796,
+    "height": 0.746,
+    "depth": 0.796
+  },
+  "wooden-table-03": {
+    "width": 1.327,
+    "height": 0.83,
+    "depth": 0.575
+  },
+  "dining-chair-02": {
+    "width": 0.431,
+    "height": 0.973,
+    "depth": 0.575
+  },
+  "painted-wooden-bench": {
+    "width": 1.165,
+    "height": 0.889,
+    "depth": 0.497
+  },
+  "wooden-table-02": {
+    "width": 1.134,
+    "height": 0.8,
+    "depth": 0.706
+  },
+  "chinese-armchair": {
+    "width": 0.848,
+    "height": 1.587,
+    "depth": 0.789
+  }
+}

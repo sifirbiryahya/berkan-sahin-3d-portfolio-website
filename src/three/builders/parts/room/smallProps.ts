@@ -274,3 +274,64 @@ export function addLetterBasket(kit: RoomKit, random: Random): void {
     );
   }
 }
+
+const COAT_STAND_BACK = -0.01;
+
+/**
+ * A coat stand in the middle of its footprint: a round foot, a pole, two rings of brass-tipped hooks
+ * and a navy coat and an oxblood scarf hanging from them.
+ */
+export function addCoatStand(kit: RoomKit): void {
+  const { coatStand } = ROOM_PROPS;
+  const foot = { x: 0, y: 0, z: 0 };
+  kit.cylinder("timber", {
+    radiusTop: coatStand.baseRadius,
+    radiusBottom: coatStand.baseRadius,
+    height: coatStand.baseHeight,
+    segments: coatStand.segments,
+    at: foot,
+    color: coatStand.wood,
+  });
+  kit.cylinder("timber", {
+    radiusTop: coatStand.poleRadius,
+    radiusBottom: coatStand.poleRadius,
+    height: coatStand.height,
+    segments: coatStand.segments,
+    at: foot,
+    color: coatStand.wood,
+  });
+  coatStand.rings.forEach((share, ring) => {
+    const y = coatStand.height * share;
+    for (let i = 0; i < coatStand.hooks; i += 1) {
+      const angle = ((i + ring / HALF) / coatStand.hooks) * Math.PI * HALF;
+      const reach = coatStand.hookLength / HALF;
+      kit.box("flat", {
+        size: { x: coatStand.hookLength, y: coatStand.hookSize, z: coatStand.hookSize },
+        at: {
+          x: Math.cos(angle) * (coatStand.poleRadius + reach),
+          y,
+          z: Math.sin(angle) * (coatStand.poleRadius + reach),
+        },
+        rotation: { x: 0, y: -angle, z: 0 },
+        color: coatStand.brass,
+      });
+    }
+  });
+  const { coat, scarf } = coatStand;
+  const reach = coatStand.poleRadius + coatStand.hookLength;
+  kit.box("flat", {
+    size: { x: coat.width, y: coat.height, z: coat.depth },
+    at: { x: reach, y: coatStand.height * coat.top - coat.height / HALF, z: COAT_STAND_BACK },
+    rotation: { x: 0, y: Math.PI / HALF, z: 0 },
+    color: coat.color,
+  });
+  kit.box("flat", {
+    size: { x: scarf.depth, y: scarf.height, z: scarf.width },
+    at: {
+      x: -reach,
+      y: coatStand.height * scarf.top - scarf.height / HALF,
+      z: COAT_STAND_BACK,
+    },
+    color: scarf.color,
+  });
+}

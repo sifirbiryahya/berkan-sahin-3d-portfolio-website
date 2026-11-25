@@ -25,6 +25,24 @@ import { composeAtlas, encodeWebp } from "./atlasPack.mjs";
 import { assertTriangleCap } from "./modelBake.mjs";
 
 const ATLAS_DIR = "atlas";
+const SIZE_DIGITS = 3;
+
+/**
+ * The extent of a part along x, y and z in metres (rounded to the millimetre): what the room layout
+ * needs to know about a model without loading it.
+ * @param {import("./atlasBake.mjs").AtlasPart} part
+ */
+function sizeOf(part) {
+  const min = [Infinity, Infinity, Infinity];
+  const max = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < part.positions.length; i += 1) {
+    const axis = i % 3;
+    min[axis] = Math.min(min[axis], part.positions[i]);
+    max[axis] = Math.max(max[axis], part.positions[i]);
+  }
+  const extent = (axis) => Number((max[axis] - min[axis]).toFixed(SIZE_DIGITS));
+  return { width: extent(0), height: extent(1), depth: extent(2) };
+}
 const KB = 1024;
 
 /**
@@ -166,6 +184,7 @@ export async function bakeAtlasGroups(options) {
         }
         rows.push({
           id: item.entry.id,
+          size: sizeOf(item.full),
           triangles: atlasTriangleCount(item.full),
           lowTriangles: item.low ? atlasTriangleCount(item.low) : null,
           kb: (fullBytes.length / KB).toFixed(1),

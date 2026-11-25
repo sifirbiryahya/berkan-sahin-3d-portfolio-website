@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type RefObject } from "react";
+import { use, useEffect, useMemo, useState, type RefObject } from "react";
 import { Vector3, type Group } from "three";
 
 import { ROOM_CHARACTER, type WalkableRoom } from "@/config/interiorRooms";
@@ -20,9 +20,11 @@ import { FeedScreen } from "./FeedScreen";
 import { createFeedView } from "./feedScroll";
 import { ProjectionScreen } from "./ProjectionScreen";
 import { RoomBridge } from "./RoomBridge";
+import { WORLD_BUILD_UNCLAIMED_TTL_MS } from "@/config/scene";
 import { acquireRoomBuild } from "./roomBuildCache";
 import { getRoomGrid } from "./roomGrid";
 import { RoomLighting } from "./RoomLighting";
+import { loadRoomModels } from "./roomModels";
 import { RoomReadySignal } from "./RoomReadySignal";
 import { useRoomProjection } from "./screenContent";
 import { walkPreset } from "./walkPreset";
@@ -48,7 +50,12 @@ export interface RoomSceneProps {
  * geometry belongs to `roomBuildCache`, the materials to the world resources.
  */
 export function RoomScene({ room, tier, materials, square, day }: RoomSceneProps) {
-  const build = useMemo(() => acquireRoomBuild(room, materials), [room, materials]);
+  // The furniture of the room: loaded by the prefetch already, or now (this suspends meanwhile).
+  const models = use(loadRoomModels(room.presetId, tier));
+  const build = useMemo(
+    () => acquireRoomBuild(room, materials, WORLD_BUILD_UNCLAIMED_TTL_MS, models),
+    [room, materials, models],
+  );
   // Frees the build one tick after the last release (cancelled when it is retained again).
   useEffect(() => build.retain(), [build]);
   const preset = useMemo(() => walkPreset(room), [room]);

@@ -113,19 +113,30 @@ export function buildDesk(kit: RoomKit, item: DeskItem, random: Random): PlantSp
     color: desk.wood,
   });
 
-  return desktopThings(kit, item.things, width, random);
+  return desktopThings(kit, item.things, { width, depth: desk.depth, top: desk.height }, random);
 }
 
-function desktopThings(
+/** A tabletop for `things` to stand on: its size and the height of its top (a desk's own or a model's). */
+export interface Tabletop {
+  width: number;
+  depth: number;
+  top: number;
+}
+
+/**
+ * The small things standing on a table top (`u`, `v` are shares of its width and depth, from its
+ * middle); returns the plants, which the room builds as prototypes of their own.
+ */
+export function desktopThings(
   kit: RoomKit,
   things: readonly DeskThing[],
-  width: number,
+  tabletop: Tabletop,
   random: Random,
 ): PlantSpot[] {
-  const { desk } = ROOM_PROPS;
+  const { width, depth, top } = tabletop;
   const plants: PlantSpot[] = [];
   for (const thing of things) {
-    const at = { x: thing.u * width, y: desk.height, z: thing.v * desk.depth };
+    const at = { x: thing.u * width, y: top, z: thing.v * depth };
     switch (thing.thing) {
       case "lantern":
         addTableLantern(kit, at);

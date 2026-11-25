@@ -147,3 +147,15 @@ export function estimateAtlasMegabytes(tier: QualityTier, groups?: readonly stri
   }
   return bytes / BYTES_PER_MEGABYTE;
 }
+
+/**
+ * GPU memory of the atlas pictures of the biggest group, in megabytes: a room view holds the
+ * pictures of its own room only (every room has a group of its own), so this is the most a room
+ * view can hold.
+ */
+export function estimateLargestAtlasMegabytes(tier: QualityTier): number {
+  return Math.max(
+    0,
+    ...Object.keys(MODEL_ATLAS.groups).map((name) => estimateAtlasMegabytes(tier, [name])),
+  );
+}

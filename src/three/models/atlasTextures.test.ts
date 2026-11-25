@@ -30,11 +30,11 @@ describe("loadAtlasTextures", () => {
       return Promise.resolve(new Texture());
     });
 
-    const medium = await loadAtlasTextures("room", "medium", loader);
+    const medium = await loadAtlasTextures("room-about", "medium", loader);
     expect(loaded.sort()).toEqual([
-      "/models/atlas/room-color.webp",
-      "/models/atlas/room-normal.webp",
-      "/models/atlas/room-orm.webp",
+      "/models/atlas/room-about-color.webp",
+      "/models/atlas/room-about-normal.webp",
+      "/models/atlas/room-about-orm.webp",
     ]);
     expect(medium.color.colorSpace).toBe(SRGBColorSpace);
     expect(medium.normal?.colorSpace).toBe(LinearSRGBColorSpace);
@@ -46,10 +46,10 @@ describe("loadAtlasTextures", () => {
     }
 
     loaded.length = 0;
-    const low = await loadAtlasTextures("room", "low", loader);
+    const low = await loadAtlasTextures("room-about", "low", loader);
     expect(loaded.sort()).toEqual([
-      "/models/atlas/room-color.low.webp",
-      "/models/atlas/room-orm.webp",
+      "/models/atlas/room-about-color.low.webp",
+      "/models/atlas/room-about-orm.webp",
     ]);
     expect(low.normal).toBeNull();
   });
@@ -57,12 +57,12 @@ describe("loadAtlasTextures", () => {
 
 describe("acquireAtlasTextures", () => {
   it("loads once per group and tier, shares it and frees it after the last release", async () => {
-    const loaded = textures("room", "medium");
+    const loaded = textures("room-about", "medium");
     const load = vi.fn().mockResolvedValue(loaded);
     const dispose = vi.spyOn(loaded.color, "dispose");
     const [first, second] = await Promise.all([
-      acquireAtlasTextures("room", "medium", load),
-      acquireAtlasTextures("room", "medium", load),
+      acquireAtlasTextures("room-about", "medium", load),
+      acquireAtlasTextures("room-about", "medium", load),
     ]);
     expect(load).toHaveBeenCalledTimes(1);
     expect(first).toBe(loaded);
@@ -80,13 +80,13 @@ describe("acquireAtlasTextures", () => {
   });
 
   it("keeps a load per tier", async () => {
-    const medium = textures("room", "medium");
-    const low = textures("room", "low");
+    const medium = textures("room-about", "medium");
+    const low = textures("room-about", "low");
     const load = vi.fn((_group: string, tier: string) =>
       Promise.resolve(tier === "low" ? low : medium),
     );
-    await acquireAtlasTextures("room", "medium", load);
-    await acquireAtlasTextures("room", "low", load);
+    await acquireAtlasTextures("room-about", "medium", load);
+    await acquireAtlasTextures("room-about", "low", load);
     expect(load).toHaveBeenCalledTimes(2);
     releaseAtlasTextures(medium);
     releaseAtlasTextures(low);
@@ -95,12 +95,12 @@ describe("acquireAtlasTextures", () => {
 
   it("resolves to undefined when the pictures fail, and tries again next time", async () => {
     const failing = vi.fn().mockRejectedValue(new Error("offline"));
-    await expect(acquireAtlasTextures("room", "high", failing)).resolves.toBeUndefined();
+    await expect(acquireAtlasTextures("room-about", "high", failing)).resolves.toBeUndefined();
     expect(cachedAtlasLoads()).toBe(0);
 
-    const loaded = textures("room", "high");
+    const loaded = textures("room-about", "high");
     await expect(
-      acquireAtlasTextures("room", "high", vi.fn().mockResolvedValue(loaded)),
+      acquireAtlasTextures("room-about", "high", vi.fn().mockResolvedValue(loaded)),
     ).resolves.toBe(loaded);
     releaseAtlasTextures(loaded);
   });

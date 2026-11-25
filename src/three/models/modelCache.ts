@@ -69,3 +69,15 @@ export function releaseModelSet(set: ModelSet): void {
 export function cachedModelLoads(): number {
   return loads.size;
 }
+
+/**
+ * Frees a loaded set that nobody holds (a prefetch that was cancelled after its download): a set
+ * with a holder is left alone, the holder frees it.
+ */
+export function discardModelSetIfUnheld(set: ModelSet): void {
+  if (holders.has(set)) return;
+  set.dispose();
+  for (const [key, promise] of loads) {
+    if (promise.value === set) loads.delete(key);
+  }
+}

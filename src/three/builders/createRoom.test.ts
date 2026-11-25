@@ -1,29 +1,35 @@
 import { Box3, Mesh, Vector3, type Object3D } from "three";
 import { describe, expect, it } from "vitest";
 
+import { ROOM_MODEL_IDS } from "@/config/roomModels";
 import { ROOM_IDS, ROOM_PRESETS, ROOM_SHELL, type RoomItem } from "@/config/rooms";
 import { PART_ATTRIBUTES } from "@/three/geometry/attributes";
 import { createFlatMaterialSet } from "@/three/materials/createMaterialSet";
+import { loadModelSetFromDisk } from "@/three/models/testing";
 
-import { createRoom } from "./createRoom";
+import { ROOM_ATLAS_MESH_PREFIX, createRoom } from "./createRoom";
 import { ROOM_ANCHORS } from "./parts/room/kit";
 import { windowPlantSpots } from "./parts/room/window";
 import { countStats } from "./stats";
 import { meshesOf, positionHash } from "./testing";
 
 const mats = createFlatMaterialSet();
+/** The furniture of every room (the real baked files; stand-in pictures), as the offline render has it. */
+const models = await loadModelSetFromDisk(ROOM_IDS.flatMap((id) => ROOM_MODEL_IDS[id]));
 
 /** A regression alarm per room (not a design limit): the rooms are drawn once, offline. */
 const ROOM_TRIANGLE_CAP = 60_000;
 const ROOM_MESH_CAP = 24;
 const ROOM_MATERIAL_CAP = 12;
 const MIN_LAMPS = 2;
+/** The share of a furniture mesh's triangles that may wind against their normals (simplified double-sided sources). */
+const ATLAS_WRONG_WINDING_SHARE = 0.03;
 /** Bands and trim stand a hair outside the thing they wrap. */
 const FIT = 0.02;
 
 describe.each(ROOM_IDS)("room %s", (id) => {
   const preset = ROOM_PRESETS[id];
-  const room = createRoom({ preset }, mats);
+  const room = createRoom({ preset }, mats, models);
 
   it("is named, scale 1 at the origin, and stays within its caps", () => {
     expect(room.name).toBe(`room:${id}`);
@@ -59,18 +65,25 @@ describe.each(ROOM_IDS)("room %s", (id) => {
         }
       }
       let wrong = 0;
+      let triangles = 0;
       for (let i = 0; i < position.count; i += 3) {
         a.fromBufferAttribute(position, i);
         b.fromBufferAttribute(position, i + 1);
         c.fromBufferAttribute(position, i + 2);
         const face = b.sub(a).cross(c.sub(a));
         if (face.length() < 1e-9) continue;
+        triangles += 1;
         n.fromBufferAttribute(normal, i)
           .add(m.fromBufferAttribute(normal, i + 1))
           .add(m.fromBufferAttribute(normal, i + 2));
         if (face.dot(n) <= 0) wrong += 1;
       }
-      expect({ mesh: mesh.name, wrong }).toEqual({ mesh: mesh.name, wrong: 0 });
+      // The furniture models are simplified double-sided surfaces: a few of their triangles face
+      // against their normals (their material is double-sided); everything else is exact.
+      const allowed = mesh.name.startsWith(ROOM_ATLAS_MESH_PREFIX)
+        ? Math.ceil(triangles * ATLAS_WRONG_WINDING_SHARE)
+        : 0;
+      expect(wrong, mesh.name).toBeLessThanOrEqual(allowed);
     }
   });
 
@@ -125,8 +138,8 @@ describe.each(ROOM_IDS)("room %s", (id) => {
   });
 
   it("is deterministic and the seed changes the books", () => {
-    expect(positionHash(createRoom({ preset }, mats))).toBe(positionHash(room));
-    const other = createRoom({ preset: { ...preset, seed: preset.seed + 1 } }, mats);
+    expect(positionHash(createRoom({ preset }, mats, models))).toBe(positionHash(room));
+    const other = createRoom({ preset: { ...preset, seed: preset.seed + 1 } }, mats, models);
     expect(positionHash(other)).not.toBe(positionHash(room));
   });
 });

@@ -2,7 +2,14 @@ import { yawFacing } from "@/lib/geometry";
 
 import { CHARACTER } from "./character";
 import type { RectWalkArea } from "./navigation";
-import { ROOM_SHELL, type RoomId, type RoomItem, type RoomItemKind, type Wall } from "./rooms";
+import {
+  BOOKSHELF_TINT,
+  ROOM_SHELL,
+  type RoomId,
+  type RoomItem,
+  type RoomItemKind,
+  type Wall,
+} from "./rooms";
 import type { HouseId } from "./routes";
 import { CV_DOWNLOAD } from "./site";
 
@@ -274,17 +281,21 @@ export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
     removeItems: [
       { kind: "frame", wall: "back", at: -3.3 },
       { kind: "frame", wall: "back", at: -1.15 },
-      { kind: "desk", x: 1.1, z: -3.0 },
+      { kind: "model", wall: "back", at: 1.5 },
     ],
     // What the room is about, from the owner's CV: the projector that throws it on the wall; a
-    // laptop for the software skills; a model ship and a ship's wheel for the shipyard internship;
-    // a globe and a banner for the interest in history.
+    // laptop for the software skills; a model ship (on the bookshelf, in the preset) for the
+    // shipyard internship; books and a banner for the interest in history; and a reading corner
+    // (armchair, side table, standing lantern) on the left wall. Nothing stands in front of the
+    // projection, which reaches down to the skirting.
     extraItems: [
       ceilingProjector(CV_DOCUMENT.at),
       {
-        kind: "desk",
-        place: { x: 1.1, z: -3.0, yawDeg: 0 },
-        width: 1.6,
+        kind: "model",
+        id: "metal-office-desk",
+        place: { wall: "back", at: 1.5 },
+        y: 0,
+        role: "desk",
         things: [
           { thing: "lantern", u: -0.36, v: -0.2 },
           { thing: "laptop", u: 0.02, v: -0.05, yawDeg: 0 },
@@ -292,13 +303,31 @@ export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
           { thing: "papers", u: -0.3, v: 0.22, yawDeg: 12 },
         ],
       },
-      { kind: "shipModel", place: { x: 3.4, z: -3.78, yawDeg: 0 }, y: 2.72, length: 0.75 },
-      { kind: "shipWheel", place: { wall: "right", at: 1.7 }, y: 1.95, radius: 0.42 },
-      { kind: "globe", place: { x: -3.45, z: 2.5, yawDeg: 0 } },
-      { kind: "banner", place: { wall: "left", at: 0.6 }, y: 1.8, width: 0.6, height: 1.6 },
-      // The globe takes the front-left corner and a standing lantern the left wall; nothing stands
-      // in front of the projection, which reaches down to the skirting.
-      { kind: "floorLantern", place: { x: -4.05, z: -1.5, yawDeg: 0 } },
+      {
+        kind: "model",
+        id: "wooden-bookshelf-worn",
+        tint: BOOKSHELF_TINT,
+        place: { wall: "left", at: 2.4 },
+        y: 0,
+        role: "shelf",
+        books: true,
+      },
+      {
+        kind: "model",
+        id: "green-chair-01",
+        place: { wall: "left", at: -0.1 },
+        y: 0,
+        role: "seat",
+      },
+      {
+        kind: "model",
+        id: "classic-nightstand-01",
+        place: { wall: "left", at: -1.0 },
+        y: 0,
+        role: "table",
+      },
+      { kind: "floorLantern", place: { x: -4.05, z: -1.6, yawDeg: 0 } },
+      { kind: "banner", place: { wall: "left", at: -0.5 }, y: 1.9, width: 0.6, height: 1.6 },
     ],
   },
   about: {
@@ -372,7 +401,33 @@ export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
       { kind: "frame", wall: "back", at: -1.15 },
     ],
     // No projector: the feed is on a display of its own (docs/adr/0018).
-    extraItems: [...cozyLeftSide([ROOM_BLOOMS.gold, ROOM_BLOOMS.cream], 1, { backCorner: false })],
+    // The lounge chair and its ottoman face the feed, a side table beside them; a ship's wheel on
+    // the left wall. Nothing stands where the visitor reads (the reading spot, the sample spot).
+    extraItems: [
+      ...cozyLeftSide([ROOM_BLOOMS.gold, ROOM_BLOOMS.cream], 1, { backCorner: false }),
+      {
+        kind: "model",
+        id: "mid-century-lounge-chair",
+        place: { x: -3.2, z: 0.1, yawDeg: 180 },
+        y: 0,
+        role: "seat",
+      },
+      {
+        kind: "model",
+        id: "chinese-stool",
+        place: { x: -3.2, z: -1.1, yawDeg: 180 },
+        y: 0,
+        role: "table",
+      },
+      {
+        kind: "model",
+        id: "round-wooden-table-02",
+        place: { x: -2.25, z: 0.05, yawDeg: 0 },
+        y: 0,
+        role: "table",
+      },
+      { kind: "shipWheel", place: { wall: "left", at: -3.0 }, y: 1.9, radius: 0.42 },
+    ],
   },
   contact: {
     id: "contact",
@@ -406,9 +461,11 @@ export const INTERIOR_ROOMS: Partial<Record<HouseId, WalkableRoom>> = {
       { kind: "frame", wall: "back", at: -3.3 },
       { kind: "frame", wall: "back", at: -1.2 },
     ],
+    // A coat stand by the door, like a hall.
     extraItems: [
       ceilingProjector(DOCUMENT_AT),
       ...cozyLeftSide([ROOM_BLOOMS.ember, ROOM_BLOOMS.scarlet], 2),
+      { kind: "coatStand", place: { x: -1.75, z: 3.4, yawDeg: 0 } },
     ],
   },
 };

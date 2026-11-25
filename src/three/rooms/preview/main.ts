@@ -3,6 +3,7 @@ import {
   NoToneMapping,
   PCFSoftShadowMap,
   PerspectiveCamera,
+  PMREMGenerator,
   Scene,
   TextureLoader,
   WebGLRenderer,
@@ -20,6 +21,10 @@ import {
   VignetteEffect,
 } from "postprocessing";
 
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+import { ENVIRONMENT } from "@/config/lighting";
+import { ROOM_MODEL_IDS } from "@/config/roomModels";
 import { ROOM_IDS, ROOM_PRESETS, ROOM_RENDER, type RoomId } from "@/config/rooms";
 
 import { createRoom } from "@/three/builders/createRoom";
@@ -30,6 +35,7 @@ import {
   type TextureMaps,
 } from "@/three/materials/createMaterialSet";
 import { configureTexture, listTextureFiles } from "@/three/materials/textures";
+import { loadModels } from "@/three/models/loadModels";
 
 import { createRoomLights } from "./lights";
 
@@ -106,8 +112,28 @@ async function render(): Promise<void> {
   materials.glass.color.multiplyScalar(ROOM_RENDER.glassGain * preset.lighting.exposure);
 
   const scene = new Scene();
-  const room = createRoom({ preset }, materials);
+  // The furniture models (docs/adr/0022), at the highest tier: the pictures are made once, offline.
+  const models = await loadModels(ROOM_MODEL_IDS[id], undefined, "high");
+  const room = createRoom({ preset }, materials, models);
   scene.add(room);
+  // The same image-based light the live room has (SceneEnvironment "room" mode), on the furniture
+  // only, so the pictures of the shell stay as they were tuned: metal and leather read as such.
+  const environment = new PMREMGenerator(renderer);
+  const roomEnvironment = new RoomEnvironment();
+  const environmentMap = environment.fromScene(
+    roomEnvironment,
+    0,
+    ENVIRONMENT.near,
+    ENVIRONMENT.far,
+  );
+  for (const group of new Set(ROOM_MODEL_IDS[id].map((model) => models.atlasGroupOf(model)))) {
+    const atlasMaterial = group === undefined ? undefined : models.atlasMaterial(group);
+    if (atlasMaterial === undefined) continue;
+    atlasMaterial.envMap = environmentMap.texture;
+    atlasMaterial.envMapIntensity = ENVIRONMENT.intensity.room * ROOM_RENDER.furnitureEnvironment;
+  }
+  roomEnvironment.dispose();
+  environment.dispose();
   const lights = createRoomLights(preset, room);
   for (const light of lights) scene.add(light);
 
