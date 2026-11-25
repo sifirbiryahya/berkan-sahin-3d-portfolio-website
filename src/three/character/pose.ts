@@ -484,6 +484,18 @@ function applySlide(out: Pose, t: number): void {
   out.upperArmL.z = mix(out.upperArmL.z, degToRad(s.armOutDeg), t);
   out.upperArmR.z = mix(out.upperArmR.z, -degToRad(s.armOutDeg), t);
   towards(out.torso, degToRad(s.torsoDeg), t);
+  swingSwordBack(out, t);
+}
+
+/**
+ * On the low seats (the seesaw, the chute) the sword is swung back, turned in and rolled so it
+ * clears the plank, the ground and the chute's walls (`CHARACTER.pose.postures.lowSeatSword`).
+ */
+function swingSwordBack(out: Pose, t: number): void {
+  const { backDeg, yawDeg, rollDeg } = POSTURE_DEG.lowSeatSword;
+  out.sword.x = mix(out.sword.x, degToRad(backDeg), t);
+  out.sword.y = mix(out.sword.y, degToRad(yawDeg), t);
+  out.sword.z = mix(out.sword.z, degToRad(rollDeg), t);
 }
 
 /**
@@ -524,6 +536,7 @@ function applyPosture(params: PoseParams, posture: Posture, t: number, out: Pose
     const straddle = degToRad(POSTURE_DEG.seesawLegs.spreadDeg);
     out.thighL.z = mix(out.thighL.z, straddle, t);
     out.thighR.z = mix(out.thighR.z, -straddle, t);
+    swingSwordBack(out, t);
   }
   const holds = posture === "swing" || posture === "seesaw" || posture === "sitHold";
   const arms =

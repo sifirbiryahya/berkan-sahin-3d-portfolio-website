@@ -1,30 +1,51 @@
-import type { Matrix4 } from "three";
+import { Matrix4 } from "three";
 
+import { benchModelStretchX } from "@/config/benchModel";
+import { DISTRICT_MODELS } from "@/config/models";
 import {
   PARK_BENCHES,
   PARK_BIN,
   PARK_BINS,
+  PARK_CRATES,
   PARK_FOUNTAIN,
   PARK_LAMP,
   PARK_LAMPS,
   PARK_TREE,
   PARK_TREES,
+  PARK_UTILITY_BOX,
   type ParkTree,
 } from "@/config/park";
+import { modelSize } from "@/config/roomModels";
 
 import { prepare } from "@/three/geometry/attributes";
 import { instanceMatrix } from "@/three/geometry/instantiate";
 import { cylinderGeometry, coneGeometry, icosphereGeometry, place } from "@/three/geometry/shapes";
+import type { ModelSet } from "@/three/models/modelSet";
 
+import { addAtlasModel, atlasModelReady } from "../atlasModels";
 import { benchParts } from "../createClutter";
 import { block, styled } from "../parts/style";
 import type { ParkBatches } from "./batches";
 
-/** The benches: the square's bench (`benchParts`), turned to face the play area it looks at. */
-export function addBenches(batches: ParkBatches): void {
+const PARK_MODELS = DISTRICT_MODELS.park;
+/** The painted timber of a crate or cabinet that stands in for a model that did not load. */
+const STAND_IN = { crate: "#8a5a34", cabinet: "#5f6770" } as const;
+
+/**
+ * The benches, turned to face the play area each looks at: the Poly Haven bench (`park-bench`,
+ * stretched along its length to the footprint of the square's bench, `benchModelStretchX`) when it
+ * is loaded, else the square's bench (`benchParts`). Both have their seat at the same height.
+ */
+export function addBenches(batches: ParkBatches, models?: ModelSet): void {
+  const modelled = atlasModelReady(models, PARK_MODELS.bench);
+  const stretch = new Matrix4().makeScale(benchModelStretchX(PARK_MODELS.bench), 1, 1);
   for (const bench of PARK_BENCHES) {
     const matrix = instanceMatrix({ x: bench.x, y: 0, z: bench.z }, bench.yawDeg);
-    for (const part of benchParts()) batches.timber.add(part, matrix);
+    if (modelled && models) {
+      addAtlasModel(batches.atlas, models, PARK_MODELS.bench, matrix.multiply(stretch));
+    } else {
+      for (const part of benchParts()) batches.timber.add(part, matrix);
+    }
   }
 }
 
@@ -77,7 +98,8 @@ function addLamp(batches: ParkBatches, matrix: Matrix4): void {
     }),
     matrix,
   );
-  batches.flat.add(
+  // The post is dark painted steel, drawn with the shiny metal: a thin square tube under the head.
+  batches.metal.add(
     block({
       size: { x: post.size, y: post.height, z: post.size },
       at: { x: 0, y: base.height + post.height / 2, z: 0 },
@@ -108,6 +130,7 @@ function addLamp(batches: ParkBatches, matrix: Matrix4): void {
   );
 }
 
+/** A bin where the drum model did not load: a painted bin with a lid. */
 function addBin(batches: ParkBatches, matrix: Matrix4): void {
   const { lid } = PARK_BIN;
   batches.flat.add(
@@ -178,17 +201,55 @@ function addFountain(batches: ParkBatches): void {
   );
 }
 
-/** The lamp posts, the bins and the drinking fountain; the low tier keeps the essential ones. */
-export function addFurniture(batches: ParkBatches, foliageScale: number): void {
+/** A crate or the cabinet that stands in for a model that did not load: a plain box of the model's size. */
+function addStandIn(batches: ParkBatches, modelId: string, matrix: Matrix4, color: string): void {
+  const size = modelSize(modelId);
+  batches.timber.add(
+    block({
+      size: { x: size.width, y: size.height, z: size.depth },
+      at: { x: 0, y: size.height / 2, z: 0 },
+      surface: "timber",
+      color,
+      omit: ["ny"],
+    }),
+    matrix,
+  );
+}
+
+/**
+ * The lamp posts, the bins, the crates, the utility cabinet and the drinking fountain; the low tier
+ * keeps the essential ones (the lamps at the gate and the bins are not all essential; the crates and
+ * the cabinet are always drawn, they are few and blocked on the grid). The bins are navy drums, the crates and the cabinet Poly Haven models; a model that did not load is
+ * replaced by a painted bin or a plain box of its size.
+ */
+export function addFurniture(batches: ParkBatches, foliageScale: number, models?: ModelSet): void {
   for (const lamp of PARK_LAMPS) {
     if (isBuilt(lamp.essential, foliageScale)) {
       addLamp(batches, instanceMatrix({ x: lamp.x, y: 0, z: lamp.z }));
     }
   }
+  const drum = atlasModelReady(models, PARK_MODELS.drum);
   for (const bin of PARK_BINS) {
-    if (isBuilt(bin.essential, foliageScale)) {
-      addBin(batches, instanceMatrix({ x: bin.x, y: 0, z: bin.z }));
-    }
+    if (!isBuilt(bin.essential, foliageScale)) continue;
+    const matrix = instanceMatrix({ x: bin.x, y: 0, z: bin.z });
+    if (drum && models) addAtlasModel(batches.atlas, models, PARK_MODELS.drum, matrix);
+    else addBin(batches, matrix);
+  }
+  for (const crate of PARK_CRATES) {
+    const id = PARK_MODELS.crates[crate.model];
+    const matrix = instanceMatrix({ x: crate.x, y: 0, z: crate.z }, crate.yawDeg);
+    if (atlasModelReady(models, id) && models) addAtlasModel(batches.atlas, models, id, matrix);
+    else addStandIn(batches, id, matrix, STAND_IN.crate);
+  }
+  const cabinet = PARK_MODELS.utilityBox;
+  const cabinetMatrix = instanceMatrix(
+    { x: PARK_UTILITY_BOX.x, y: 0, z: PARK_UTILITY_BOX.z },
+    PARK_UTILITY_BOX.yawDeg,
+  );
+  if (atlasModelReady(models, cabinet) && models) {
+    addAtlasModel(batches.atlas, models, cabinet, cabinetMatrix);
+  } else {
+    addStandIn(batches, cabinet, cabinetMatrix, STAND_IN.cabinet);
   }
   addFountain(batches);
 }

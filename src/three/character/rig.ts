@@ -10,7 +10,7 @@ export type AdventurerRig = Record<JointName, Bone>;
 /** The joint names as a plain array: the frame loop indexes it (no iterator per frame). */
 const JOINT_NAMES: readonly JointName[] = ADVENTURER_JOINTS.map((joint) => joint.name);
 
-/** Finds every joint under `root` (once, on mount); a missing one is an error. */
+/** Finds every joint under `root` (once, on mount); a missing one is an error. The sword joint turns in the order Z, Y, X. */
 export function findRig(root: Object3D): AdventurerRig {
   const found: Partial<AdventurerRig> = {};
   for (const { name } of ADVENTURER_JOINTS) {
@@ -18,7 +18,10 @@ export function findRig(root: Object3D): AdventurerRig {
     if (!(bone instanceof Bone)) throw new Error(`The adventurer has no joint "${name}"`);
     found[name] = bone;
   }
-  return found as AdventurerRig;
+  const rig = found as AdventurerRig;
+  // The sword pitches first, then yaws and rolls about its own axis (the low seats, `lowSeatSword`).
+  rig.sword.rotation.order = "ZYX";
+  return rig;
 }
 
 /**

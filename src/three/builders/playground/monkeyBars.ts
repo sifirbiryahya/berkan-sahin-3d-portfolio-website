@@ -1,7 +1,15 @@
-import { MONKEY_BARS, MONKEY_BARS_RUNG_Y, PLAYGROUND_COLORS } from "@/config/park";
+import {
+  MONKEY_BARS,
+  MONKEY_BARS_RUNG_Y,
+  PLAYGROUND_COLORS,
+  PLAYGROUND_DETAIL,
+  type PlaygroundDetail,
+} from "@/config/park";
 
+import { tube } from "../gym/kit";
 import { block } from "../parts/style";
 
+import { boltHead } from "./hardware";
 import { bar, emptyPlaygroundParts, type PlaygroundParts } from "./parts";
 
 /** Where the rungs are along the rails (x from the middle), one every `rungSpacing`. */
@@ -13,11 +21,11 @@ export function rungPositions(): number[] {
 }
 
 /**
- * The monkey bars, rails along x, centred on the item: two A-frames at the ends (painted), two
- * rails (painted) with a rung across every `rungSpacing` (timber, where the hands hold at
- * `heightM`) and a two-tier step at the west end (timber).
+ * The monkey bars, rails along x, centred on the item: two A-frames at the ends (painted navy,
+ * bolted to the rails), two stainless rails with a stainless round rung across every `rungSpacing`
+ * (where the hands hold at `MONKEY_BARS_RUNG_Y`) and a two-tier timber step at the west end.
  */
-export function monkeyBarsParts(): PlaygroundParts {
+export function monkeyBarsParts(detail: PlaygroundDetail): PlaygroundParts {
   const { length, heightM, railSize, railSpread, rungSize, legSpread, legSize, step } = MONKEY_BARS;
   const parts = emptyPlaygroundParts();
   for (const end of [-1, 1]) {
@@ -32,26 +40,42 @@ export function monkeyBarsParts(): PlaygroundParts {
           false,
         ),
       );
+      if (detail.bolts) {
+        // Two bolts through the rail and the leg's top, on the rail's outer face.
+        for (const dx of [-legSize * MONKEY_BARS.boltSpread, legSize * MONKEY_BARS.boltSpread]) {
+          parts.metal.push(
+            boltHead(
+              { x: x + dx, y: heightM, z: side * (railSpread + railSize / 2) },
+              "z",
+              side === 1 ? 1 : -1,
+            ),
+          );
+        }
+      }
     }
   }
   for (const side of [-1, 1]) {
-    parts.paint.push(
-      block({
-        size: { x: length + railSize, y: railSize, z: railSize },
-        at: { x: 0, y: heightM, z: side * railSpread },
-        surface: null,
-        color: PLAYGROUND_COLORS.frameDark,
-      }),
+    parts.metal.push(
+      tube(
+        { x: -(length + railSize) / 2, y: heightM, z: side * railSpread },
+        { x: (length + railSize) / 2, y: heightM, z: side * railSpread },
+        railSize / 2,
+        PLAYGROUND_DETAIL.tubeSides,
+        PLAYGROUND_COLORS.steel,
+        true,
+      ),
     );
   }
   for (const x of rungPositions()) {
-    parts.wood.push(
-      block({
-        size: { x: rungSize, y: rungSize, z: railSpread * 2 },
-        at: { x, y: MONKEY_BARS_RUNG_Y, z: 0 },
-        surface: "timber",
-        color: PLAYGROUND_COLORS.wood,
-      }),
+    parts.metal.push(
+      tube(
+        { x, y: MONKEY_BARS_RUNG_Y, z: -railSpread },
+        { x, y: MONKEY_BARS_RUNG_Y, z: railSpread },
+        rungSize / 2,
+        PLAYGROUND_DETAIL.tubeSides,
+        PLAYGROUND_COLORS.steel,
+        true,
+      ),
     );
   }
   // The step: a tall block against the end, a low one in front of it (two stairs).

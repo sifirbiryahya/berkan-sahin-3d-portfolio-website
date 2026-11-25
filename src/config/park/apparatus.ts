@@ -1,7 +1,5 @@
 import type { Apparatus, ApparatusRouteSpec } from "../apparatus";
-import { CHARACTER } from "../character";
-import { MONKEY_BARS, MONKEY_BARS_RUNG_Y, SLIDE, SLIDE_CHUTE_RUN, itemPoint } from "./equipment";
-import { gripHeightM } from "./fit";
+import { HANG_FEET_HEIGHT_M, MONKEY_BARS, SLIDE, SLIDE_CHUTE_RUN, itemPoint } from "./equipment";
 
 /**
  * The apparatus the character can use in the park (stage 12C, docs/adr/0019): the slide (up the
@@ -10,11 +8,7 @@ import { gripHeightM } from "./fit";
  * frame, turned to world coordinates here. The two swings and the seesaw are seats, not routes.
  */
 
-const HANG = CHARACTER.pose.postures.hang;
-
-/** How far above the ground the feet hang from the bars (the hands hold the rungs). */
-export const HANG_FEET_HEIGHT_M =
-  MONKEY_BARS_RUNG_Y - gripHeightM(HANG.upperArmDeg, HANG.forearmDeg);
+export { HANG_FEET_HEIGHT_M };
 
 /** Speeds along the routes (m/s). */
 const SPEED = {

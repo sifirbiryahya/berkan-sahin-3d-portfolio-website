@@ -8,15 +8,17 @@ import { styled } from "../parts/style";
 
 /**
  * Part lists of a playground item, one per material: `wood` (textured timber), `paint` (flat
- * painted metal, plastic and sand). Every part stands in the item's own frame.
+ * painted steel, rubber, plastic and sand) and `metal` (stainless steel and bolt heads: shiny).
+ * Every part stands in the item's own frame.
  */
 export interface PlaygroundParts {
   wood: BufferGeometry[];
   paint: BufferGeometry[];
+  metal: BufferGeometry[];
 }
 
 export function emptyPlaygroundParts(): PlaygroundParts {
-  return { wood: [], paint: [] };
+  return { wood: [], paint: [], metal: [] };
 }
 
 const UP = new Vector3(0, 1, 0);

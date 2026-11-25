@@ -65,7 +65,7 @@ export function springRiderParts(color: string): PlaygroundParts {
       size: { x: handle.width, y: handle.size, z: handle.size },
       at: { x: 0, y: bodyY + body.height + handle.height, z: head.forward / 2 },
       surface: null,
-      color: PLAYGROUND_COLORS.yellow,
+      color: PLAYGROUND_COLORS.brass,
     }),
   );
   return parts;

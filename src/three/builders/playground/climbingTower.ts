@@ -1,9 +1,17 @@
-import { PLAYGROUND_COLORS, SLIDE, TOWER } from "@/config/park";
+import {
+  PLAYGROUND_COLORS,
+  PLAYGROUND_DETAIL,
+  SLIDE,
+  TOWER,
+  type PlaygroundDetail,
+} from "@/config/park";
 
 import { coneGeometry, place } from "@/three/geometry/shapes";
 
+import { tube } from "../gym/kit";
 import { block, styled } from "../parts/style";
 
+import { boltHead } from "./hardware";
 import { bar, emptyPlaygroundParts, type PlaygroundParts } from "./parts";
 
 const PYRAMID_SIDES = 4;
@@ -13,9 +21,10 @@ const EIGHTH_TURN = Math.PI / PYRAMID_SIDES;
 /**
  * The climbing tower, centred on its item: four posts, a deck at the slide platform's height, rails
  * on its west, north and east sides, a pyramid roof and a net leaning against the west face. The
- * posts, the roof and the net are painted, the deck and the rails timber.
+ * posts, the roof and the net are painted (navy posts, an oxblood roof), the deck is timber and the
+ * rails are stainless steel (with bolt heads in the posts).
  */
-export function climbingTowerParts(): PlaygroundParts {
+export function climbingTowerParts(detail: PlaygroundDetail): PlaygroundParts {
   const { size, platformThickness, postSize, rail, roof, net } = TOWER;
   const parts = emptyPlaygroundParts();
   const half = size / 2;
@@ -24,15 +33,25 @@ export function climbingTowerParts(): PlaygroundParts {
 
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
+      const x = sx * (half - postSize / 2);
+      const z = sz * (half - postSize / 2);
       parts.paint.push(
         block({
           size: { x: postSize, y: postTop, z: postSize },
-          at: { x: sx * (half - postSize / 2), y: postTop / 2, z: sz * (half - postSize / 2) },
+          at: { x, y: postTop / 2, z },
           surface: null,
           color: PLAYGROUND_COLORS.frame,
           omit: ["ny"],
         }),
       );
+      if (detail.bolts) {
+        // Bolts through each post into the deck's edge, on the post's outer face.
+        for (const dy of PLAYGROUND_DETAIL.postBolts.tower) {
+          parts.metal.push(
+            boltHead({ x: x + sx * (postSize / 2), y: deck + dy, z }, "x", sx === 1 ? 1 : -1),
+          );
+        }
+      }
     }
   }
   parts.wood.push(
@@ -44,23 +63,31 @@ export function climbingTowerParts(): PlaygroundParts {
     }),
   );
   // Rails along the three open sides (the south side joins the slide's platform).
+  const railY = deck + rail.height;
+  const railSides = PLAYGROUND_DETAIL.tubeSides;
   for (const side of [-1, 1]) {
-    parts.wood.push(
-      block({
-        size: { x: rail.size, y: rail.size, z: size },
-        at: { x: side * (half - postSize / 2), y: deck + rail.height, z: 0 },
-        surface: "timber",
-        color: PLAYGROUND_COLORS.wood,
-      }),
+    const x = side * (half - postSize / 2);
+    parts.metal.push(
+      tube(
+        { x, y: railY, z: -half },
+        { x, y: railY, z: half },
+        rail.size / 2,
+        railSides,
+        PLAYGROUND_COLORS.steel,
+        true,
+      ),
     );
   }
-  parts.wood.push(
-    block({
-      size: { x: size, y: rail.size, z: rail.size },
-      at: { x: 0, y: deck + rail.height, z: -(half - postSize / 2) },
-      surface: "timber",
-      color: PLAYGROUND_COLORS.wood,
-    }),
+  const backZ = -(half - postSize / 2);
+  parts.metal.push(
+    tube(
+      { x: -half, y: railY, z: backZ },
+      { x: half, y: railY, z: backZ },
+      rail.size / 2,
+      railSides,
+      PLAYGROUND_COLORS.steel,
+      true,
+    ),
   );
 
   // The roof: a four-sided pyramid turned so its edges run along the deck's.

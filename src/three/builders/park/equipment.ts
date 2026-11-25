@@ -10,8 +10,10 @@ import {
   SPRING_RIDER,
   SWING_SET,
   TOWER,
+  playgroundDetail,
   swingSeatOffsets,
   type ParkItem,
+  type PlaygroundDetail,
 } from "@/config/park";
 import { degToRad } from "@/lib/geometry";
 
@@ -38,6 +40,7 @@ function addItem(batches: ParkBatches, parts: PlaygroundParts, item: ParkItem): 
   const matrix = itemMatrix(item);
   for (const part of parts.wood) batches.timber.add(part, matrix);
   for (const part of parts.paint) batches.flat.add(part, matrix);
+  for (const part of parts.metal) batches.metal.add(part, matrix);
 }
 
 /** An empty object standing where an item stands (the parent of its moving parts). */
@@ -49,23 +52,24 @@ function itemFrame(item: ParkItem): Group {
 }
 
 /** The fixed frame of the swing set. */
-export function addSwingFrame(batches: ParkBatches): void {
-  addItem(batches, swingFrameParts(), SWING_SET.item);
+export function addSwingFrame(batches: ParkBatches, foliageScale: number): void {
+  addItem(batches, swingFrameParts(playgroundDetail(foliageScale)), SWING_SET.item);
 }
 
 /** The slide and the climbing tower beside its platform. */
-export function addSlideAndTower(batches: ParkBatches): void {
-  addItem(batches, slideParts(), SLIDE.item);
-  addItem(batches, climbingTowerParts(), TOWER.item);
+export function addSlideAndTower(batches: ParkBatches, foliageScale: number): void {
+  const detail = playgroundDetail(foliageScale);
+  addItem(batches, slideParts(detail), SLIDE.item);
+  addItem(batches, climbingTowerParts(detail), TOWER.item);
 }
 
-export function addMonkeyBars(batches: ParkBatches): void {
-  addItem(batches, monkeyBarsParts(), MONKEY_BARS.item);
+export function addMonkeyBars(batches: ParkBatches, foliageScale: number): void {
+  addItem(batches, monkeyBarsParts(playgroundDetail(foliageScale)), MONKEY_BARS.item);
 }
 
 /** The seesaw's fulcrum, the two spring riders and the sandbox (the plank is a moving part). */
-export function addSeesawAndSandbox(batches: ParkBatches): void {
-  addItem(batches, seesawBaseParts(), SEESAW.item);
+export function addSeesawAndSandbox(batches: ParkBatches, foliageScale: number): void {
+  addItem(batches, seesawBaseParts(playgroundDetail(foliageScale)), SEESAW.item);
   SPRING_RIDER.items.forEach((item, index) => {
     addItem(
       batches,
@@ -82,13 +86,14 @@ export function addSeesawAndSandbox(batches: ParkBatches): void {
  * tilted with one end on the ground). The frames carry the items' places and turns; the pivots
  * carry the swing, the tilt.
  */
-export function createMovers(mats: MaterialSet): Group[] {
+export function createMovers(mats: MaterialSet, foliageScale: number): Group[] {
+  const detail: PlaygroundDetail = playgroundDetail(foliageScale);
   const swings = itemFrame(SWING_SET.item);
   swingSeatOffsets().forEach((x, index) => {
     const pivot = new Group();
     pivot.name = PARK_NAMES.swingSeat(index);
     pivot.position.set(x, SWING_SET.beamHeight, 0);
-    pivot.add(movingMesh(`${pivot.name}:mesh`, swingSeatParts(), mats));
+    pivot.add(movingMesh(`${pivot.name}:mesh`, swingSeatParts(detail), mats));
     swings.add(pivot);
   });
 

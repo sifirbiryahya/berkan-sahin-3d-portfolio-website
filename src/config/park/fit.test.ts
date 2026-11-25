@@ -5,7 +5,7 @@ import { CHARACTER } from "../character";
 import { NAV } from "../navigation";
 import { HANG_FEET_HEIGHT_M } from "./apparatus";
 import { MONKEY_BARS, MONKEY_BARS_RUNG_Y, SLIDE, SWING_SET } from "./equipment";
-import { CHARACTER_DRAWN, gripHeightM } from "./fit";
+import { CHARACTER_DRAWN, gripHeightM, hangFeetHeightM } from "./fit";
 
 const HANG = CHARACTER.pose.postures.hang;
 
@@ -41,6 +41,16 @@ describe("the monkey bars against the character", () => {
     expect(MONKEY_BARS.heightM).toBeGreaterThanOrEqual(CHARACTER_DRAWN.heightM + HEAD_CLEARANCE_M);
     const reachFromStep = MONKEY_BARS.step.height + gripHeightM(ARMS_UP_DEG, 0);
     expect(reachFromStep).toBeGreaterThanOrEqual(MONKEY_BARS_RUNG_Y);
+  });
+
+  it("makes the step's top as high as the hanging soles, so the hands reach the first rung without the body sinking", () => {
+    // The step used to be 0.65 m, the hang 0.601 m: the body dropped 5 cm while the hands took hold.
+    expect(MONKEY_BARS.step.height).toBeCloseTo(HANG_FEET_HEIGHT_M, 9);
+    expect(MONKEY_BARS.step.height + grip).toBeCloseTo(MONKEY_BARS_RUNG_Y, 9);
+    expect(hangFeetHeightM(MONKEY_BARS_RUNG_Y, HANG.upperArmDeg, HANG.forearmDeg)).toBeCloseTo(
+      HANG_FEET_HEIGHT_M,
+      9,
+    );
   });
 
   it("keeps the head under the hands while hanging", () => {

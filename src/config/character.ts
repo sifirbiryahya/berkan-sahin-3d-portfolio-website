@@ -179,6 +179,17 @@ export const CHARACTER = {
         armOutDeg: 6,
       },
       /**
+       * The sword on the low seats (stage 15E'): on a seesaw the rider sits a few decimetres over the
+       * ground and on a chute the legs lie along the surface, so the sword that hangs from the hip
+       * would stand in the plank, the ground and the chute's wall. It is swung back by `backDeg`
+       * (its rest pose is already tilted back by 40 degrees, so 50 more lays it level, pointing back), turned in by `yawDeg`
+       * (its rest pose is splayed out by 8 degrees, so it then points straight back) and rolled by
+       * `rollDeg` about its own axis (the cross guard, 0.18 m wide, then stands upright and no
+       * longer reaches the chute's wall). The sword joint turns in the order Z, Y, X (`findRig`), so
+       * the pitch comes first. Unit-tested on the real skeleton (`swordClearance.test.ts`).
+       */
+      lowSeatSword: { backDeg: 50, yawDeg: 8, rollDeg: 90 },
+      /**
        * Apparatus postures (stage 12C). Climbing: the arms reach up and the knees come up in turn
        * (`swingDeg` each way, `speed` radians per second of the free clock). Hanging from a bar:
        * the arms are nearly straight up (-180 is up), the hands change over, the legs dangle and

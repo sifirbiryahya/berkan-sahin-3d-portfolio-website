@@ -48,3 +48,13 @@ export function gripHeightM(upperArmDeg: number, forearmDeg: number): number {
   const rise = -UPPER_ARM_M * Math.cos(upper) - FOREARM_M * Math.cos(fore);
   return (joint("upperArmL") + rise) * CHARACTER.scale;
 }
+
+/**
+ * How high the soles hang above the ground when the hands of the hanging posture (arms nearly
+ * straight up) hold a rung whose middle is `rungY` high. The step's top is this high too: the
+ * body then goes from the step into the hang without sinking or rising (it used to stand 5 cm
+ * higher, so the body dropped 5 cm while the hands took hold).
+ */
+export function hangFeetHeightM(rungY: number, upperArmDeg: number, forearmDeg: number): number {
+  return rungY - gripHeightM(upperArmDeg, forearmDeg);
+}

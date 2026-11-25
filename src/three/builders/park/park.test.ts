@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import { Mesh, Vector3 } from "three";
+
+import { benchModelStretchX } from "@/config/benchModel";
+import { budgetDrawCalls, budgetTriangles } from "@/config/budget";
+import { CAMERA } from "@/config/camera";
 import {
   DISTRICTS,
   boxContains,
@@ -7,6 +12,7 @@ import {
   mainGate,
   type GroundBox,
 } from "@/config/districts";
+import { DISTRICT_MODELS, DISTRICT_MODEL_IDS } from "@/config/models";
 import {
   PAD_OF_ITEM,
   PARK_APPARATUS,
@@ -15,17 +21,23 @@ import {
   PARK_EDGE_MARGIN_M,
   PARK_PADS,
   PARK_PATHS,
+  PARK_TREE,
+  PARK_TREES,
   parkObstacles,
   type ParkObstacle,
 } from "@/config/park";
-import { PROP_CLEARANCE } from "@/config/props";
+import { CLUTTER, PROP_CLEARANCE } from "@/config/props";
+import { modelSize } from "@/config/roomModels";
 import { SEATING } from "@/config/squareLife";
 import { PLAZA, SPAWN_POINT } from "@/config/world";
 import { degToRad } from "@/lib/geometry";
+import { fitScaleForAspect } from "@/three/camera/framing";
+import { rigPose } from "@/three/camera/rigMath";
 import { createFlatMaterialSet } from "@/three/materials/createMaterialSet";
 import { isWalkable } from "@/three/navigation/grid";
 import { planRoute } from "@/three/navigation/planner";
 import { getWorldGrid } from "@/three/navigation/worldGrid";
+import { loadModelSetFromDisk } from "@/three/models/testing";
 
 import { createSquareLife } from "../../life/squareLife";
 import { countStats } from "../stats";
@@ -34,6 +46,9 @@ import { createPark } from "./createPark";
 const grid = getWorldGrid();
 const mats = createFlatMaterialSet();
 const park = DISTRICTS.park;
+// The real baked models (public/models), as the browser loads them, for each tier's files.
+const models = await loadModelSetFromDisk(DISTRICT_MODEL_IDS);
+const lowModels = await loadModelSetFromDisk(DISTRICT_MODEL_IDS, "low");
 
 /** Resolution of the overlap check (metres). */
 const CELL_M = 0.2;
@@ -58,7 +73,7 @@ const boxShape = (id: string, group: Group, box: GroundBox): Shape => ({
 });
 
 function obstacleShape(obstacle: ParkObstacle, shrink: number): Shape {
-  const group: Group = /^park:(bench|tree|lamp|bin|fountain)/.test(obstacle.id)
+  const group: Group = /^park:(bench|tree|lamp|bin|crate|utility-box|fountain)/.test(obstacle.id)
     ? "furniture"
     : "equipment";
   if (obstacle.kind === "circle") {
@@ -291,20 +306,139 @@ describe("the park on the navigation grid", () => {
 describe("the park's build cost", () => {
   /** The shell (floor, fence and gate posts, name boards) is built apart: two calls. */
   const SHELL_CALLS = 2;
-  const full = countStats(createPark(mats));
-  const thin = countStats(createPark(mats, 0.5));
+  /** Flat, timber, canopy and the metal; and the moving parts: three swing seats and the plank. */
+  const MERGED_MESHES = 4;
+  const MOVING_MESHES = 3 + 1;
+  /** Stage 15E' added at most three meshes to the seven the park had: the metal, the atlas and one spare. */
+  const MESHES_BEFORE = 3 + MOVING_MESHES;
+  const ADDED_MESHES_MAX = 3;
+  /** The quality tiers' foliage scales (config/quality.ts: low 0.5, medium and high 1). */
+  const LOW_TIER_SCALE = 0.5;
+  /** The park alone stays a small part of what a whole view may draw (calls and triangles of its tier). */
+  const PARK_SHARE_MAX = 0.1;
 
-  it("stays within the district's budget, shell included", () => {
-    expect(full.meshes + SHELL_CALLS).toBeLessThanOrEqual(park.budget.drawCalls);
-    expect(full.triangles).toBeLessThanOrEqual(park.budget.triangles);
+  const plain = countStats(createPark(mats));
+  const full = countStats(createPark(mats, 1, models));
+  const thin = countStats(createPark(mats, LOW_TIER_SCALE, lowModels));
+
+  it("stays within the district's budget, shell included, on every tier", () => {
+    for (const stats of [plain, full, thin]) {
+      expect(stats.meshes + SHELL_CALLS).toBeLessThanOrEqual(park.budget.drawCalls);
+      expect(stats.triangles).toBeLessThanOrEqual(park.budget.triangles);
+    }
   });
 
-  it("is about a dozen calls: three merged meshes and the moving parts", () => {
-    expect(full.meshes).toBe(3 + 3 + 1);
+  it("is a dozen calls: the merged meshes (plus the atlas of the models) and the moving parts", () => {
+    expect(plain.meshes).toBe(MERGED_MESHES + MOVING_MESHES);
+    expect(full.meshes).toBe(MERGED_MESHES + 1 + MOVING_MESHES);
+    expect(full.meshes - MESHES_BEFORE).toBeLessThanOrEqual(ADDED_MESHES_MAX);
+  });
+
+  it("takes only a small share of each tier's view budget", () => {
+    expect(thin.meshes).toBeLessThanOrEqual(budgetDrawCalls("low") * PARK_SHARE_MAX);
+    expect(thin.triangles).toBeLessThanOrEqual(budgetTriangles("low") * PARK_SHARE_MAX);
+    expect(full.meshes).toBeLessThanOrEqual(budgetDrawCalls("medium") * PARK_SHARE_MAX);
+    expect(full.triangles).toBeLessThanOrEqual(budgetTriangles("medium") * PARK_SHARE_MAX);
   });
 
   it("thins its trees, lamps and bins on the low tier and keeps every call", () => {
     expect(thin.triangles).toBeLessThan(full.triangles);
     expect(thin.meshes).toBe(full.meshes);
+  });
+
+  it("draws the rails, rungs and chute on the metal material and the models on the atlas", () => {
+    const names = new Set<string>();
+    createPark(mats, 1, models).traverse((object) => {
+      if (object instanceof Mesh) names.add(object.name);
+    });
+    expect(names).toContain("park:metal");
+    expect(names).toContain("park:atlas");
+    // Without the models the same park draws procedural stand-ins and has no atlas mesh.
+    const bare = new Set<string>();
+    createPark(mats).traverse((object) => {
+      if (object instanceof Mesh) bare.add(object.name);
+    });
+    expect(bare).toContain("park:metal");
+    expect(bare).not.toContain("park:atlas");
+  });
+});
+
+describe("the park's models (docs/adr/0022)", () => {
+  const bench = modelSize(DISTRICT_MODELS.park.bench);
+
+  it("stretches the bench model to the footprint of the square's bench and keeps its seat height", () => {
+    expect(bench.width * benchModelStretchX(DISTRICT_MODELS.park.bench)).toBeCloseTo(
+      CLUTTER.bench.length,
+      6,
+    );
+    // Seat plus backrest: taller than the seat (baked so that the seat is 0.58 m), no deeper than the obstacle.
+    expect(bench.height).toBeGreaterThan(CLUTTER.bench.seatHeight);
+    expect(bench.depth).toBeLessThanOrEqual(CLUTTER.bench.seatDepth + 0.1);
+  });
+
+  it("blocks the grid under the crates and the cabinet", () => {
+    const ids = parkObstacles().map((obstacle) => obstacle.id);
+    expect(ids.filter((id) => id.startsWith("park:crate:")).length).toBeGreaterThanOrEqual(3);
+    expect(ids).toContain("park:utility-box");
+  });
+});
+
+describe("the camera behind the rider (stage 15E')", () => {
+  const life = createSquareLife();
+  /** The view of a 16:10 laptop: the aspect the follow camera is tuned on. */
+  const ASPECT = CAMERA.referenceAspect;
+  /** The camera looks at the rider's chest; a crown must stay this far (metres) off that line of sight. */
+  const CHEST_M = 1.5;
+  const SIGHT_MARGIN_M = 0.6;
+
+  interface Crown {
+    id: string;
+    centre: Vector3;
+    radius: number;
+  }
+
+  const crownsOf = (trees: readonly { id: string; x: number; z: number; scale: number }[]) =>
+    trees.flatMap((tree): Crown[] =>
+      PARK_TREE.crown.map((lump) => ({
+        id: tree.id,
+        centre: new Vector3(
+          tree.x + lump.dx * tree.scale,
+          lump.y * tree.scale,
+          tree.z + lump.dz * tree.scale,
+        ),
+        radius: lump.radius * tree.scale,
+      })),
+    );
+
+  /** How far the crown's centre is from the segment between the camera and the rider's chest, over its radius. */
+  function clearance(crown: Crown, ground: { x: number; z: number }): number {
+    const target = { x: ground.x, y: 0, z: ground.z };
+    const pose = rigPose(target, CAMERA.distance.default, ASPECT, fitScaleForAspect(ASPECT));
+    const from = new Vector3(pose.position.x, pose.position.y, pose.position.z);
+    const line = new Vector3(target.x, CHEST_M, target.z).sub(from);
+    const length = line.length();
+    line.normalize();
+    const along = Math.min(Math.max(crown.centre.clone().sub(from).dot(line), 0), length);
+    return from.addScaledVector(line, along).distanceTo(crown.centre) - crown.radius;
+  }
+
+  it("has no tree crown between the camera and the end of any apparatus' route", () => {
+    for (const runtime of life.apparatus.values()) {
+      for (const crown of crownsOf(PARK_TREES)) {
+        expect(
+          clearance(crown, runtime.exit),
+          `${runtime.apparatus.id} / ${crown.id}`,
+        ).toBeGreaterThan(SIGHT_MARGIN_M);
+      }
+    }
+  });
+
+  it("would have caught the old place of the north-east tree, south of the slide's foot", () => {
+    const slide = life.apparatus.get("slide");
+    if (!slide) throw new Error("no slide");
+    const old = crownsOf([{ id: "north-east (old)", x: -81.5, z: 67, scale: 1 }]);
+    expect(Math.min(...old.map((crown) => clearance(crown, slide.exit)))).toBeLessThan(
+      SIGHT_MARGIN_M,
+    );
   });
 });
