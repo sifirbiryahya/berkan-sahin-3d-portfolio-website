@@ -14,6 +14,21 @@ import {
   SQUAT_RACK,
 } from "./equipment";
 import { PULLUP_BAR } from "./fit";
+import {
+  BATTLE_ROPE,
+  CABLE_STATION,
+  CHALK_BUCKET,
+  GYM_MIRROR,
+  HEAVY_BAG,
+  KETTLEBELLS,
+  MEDICINE_BALLS,
+  PLATE_TREE,
+  PLYO_BOXES,
+  POWER_RACK,
+  TRACTOR_TYRE,
+  type GearRound,
+  type GearSolid,
+} from "./gear";
 import { GYM_PLATFORM, GYM_RAIL_RUNS } from "./layout";
 import { itemPoint, type ParkItem } from "../park/equipment";
 
@@ -51,6 +66,17 @@ function itemRect(
 ): RectObstacle {
   const center = itemPoint(item, { x: solid.offsetX ?? 0, z: solid.offsetZ ?? 0 });
   return rect(id, center, solid.width, solid.depth, item.yawDeg);
+}
+
+/** A round footprint of an item: its `offset` from the item's origin turned into the world. */
+function itemCircle(id: string, item: ParkItem, solid: GearRound): CircleObstacle {
+  const center = itemPoint(item, { x: solid.offsetX ?? 0, z: solid.offsetZ ?? 0 });
+  return circle(id, center.x, center.z, solid.radius);
+}
+
+/** A box footprint of an item (the decor equipment of `gear.ts`). */
+function gearRect(id: string, item: ParkItem, solid: GearSolid): RectObstacle {
+  return itemRect(id, item, solid);
 }
 
 /** A bench along its item's z: its pad's length and `halfDepth` either side of the middle line. */
@@ -93,6 +119,18 @@ export function gymObstacles(): GymObstacle[] {
     ...ringsPosts,
     itemRect("gym:squat-rack", SQUAT_RACK.item, GYM_SOLIDS.squatRack),
     itemRect("gym:dumbbell-rack", DUMBBELL_RACK.item, DUMBBELL_RACK.solid),
+    gearRect("gym:power-rack", POWER_RACK.item, POWER_RACK.solid),
+    gearRect("gym:cable", CABLE_STATION.item, CABLE_STATION.solid),
+    itemCircle("gym:plate-tree", PLATE_TREE.item, PLATE_TREE.solid),
+    gearRect("gym:kettlebells", KETTLEBELLS.item, KETTLEBELLS.solid),
+    itemCircle("gym:bag-post", HEAVY_BAG.item, HEAVY_BAG.solids.post),
+    itemCircle("gym:bag", HEAVY_BAG.item, HEAVY_BAG.solids.bag),
+    gearRect("gym:plyo", PLYO_BOXES.item, PLYO_BOXES.solid),
+    itemCircle("gym:rope-post", BATTLE_ROPE.item, BATTLE_ROPE.solid),
+    itemCircle("gym:tyre", TRACTOR_TYRE.item, TRACTOR_TYRE.solid),
+    gearRect("gym:medicine-balls", MEDICINE_BALLS.item, MEDICINE_BALLS.solid),
+    itemCircle("gym:chalk", CHALK_BUCKET.item, CHALK_BUCKET.solid),
+    gearRect("gym:mirror", GYM_MIRROR.item, GYM_MIRROR.solid),
     rect(
       "gym:lifeguard-tower",
       LIFEGUARD_TOWER.at,

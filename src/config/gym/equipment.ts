@@ -21,29 +21,24 @@ export const PULLUP = {
   postSize: 0.14,
   /** A foot beam under each post, running along z (this long, centred on the post). */
   foot: { length: 1.1, size: 0.12 },
-  /**
-   * The bar is a square section this thick, with a cap over each post. Thicker than a real bar and
-   * dark: from the follow camera a thin light bar vanished against the sand and the sky.
-   */
-  barSize: 0.11,
+  /** A cap over each post (the bar itself is drawn from `PULLUP_DETAIL`, thick and dark enough to read from the follow camera). */
   cap: 0.2,
   /** The soles hang this high over the ground when the arms are straight. */
   hangClearanceM: 0.35,
   frameColor: GYM_COLORS.black,
-  barColor: GYM_COLORS.gunmetal,
 } as const;
 
 /** The barbell the bench press lifts (a moving mesh of its own, `GYM_NAMES.barbell`). */
 export const BARBELL = {
-  /** Bar length (along the item's lateral axis) and thickness (a square section). */
-  length: 2.2,
-  barSize: 0.045,
-  /** Plates: radius, thickness, their distance from the middle, two each side. */
-  plate: { radius: 0.22, thickness: 0.05, offsets: [0.83, 0.89], segments: 14 },
-  collar: { size: 0.07, offset: 0.95 },
-  barColor: GYM_COLORS.steel,
-  plateColor: GYM_COLORS.gunmetal,
-  plateRimColor: GYM_COLORS.safety,
+  /**
+   * Two bumper plates each side (their centres' distance from the middle, outwards of the hands, so
+   * the lifter's arms stay clear of them) and the collar that holds them. The bar and the plates
+   * themselves are `OLYMPIC_BAR` and `PLATE` of `detail.ts`.
+   */
+  plateOffsets: [0.9, 0.96] as readonly number[],
+  collarOffset: 1.03,
+  /** The inner plate's lettering ring is orange, the outer one's red. */
+  ringColors: [GYM_COLORS.safety, GYM_COLORS.brick] as readonly string[],
 } as const;
 
 /** The bench press: a flat bench along z (the head at -z, the hips at z = 0) and a rack behind the head. */
@@ -56,14 +51,20 @@ export const BENCH_PRESS = {
   support: { size: 0.1, footWidth: 0.72, footSize: 0.08, zs: [-1.15, 0.55] },
   /** The rack: uprights behind the bar, either side, with a foot each and a hook for the bar. */
   rack: {
-    behindBarM: 0.12,
+    /**
+     * The uprights stand this far behind the bar, past the lifter's head: nearer, they hid the
+     * lifter's arms from the follow camera. The J-hooks reach forward from them to the bar.
+     */
+    behindBarM: 0.34,
     halfWidth: 0.68,
     size: 0.09,
     footLength: 1.05,
     footSize: 0.09,
     /** The uprights reach this far over the bar. */
     overBarM: 0.28,
-    hook: { length: 0.14, size: 0.05, below: 0.06 },
+    /** The safety arms stand this far under the bar's lowest point, and reach forward this far. */
+    safetyBelowM: 0.07,
+    safetyLengthM: 0.5,
   },
   /** Half the depth (across the bench) of its navigation footprint: room for the barbell's plates. */
   solidHalfDepth: 0.95,
@@ -89,6 +90,8 @@ export const SITUP = {
     above: 0.205,
     armSize: 0.06,
     armSpread: 0.4,
+    /** A band of dark rubber at each end of the roller. */
+    cap: { lengthM: 0.05, color: GYM_COLORS.black },
   },
   support: { size: 0.1, footWidth: 0.7, footSize: 0.08, zs: [-0.95, 0.65] },
   solidHalfDepth: 0.5,
@@ -120,7 +123,7 @@ export const PARALLEL_BARS = {
 
 /** The rings frame (for show): two posts, a beam and two rings on straps. */
 export const RINGS_FRAME = {
-  item: { at: { x: 8.4, z: 58.4 }, yawDeg: 0 } satisfies ParkItem,
+  item: { at: { x: 8.4, z: 60.3 }, yawDeg: 0 } satisfies ParkItem,
   halfWidth: 1.0,
   height: 3.6,
   postSize: 0.14,
@@ -142,42 +145,53 @@ export const SQUAT_RACK = {
   size: 0.12,
   /** The uprights have a foot each running along z. */
   foot: { length: 1.4, size: 0.1 },
-  hook: { height: 1.55, length: 0.16, size: 0.06 },
-  safety: { height: 0.75, length: 0.7, size: 0.05 },
+  hook: { height: 1.55, length: 0.16 },
+  safety: { height: 0.75, length: 0.7 },
   frameColor: GYM_COLORS.black,
-  barColor: GYM_COLORS.steel,
-  barSize: 0.04,
-  /** The bar's length and the plates on it (radius, thickness, distance from the middle). */
-  barLength: 2.1,
-  plate: { radius: 0.2, thickness: 0.05, offset: 0.8, segments: 12 },
-  plateColor: GYM_COLORS.gunmetal,
+  /** The plates on the bar (their centres' distance from the middle), outside the uprights. */
+  plateOffsets: [1.0, 1.055] as readonly number[],
   essential: true,
 } as const;
 
-/** The dumbbell rack (for show): two shelves on a frame, a row of dumbbells on each. */
+/**
+ * The dumbbell rack: two shelves on a frame, ten pairs of hex rubber dumbbells on each (a pair is
+ * a left and a right one, so a shelf holds ten dumbbells side by side, their handles pointing at the
+ * visitor). They grow with the weight: a hex head's width and length go from the `from` to the `to`
+ * value along the row, the handle is chrome with a band of dark knurl.
+ */
 export const DUMBBELL_RACK = {
-  item: { at: { x: 18.75, z: 58.2 }, yawDeg: 0 } satisfies ParkItem,
-  width: 1.5,
-  depth: 0.6,
+  item: { at: { x: 18.85, z: 58.2 }, yawDeg: 0 } satisfies ParkItem,
+  width: 1.8,
+  depth: 0.62,
   /** The shelves' heights and thickness, the frame's post size. */
-  shelves: [0.45, 0.95],
-  shelfThickness: 0.06,
+  shelves: [0.42, 0.9],
+  shelfThickness: 0.05,
   /** The frame's posts reach this far over the top dumbbells. */
-  overDumbbellsM: 0.1,
+  overDumbbellsM: 0.12,
   postSize: 0.07,
-  dumbbell: { count: 4, handle: { length: 0.3, size: 0.04 }, head: { size: 0.13, length: 0.1 } },
-  /** Detail of stage 15E: a lip on each shelf, feet, a back brace and a steel cap on every dumbbell head. */
+  dumbbell: {
+    perShelf: 10,
+    /** The handle: its length and radius, and the dark knurl round its middle (a share of its half length). */
+    handle: { length: 0.3, radius: 0.0175, knurlShare: 0.7, knurlColor: GYM_COLORS.gunmetal },
+    /** Across the flats of a hex head, and its length along the handle, from the lightest to the heaviest. */
+    head: { sizeFrom: 0.1, sizeTo: 0.15, lengthFrom: 0.07, lengthTo: 0.1 },
+    /** The gap between neighbours (the head's width aside), a chrome end cap and a chamfer. */
+    gapM: 0.03,
+    cap: { share: 0.55, lengthM: 0.012 },
+    /** Every fifth pair has a band of colour round its heads (a weight marker). */
+    markEvery: 5,
+    markColors: [GYM_COLORS.safety, GYM_COLORS.brick] as readonly string[],
+  },
+  /** A lip on each shelf, feet and a back brace. */
   detail: {
     lip: { heightM: 0.07, thicknessM: 0.03 },
     lipColor: GYM_COLORS.gunmetal,
     foot: { heightM: 0.05, depthM: 0.09, overhangM: 0.04 },
-    cap: { share: 0.55, lengthM: 0.025, color: GYM_COLORS.steel },
   },
   frameColor: GYM_COLORS.black,
-  colors: [GYM_COLORS.brick, GYM_COLORS.safety, GYM_COLORS.steel, GYM_COLORS.gunmetal],
   /** Footprint as a navigation obstacle. */
-  solid: { width: 1.6, depth: 0.7 },
-  essential: false,
+  solid: { width: 1.9, depth: 0.7 },
+  essential: true,
 } as const;
 
 /** Solid footprints (navigation obstacles) of the equipment and the decor. */

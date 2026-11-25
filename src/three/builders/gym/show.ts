@@ -1,18 +1,19 @@
-import type { BufferGeometry } from "three";
-
 import { BUILDER_COLORS } from "@/config/builders";
 import {
-  DUMBBELL_RACK,
   GYM_BENCHES,
+  GYM_FINISH,
   GYM_GATE_SIGN,
+  HOOK_DETAIL,
   LIFEGUARD_TOWER,
+  OLYMPIC_BAR,
   PARALLEL_BARS,
   RINGS_FRAME,
   SHOWER_POST,
   SQUAT_RACK,
+  gymDetail,
+  type GymDetail,
 } from "@/config/gym";
 import { GROUND_Y } from "@/config/world";
-import type { Vec3 } from "@/lib/geometry";
 
 import { paint } from "@/three/geometry/attributes";
 import { instanceMatrix } from "@/three/geometry/instantiate";
@@ -26,108 +27,86 @@ import { isBuilt } from "../park/decor";
 import { bar } from "../playground/parts";
 import type { GymBatches, ItemSink } from "./batches";
 import { itemMatrix, itemSink } from "./batches";
+import { paintedBox, ringProfile, revolve, tube } from "./kit";
+import { addHoleRow, addJHook, addPost, addSafetyArm, bumperPlate, olympicBar } from "./parts";
 
 const HALF = 1 / 2;
 const QUARTER_TURN = Math.PI / 2;
 const SIDES = [-1, 1] as const;
 
-type Size = { x: number; y: number; z: number };
-
-function paintedBox(
-  size: Size,
-  at: Vec3,
-  color: string,
-  omit: ("ny" | "py")[] = [],
-): BufferGeometry {
-  return block({ size, at, surface: null, color, omit });
-}
-
-/** A disc standing on its edge across the x axis (a plate), `x` along the bar, centred on `y` and `z`. */
-function plate(
+/** A foot beam under a post (a cross foot), a plain box on the floor. */
+function foot(
+  sink: ItemSink,
   x: number,
-  y: number,
   z: number,
-  spec: { radius: number; thickness: number; segments: number },
+  width: number,
+  length: number,
+  size: number,
   color: string,
-): BufferGeometry {
-  const disc = cylinderGeometry(spec.radius, spec.radius, spec.thickness, spec.segments);
-  disc.translate(0, -spec.thickness * HALF, 0);
-  return styled(
-    place(disc, { rotation: { x: 0, y: 0, z: QUARTER_TURN }, position: { x, y, z } }),
-    null,
-    color,
-  );
+): void {
+  sink.paint(paintedBox({ x: width, y: size, z: length }, { x, y: size * HALF, z }, color));
 }
 
-/** Parallel bars: two steel rails on painted posts, a cross foot under each end. */
-function addParallelBars(sink: ItemSink): void {
+/** Parallel bars: two round steel rails on welded posts, a cross foot under each end. */
+function addParallelBars(sink: ItemSink, detail: GymDetail): void {
   const { length, height, halfSpread, railSize, postSize, footSize, footLength, color, railColor } =
     PARALLEL_BARS;
   const endX = length * HALF - PARALLEL_BARS.postInset;
   for (const side of SIDES) {
-    sink.paint(
-      paintedBox(
-        { x: length, y: railSize, z: railSize },
-        { x: 0, y: height, z: side * halfSpread },
+    sink.metal(
+      tube(
+        { x: -length * HALF, y: height, z: side * halfSpread },
+        { x: length * HALF, y: height, z: side * halfSpread },
+        railSize * HALF,
+        detail.thinSides,
         railColor,
+        true,
       ),
     );
     for (const end of SIDES) {
-      sink.paint(
-        paintedBox(
-          { x: postSize, y: height, z: postSize },
-          { x: end * endX, y: height * HALF, z: side * halfSpread },
+      addPost(
+        sink,
+        {
+          x: end * endX,
+          z: side * halfSpread,
+          size: postSize,
+          height: height - footSize,
+          bottom: footSize,
           color,
-          ["ny"],
-        ),
+        },
+        detail,
       );
     }
   }
-  for (const end of SIDES) {
-    sink.paint(
-      paintedBox(
-        { x: footSize, y: footSize, z: footLength },
-        { x: end * endX, y: footSize * HALF, z: 0 },
-        color,
-      ),
-    );
-  }
+  for (const end of SIDES) foot(sink, end * endX, 0, footSize, footLength, footSize, color);
 }
 
-/** A ring: a hexagon of small bars in the x-y plane round `centre`. */
-function ringParts(centre: Vec3, spec: typeof RINGS_FRAME.rings, color: string): BufferGeometry[] {
-  const points = Array.from({ length: spec.sides }, (_, i) => {
-    const angle = (i / spec.sides) * Math.PI * 2;
-    return {
-      x: centre.x + Math.cos(angle) * spec.radius,
-      y: centre.y + Math.sin(angle) * spec.radius,
-      z: centre.z,
-    };
-  });
-  return points.map((from, i) =>
-    bar(from, points[(i + 1) % points.length] ?? from, spec.barSize, color, false),
-  );
-}
-
-/** The rings frame: two posts with a foot each, a beam on top, two straps and the rings. */
-function addRingsFrame(sink: ItemSink): void {
-  const { halfWidth, height, postSize, beamSize, foot, rings, frameColor, ringColor, strapColor } =
-    RINGS_FRAME;
+/** The rings frame: two welded posts with a foot each, a beam on top, two straps and two rings. */
+function addRingsFrame(sink: ItemSink, detail: GymDetail): void {
+  const {
+    halfWidth,
+    height,
+    postSize,
+    beamSize,
+    foot: base,
+    rings,
+    frameColor,
+    ringColor,
+    strapColor,
+  } = RINGS_FRAME;
   for (const side of SIDES) {
-    sink.paint(
-      paintedBox(
-        { x: postSize, y: height, z: postSize },
-        { x: side * halfWidth, y: height * HALF, z: 0 },
-        frameColor,
-        ["ny"],
-      ),
-    );
-    sink.paint(
-      paintedBox(
-        { x: foot.size, y: foot.size, z: foot.length },
-        { x: side * halfWidth, y: foot.size * HALF, z: 0 },
-        frameColor,
-      ),
+    foot(sink, side * halfWidth, 0, base.size, base.length, base.size, frameColor);
+    addPost(
+      sink,
+      {
+        x: side * halfWidth,
+        z: 0,
+        size: postSize,
+        height: height - base.size,
+        bottom: base.size,
+        color: frameColor,
+      },
+      detail,
     );
   }
   sink.paint(
@@ -148,42 +127,54 @@ function addRingsFrame(sink: ItemSink): void {
         strapColor,
       ),
     );
-    for (const part of ringParts({ x, y: rings.height, z: 0 }, rings, ringColor)) sink.paint(part);
+    sink.paint(
+      revolve({
+        profile: ringProfile(rings.radius, rings.barSize, rings.barSize, rings.sides),
+        sides: detail.roundSides,
+        color: ringColor,
+        axis: "z",
+        at: { x, y: rings.height, z: 0 },
+      }),
+    );
   }
 }
 
-/** The squat rack: two uprights with feet, a top beam, hooks, safety arms and a loaded barbell. */
-function addSquatRack(sink: ItemSink): void {
-  const { halfWidth, height, size, foot, hook, safety, frameColor, barColor, barSize, barLength } =
-    SQUAT_RACK;
+/**
+ * The squat rack: two welded uprights with feet and numbered holes, a top beam, J-hooks and safety
+ * arms, and a loaded barbell resting in the hooks, its plates outside the uprights.
+ */
+function addSquatRack(sink: ItemSink, detail: GymDetail): void {
+  const {
+    halfWidth,
+    height,
+    size,
+    foot: base,
+    hook,
+    safety,
+    frameColor,
+    plateOffsets,
+  } = SQUAT_RACK;
+  const faceZ = size * HALF;
+  const barRadius = OLYMPIC_BAR.shaftRadiusM;
+  const barZ = faceZ + HOOK_DETAIL.plateThicknessM + barRadius + HOOK_DETAIL.barClearanceM;
   for (const side of SIDES) {
     const x = side * halfWidth;
-    sink.paint(
-      paintedBox({ x: size, y: height, z: size }, { x, y: height * HALF, z: 0 }, frameColor, [
-        "ny",
-      ]),
+    foot(sink, x, 0, base.size, base.length, base.size, frameColor);
+    addPost(
+      sink,
+      { x, z: 0, size, height: height - base.size, bottom: base.size, color: frameColor },
+      detail,
     );
-    sink.paint(
-      paintedBox(
-        { x: foot.size, y: foot.size, z: foot.length },
-        { x, y: foot.size * HALF, z: 0 },
-        frameColor,
-      ),
-    );
-    sink.paint(
-      paintedBox(
-        { x: hook.size, y: hook.size, z: hook.length },
-        { x, y: hook.height, z: (hook.length + size) * HALF },
-        frameColor,
-      ),
-    );
-    sink.paint(
-      paintedBox(
-        { x: safety.size, y: safety.size, z: safety.length },
-        { x, y: safety.height, z: (safety.length + size) * HALF },
-        frameColor,
-      ),
-    );
+    addHoleRow(sink, { x, faceZ, bottom: base.size }, height - base.size, detail);
+    addJHook(sink, {
+      x,
+      faceZ,
+      barY: hook.height,
+      barZ,
+      barRadius,
+      width: size * HOOK_DETAIL.widthShare,
+    });
+    addSafetyArm(sink, { x, y: safety.height, fromZ: faceZ, toZ: faceZ + safety.length }, detail);
   }
   sink.paint(
     paintedBox(
@@ -193,111 +184,22 @@ function addSquatRack(sink: ItemSink): void {
     ),
   );
   // The bar rests in the hooks, plates outside them.
-  const barY = hook.height + (hook.size + barSize) * HALF;
-  const barZ = (hook.length + size) * HALF;
-  sink.paint(
-    paintedBox({ x: barLength, y: barSize, z: barSize }, { x: 0, y: barY, z: barZ }, barColor),
-  );
+  sink.metal(olympicBar({ x: 0, y: hook.height, z: barZ }, detail));
   for (const side of SIDES) {
-    sink.paint(
-      plate(side * SQUAT_RACK.plate.offset, barY, barZ, SQUAT_RACK.plate, SQUAT_RACK.plateColor),
-    );
-  }
-}
-
-/** The dumbbell rack: a frame with two shelves and a row of dumbbells on each. */
-function addDumbbellRack(sink: ItemSink): void {
-  const { width, depth, shelves, shelfThickness, postSize, dumbbell, frameColor, colors } =
-    DUMBBELL_RACK;
-  const top = Math.max(...shelves) + dumbbell.head.size + DUMBBELL_RACK.overDumbbellsM;
-  for (const sx of SIDES) {
-    for (const sz of SIDES) {
+    plateOffsets.forEach((offset, index) => {
       sink.paint(
-        paintedBox(
-          { x: postSize, y: top, z: postSize },
+        bumperPlate(
           {
-            x: sx * (width * HALF - postSize * HALF),
-            y: top * HALF,
-            z: sz * (depth * HALF - postSize * HALF),
+            at: { x: side * offset, y: hook.height, z: barZ },
+            axis: "x",
+            direction: side,
+            ring: index === 0 ? GYM_FINISH.accentOrange : GYM_FINISH.accentRed,
           },
-          frameColor,
-          ["ny"],
+          detail,
         ),
       );
-    }
+    });
   }
-  const { handle, head } = dumbbell;
-  const { lip, foot } = DUMBBELL_RACK.detail;
-  // Feet under the posts' ends keep the rack off the sand, a crossbar braces the back.
-  for (const sz of SIDES) {
-    sink.paint(
-      paintedBox(
-        { x: width + foot.overhangM * 2, y: foot.heightM, z: foot.depthM },
-        { x: 0, y: foot.heightM * HALF, z: sz * (depth * HALF - foot.depthM * HALF) },
-        frameColor,
-      ),
-    );
-  }
-  sink.paint(
-    paintedBox(
-      { x: width, y: lip.heightM, z: postSize },
-      { x: 0, y: top - lip.heightM * HALF, z: -(depth * HALF - postSize * HALF) },
-      frameColor,
-    ),
-  );
-  shelves.forEach((shelfY, shelf) => {
-    sink.paint(
-      paintedBox({ x: width, y: shelfThickness, z: depth }, { x: 0, y: shelfY, z: 0 }, frameColor),
-    );
-    // A raised lip along the front edge so the dumbbells stay on the shelf.
-    sink.paint(
-      paintedBox(
-        { x: width, y: lip.heightM, z: lip.thicknessM },
-        {
-          x: 0,
-          y: shelfY + (shelfThickness + lip.heightM) * HALF,
-          z: depth * HALF - lip.thicknessM * HALF,
-        },
-        DUMBBELL_RACK.detail.lipColor,
-      ),
-    );
-    for (let i = 0; i < dumbbell.count; i += 1) {
-      const x = ((i + HALF) / dumbbell.count - HALF) * (width - postSize * 2);
-      const y = shelfY + (shelfThickness + head.size) * HALF;
-      const color = colors[(i + shelf) % colors.length] ?? frameColor;
-      sink.paint(
-        paintedBox({ x: handle.size, y: handle.size, z: handle.length }, { x, y, z: 0 }, color),
-      );
-      for (const end of SIDES) {
-        sink.paint(
-          paintedBox(
-            { x: head.size, y: head.size, z: head.length },
-            { x, y, z: end * (handle.length + head.length) * HALF },
-            color,
-          ),
-        );
-        // A steel cap on each head's outer end.
-        sink.paint(
-          paintedBox(
-            {
-              x: head.size * DUMBBELL_RACK.detail.cap.share,
-              y: head.size * DUMBBELL_RACK.detail.cap.share,
-              z: DUMBBELL_RACK.detail.cap.lengthM,
-            },
-            {
-              x,
-              y,
-              z:
-                end *
-                ((handle.length + head.length) * HALF +
-                  (head.length + DUMBBELL_RACK.detail.cap.lengthM) * HALF),
-            },
-            DUMBBELL_RACK.detail.cap.color,
-          ),
-        );
-      }
-    }
-  });
 }
 
 /** The lifeguard tower: a cabin on stilts looking out to sea, a ladder at the back and a flag. */
@@ -488,19 +390,22 @@ function addShower(batches: GymBatches): void {
   sink.paint(styled(drain, null, base.color));
 }
 
-/** The show equipment and the dressing of the platform and the beach; the low tier keeps the essential ones. */
+/**
+ * The equipment that is only looked at, and the dressing of the platform and the beach: the
+ * parallel bars, the rings frame, the squat rack, the power rack and the cable crossover, the free
+ * weights, the conditioning gear and the mirror, the lifeguard tower and the shower. The low tier
+ * keeps the `essential` ones, with the thinner detail.
+ */
 export function addShow(batches: GymBatches, foliageScale: number): void {
+  const detail = gymDetail(foliageScale);
   if (isBuilt(PARALLEL_BARS.essential, foliageScale)) {
-    addParallelBars(itemSink(batches, PARALLEL_BARS.item));
+    addParallelBars(itemSink(batches, PARALLEL_BARS.item), detail);
   }
   if (isBuilt(RINGS_FRAME.essential, foliageScale)) {
-    addRingsFrame(itemSink(batches, RINGS_FRAME.item));
+    addRingsFrame(itemSink(batches, RINGS_FRAME.item), detail);
   }
   if (isBuilt(SQUAT_RACK.essential, foliageScale)) {
-    addSquatRack(itemSink(batches, SQUAT_RACK.item));
-  }
-  if (isBuilt(DUMBBELL_RACK.essential, foliageScale)) {
-    addDumbbellRack(itemSink(batches, DUMBBELL_RACK.item));
+    addSquatRack(itemSink(batches, SQUAT_RACK.item), detail);
   }
   if (isBuilt(LIFEGUARD_TOWER.essential, foliageScale)) addLifeguardTower(batches);
   if (isBuilt(SHOWER_POST.essential, foliageScale)) addShower(batches);

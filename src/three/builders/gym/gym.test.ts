@@ -1,4 +1,4 @@
-import { Mesh } from "three";
+import { Group, Mesh } from "three";
 import { describe, expect, it } from "vitest";
 
 import { DISTRICTS, boxContains, gatePose, mainGate, type GroundBox } from "@/config/districts";
@@ -7,6 +7,7 @@ import {
   GYM_BOUNDS,
   GYM_EDGE_MARGIN_M,
   GYM_GATE_SIGN,
+  GYM_LOW_TRIANGLES,
   GYM_NAMES,
   GYM_PALMS,
   GYM_PATHS,
@@ -45,12 +46,21 @@ const gym = DISTRICTS.gym;
 const HALF = 1 / 2;
 /** The shell (floor, gate posts and name board) is built apart: a floor and a timber mesh. */
 const SHELL_CALLS = 2;
-/** The merged meshes of the gym: flat, timber, foliage and glass (the sign's bulbs and the lifeguard tower's windows). */
-const MERGED_MESHES = 4;
-/** The barbell is one more mesh. */
-const BARBELL_MESHES = 1;
+/**
+ * The merged meshes of the gym: flat, timber, metal (chrome and steel), the mirror, foliage and
+ * glass (the sign's bulbs and the lifeguard tower's windows).
+ */
+const MERGED_MESHES = 6;
+/** The barbell is two more: its rubber plates and its chrome bar. */
+const BARBELL_MESHES = 2;
+/** The gym added at most this many meshes of its own materials to the scene (metal, mirror, the barbell's bar). */
+const ADDED_MESHES = 3;
+/** The gym's materials: flat, timber, metal, mirror, foliage, glass. */
+const MATERIALS = 6;
 /** The quality tiers' foliage scales (config/quality.ts: low 0.5, medium and high 1). */
 const LOW_TIER_SCALE = 0.5;
+/** The low tier draws well under this share of the full tier's triangles. */
+const LOW_SHARE_MAX = 0.6;
 
 /** Where an obstacle lies, as a box. */
 function boxOf(obstacle: GymObstacle): GroundBox {
@@ -86,7 +96,25 @@ function overlaps(a: GroundBox, b: GroundBox, shrink = 0): boolean {
 
 const isRail = (obstacle: GymObstacle) => obstacle.id.startsWith("gym:rail:");
 const SHAPES = gymObstacles().map((obstacle) => ({ obstacle, box: boxOf(obstacle) }));
-const PLATFORM_ITEMS = /^gym:(pullup|bench-press|sit-up|parallel|rings|squat|dumbbell)/;
+const PLATFORM_ITEMS =
+  /^gym:(pullup|bench-press|sit-up|parallel|rings|squat|dumbbell|power-rack|cable|plate-tree|kettlebells|bag|plyo|rope|tyre|medicine|chalk|mirror)/;
+/** The decor equipment of stage 15E' (each one has an obstacle). */
+const GEAR_OBSTACLES = [
+  "gym:power-rack",
+  "gym:cable",
+  "gym:plate-tree",
+  "gym:kettlebells",
+  "gym:bag-post",
+  "gym:bag",
+  "gym:plyo",
+  "gym:rope-post",
+  "gym:tyre",
+  "gym:medicine-balls",
+  "gym:chalk",
+  "gym:mirror",
+];
+/** Rubber floor and base plates lie lower than this: a drawn solid rises above it. */
+const SOLID_MIN_HEIGHT_M = 0.12;
 
 describe("the gym on the district registry (docs/adr/0019, 12D)", () => {
   it("is open, on land, without a fence, with its gate on the promenade side", () => {
@@ -233,6 +261,52 @@ describe("the gym on the navigation grid", () => {
   });
 });
 
+describe("the gym's obstacles and what is drawn (stage 15E')", () => {
+  const group = createGym(mats);
+  const world = group.children.filter((child): child is Mesh => child instanceof Mesh);
+
+  /** The highest vertex of the gym's merged meshes inside a footprint (the barbell moves, it is left out). */
+  function topInside(box: GroundBox): number {
+    let top = 0;
+    for (const mesh of world) {
+      const position = mesh.geometry.getAttribute("position");
+      for (let i = 0; i < position.count; i += 1) {
+        const x = position.getX(i);
+        const z = position.getZ(i);
+        if (x >= box.minX && x <= box.maxX && z >= box.minZ && z <= box.maxZ) {
+          top = Math.max(top, position.getY(i));
+        }
+      }
+    }
+    return top;
+  }
+
+  it("has something drawn standing in every obstacle", () => {
+    const empty = SHAPES.filter(({ box }) => topInside(box) < SOLID_MIN_HEIGHT_M).map(
+      ({ obstacle }) => obstacle.id,
+    );
+    expect(empty).toEqual([]);
+  });
+
+  it("has an obstacle for every piece of the new equipment", () => {
+    const ids = SHAPES.map(({ obstacle }) => obstacle.id);
+    for (const id of GEAR_OBSTACLES) expect(ids, id).toContain(id);
+  });
+
+  it("keeps the lanes through the platform walkable: from the arrival to the east opening and to the gate", () => {
+    const { box, openings } = GYM_PLATFORM;
+    const east = { x: box.maxX, z: (openings.east.from + openings.east.to) * HALF };
+    const north = { x: (openings.north.from + openings.north.to) * HALF, z: box.minZ + 1 };
+    for (const [name, target] of [
+      ["east opening", east],
+      ["north opening", north],
+    ] as const) {
+      expect(isWalkable(grid, target), name).toBe(true);
+      expect(planRoute(grid, gym.arrival, target)?.exact, name).toBe(true);
+    }
+  });
+});
+
 describe("the palm", () => {
   it("is a few hundred triangles, the same every time for a seed, different between seeds", () => {
     const a = palmParts(1);
@@ -284,30 +358,71 @@ describe("the gym's build cost", () => {
     }
   });
 
-  it("is four merged meshes (flat, timber, foliage, glass for the sign bulbs and the lifeguard windows) and the barbell", () => {
+  it("is six merged meshes (flat, timber, metal, mirror, foliage, glass) and the barbell's two", () => {
     expect(full.meshes).toBe(MERGED_MESHES + BARBELL_MESHES);
+    expect(full.materials).toBe(MATERIALS);
   });
+
+  it("adds only the metal, the mirror and the barbell's bar to the gym's draw calls (stage 15E')", () => {
+    // Before the iron gym the gym was five meshes: flat, timber, foliage, glass and the barbell.
+    const BEFORE = 5;
+    expect(full.meshes - BEFORE).toBeLessThanOrEqual(ADDED_MESHES);
+  });
+
+  it.each([
+    ["medium and high", 1],
+    ["low", LOW_TIER_SCALE],
+  ])(
+    "stays within the budget on the %s tier: draw calls, triangles and materials",
+    (_name, scale) => {
+      const built = countStats(createGym(mats, scale));
+      expect(built.meshes + SHELL_CALLS).toBeLessThanOrEqual(gym.budget.drawCalls);
+      expect(built.materials).toBeLessThanOrEqual(MATERIALS);
+      const cap = scale >= 1 ? gym.budget.triangles : GYM_LOW_TRIANGLES;
+      expect(built.triangles).toBeLessThanOrEqual(cap);
+    },
+  );
 
   it("thins its palms and dressing on the low tier and keeps every call", () => {
     expect(low.triangles).toBeLessThan(full.triangles);
     expect(low.meshes).toBe(full.meshes);
   });
 
-  it("carries the barbell on a named pivot", () => {
-    const group = createGym(mats);
-    expect(group.name).toBe(GYM_NAMES.group);
-    const pivot = group.getObjectByName(GYM_NAMES.barbell);
-    expect(pivot).toBeDefined();
-    const mesh = pivot?.children[0];
-    expect(mesh).toBeInstanceOf(Mesh);
-    expect((mesh as Mesh).castShadow).toBe(false);
+  it("carries the barbell on a named pivot of its own, apart from the merged meshes", () => {
+    for (const scale of [1, LOW_TIER_SCALE]) {
+      const group = createGym(mats, scale);
+      expect(group.name).toBe(GYM_NAMES.group);
+      const pivot = group.getObjectByName(GYM_NAMES.barbell);
+      expect(pivot).toBeInstanceOf(Group);
+      expect(pivot?.parent).toBe(group);
+      expect(pivot?.children).toHaveLength(BARBELL_MESHES);
+      for (const mesh of pivot?.children ?? []) {
+        expect(mesh).toBeInstanceOf(Mesh);
+        expect((mesh as Mesh).castShadow).toBe(false);
+      }
+      // The merged meshes are the group's other children: none of them is the barbell.
+      const merged = group.children.filter((child) => child instanceof Mesh);
+      expect(merged).toHaveLength(MERGED_MESHES);
+    }
   });
 
-  it("keeps the stations whole on the low tier", () => {
-    // The pull-up posts, benches and rack are the same triangles on every tier: only palms and dressing thin out.
-    const thinner = full.triangles - low.triangles;
-    expect(thinner).toBeGreaterThan(0);
-    expect(low.triangles).toBeGreaterThan(thinner);
+  it("draws the barbell's bar in metal and its plates in the flat material", () => {
+    const pivot = createGym(mats).getObjectByName(GYM_NAMES.barbell);
+    const materials = (pivot?.children ?? []).map((mesh) => (mesh as Mesh).material);
+    expect(materials).toEqual([mats.flat, mats.metal]);
+  });
+
+  it("thins its detail on the low tier but builds every piece of equipment", () => {
+    // The same equipment on both: only the sides and the tiny parts thin out.
+    const names = (scale: number) => {
+      const found: string[] = [];
+      createGym(mats, scale).traverse((object) => {
+        if (object instanceof Mesh) found.push(object.name);
+      });
+      return found.sort();
+    };
+    expect(names(LOW_TIER_SCALE)).toEqual(names(1));
+    expect(low.triangles).toBeLessThan(full.triangles * LOW_SHARE_MAX);
   });
 });
 

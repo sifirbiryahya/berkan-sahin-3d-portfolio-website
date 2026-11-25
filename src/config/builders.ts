@@ -27,6 +27,14 @@ export const FOLIAGE_ROUGHNESS = 0.75;
 /** Rose petals are satin: smoother than leaves, so a red reads red rather than brown. */
 export const PETAL_ROUGHNESS = 0.55;
 
+/**
+ * The gym's brushed steel and chrome (docs/adr/0022 addendum): vertex colours give the tone, the
+ * environment light gives the shine, so chrome and steel merge into one mesh. The mirror panel is
+ * a polished metal that reflects the sky of the scene's environment (no real-time mirror pass).
+ */
+export const METAL = { roughness: 0.32, metalness: 0.9 } as const;
+export const MIRROR = { roughness: 0.05, metalness: 1 } as const;
+
 /** Brightness range of the glowing window panes (a random value in this range per pane). */
 export const GLASS_BRIGHTNESS = { min: 0.7, max: 1 } as const;
 

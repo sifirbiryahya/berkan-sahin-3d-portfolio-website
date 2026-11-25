@@ -33,8 +33,9 @@ export function movingMesh(
   name: string,
   parts: Parameters<typeof mergeOrThrow>[0],
   mats: MaterialSet,
+  material: Material = mats.flat,
 ): Mesh {
-  const mesh = new Mesh(mergeOrThrow(parts, name), mats.flat);
+  const mesh = new Mesh(mergeOrThrow(parts, name), material);
   mesh.name = name;
   mesh.castShadow = false;
   // Receiving is safe (the map is static): a seat in a tree's shade is not lit as in the sun.

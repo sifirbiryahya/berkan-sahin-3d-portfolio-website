@@ -434,7 +434,7 @@ function applyBenchPress(params: PoseParams, out: Pose, t: number): void {
   out.thighL.z = mix(out.thighL.z, spread, t);
   out.thighR.z = mix(out.thighR.z, -spread, t);
   towards(out.torso, 0, t);
-  towards(out.head, 0, t);
+  towards(out.head, degToRad(p.headDeg), t);
 }
 
 /**

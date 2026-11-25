@@ -1,6 +1,25 @@
-import { Group } from "three";
+import { Group, type Mesh } from "three";
 
-import { BENCH_BAR_REST, GYM_NAMES, GYM_PALMS } from "@/config/gym";
+import {
+  BATTLE_ROPE,
+  BENCH_BAR_REST,
+  CABLE_STATION,
+  CHALK_BUCKET,
+  DUMBBELL_RACK,
+  GYM_MIRROR,
+  GYM_NAMES,
+  GYM_PALMS,
+  GYM_PLATFORM,
+  HEAVY_BAG,
+  KETTLEBELLS,
+  MEDICINE_BALLS,
+  PLATE_TREE,
+  PLYO_BOXES,
+  POWER_RACK,
+  TRACTOR_TYRE,
+  gymDetail,
+  type GymDetail,
+} from "@/config/gym";
 import { DISTRICT_MODELS, MODEL_BODY_PART, type ModelMaterial } from "@/config/models";
 
 import { instanceMatrix } from "@/three/geometry/instantiate";
@@ -12,7 +31,18 @@ import { TRUNK_PART } from "@/three/models/modelParts";
 import type { DistrictContent } from "../districtContent";
 import { movingMesh } from "../park/batches";
 import { isBuilt } from "../park/decor";
-import { createGymBatches, mergeSteps, type GymBatches } from "./batches";
+import { createGymBatches, itemSink, mergeSteps, type GymBatches } from "./batches";
+import { addCableStation } from "./cable";
+import { addBattleRope, addHeavyBag, addPlyoBoxes, addTractorTyre } from "./conditioning";
+import {
+  addChalkBucket,
+  addDumbbellRack,
+  addKettlebells,
+  addMedicineBalls,
+  addPlateTree,
+} from "./freeWeights";
+import { addMirror } from "./mirror";
+import { addPowerRack } from "./powerRack";
 import { addPaths, addPlatform, addRail } from "./ground";
 import { palmParts } from "./palm";
 import { addBenches, addGateSign, addShow } from "./show";
@@ -56,13 +86,57 @@ function addPalms(batches: GymBatches, foliageScale: number, models?: ModelSet):
   });
 }
 
-/** The barbell of the bench press, on a named pivot at its rack (the exercise carries it by name). */
-function createBarbell(mats: MaterialSet): Group {
+/**
+ * The barbell of the bench press, on a named pivot at its rack (the exercise carries it by name):
+ * two meshes, the rubber plates (flat material) and the chrome bar (metal), both moving with it.
+ */
+function createBarbell(mats: MaterialSet, detail: GymDetail): Group {
   const pivot = new Group();
   pivot.name = GYM_NAMES.barbell;
   pivot.position.set(BENCH_BAR_REST.x, BENCH_BAR_REST.y, BENCH_BAR_REST.z);
-  pivot.add(movingMesh(`${pivot.name}:mesh`, barbellParts(), mats));
+  const parts = barbellParts(detail);
+  const plates: Mesh = movingMesh(`${pivot.name}:mesh`, parts.flat, mats);
+  const bar: Mesh = movingMesh(`${pivot.name}:metal`, parts.metal, mats, mats.metal);
+  pivot.add(plates, bar);
   return pivot;
+}
+
+/** The racks and machines along the north side: the power rack and the cable crossover. */
+function addRackZone(batches: GymBatches, foliageScale: number): void {
+  const detail = gymDetail(foliageScale);
+  if (isBuilt(POWER_RACK.essential, foliageScale)) addPowerRack(batches, detail);
+  if (isBuilt(CABLE_STATION.essential, foliageScale)) addCableStation(batches, detail);
+  if (isBuilt(GYM_MIRROR.essential, foliageScale)) addMirror(batches);
+}
+
+/** The free weights: the dumbbell rack, the plate tree, the kettlebells, the medicine balls, the chalk. */
+function addFreeWeights(batches: GymBatches, foliageScale: number): void {
+  const detail = gymDetail(foliageScale);
+  const lift = GYM_PLATFORM.lift;
+  if (isBuilt(DUMBBELL_RACK.essential, foliageScale)) {
+    addDumbbellRack(itemSink(batches, DUMBBELL_RACK.item, lift), detail);
+  }
+  if (isBuilt(PLATE_TREE.essential, foliageScale)) {
+    addPlateTree(itemSink(batches, PLATE_TREE.item, lift), detail);
+  }
+  if (isBuilt(KETTLEBELLS.essential, foliageScale)) {
+    addKettlebells(itemSink(batches, KETTLEBELLS.item, lift), detail);
+  }
+  if (isBuilt(MEDICINE_BALLS.essential, foliageScale)) {
+    addMedicineBalls(itemSink(batches, MEDICINE_BALLS.item, lift), detail);
+  }
+  if (isBuilt(CHALK_BUCKET.essential, foliageScale)) {
+    addChalkBucket(itemSink(batches, CHALK_BUCKET.item, lift), detail);
+  }
+}
+
+/** The conditioning corner: the heavy bag, the plyo boxes, the battle rope and the tractor tyre. */
+function addConditioning(batches: GymBatches, foliageScale: number): void {
+  const detail = gymDetail(foliageScale);
+  if (isBuilt(HEAVY_BAG.essential, foliageScale)) addHeavyBag(batches, detail);
+  if (isBuilt(PLYO_BOXES.essential, foliageScale)) addPlyoBoxes(batches, detail);
+  if (isBuilt(BATTLE_ROPE.essential, foliageScale)) addBattleRope(batches, detail);
+  if (isBuilt(TRACTOR_TYRE.essential, foliageScale)) addTractorTyre(batches, detail);
 }
 
 /**
@@ -80,27 +154,31 @@ export function createGymBuild(
   models?: ModelSet,
 ): DistrictContent {
   const batches = createGymBatches();
+  const detail = gymDetail(foliageScale);
   const group = new Group();
   group.name = GYM_NAMES.group;
   return {
     steps: [
       () => {
         addPaths(batches);
-        addPlatform(batches);
+        addPlatform(batches, detail);
       },
       () => addRail(batches),
-      () => addPullup(batches),
+      () => addPullup(batches, detail),
       () => {
-        addBenchPress(batches);
-        addSitup(batches);
+        addBenchPress(batches, detail);
+        addSitup(batches, detail);
       },
       () => {
         addShow(batches, foliageScale);
         addGateSign(batches);
       },
+      () => addRackZone(batches, foliageScale),
+      () => addFreeWeights(batches, foliageScale),
+      () => addConditioning(batches, foliageScale),
       () => addBenches(batches, models),
       () => addPalms(batches, foliageScale, models),
-      () => group.add(createBarbell(mats)),
+      () => group.add(createBarbell(mats, detail)),
       ...mergeSteps(batches, mats, group),
     ],
     finish: () => group,

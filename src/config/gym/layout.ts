@@ -32,11 +32,39 @@ export const GYM_COLORS = {
 /** The rubber platform the equipment stands on. */
 export const GYM_PLATFORM = {
   box: { minX: 2, maxX: 20, minZ: 55, maxZ: 72 } satisfies GroundBox,
-  /** A few centimetres over the sand floor (the character walks over it without a step). */
-  lift: 0.04,
+  /**
+   * The rubber's top over the world's ground. The district's sand floor lies 1 cm over it
+   * (`DISTRICT_SHELL.floorLift`), so this is 1 cm over the sand: a hair, so the character walks over
+   * it without a step, but enough that it does not flicker against the sand. The new gear stands on
+   * it (`itemSink`'s lift).
+   */
+  lift: 0.02,
   color: GYM_COLORS.rubber,
+  /**
+   * The rubber tiles: thin gaps between them (the dark floor shows through) and a slightly
+   * different shade each, picked by a fixed pattern. The tile edge is per quality tier (`GymDetail`).
+   */
+  tiles: {
+    gapM: 0.014,
+    /** The dark base under the tiles lies this far under their top (still over the sand floor). */
+    underlayDropM: 0.004,
+    seed: 41,
+    gapColor: PALETTE.rubberBlack,
+    shades: [GYM_COLORS.rubber, "#2c3034", "#212428", "#292d31"] as readonly string[],
+    /**
+     * Zones in another rubber (the conditioning area, as on a real floor): tiles whose middle lies
+     * in a zone take its shades. Dark brick red, so the zones read apart from the arrival camera.
+     */
+    zones: [
+      {
+        id: "conditioning",
+        box: { minX: 2, maxX: 20, minZ: 66, maxZ: 72 } satisfies GroundBox,
+        shades: ["#4a2523", "#512927", "#432220", "#4d2826"] as readonly string[],
+      },
+    ],
+  },
   /** A painted line round the inside of the platform. */
-  line: { color: GYM_COLORS.rubberLine, width: 0.14, inset: 0.45, lift: 0.045 },
+  line: { color: GYM_COLORS.rubberLine, width: 0.14, inset: 0.45, lift: 0.024 },
   /**
    * The rail round it: posts at most `postSpacingM` apart, a top rail and a middle one. Openings are
    * gaps in it: `from`/`to` along the side (x for north and south, z for east).
@@ -49,6 +77,11 @@ export const GYM_PLATFORM = {
     postSpacingM: 2.6,
     postColor: GYM_COLORS.black,
     barColor: GYM_COLORS.gunmetal,
+    /**
+     * A warm bulb on top of every post (the glass batch, so they shine at night): the platform's
+     * outline stays readable in the dark.
+     */
+    bulb: { radiusM: 0.045, liftM: 0.06, color: PALETTE.warmWhite },
     /** The rail's thickness as a navigation obstacle. */
     solidDepthM: 0.2,
   },

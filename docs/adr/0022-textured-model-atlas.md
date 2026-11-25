@@ -51,3 +51,14 @@ The layout is made once for the largest colour atlas (the reference): 512 px cel
 - **Layout data.** `src/config/modelBounds.json` is written by `npm run models:bake` (the size of every atlas model) so the pure layout code (`itemSize`, `isStanding`, `resolvePlacement`) knows a footprint without loading the model; a test compares it with the real bounds. A `model` item has a `role`: when its model did not load, `fallbackItem` draws the procedural piece with the same job (desk, armchair, bookcase, chest, lantern, or nothing).
 - **Material.** `side: DoubleSide` on the atlas material (a few percent of the simplified triangles wind against their normals) and `vertexColors` (for `tint`). The room's own image-based light (`SceneEnvironment` "room" mode) lights the furniture; the offline pictures give the furniture the same light (`ROOM_RENDER.furnitureEnvironment`).
 - **Lifetime.** A room build holds the model set it was built with and frees it with the build; the atlas mesh (`atlas:<group>`) is skipped when the build disposes its geometry because the material belongs to the set.
+
+## Addendum: the iron gym (stage 15E', 2026-11-25)
+
+The gym is drawn by code (no suitable CC0 gym models exist), so it needs no atlas and no new texture or dependency. What it adds to the material system:
+
+- **`metal`** (`MeshStandardMaterial`, metalness 0.9, roughness 0.32, vertex colours; `METAL` in `config/builders.ts`): chrome bars, handles, pulleys, cables, J-hooks and bolts merge into one mesh (`gym:metal`). The environment light gives the shine, so no new light is needed.
+- **`mirror`** (metalness 1, roughness 0.05; `MIRROR`): one quad in a steel frame (`gym:mirror`). It is a cheap reflection of the scene's environment, not a render pass. The panel leans back by 12 degrees, otherwise the low arrival camera would see the dark ground in it instead of the sky.
+- **Rubber** (floor tiles, plates, grips, dumbbell heads, tyre) and matte black steel stay on `flat` (roughness 0.9): no third material was needed. The barbell, a mesh of its own on `gym:barbell`, now has two meshes (the plates on `flat`, the bar on `metal`).
+- **Draw calls.** The gym grew from 5 to 8 meshes (flat, timber, metal, mirror, foliage, glass, and the barbell's two); the gym view stays well under the 200 call limit (120 on `low`). Triangles: about 28k on the desktop tiers (district budget 30k), about 12k on `low` (`GYM_LOW_TRIANGLES`, 16k).
+- **Detail per tier.** `gymDetail(foliageScale)` (`config/gym/detail.ts`): the full detail from foliage scale 1 (medium, high), a reduced one on `low` (fewer sides, no bolts, hole rows, knurl bands, lugs or chain links; floor tiles of 2 m instead of 1 m). The same objects and draw calls on both.
+- **Parts kit.** `src/three/builders/gym/kit.ts`: boxes, bevelled slabs and solids of revolution with a hard-edged profile (plates, hex dumbbell heads, kettlebells, the tyre), smooth shading round the axis.

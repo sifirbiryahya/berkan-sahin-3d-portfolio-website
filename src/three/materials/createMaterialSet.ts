@@ -10,6 +10,8 @@ import {
   FLAT_ROUGHNESS,
   FOLIAGE_ROUGHNESS,
   MATERIAL_GAIN,
+  METAL,
+  MIRROR,
   PETAL_ROUGHNESS,
 } from "@/config/builders";
 import { TEXTURES, type TextureName } from "@/config/materials";
@@ -48,6 +50,10 @@ export interface MaterialSet {
   canopy: MeshStandardMaterial;
   /** Rose petals and other flower heads: thin, so both sides are drawn; a little satin. */
   petal: MeshStandardMaterial;
+  /** Brushed steel and chrome (the gym's bars, handles and cables): metallic, lit by the environment. */
+  metal: MeshStandardMaterial;
+  /** A polished metal panel that reflects the environment (the gym's mirror). */
+  mirror: MeshStandardMaterial;
   /** Plain vertex colours (sails, water, far land). */
   flat: MeshStandardMaterial;
   /** Unlit vertex colours, still fogged (mountains). */
@@ -124,6 +130,18 @@ export function createMaterialSet(textures: LoadedTextures = {}): MaterialSet {
       roughness: PETAL_ROUGHNESS,
       metalness: 0,
       side: DoubleSide,
+    }),
+    metal: new MeshStandardMaterial({
+      name: "metal",
+      vertexColors: true,
+      roughness: METAL.roughness,
+      metalness: METAL.metalness,
+    }),
+    mirror: new MeshStandardMaterial({
+      name: "mirror",
+      vertexColors: true,
+      roughness: MIRROR.roughness,
+      metalness: MIRROR.metalness,
     }),
     flat: new MeshStandardMaterial({
       name: "flat",

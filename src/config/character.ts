@@ -219,7 +219,9 @@ export const CHARACTER = {
        * the arms nearly straight, then the elbows bend and the knees come up. Bench press: lying
        * on the back (the mount lays the body down; the thighs run along the bench and the shins hang
        * off its end, so the foot angle is set outright), the arms straight up over the shoulders,
-       * then lowered with the elbows bent. Sit-up: knees bent with the shins into the pad, the hands
+       * then lowered with the elbows bent; the chin is tucked (`headDeg` nods forward) so the hat's brim
+       * is off the pad, and in the pull-up the head tips back so the brim passes the bar (both are
+       * unit-tested against the real skeleton). Sit-up: knees bent with the shins into the pad, the hands
        * behind the head, the torso curling up.
        */
       pullup: {
@@ -227,7 +229,7 @@ export const CHARACTER = {
         forearmDeg: { rest: -4, peak: -135 },
         thighDeg: { rest: -6, peak: -32 },
         shinDeg: { rest: 12, peak: 70 },
-        headDeg: { rest: 0, peak: -12 },
+        headDeg: { rest: 0, peak: -24 },
       },
       benchPress: {
         upperArmDeg: { rest: -90, peak: -25 },
@@ -236,6 +238,7 @@ export const CHARACTER = {
         shinDeg: 90,
         footDeg: 0,
         thighSpreadDeg: 6,
+        headDeg: 22,
       },
       situp: {
         torsoDeg: { rest: 0, peak: 70 },

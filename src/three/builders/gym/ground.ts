@@ -1,7 +1,13 @@
-import { GYM_PATHS, GYM_PLATFORM, GYM_RAIL_RUNS, type RailRun } from "@/config/gym";
-import type { GroundBox } from "@/config/districts";
+import { Color, type BufferGeometry } from "three";
 
+import { GYM_PATHS, GYM_PLATFORM, GYM_RAIL_RUNS, type GymDetail, type RailRun } from "@/config/gym";
+import { boxContains, type GroundBox } from "@/config/districts";
+
+import { mulberry32 } from "@/three/geometry/rng";
+
+import { bulb } from "../lunapark/parts";
 import { block } from "../parts/style";
+import { EPSILON, meshGeometry } from "./kit";
 import { flatQuad } from "../garden/parts";
 import type { GymBatches } from "./batches";
 
@@ -30,10 +36,61 @@ function lineStrips(box: GroundBox, inset: number, width: number): GroundBox[] {
   ];
 }
 
-/** The rubber platform with a painted line round its inside. */
-export function addPlatform(batches: GymBatches): void {
-  const { box, lift, color, line } = GYM_PLATFORM;
-  batches.flat.add(flatQuad(box, lift, color));
+const UP_NORMAL = [0, 1, 0] as const;
+
+/**
+ * The rubber tiles as one geometry: square tiles of `edge` metres over `box` at height `y`, thin
+ * gaps between them, each tile one of the `shades` (a fixed pattern from the seed). The last row and
+ * column are cut to fit.
+ */
+function tileSheet(
+  box: GroundBox,
+  y: number,
+  edge: number,
+  tiles: typeof GYM_PLATFORM.tiles,
+): BufferGeometry {
+  const random = mulberry32(tiles.seed);
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const colors: number[] = [];
+  const tint = new Color();
+  const half = tiles.gapM * HALF;
+  for (let x = box.minX; x < box.maxX - EPSILON; x += edge) {
+    for (let z = box.minZ; z < box.maxZ - EPSILON; z += edge) {
+      const x0 = x + half;
+      const x1 = Math.min(x + edge, box.maxX) - half;
+      const z0 = z + half;
+      const z1 = Math.min(z + edge, box.maxZ) - half;
+      const middle = { x: x + (x1 - x0) * HALF + half, z: z + (z1 - z0) * HALF + half };
+      const zone = tiles.zones.find((candidate) => boxContains(candidate.box, middle));
+      const shades = zone?.shades ?? tiles.shades;
+      tint.set(shades[Math.floor(random() * shades.length)] ?? GYM_PLATFORM.color);
+      // Two triangles facing up: (a, d, c) and (a, c, b), like `flatQuad`.
+      for (const [px, pz] of [
+        [x0, z0],
+        [x0, z1],
+        [x1, z1],
+        [x0, z0],
+        [x1, z1],
+        [x1, z0],
+      ] as const) {
+        positions.push(px, y, pz);
+        normals.push(...UP_NORMAL);
+        colors.push(tint.r, tint.g, tint.b);
+      }
+    }
+  }
+  return meshGeometry(positions, normals, colors);
+}
+
+/**
+ * The rubber platform: a dark base under square tiles with thin gaps and slightly different
+ * shades, and a painted line round its inside. The tile edge is per tier (bigger on the low one).
+ */
+export function addPlatform(batches: GymBatches, detail: GymDetail): void {
+  const { box, lift, line, tiles } = GYM_PLATFORM;
+  batches.flat.add(flatQuad(box, lift - tiles.underlayDropM, tiles.gapColor));
+  batches.flat.add(tileSheet(box, lift, detail.tileM, tiles));
   for (const strip of lineStrips(box, line.inset, line.width)) {
     batches.flat.add(flatQuad(strip, line.lift, line.color));
   }
@@ -54,6 +111,8 @@ function addRun(batches: GymBatches, run: RailRun): void {
   const point = (along: number, y: number) =>
     run.alongX ? { x: along, y, z: run.at } : { x: run.at, y, z: along };
   for (const along of postPositions(run)) {
+    const top = point(along, lift + rail.height + rail.bulb.liftM);
+    batches.glass.add(bulb(top, rail.bulb.radiusM, rail.bulb.color));
     batches.flat.add(
       block({
         size: { x: rail.postSize, y: rail.height, z: rail.postSize },

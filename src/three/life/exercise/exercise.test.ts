@@ -1,4 +1,4 @@
-import { Group, Object3D, Quaternion, Vector3 } from "three";
+import { Object3D, Quaternion, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 
 import { CHARACTER } from "@/config/character";
@@ -18,12 +18,9 @@ import {
   type Station,
 } from "@/config/gym";
 import { itemPoint } from "@/config/park";
-import { ARM_LENGTH_M } from "@/config/park/fit";
 import { SEATING } from "@/config/squareLife";
 import { SPAWN_POINT } from "@/config/world";
 import { degToRad } from "@/lib/geometry";
-import { createAdventurer } from "@/three/builders/createAdventurer";
-import { createFlatMaterialSet } from "@/three/materials/createMaterialSet";
 import { getWorldGrid } from "@/three/navigation/worldGrid";
 
 import {
@@ -33,18 +30,17 @@ import {
   requestMove,
   type PlayerSim,
 } from "../../character/playerSim";
-import { createPose, createPoseParams, poseAt } from "../../character/pose";
-import { applyPose, findRig, type AdventurerRig } from "../../character/rig";
+import type { AdventurerRig } from "../../character/rig";
 import { stepFollower } from "../../movement/follower";
 import { createSquareLife, standUp, stepActivity, visit, type SquareLife } from "../squareLife";
-import { carryBarbell, placeOnStation, POSTURE_OF_STATION } from "./place";
+import { createDummy, hands } from "./dummy";
+import { carryBarbell, POSTURE_OF_STATION } from "./place";
 import { exerciseRep } from "./rep";
 
 const DT = 1 / 30;
 const SCALE = CHARACTER.scale;
 /** How far a hand may drift from the bar over a repetition (the plan's tolerance: 2 cm). */
 const HAND_TOLERANCE_M = 0.02;
-const FROM = { x: 0, z: 0, yaw: 0 };
 /** Samples across one repetition. */
 const SAMPLES = 41;
 
@@ -123,46 +119,6 @@ describe("the repetition (exerciseRep)", () => {
     expect(station(STATION_IDS.situp).repPeriodS).toBeCloseTo(2, 6);
   });
 });
-
-/** The real skeleton, posed and placed like the frame loop does it, to measure the body against the equipment. */
-function createDummy() {
-  const adventurer = createAdventurer(createFlatMaterialSet());
-  const rig = findRig(adventurer);
-  const scaled = new Group();
-  scaled.scale.setScalar(SCALE);
-  scaled.add(adventurer);
-  const holder = new Group();
-  holder.add(scaled);
-  const pose = createPose();
-  const sim = createPlayerSim(SPAWN_POINT, 0);
-  return {
-    rig,
-    holder,
-    sim,
-    /** Poses the body on a station `amount` of the way through a repetition, settled. */
-    pose(stationData: Station, amount: number) {
-      const params = {
-        ...createPoseParams(),
-        posture: POSTURE_OF_STATION[stationData.kind],
-        postureBlend: 1,
-        exerciseRep: amount,
-      };
-      applyPose(rig, poseAt(params, pose));
-      placeOnStation(sim, stationData, amount, FROM, SEATING.sitDownS);
-      if (!sim.mount) throw new Error("no mount");
-      holder.position.copy(sim.mount.position);
-      holder.quaternion.copy(sim.mount.quaternion);
-      holder.updateMatrixWorld(true);
-    },
-  };
-}
-
-const glove = new Vector3(0, -ARM_LENGTH_M.fore, 0);
-
-/** The two hands (the glove at the end of each forearm) in the world. */
-function hands(rig: AdventurerRig): [Vector3, Vector3] {
-  return [rig.forearmL.localToWorld(glove.clone()), rig.forearmR.localToWorld(glove.clone())];
-}
 
 /** The lowest points of the soles (the corners of the foot's underside) in the world. */
 function soles(rig: AdventurerRig): Vector3[] {
