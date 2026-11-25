@@ -47,3 +47,4 @@ Thumbs.db
 
 # Raw post material from the owner, waiting to be placed (never committed)
 /docs/content-inbox/
+.claude/worktrees/
