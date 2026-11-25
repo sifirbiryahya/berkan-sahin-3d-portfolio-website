@@ -36,12 +36,13 @@ const SEESAW_USE = {
 };
 
 describe("ActivityMenu (docs/adr/0019, 12C)", () => {
-  it("is not there without the 3D scene, outside the districts or where nothing can be used", () => {
+  it("is not there without the 3D scene or outside the districts, and is in the garden and the park", () => {
     expect(menu()).toBeNull();
     act(() => useSceneStore.getState().setStatus("ready"));
     expect(screen.queryByRole("button", { name: "Aletler" })).toBeNull();
+    // The garden lists its benches since stage 15E' (they are seats).
     act(() => useActivityStore.getState().setDistrict("garden"));
-    expect(screen.queryByRole("button", { name: "Aletler" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Aletler" })).toBeInTheDocument();
     act(() => useActivityStore.getState().setDistrict("park"));
     expect(screen.getByRole("button", { name: "Aletler" })).toBeInTheDocument();
   });

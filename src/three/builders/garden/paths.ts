@@ -1,5 +1,7 @@
 import { GARDEN_PATHS, bridgeBox, type PathDisc, type PathStrip } from "@/config/garden";
 
+import { mulberry32, type Random } from "@/three/geometry/rng";
+
 import { disc } from "../flowers/parts";
 import type { GardenBatches } from "./batches";
 import { flatQuad, stoneBlock } from "./parts";
@@ -145,21 +147,52 @@ function addRingKerb(batches: GardenBatches, round: PathDisc): void {
   }
 }
 
+/** A strip laid in tiles of mixed gravel colours (each its own, picked at random). */
+function addTiledStrip(batches: GardenBatches, strip: PathStrip, y: number, random: Random): void {
+  const { tiles } = GARDEN_PATHS;
+  const columns = Math.max(1, Math.round((strip.maxX - strip.minX) / tiles.size));
+  const rows = Math.max(1, Math.round((strip.maxZ - strip.minZ) / tiles.size));
+  const width = (strip.maxX - strip.minX) / columns;
+  const depth = (strip.maxZ - strip.minZ) / rows;
+  for (let column = 0; column < columns; column += 1) {
+    for (let row = 0; row < rows; row += 1) {
+      const color = tiles.colors[Math.floor(random() * tiles.colors.length)] ?? GARDEN_PATHS.color;
+      batches.flat.add(
+        flatQuad(
+          {
+            minX: strip.minX + column * width,
+            maxX: strip.minX + (column + 1) * width,
+            minZ: strip.minZ + row * depth,
+            maxZ: strip.minZ + (row + 1) * depth,
+          },
+          y,
+          color,
+        ),
+      );
+    }
+  }
+}
+
 /**
- * The gravel paths of the garden (docs/adr/0019, 12B addendum) in steps: flat sheets of one colour
- * just above the floor (strips, and round patches), then the stone kerbs along them.
+ * The gravel paths of the garden (docs/adr/0019, 12B addendum) in steps: the round patches and the
+ * strips just above the floor (the strips laid in tiles of mixed colours, each a hair above the one
+ * before), then the stone kerbs along them. A strip with its own colour (the pergola's flagged
+ * floor) stays one sheet.
  */
 export function pathSteps(batches: GardenBatches): (() => void)[] {
-  const { lift, color } = GARDEN_PATHS;
+  const { lift, color, tiles } = GARDEN_PATHS;
   return [
     () => {
-      for (const strip of GARDEN_PATHS.strips) {
-        batches.flat.add(flatQuad(strip, strip.lift ?? lift, strip.color ?? color));
-      }
       for (const round of GARDEN_PATHS.discs) {
         const patch = disc(round.radius, round.segments, lift, color);
         batches.flat.add(patch.translate(round.center.x, 0, round.center.z));
       }
+      const random = mulberry32(tiles.seed);
+      GARDEN_PATHS.strips.forEach((strip, index) => {
+        const y = (strip.lift ?? lift) + (index + 1) * tiles.stripStep;
+        if (strip.color) batches.flat.add(flatQuad(strip, y, strip.color));
+        else addTiledStrip(batches, strip, y, random);
+      });
     },
     () => {
       for (const round of GARDEN_PATHS.discs) addRingKerb(batches, round);

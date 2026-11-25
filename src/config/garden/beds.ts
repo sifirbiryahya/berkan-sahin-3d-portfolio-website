@@ -70,6 +70,12 @@ export const BED_STYLE = {
     /** A clump's foot stands this far below the mound's surface at its place (in the foliage). */
     plantSink: 0.03,
   },
+  /**
+   * Every bed's `density` is multiplied by this (stage 15E'): the fire-pit corner and the tool corner
+   * (Poly Haven models) took 10 000 triangles of the garden's own budget of 45 000, which the beds'
+   * petals and leaves (80 percent of it) gave up by planting this much more loosely.
+   */
+  densityScale: 0.65,
   /** Clump seeds are the bed's seed times this plus the clump's index. */
   seedStride: 1000,
   /**
@@ -203,8 +209,8 @@ export const GARDEN_FLOWER_BEDS: readonly FlowerBed[] = [
       { species: "poppy", share: 1 },
       { species: "daisy", share: 1 },
     ],
-    center: { x: -80, z: 15.2 },
-    width: 15,
+    center: { x: -75.5, z: 15.2 },
+    width: 6,
     depth: 5.4,
     density: 1.25,
     moundTint: { colors: ["#c23a2e", "#e0a832"], share: 0.25 },

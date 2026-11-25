@@ -1,5 +1,14 @@
 import type { CircleObstacle, RectObstacle } from "../world";
 import { GARDEN_FLOWER_BEDS } from "./beds";
+import {
+  FIRE_PIT,
+  GARDEN_PLANTERS,
+  PICNIC_TABLE,
+  PICNIC_TABLE_ACROSS,
+  TOOL_CORNER,
+  planterSize,
+} from "./camp";
+import { CONIFER_SOLID_RADIUS_M, GARDEN_CONIFERS, GARDEN_TOPIARY, TOPIARY_SHAPES } from "./plants";
 import { GARDEN_HUB, BIRD_BATH, ROSE_BEDS, ROSE_HEDGE, roseBedCenters } from "./roses";
 import {
   GARDEN_BENCH,
@@ -117,6 +126,52 @@ function structureObstacles(): GardenObstacle[] {
   return [...posts, ...arch, ...benches];
 }
 
+/**
+ * The fire-pit corner and the tool corner (`camp.ts`): the pit, the picnic table, the planter boxes,
+ * the tool wall, the workbench and the bucket. They are drawn on every tier and with or without the
+ * models (the stand-ins have the models' sizes), so each obstacle always has something to block it.
+ */
+function campObstacles(): GardenObstacle[] {
+  const { wall, workbench, items, bucketRadius } = TOOL_CORNER;
+  return [
+    circle("garden:fire-pit", FIRE_PIT.at.x, FIRE_PIT.at.z, FIRE_PIT.solidRadius),
+    rect(
+      "garden:picnic-table",
+      PICNIC_TABLE.at.x,
+      PICNIC_TABLE.at.z,
+      PICNIC_TABLE.length,
+      PICNIC_TABLE_ACROSS,
+      PICNIC_TABLE.at.yawDeg,
+    ),
+    ...GARDEN_PLANTERS.map((planter) => {
+      const size = planterSize(planter);
+      return rect(
+        `garden:planter:${planter.id}`,
+        planter.x,
+        planter.z,
+        size.width,
+        size.depth,
+        planter.yawDeg,
+      );
+    }),
+    rect("garden:tool-wall", wall.center.x, wall.center.z, wall.width, wall.obstacleDepth),
+    rect("garden:workbench", workbench.at.x, workbench.at.z, workbench.width, workbench.depth),
+    circle("garden:bucket", items.bucket.x, items.bucket.z, bucketRadius),
+  ];
+}
+
+/** The conifers' trunks and the clipped boxwood (both are built on every tier, `plants.ts`). */
+function plantObstacles(): GardenObstacle[] {
+  return [
+    ...GARDEN_CONIFERS.map((tree) =>
+      circle(`garden:conifer:${tree.id}`, tree.x, tree.z, CONIFER_SOLID_RADIUS_M * tree.scale),
+    ),
+    ...GARDEN_TOPIARY.map((bush) =>
+      circle(`garden:topiary:${bush.id}`, bush.x, bush.z, TOPIARY_SHAPES.solidRadius * bush.scale),
+    ),
+  ];
+}
+
 export function gardenObstacles(): GardenObstacle[] {
   return [
     ...roseObstacles(),
@@ -126,5 +181,7 @@ export function gardenObstacles(): GardenObstacle[] {
     ...ovalSlabs("garden:pond", GARDEN_POND.oval, GARDEN_POND.obstacleSlabs),
     ...streamObstacles(),
     ...structureObstacles(),
+    ...campObstacles(),
+    ...plantObstacles(),
   ];
 }

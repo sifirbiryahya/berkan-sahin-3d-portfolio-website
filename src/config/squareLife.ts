@@ -1,6 +1,7 @@
 import { degToRad, type Vec3 } from "@/lib/geometry";
 
 import { ADVENTURER_JOINTS } from "./adventurer";
+import { GARDEN_BENCHES, gardenBenchSeatId } from "./garden";
 import { GYM_BENCHES, gymBenchSeatId } from "./gym";
 import {
   PARK_BENCHES,
@@ -165,10 +166,11 @@ function seesawSeat(index: number): Seat {
   };
 }
 
-/** Every seat of the square, the park, the gym, the pier and the fun fair: the benches, the swings and the seesaw's two ends. */
+/** Every seat of the square, the garden, the park, the gym, the pier and the fun fair: the benches, the swings and the seesaw's two ends. */
 export function deriveSeats(): Seat[] {
   return [
     ...BENCHES.map((spot, index) => benchSeat(`bench:${index}`, spot)),
+    ...GARDEN_BENCHES.map((bench) => benchSeat(gardenBenchSeatId(bench.id), bench)),
     ...PARK_BENCHES.map((bench) => benchSeat(parkBenchSeatId(bench.id), bench)),
     ...GYM_BENCHES.map((bench) => benchSeat(gymBenchSeatId(bench.id), bench)),
     ...PIER_BENCHES.map((bench) => benchSeat(pierBenchSeatId(bench.id), bench)),

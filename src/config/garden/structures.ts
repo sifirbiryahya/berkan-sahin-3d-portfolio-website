@@ -1,4 +1,5 @@
 import { SOUTH_GATE_X } from "../districts/garden";
+import { FIRE_PIT, FIRE_PIT_BENCH_RING_M } from "./camp";
 import { ROSE_COLORS } from "../flowers";
 import { CLUTTER } from "../props";
 
@@ -53,7 +54,7 @@ export const GARDEN_BENCH = {
   depth: CLUTTER.bench.seatDepth + 0.1,
 } as const;
 
-interface GardenBench {
+export interface GardenBench {
   id: string;
   x: number;
   z: number;
@@ -61,13 +62,30 @@ interface GardenBench {
   yawDeg: number;
 }
 
+/** Ids of the seats of the garden's benches start with this (they can be sat on, like the park's). */
+export const GARDEN_BENCH_SEAT_PREFIX = "garden-bench:";
+
+export function gardenBenchSeatId(id: string): string {
+  return `${GARDEN_BENCH_SEAT_PREFIX}${id}`;
+}
+
+/** The four benches round the fire pit: one on each side, all facing it. */
+const FIRE_PIT_BENCHES: readonly GardenBench[] = [
+  { id: "firepit-north", x: FIRE_PIT.at.x, z: FIRE_PIT.at.z - FIRE_PIT_BENCH_RING_M, yawDeg: 0 },
+  { id: "firepit-south", x: FIRE_PIT.at.x, z: FIRE_PIT.at.z + FIRE_PIT_BENCH_RING_M, yawDeg: 180 },
+  { id: "firepit-west", x: FIRE_PIT.at.x - FIRE_PIT_BENCH_RING_M, z: FIRE_PIT.at.z, yawDeg: 90 },
+  { id: "firepit-east", x: FIRE_PIT.at.x + FIRE_PIT_BENCH_RING_M, z: FIRE_PIT.at.z, yawDeg: -90 },
+];
+
 export const GARDEN_BENCHES: readonly GardenBench[] = [
   { id: "pergola-west", x: -53.2, z: -9.4, yawDeg: 0 },
   { id: "pergola-east", x: -48.8, z: -9.4, yawDeg: 0 },
-  { id: "pond", x: -78.2, z: -9, yawDeg: 180 },
+  // Back from the pond's stone edge, so the walk to its seat (1.6 m in front) is not into the water.
+  { id: "pond", x: -78.2, z: -7.4, yawDeg: 180 },
   { id: "north-end", x: SOUTH_GATE_X, z: -22, yawDeg: 0 },
   { id: "south-west", x: SOUTH_GATE_X - 2.3, z: 12.5, yawDeg: 90 },
   { id: "south-east", x: SOUTH_GATE_X + 2.3, z: 12.5, yawDeg: -90 },
+  ...FIRE_PIT_BENCHES,
 ];
 
 const HALF = 1 / 2;

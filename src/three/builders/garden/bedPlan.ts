@@ -48,7 +48,7 @@ function planBed(bed: FlowerBed, bedIndex: number): Ranked[] {
   const scale = bed.scale ?? BED_STYLE.scale;
   const usableX = Math.max(0, bed.width - BED_STYLE.edgeInset * 2);
   const usableZ = Math.max(0, bed.depth - BED_STYLE.edgeInset * 2);
-  const cell = 1 / Math.sqrt(bed.density);
+  const cell = 1 / Math.sqrt(bed.density * BED_STYLE.densityScale);
   const columns = Math.max(1, Math.round(usableX / cell));
   const rows = Math.max(1, Math.round(usableZ / cell));
   const cellX = usableX / columns;

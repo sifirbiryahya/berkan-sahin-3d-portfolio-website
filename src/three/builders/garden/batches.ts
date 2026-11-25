@@ -1,13 +1,16 @@
 import type { Group, Material } from "three";
 
+import { DISTRICT_MODELS } from "@/config/models";
+
 import { MeshBatch, type ShadowFlags } from "@/three/geometry/batch";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
+import type { ModelSet } from "@/three/models/modelSet";
 
 import { DISTRICT_DETAIL_FLAG } from "../contract";
 
 /**
  * The batches the botanical garden is merged into, one per material (one draw call each; docs/adr/
- * 0019, 12B addendum): the steps of the build only add parts to them and `mergeSteps` makes the
+ * 0019, 12B addendum; stage 15E' added the atlas of the Poly Haven models): the steps of the build only add parts to them and `mergeSteps` makes the
  * meshes. A batch holds plain geometry in memory (nothing on the graphics card), so an aborted build
  * frees it by dropping the batches.
  */
@@ -22,8 +25,10 @@ export interface GardenBatches {
   flat: MeshBatch;
   /** Stone with its texture: kerbs, edges, rocks. */
   stone: MeshBatch;
-  /** Timber with its texture: the bridge, the pergola, the benches. */
+  /** Timber with its texture: the bridge, the pergola, the deck, the table, the tool wall. */
   timber: MeshBatch;
+  /** The textured Poly Haven models (fire pit, benches, planters, tools), drawn with the atlas of the group `garden`. */
+  atlas: MeshBatch;
 }
 
 export function createGardenBatches(): GardenBatches {
@@ -34,6 +39,7 @@ export function createGardenBatches(): GardenBatches {
     flat: new MeshBatch(),
     stone: new MeshBatch(),
     timber: new MeshBatch(),
+    atlas: new MeshBatch(),
   };
 }
 
@@ -49,6 +55,7 @@ export function mergeSteps(
   batches: GardenBatches,
   mats: MaterialSet,
   group: Group,
+  models?: ModelSet,
 ): (() => void)[] {
   const merge = (batch: MeshBatch, name: string, material: Material, shadows: ShadowFlags) => {
     if (batch.isEmpty) return;
@@ -65,6 +72,9 @@ export function mergeSteps(
     () => {
       merge(batches.timber, "garden:timber", mats.timber, SOLID);
       merge(batches.canopy, "garden:canopy", mats.canopy, SOLID);
+      // The atlas material belongs to the model set (it frees it); the mesh is only made when the set has it.
+      const atlas = models?.atlasMaterial(DISTRICT_MODELS.garden.atlasGroup);
+      if (atlas) merge(batches.atlas, "garden:atlas", atlas, SOLID);
     },
     () => merge(batches.leaves, "garden:leaves", mats.leaf, SOFT),
     () => merge(batches.petals, "garden:petals", mats.petal, SOFT),

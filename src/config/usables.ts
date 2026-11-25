@@ -1,4 +1,5 @@
 import type { DistrictId } from "./districts";
+import { GARDEN_USABLES } from "./garden/usables";
 import { GYM_USABLES } from "./gym/usables";
 import { LUNAPARK_USABLES } from "./lunapark/usables";
 import type { RideId } from "./lunapark/names";
@@ -28,6 +29,7 @@ export interface Usable {
 
 /** The usables of each district that has some (a district not listed has none). */
 export const DISTRICT_USABLES: Partial<Record<DistrictId, readonly Usable[]>> = {
+  garden: GARDEN_USABLES,
   park: PARK_USABLES,
   gym: GYM_USABLES,
   pier: PIER_USABLES,

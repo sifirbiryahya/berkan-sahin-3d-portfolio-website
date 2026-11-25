@@ -116,6 +116,17 @@ export const GARDEN_PATHS = {
   /** The gravel lies this far above the floor (and above the gates' connector paths). */
   lift: 0.03,
   color: "#dfcb9d",
+  /**
+   * The gravel strips are laid in tiles about `size` metres wide, each one of these colours (stage
+   * 15E': a path of mixed pebbles and flagstone, not one flat sheet). A strip lies `stripStep` higher
+   * than the one before it, so where two strips cross the upper one shows and nothing flickers.
+   */
+  tiles: {
+    size: 1.6,
+    colors: ["#d6c7a2", "#c9ba96", "#dccfae", "#bfb08c", "#d1c19b"],
+    stripStep: 0.0006,
+    seed: 47,
+  },
   kerb: { width: 0.18, height: 0.07, color: "#c4b79b", colorDark: "#b4a68a", minLength: 0.3 },
   /** The kerb round a round patch is cut into blocks about this long. */
   ringBlockLength: 1.1,

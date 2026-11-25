@@ -1,12 +1,21 @@
+import { Mesh } from "three";
 import { describe, expect, it } from "vitest";
 
+import { benchModelStretchX } from "@/config/benchModel";
+import { budgetDrawCalls, budgetTriangles } from "@/config/budget";
 import { DISTRICTS, mainGate, type GroundBox } from "@/config/districts";
 import { FLOWER_SPECIES_IDS, type FlowerSpeciesId } from "@/config/flowers";
+import { DISTRICT_MODELS, WORLD_MODEL_IDS } from "@/config/models";
+import { modelSize } from "@/config/roomModels";
 import {
   BIRD_BATH,
+  FIRE_PIT,
+  FIRE_PIT_BENCH_RING_M,
+  GARDEN_DECK,
   GARDEN_FLOWER_BEDS,
   GARDEN_BENCH,
   GARDEN_BENCHES,
+  gardenBenchSeatId,
   GARDEN_BOUNDS,
   GARDEN_EDGE_MARGIN_M,
   GARDEN_HUB,
@@ -26,6 +35,7 @@ import {
 } from "@/config/garden";
 import { NAV } from "@/config/navigation";
 import { CLUTTER } from "@/config/props";
+import { SEATING } from "@/config/squareLife";
 import { SPAWN_POINT } from "@/config/world";
 
 import { isWalkable } from "@/three/navigation/grid";
@@ -33,17 +43,27 @@ import { planRoute } from "@/three/navigation/planner";
 import { getWorldGrid } from "@/three/navigation/worldGrid";
 import { degToRad } from "@/lib/geometry";
 import { createFlatMaterialSet } from "@/three/materials/createMaterialSet";
+import { loadModelSetFromDisk } from "@/three/models/testing";
 
+import { createSquareLife } from "../../life/squareLife";
 import { countStats } from "../stats";
 import { planBedClumps } from "./bedPlan";
 import { createGarden, createGardenBuild } from "./createGarden";
 
 const grid = getWorldGrid();
 const mats = createFlatMaterialSet();
+// The real baked models (public/models), as the browser loads them, for each tier's files.
+const models = await loadModelSetFromDisk(WORLD_MODEL_IDS);
+const lowModels = await loadModelSetFromDisk(WORLD_MODEL_IDS, "low");
 
 /** Resolution of the overlap check (metres). */
 const CELL_M = 0.2;
 const HALF = 1 / 2;
+/** The quality tiers' foliage scale on the low tier (config/quality.ts: low 0.5, medium and high 1). */
+const LOW_TIER_SCALE = 0.5;
+/** The garden alone takes at most this share of a view's draw calls, and of its triangles. */
+const GARDEN_SHARE_MAX = 0.1;
+const GARDEN_SHARE_MAX_TRIANGLES = 0.3;
 
 type Group = "bed" | "path" | "water" | "structure";
 
@@ -76,6 +96,43 @@ function ovalShape(id: string, oval: Oval, grow: number): Shape {
     group: "water",
     box: around(oval.center, rx * 2, rz * 2),
     contains: (x, z) => ((x - oval.center.x) / rx) ** 2 + ((z - oval.center.z) / rz) ** 2 <= 1,
+  };
+}
+
+/** The obstacles of the fire-pit corner, the tool corner and the plants (stage 15E'). */
+const CAMP_OBSTACLE =
+  /^garden:(fire-pit|picnic-table|planter:|tool-wall|workbench|bucket|conifer:|topiary:)/;
+
+/** A circle or rectangle obstacle as a shape (a rectangle may be turned). */
+function obstacleShape(obstacle: ReturnType<typeof gardenObstacles>[number]): Shape {
+  const id = `structure:${obstacle.id}`;
+  if (obstacle.kind === "circle") {
+    const { center, radius } = obstacle;
+    return {
+      id,
+      group: "structure",
+      box: around(center, radius * 2, radius * 2),
+      contains: (x, z) => Math.hypot(x - center.x, z - center.z) <= radius,
+    };
+  }
+  const { center, width, depth } = obstacle;
+  const yaw = degToRad(obstacle.yawDeg);
+  const cos = Math.cos(yaw);
+  const sin = Math.sin(yaw);
+  const reachX = Math.abs(cos) * width * HALF + Math.abs(sin) * depth * HALF;
+  const reachZ = Math.abs(sin) * width * HALF + Math.abs(cos) * depth * HALF;
+  return {
+    id,
+    group: "structure",
+    box: around(center, reachX * 2, reachZ * 2),
+    contains: (x, z) => {
+      const dx = x - center.x;
+      const dz = z - center.z;
+      return (
+        Math.abs(dx * cos - dz * sin) <= width * HALF &&
+        Math.abs(dx * sin + dz * cos) <= depth * HALF
+      );
+    },
   };
 }
 
@@ -144,6 +201,12 @@ function shapes(): Shape[] {
     box: around(GARDEN_HUB, BIRD_BATH.bowl.radiusTop * 2, BIRD_BATH.bowl.radiusTop * 2),
     contains: (x, z) => Math.hypot(x - GARDEN_HUB.x, z - GARDEN_HUB.z) <= BIRD_BATH.bowl.radiusTop,
   });
+  // The fire-pit corner and the tool corner (stage 15E'): the deck is ground, the rest stands on it.
+  list.push(rectShape("path:deck", "path", GARDEN_DECK.box));
+  for (const obstacle of gardenObstacles()) {
+    if (!CAMP_OBSTACLE.test(obstacle.id)) continue;
+    list.push(obstacleShape(obstacle));
+  }
   const archHalf = ROSE_ARCH.gapWidth / 2 + ROSE_ARCH.postSize / 2;
   for (const side of [-1, 1]) {
     list.push(
@@ -372,17 +435,135 @@ describe("the garden's build (docs/adr/0019, 12B addendum)", () => {
     ]);
   });
 
-  it("keeps within 25 draw calls and 45 000 triangles, fewer on the low tier", () => {
-    const full = countStats(createGarden(mats, 1));
+  it("adds one mesh, the atlas of the Poly Haven models, when the models are loaded", () => {
+    const names: string[] = [];
+    createGarden(mats, 1, models).traverse((object) => {
+      if (object instanceof Mesh) names.push(object.name);
+    });
+    expect(names).toEqual([
+      "garden:flat",
+      "garden:stone",
+      "garden:timber",
+      "garden:canopy",
+      "garden:atlas",
+      "garden:leaves",
+      "garden:petals",
+    ]);
+  });
+
+  it("keeps within 25 draw calls and 45 000 triangles on every tier, fewer on the low tier", () => {
     const { budget } = DISTRICTS.garden;
-    expect(full.meshes).toBeLessThanOrEqual(budget.drawCalls);
-    expect(full.triangles).toBeLessThanOrEqual(budget.triangles);
-    const thin = countStats(createGarden(mats, 0.5));
+    const plain = countStats(createGarden(mats, 1));
+    const full = countStats(createGarden(mats, 1, models));
+    const thin = countStats(createGarden(mats, LOW_TIER_SCALE, lowModels));
+    for (const stats of [plain, full, thin]) {
+      expect(stats.meshes).toBeLessThanOrEqual(budget.drawCalls);
+      expect(stats.triangles).toBeLessThanOrEqual(budget.triangles);
+    }
     expect(thin.meshes).toBe(full.meshes);
     expect(thin.triangles).toBeLessThan(full.triangles);
+    // The garden alone is a small part of what a view may draw on each tier.
+    expect(thin.meshes).toBeLessThanOrEqual(budgetDrawCalls("low") * GARDEN_SHARE_MAX);
+    expect(full.meshes).toBeLessThanOrEqual(budgetDrawCalls("medium") * GARDEN_SHARE_MAX);
+    expect(thin.triangles).toBeLessThanOrEqual(budgetTriangles("low") * GARDEN_SHARE_MAX_TRIANGLES);
+    expect(full.triangles).toBeLessThanOrEqual(
+      budgetTriangles("medium") * GARDEN_SHARE_MAX_TRIANGLES,
+    );
   });
 
   it("builds the same garden for the same call", () => {
-    expect(countStats(createGarden(mats, 1))).toEqual(countStats(createGarden(mats, 1)));
+    expect(countStats(createGarden(mats, 1, models))).toEqual(
+      countStats(createGarden(mats, 1, models)),
+    );
+  });
+});
+
+describe("the fire-pit corner and the tool corner (stage 15E')", () => {
+  const life = createSquareLife();
+  const garden = DISTRICTS.garden;
+
+  it("makes every garden bench a seat at the square's seat height, with an approach on the grid", () => {
+    for (const bench of GARDEN_BENCHES) {
+      const seat = life.seats.find((candidate) => candidate.id === gardenBenchSeatId(bench.id));
+      expect(seat, bench.id).toBeDefined();
+      expect(seat?.kind, bench.id).toBe("bench");
+      expect(seat?.seatHeightM, bench.id).toBeCloseTo(CLUTTER.bench.seatHeight, 9);
+      // The walk may stop a little short where the grid is blocked, but never farther than the arrival distance.
+      const route = planRoute(grid, SPAWN_POINT, seat?.approach ?? SPAWN_POINT);
+      const stop = route?.target ?? { x: Infinity, z: Infinity };
+      const approach = seat?.approach ?? SPAWN_POINT;
+      expect(Math.hypot(stop.x - approach.x, stop.z - approach.z), bench.id).toBeLessThanOrEqual(
+        SEATING.arriveM,
+      );
+    }
+  });
+
+  it("seats four benches round the pit, each facing it", () => {
+    const round = GARDEN_BENCHES.filter((bench) => bench.id.startsWith("firepit-"));
+    expect(round).toHaveLength(4);
+    for (const bench of round) {
+      expect(Math.hypot(bench.x - FIRE_PIT.at.x, bench.z - FIRE_PIT.at.z)).toBeCloseTo(
+        FIRE_PIT_BENCH_RING_M,
+        9,
+      );
+      const yaw = degToRad(bench.yawDeg);
+      // A sitter faces (sin yaw, cos yaw): towards the pit.
+      const toPit = {
+        x: (FIRE_PIT.at.x - bench.x) / FIRE_PIT_BENCH_RING_M,
+        z: (FIRE_PIT.at.z - bench.z) / FIRE_PIT_BENCH_RING_M,
+      };
+      expect(Math.sin(yaw), bench.id).toBeCloseTo(toPit.x, 6);
+      expect(Math.cos(yaw), bench.id).toBeCloseTo(toPit.z, 6);
+    }
+  });
+
+  it("blocks the grid at the pit, the table, the planters, the tool wall and the workbench", () => {
+    const ids = gardenObstacles().map((obstacle) => obstacle.id);
+    for (const id of [
+      "garden:fire-pit",
+      "garden:picnic-table",
+      "garden:tool-wall",
+      "garden:workbench",
+      "garden:bucket",
+    ]) {
+      expect(ids, id).toContain(id);
+    }
+    expect(ids.filter((id) => id.startsWith("garden:planter:"))).toHaveLength(3);
+    expect(isWalkable(grid, FIRE_PIT.at)).toBe(false);
+  });
+
+  it("keeps the arrival view clear: nothing new on the south path between the arrival and the arch", () => {
+    // The follow camera stands south of the arrival looking north through the arch.
+    const corridor = ROSE_ARCH.gapWidth / 2 + 1.2;
+    for (const obstacle of gardenObstacles()) {
+      if (
+        !/^garden:(conifer|topiary|picnic|planter|fire-pit|workbench|bucket|tool)/.test(obstacle.id)
+      )
+        continue;
+      const { x, z } = obstacle.center;
+      const inCorridor =
+        Math.abs(x - ROSE_ARCH.x) < corridor && z > garden.arrival.z && z < GARDEN_BOUNDS.maxZ;
+      expect(inCorridor, obstacle.id).toBe(false);
+    }
+  });
+
+  it("stretches the bench model to the square bench's footprint (its seat is as high)", () => {
+    const bench = modelSize(DISTRICT_MODELS.garden.bench);
+    expect(bench.width * benchModelStretchX(DISTRICT_MODELS.garden.bench)).toBeCloseTo(
+      CLUTTER.bench.length,
+      6,
+    );
+    expect(bench.depth).toBeLessThanOrEqual(CLUTTER.bench.seatDepth + 0.1);
+  });
+
+  it("keeps every new thing inside the fence with room to spare", () => {
+    for (const obstacle of gardenObstacles()) {
+      if (!CAMP_OBSTACLE.test(obstacle.id)) continue;
+      const shape = obstacleShape(obstacle);
+      expect(shape.box.minX, obstacle.id).toBeGreaterThanOrEqual(GARDEN_BOUNDS.minX);
+      expect(shape.box.maxX, obstacle.id).toBeLessThanOrEqual(GARDEN_BOUNDS.maxX);
+      expect(shape.box.minZ, obstacle.id).toBeGreaterThanOrEqual(GARDEN_BOUNDS.minZ);
+      expect(shape.box.maxZ, obstacle.id).toBeLessThanOrEqual(GARDEN_BOUNDS.maxZ);
+    }
   });
 });

@@ -21,6 +21,8 @@ import {
  * icon here with the usable.
  */
 export const USABLE_ICONS: Readonly<Record<string, LucideIcon>> = {
+  // Garden
+  "garden-bench": Armchair,
   // Park
   swing: Wind,
   slide: TrendingDown,
