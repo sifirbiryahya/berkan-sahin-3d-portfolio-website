@@ -258,7 +258,7 @@ export function placementMatrix(scale, yawDeg, offset = [0, 0, 0]) {
 }
 
 /** Cofactor matrix of the upper 3x3 (the inverse transpose up to a scale), row-major. */
-function normalMatrix(m) {
+export function normalMatrix(m) {
   const at = (col, row) => m[col * 4 + row] ?? 0;
   const [a, b, c] = [at(0, 0), at(1, 0), at(2, 0)];
   const [d, e, f] = [at(0, 1), at(1, 1), at(2, 1)];
@@ -276,7 +276,7 @@ function normalMatrix(m) {
   ];
 }
 
-function determinant3(m) {
+export function determinant3(m) {
   const at = (col, row) => m[col * 4 + row] ?? 0;
   return (
     at(0, 0) * (at(1, 1) * at(2, 2) - at(2, 1) * at(1, 2)) -
@@ -590,7 +590,7 @@ export function triangleCount(parts) {
   return parts.reduce((sum, part) => sum + part.indices.length / 3, 0);
 }
 
-function padTo(length) {
+export function padTo(length) {
   return (ALIGN - (length % ALIGN)) % ALIGN;
 }
 
@@ -677,9 +677,17 @@ export function writeGlb(parts) {
     bufferViews,
     buffers: [{ byteLength }],
   };
+  return assembleGlb(json, Buffer.concat(chunks));
+}
+
+/**
+ * Wrap a glTF JSON document and its binary chunk into a GLB file (the JSON padded with spaces, both
+ * chunks 4-byte aligned).
+ * @param {object} json @param {Buffer} bin @returns {Buffer}
+ */
+export function assembleGlb(json, bin) {
   const jsonBytes = Buffer.from(JSON.stringify(json), "utf8");
   const jsonPadded = Buffer.concat([jsonBytes, Buffer.alloc(padTo(jsonBytes.length), SPACE)]);
-  const bin = Buffer.concat(chunks);
   const total =
     GLB_HEADER_BYTES + CHUNK_HEADER_BYTES + jsonPadded.length + CHUNK_HEADER_BYTES + bin.length;
   const out = Buffer.alloc(total);

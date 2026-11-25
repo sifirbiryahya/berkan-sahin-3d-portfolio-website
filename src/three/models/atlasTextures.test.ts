@@ -1,0 +1,107 @@
+import { LinearSRGBColorSpace, SRGBColorSpace, Texture, TextureLoader } from "three";
+import { describe, expect, it, vi } from "vitest";
+
+import { QUALITY } from "@/config/quality";
+
+import {
+  acquireAtlasTextures,
+  cachedAtlasLoads,
+  loadAtlasTextures,
+  releaseAtlasTextures,
+  type AtlasTextures,
+} from "./atlasTextures";
+
+function textures(group: string, tier: "low" | "medium" | "high"): AtlasTextures {
+  return {
+    group,
+    tier,
+    color: new Texture(),
+    normal: tier === "low" ? null : new Texture(),
+    orm: new Texture(),
+  };
+}
+
+describe("loadAtlasTextures", () => {
+  it("sets the colour spaces, the unflipped glTF orientation, mip maps and the tier's anisotropy", async () => {
+    const loader = new TextureLoader();
+    const loaded: string[] = [];
+    vi.spyOn(loader, "loadAsync").mockImplementation((url: string) => {
+      loaded.push(url);
+      return Promise.resolve(new Texture());
+    });
+
+    const medium = await loadAtlasTextures("room", "medium", loader);
+    expect(loaded.sort()).toEqual([
+      "/models/atlas/room-color.webp",
+      "/models/atlas/room-normal.webp",
+      "/models/atlas/room-orm.webp",
+    ]);
+    expect(medium.color.colorSpace).toBe(SRGBColorSpace);
+    expect(medium.normal?.colorSpace).toBe(LinearSRGBColorSpace);
+    expect(medium.orm.colorSpace).toBe(LinearSRGBColorSpace);
+    for (const texture of [medium.color, medium.normal, medium.orm]) {
+      expect(texture?.flipY).toBe(false);
+      expect(texture?.generateMipmaps).toBe(true);
+      expect(texture?.anisotropy).toBe(QUALITY.medium.anisotropy);
+    }
+
+    loaded.length = 0;
+    const low = await loadAtlasTextures("room", "low", loader);
+    expect(loaded.sort()).toEqual([
+      "/models/atlas/room-color.low.webp",
+      "/models/atlas/room-orm.webp",
+    ]);
+    expect(low.normal).toBeNull();
+  });
+});
+
+describe("acquireAtlasTextures", () => {
+  it("loads once per group and tier, shares it and frees it after the last release", async () => {
+    const loaded = textures("room", "medium");
+    const load = vi.fn().mockResolvedValue(loaded);
+    const dispose = vi.spyOn(loaded.color, "dispose");
+    const [first, second] = await Promise.all([
+      acquireAtlasTextures("room", "medium", load),
+      acquireAtlasTextures("room", "medium", load),
+    ]);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(first).toBe(loaded);
+    expect(second).toBe(loaded);
+    expect(cachedAtlasLoads()).toBe(1);
+
+    releaseAtlasTextures(loaded);
+    expect(dispose).not.toHaveBeenCalled();
+    releaseAtlasTextures(loaded);
+    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(cachedAtlasLoads()).toBe(0);
+    // A stray extra release does nothing.
+    releaseAtlasTextures(loaded);
+    expect(dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a load per tier", async () => {
+    const medium = textures("room", "medium");
+    const low = textures("room", "low");
+    const load = vi.fn((_group: string, tier: string) =>
+      Promise.resolve(tier === "low" ? low : medium),
+    );
+    await acquireAtlasTextures("room", "medium", load);
+    await acquireAtlasTextures("room", "low", load);
+    expect(load).toHaveBeenCalledTimes(2);
+    releaseAtlasTextures(medium);
+    releaseAtlasTextures(low);
+    expect(cachedAtlasLoads()).toBe(0);
+  });
+
+  it("resolves to undefined when the pictures fail, and tries again next time", async () => {
+    const failing = vi.fn().mockRejectedValue(new Error("offline"));
+    await expect(acquireAtlasTextures("room", "high", failing)).resolves.toBeUndefined();
+    expect(cachedAtlasLoads()).toBe(0);
+
+    const loaded = textures("room", "high");
+    await expect(
+      acquireAtlasTextures("room", "high", vi.fn().mockResolvedValue(loaded)),
+    ).resolves.toBe(loaded);
+    releaseAtlasTextures(loaded);
+  });
+});

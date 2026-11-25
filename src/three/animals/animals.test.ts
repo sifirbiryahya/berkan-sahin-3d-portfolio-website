@@ -2,7 +2,7 @@ import { SkinnedMesh } from "three";
 import { describe, expect, it } from "vitest";
 
 import { ANIMAL_JOINT_NAMES, ANIMALS, ANIMALS_PER_KIND } from "@/config/animals";
-import { BUDGET } from "@/config/budget";
+import { budgetTriangles } from "@/config/budget";
 import { createFlatMaterialSet } from "@/three/materials/createMaterialSet";
 
 import {
@@ -63,7 +63,7 @@ describe("animalsForTier", () => {
       disposeAnimal(group, mats);
       return sum + count;
     }, 0);
-    expect(triangles).toBeLessThan(BUDGET.triangles / 20);
+    expect(triangles).toBeLessThan(budgetTriangles("low") / 20);
   });
 });
 

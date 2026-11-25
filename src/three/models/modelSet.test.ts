@@ -1,9 +1,16 @@
-import { type BufferAttribute, BufferGeometry, Float32BufferAttribute } from "three";
+import {
+  type BufferAttribute,
+  BufferGeometry,
+  Float32BufferAttribute,
+  type Mesh,
+  MeshStandardMaterial,
+} from "three";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { MODEL_MANIFEST } from "@/config/models";
 
 import { PART_ATTRIBUTES, paint, prepare } from "../geometry/attributes";
+import { MeshBatch } from "../geometry/batch";
 import { mergeOrThrow } from "../geometry/merge";
 
 import { loadModels } from "./loadModels";
@@ -40,7 +47,8 @@ describe("ModelSet over the baked files", () => {
       expect(geometry.getAttribute("normal").count).toBe(position.count);
       const uv = geometry.getAttribute("uv");
       expect(uv.itemSize).toBe(2);
-      expect(uv.array.every((value) => value === 0)).toBe(true);
+      // Vertex-colour models carry zero UVs; atlas models carry their real ones (below).
+      if (!entry.atlas) expect(uv.array.every((value) => value === 0)).toBe(true);
     }
   });
 
@@ -89,7 +97,85 @@ describe("ModelSet over the baked files", () => {
   });
 });
 
+const ATLAS_IDS = MODEL_MANIFEST.filter((entry) => entry.atlas).map((entry) => entry.id);
+
+describe("ModelSet atlas models (docs/adr/0022)", () => {
+  it("hands out geometry with the real UVs and a white colour, following the rule of `prepare`", () => {
+    expect(ATLAS_IDS.length).toBeGreaterThan(0);
+    for (const id of ATLAS_IDS) {
+      const geometry = models.geometryOf(id);
+      expect(geometry.index, id).toBeNull();
+      expect(Object.keys(geometry.attributes).sort(), id).toEqual([...PART_ATTRIBUTES].sort());
+      const uv = geometry.getAttribute("uv") as BufferAttribute;
+      expect(
+        uv.array.some((value) => value > 0),
+        id,
+      ).toBe(true);
+      expect(
+        uv.array.every((value) => value >= 0 && value <= 1),
+        id,
+      ).toBe(true);
+      const color = geometry.getAttribute("color") as BufferAttribute;
+      expect(
+        color.array.every((value) => value === 1),
+        id,
+      ).toBe(true);
+      expect(models.atlasGroupOf(id), id).toBe("room");
+      expect(() => models.materialOf(id), id).toThrow(/atlasMaterial/);
+    }
+  });
+
+  it("has one atlas material per group (colour, normal map, orm as roughness and metalness)", () => {
+    const material = models.atlasMaterial("room");
+    expect(material).toBeInstanceOf(MeshStandardMaterial);
+    expect(models.atlasMaterial("room")).toBe(material);
+    expect(material?.map).toBeDefined();
+    expect(material?.normalMap).not.toBeNull();
+    expect(material?.roughnessMap).not.toBeNull();
+    expect(material?.roughnessMap).toBe(material?.metalnessMap);
+    expect(models.atlasMaterial("no-such-group")).toBeUndefined();
+    expect(models.atlasGroupOf("bench")).toBeUndefined();
+  });
+
+  it("merges the furniture into one mesh with the atlas material (one draw call)", () => {
+    const material = models.atlasMaterial("room");
+    expect(material).toBeDefined();
+    const batch = new MeshBatch();
+    let triangles = 0;
+    for (const id of ATLAS_IDS) {
+      const geometry = models.geometryOf(id);
+      triangles += geometry.getAttribute("position").count / 3;
+      batch.add(geometry);
+    }
+    const mesh: Mesh = batch.toMesh("furniture", material as MeshStandardMaterial);
+    expect(mesh.material).toBe(material);
+    expect(mesh.geometry.getAttribute("position").count / 3).toBe(triangles);
+    expect(Object.keys(mesh.geometry.attributes).sort()).toEqual([...PART_ATTRIBUTES].sort());
+    mesh.geometry.dispose();
+  });
+
+  it("loads the lighter geometry and no normal map on the low tier", async () => {
+    const low = await loadModelSetFromDisk(ATLAS_IDS, "low");
+    for (const id of ATLAS_IDS) {
+      expect(low.geometryOf(id).getAttribute("position").count, id).toBeLessThan(
+        models.geometryOf(id).getAttribute("position").count,
+      );
+    }
+    expect(low.atlasMaterial("room")?.normalMap ?? null).toBeNull();
+    low.dispose();
+  });
+});
+
 describe("loadModels", () => {
+  it("leaves atlas models out, with no atlas material, when their pictures cannot load", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const set = await loadModels(ATLAS_IDS);
+    for (const id of ATLAS_IDS) expect(set.has(id), id).toBe(false);
+    expect(set.atlasMaterial("room")).toBeUndefined();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]?.[0])).toContain("sofa-02");
+  });
+
   it("leaves a model that cannot be loaded out of the set and warns once", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const progress: number[] = [];

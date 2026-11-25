@@ -1,6 +1,6 @@
 # 3D model lisansları
 
-Projedeki üçüncü taraf 3D modellerin hepsi **Kenney** paketlerinden gelir ve **CC0 1.0** (kamu malı) lisanslıdır. Lisans metni her paketin `License.txt` dosyasında, `assets/models/<paket>/` altındadır; ADR-0021'e göre kaynak GLB'ler orada saklanır ama sunulmaz.
+Projedeki üçüncü taraf 3D modellerin hepsi **Kenney** paketlerinden ya da **Poly Haven**'dan (dokulu PBR modeller, ADR-0022) gelir ve **CC0 1.0** (kamu malı) lisanslıdır. Lisans metni her paketin `License.txt` dosyasında (Poly Haven için her modelin kendi klasöründe, `assets/models/polyhaven/<ad>/License.txt`), `assets/models/<paket>/` altındadır; ADR-0021'e göre kaynak GLB'ler orada saklanır ama sunulmaz.
 
 Sunulan dosyalar (`public/models/<paket>/<ad>.glb`) kaynak GLB'lerden `npm run models:bake` ile üretilir: köşe rengine pişirilir, UV, doku ve malzeme atılır, ölçek ve yönelim düzeltilir. Bu yüzden her satırın "Değişiklik" sütunu aynıdır. `scripts/bake-models.mjs`, bu dosyada satırı olmayan bir modeli pişirmeyi reddeder (CLAUDE.md madde 14).
 
@@ -44,3 +44,6 @@ Yeni model eklemeden önce `src/config/models.manifest.json` içine girilir ve b
 | coaster-kit/lunapark-stall-drinks.glb | https://kenney.nl/assets/coaster-kit (`stall-drinks.glb`) | Kenney | CC0 1.0 | https://creativecommons.org/publicdomain/zero/1.0/ | köşe rengine pişirildi, UV/doku atıldı | 2026-11-20 |
 | coaster-kit/bin.glb | https://kenney.nl/assets/coaster-kit (`trash.glb`) | Kenney | CC0 1.0 | https://creativecommons.org/publicdomain/zero/1.0/ | köşe rengine pişirildi, UV/doku atıldı | 2026-11-20 |
 | coaster-kit/queue-straight.glb | https://kenney.nl/assets/coaster-kit (`queue-straight.glb`) | Kenney | CC0 1.0 | https://creativecommons.org/publicdomain/zero/1.0/ | köşe rengine pişirildi, UV/doku atıldı | 2026-11-20 |
+| polyhaven/sofa-02.glb | https://polyhaven.com/a/sofa_02 (`sofa_02_1k.gltf`) | Kirill Sannikov (Poly Haven) | CC0 1.0 | https://creativecommons.org/publicdomain/zero/1.0/ | sadeleştirildi (`.low.glb` telefon sürümü dahil), dokuları `public/models/atlas/room-*.webp` atlasına birleştirildi, UV atlasa taşındı | 2026-11-25 |
+| polyhaven/side-table-01.glb | https://polyhaven.com/a/side_table_01 (`side_table_01_1k.gltf`) | James Ray Cock (Poly Haven) | CC0 1.0 | https://creativecommons.org/publicdomain/zero/1.0/ | sadeleştirildi (`.low.glb` telefon sürümü dahil), dokuları `public/models/atlas/room-*.webp` atlasına birleştirildi, UV atlasa taşındı | 2026-11-25 |
+| polyhaven/television-01.glb | https://polyhaven.com/a/Television_01 (`Television_01_1k.gltf`) | Gabriel Radić (Poly Haven) | CC0 1.0 | https://creativecommons.org/publicdomain/zero/1.0/ | sadeleştirildi (`.low.glb` telefon sürümü dahil), dokuları `public/models/atlas/room-*.webp` atlasına birleştirildi, UV atlasa taşındı | 2026-11-25 |

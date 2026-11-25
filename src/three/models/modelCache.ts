@@ -1,3 +1,6 @@
+import { modelEntry } from "@/config/models";
+import { DEFAULT_QUALITY, type QualityTier } from "@/config/quality";
+
 import { loadModels } from "./loadModels";
 import type { ModelSet } from "./modelSet";
 
@@ -11,23 +14,30 @@ const loads = new Map<string, TrackedPromise<ModelSet>>();
 /** How many world builds hold each loaded set; the last release frees it. */
 const holders = new Map<ModelSet, number>();
 
-function keyOf(ids: readonly string[]): string {
-  return [...ids].sort().join("|");
+/**
+ * The cache key of a load: the ids, and the quality tier when an atlas model is among them (its
+ * file and pictures depend on the tier; the square's vertex-colour models do not).
+ */
+function keyOf(ids: readonly string[], tier: QualityTier): string {
+  const tiered = ids.some((id) => modelEntry(id)?.atlas !== undefined);
+  return `${tiered ? `${tier}:` : ""}${[...ids].sort().join("|")}`;
 }
 
 /**
  * The loaded models for a list of ids: one load per distinct list, shared by every caller (the
- * square is rebuilt for another quality tier and must not download its models again). Never
- * rejects: models that fail are missing from the set.
+ * square is rebuilt for another quality tier and must not download its models again; only atlas
+ * models, whose files depend on the `tier`, load once per tier). Never rejects: models that fail
+ * are missing from the set.
  */
 export function loadModelSet(
   ids: readonly string[],
   onProgress?: (fraction: number) => void,
+  tier: QualityTier = DEFAULT_QUALITY,
 ): Promise<ModelSet> {
-  const key = keyOf(ids);
+  const key = keyOf(ids, tier);
   const existing = loads.get(key);
   if (existing) return existing;
-  const promise: TrackedPromise<ModelSet> = loadModels(ids, onProgress).then((set) => {
+  const promise: TrackedPromise<ModelSet> = loadModels(ids, onProgress, tier).then((set) => {
     promise.status = "fulfilled";
     promise.value = set;
     return set;

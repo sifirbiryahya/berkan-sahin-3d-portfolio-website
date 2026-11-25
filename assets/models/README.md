@@ -19,3 +19,7 @@ Hepsi Kenney'den (https://kenney.nl) indirildi, lisans **CC0 1.0** (https://crea
 | `nature-kit/`       | https://kenney.nl/assets/nature-kit (Nature Kit)             |
 | `pirate-kit/`       | https://kenney.nl/assets/pirate-kit (Pirate Kit)             |
 | `watercraft-pack/`  | https://kenney.nl/assets/watercraft-pack (Watercraft Pack)   |
+
+## Poly Haven (dokulu modeller, ADR-0022)
+
+`polyhaven/<varlik>/` klasörleri `node scripts/fetch-polyhaven.mjs` ile indirilir (CC0 1.0, https://polyhaven.com, her klasörde `License.txt` ve indirme tarihi). Bunlar kaynak glTF, .bin ve jpg dosyalarıdır; `npm run models:bake` bunları `public/models/polyhaven/` ve `public/models/atlas/` altına pişirir.

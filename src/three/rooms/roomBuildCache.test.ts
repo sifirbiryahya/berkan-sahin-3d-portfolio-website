@@ -1,7 +1,12 @@
 import { Mesh, type BufferGeometry, type Group } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BUDGET, estimateRoomTextureMegabytes } from "@/config/budget";
+import {
+  BUDGET,
+  budgetRoomTextureMegabytes,
+  budgetRoomTriangles,
+  estimateRoomTextureMegabytes,
+} from "@/config/budget";
 import { INTERIOR_ROOMS, ROOM_LIGHT, type WalkableRoom } from "@/config/interiorRooms";
 import { ROOM_SHELL } from "@/config/rooms";
 
@@ -12,8 +17,11 @@ import { acquireRoomBuild, cachedRoomBuilds, clearRoomBuilds } from "./roomBuild
 
 const room = INTERIOR_ROOMS.cv as WalkableRoom;
 const TTL_MS = 1000;
-/** The budget of a walkable room (docs/adr/0013): the geometry the room itself adds. */
-const WALKABLE_TRIANGLE_CAP = BUDGET.room.triangles;
+/**
+ * The budget of a walkable room (docs/adr/0013): the geometry the room itself adds. The room is built
+ * the same on every tier, so it is held to the strictest cap (the low tier's).
+ */
+const WALKABLE_TRIANGLE_CAP = budgetRoomTriangles("low");
 const WALKABLE_MESH_CAP = BUDGET.room.meshes;
 
 function geometries(build: { group: Group }) {
@@ -76,9 +84,11 @@ describe("roomBuildCache", () => {
 
   it("keeps the room view's texture memory, projection included, within its budget", () => {
     for (const tier of ["low", "medium", "high"] as const) {
-      expect(estimateRoomTextureMegabytes(tier)).toBeLessThanOrEqual(BUDGET.room.textureMegabytes);
+      expect(estimateRoomTextureMegabytes(tier)).toBeLessThanOrEqual(
+        budgetRoomTextureMegabytes(tier),
+      );
       expect(estimateRoomTextureMegabytes(tier, "feed")).toBeLessThanOrEqual(
-        BUDGET.room.textureMegabytes,
+        budgetRoomTextureMegabytes(tier),
       );
     }
   });

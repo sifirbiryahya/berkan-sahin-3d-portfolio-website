@@ -1,0 +1,19 @@
+{
+  "fill": {
+    "color": [128, 128, 128],
+    "normal": [128, 128, 255],
+    "orm": [255, 255, 0]
+  },
+  "quality": { "color": 85, "normal": 92, "orm": 85 },
+  "groups": {
+    "room": {
+      "tile": 512,
+      "padding": 16,
+      "sizes": {
+        "low": { "color": 1024, "normal": 0, "orm": 1024 },
+        "medium": { "color": 2048, "normal": 1024, "orm": 1024 },
+        "high": { "color": 2048, "normal": 1024, "orm": 1024 }
+      }
+    }
+  }
+}

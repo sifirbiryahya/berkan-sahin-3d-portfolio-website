@@ -1,5 +1,6 @@
 import { ROOM_LIGHT, ROOM_WINDOW_VIEW } from "./interiorRooms";
 import { ENVIRONMENT, pmremTargetSize } from "./lighting";
+import { estimateAtlasMegabytes } from "./modelAtlas";
 import { QUALITY, type QualityTier } from "./quality";
 import { TEXTURES } from "./materials";
 import { ROOM_FEED, ROOM_SCREEN } from "./roomScreen";
@@ -17,10 +18,12 @@ export const BUDGET = {
    */
   drawCalls: { low: 120, medium: 200, high: 200 },
   /**
-   * Triangles in the whole scene. 160k since the roses are built petal by petal (docs/adr/0017);
-   * the low tier builds half the optional vegetation.
+   * Triangles in the whole scene, per quality tier. 160k since the roses are built petal by petal
+   * (docs/adr/0017; the low tier builds half the optional vegetation); the desktop tiers may hold
+   * 400k since the textured models of docs/adr/0022 (the draw call limit above is unchanged).
+   * `budgetTriangles` picks the tier's.
    */
-  triangles: 160_000,
+  triangles: { low: 160_000, medium: 400_000, high: 400_000 },
   /** GPU memory for textures and the shadow map, including mip maps, in megabytes. */
   textureMegabytes: 40,
   /**
@@ -40,10 +43,18 @@ export const BUDGET = {
    * geometry (triangles, meshes), the draw calls of the whole room view (room, character, screen,
    * beam, markers) and its lights (sky light, the window's sun, a few lamps without shadows).
    * `textureMegabytes` is the whole room view: the scene's textures stay resident (the square is
-   * hidden, not torn down), plus the projection's picture, the room's sun shadow (docs/adr/0014)
-   * and the window's view (docs/adr/0017).
+   * hidden, not torn down), plus the projection's picture, the room's sun shadow (docs/adr/0014),
+   * the window's view (docs/adr/0017) and the atlas pictures of the furniture (docs/adr/0022).
+   * `triangles` and `textureMegabytes` are per tier (`budgetRoomTriangles`,
+   * `budgetRoomTextureMegabytes`).
    */
-  room: { triangles: 40_000, meshes: 24, drawCalls: 40, lights: 4, textureMegabytes: 60 },
+  room: {
+    triangles: { low: 60_000, medium: 120_000, high: 120_000 },
+    meshes: 24,
+    drawCalls: 40,
+    lights: 4,
+    textureMegabytes: { low: 60, medium: 100, high: 100 },
+  },
   /** One house, merged: triangles, meshes (= draw calls) and materials. */
   house: { triangles: 4000, meshes: 6, materials: 6 },
   /** Largest total size of the files in public/textures, in kilobytes. */
@@ -55,6 +66,21 @@ export const BUDGET = {
 /** The draw call limit of a quality tier (`BUDGET.drawCalls`). */
 export function budgetDrawCalls(tier: QualityTier): number {
   return BUDGET.drawCalls[tier];
+}
+
+/** The triangle budget of the whole scene under a quality tier (`BUDGET.triangles`). */
+export function budgetTriangles(tier: QualityTier): number {
+  return BUDGET.triangles[tier];
+}
+
+/** The triangle budget of a walkable room under a quality tier (`BUDGET.room.triangles`). */
+export function budgetRoomTriangles(tier: QualityTier): number {
+  return BUDGET.room.triangles[tier];
+}
+
+/** The texture memory budget of the room view under a quality tier, in megabytes (`BUDGET.room.textureMegabytes`). */
+export function budgetRoomTextureMegabytes(tier: QualityTier): number {
+  return BUDGET.room.textureMegabytes[tier];
 }
 
 const BYTES_PER_PIXEL = 4;
@@ -97,7 +123,8 @@ function pmremBytes(cubeSize: number): number {
  * GPU memory of the room view under a quality tier, in megabytes: the scene's textures (resident
  * while the square is hidden), the projection's picture (RGBA with mip maps) and, where the tier
  * draws shadows, the room's sun shadow map (docs/adr/0014) and the cube map of the window's
- * view (docs/adr/0017). The posts room's picture is the feed's
+ * view (docs/adr/0017) and the atlas pictures of the room's textured furniture
+ * (`estimateAtlasMegabytes`, docs/adr/0022). The posts room's picture is the feed's
  * window, as tall as its picture however long the feed (docs/adr/0015); the covers it is drawn
  * from are decoded in the page's memory, not the GPU's.
  */
@@ -114,5 +141,5 @@ export function estimateRoomTextureMegabytes(
   if (QUALITY[tier].shadowMapSize > 0) bytes += ROOM_LIGHT.shadow.mapSize ** 2 * BYTES_PER_PIXEL;
   // The real view out of the window (docs/adr/0017): a half-float cube map without mip maps.
   bytes += ROOM_WINDOW_VIEW.size[tier] ** 2 * CUBE_FACES * HALF_FLOAT_RGBA_BYTES;
-  return estimateTextureMegabytes(tier) + bytes / BYTES_PER_MEGABYTE;
+  return estimateTextureMegabytes(tier) + estimateAtlasMegabytes(tier) + bytes / BYTES_PER_MEGABYTE;
 }

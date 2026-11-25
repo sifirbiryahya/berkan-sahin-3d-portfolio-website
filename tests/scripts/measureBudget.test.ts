@@ -3,7 +3,13 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { BUDGET, budgetDrawCalls } from "@/config/budget";
+import {
+  BUDGET,
+  budgetDrawCalls,
+  budgetRoomTextureMegabytes,
+  budgetRoomTriangles,
+  budgetTriangles,
+} from "@/config/budget";
 import { QUALITY_TIERS } from "@/config/quality";
 
 const SCRIPT = readFileSync(
@@ -29,7 +35,39 @@ describe("the draw call budget per quality tier (owner's rule, CLAUDE.md)", () =
     );
     for (const tier of QUALITY_TIERS) expect(entries[tier], tier).toBe(BUDGET.drawCalls[tier]);
     expect(SCRIPT).toContain("BUDGET_CALLS[measuredTier]");
-    const triangles = /const BUDGET_TRIANGLES = ([\d_]+);/.exec(SCRIPT);
-    expect(Number((triangles?.[1] ?? "").replaceAll("_", ""))).toBe(BUDGET.triangles);
+    expect(SCRIPT).toContain("BUDGET_TRIANGLES[measuredTier]");
+    const triangles = /const BUDGET_TRIANGLES = \{([^}]*)\};/.exec(SCRIPT);
+    expect(triangles, "BUDGET_TRIANGLES constant").not.toBeNull();
+    const perTier = Object.fromEntries(
+      [...(triangles?.[1] ?? "").matchAll(/(\w+):\s*([\d_]+)/g)].map(([, tier, value]) => [
+        tier,
+        Number((value ?? "").replaceAll("_", "")),
+      ]),
+    );
+    for (const tier of QUALITY_TIERS) expect(perTier[tier], tier).toBe(budgetTriangles(tier));
+  });
+});
+
+describe("the triangle and room budgets per quality tier (docs/adr/0022)", () => {
+  it("lets the desktop tiers hold 400k triangles and the phone tier 160k", () => {
+    expect(budgetTriangles("low")).toBe(160_000);
+    expect(budgetTriangles("medium")).toBe(400_000);
+    expect(budgetTriangles("high")).toBe(400_000);
+  });
+
+  it("gives a room 60k triangles on the low tier and 120k on medium and high", () => {
+    expect(budgetRoomTriangles("low")).toBe(60_000);
+    expect(budgetRoomTriangles("medium")).toBe(120_000);
+    expect(budgetRoomTriangles("high")).toBe(120_000);
+  });
+
+  it("gives the room view 100 MB of texture memory on medium and high, and keeps 60 MB on low", () => {
+    expect(budgetRoomTextureMegabytes("low")).toBe(60);
+    expect(budgetRoomTextureMegabytes("medium")).toBe(100);
+    expect(budgetRoomTextureMegabytes("high")).toBe(100);
+  });
+
+  it("leaves the draw call limits exactly as the owner set them", () => {
+    expect(BUDGET.drawCalls).toEqual({ low: 120, medium: 200, high: 200 });
   });
 });

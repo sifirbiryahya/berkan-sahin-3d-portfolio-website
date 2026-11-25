@@ -2,7 +2,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import Stats from "three/addons/libs/stats.module.js";
 
-import { BUDGET, budgetDrawCalls } from "@/config/budget";
+import { budgetDrawCalls, budgetTriangles } from "@/config/budget";
 import type { QualityTier } from "@/config/quality";
 import { DEV_TOOLS } from "@/config/scene";
 
@@ -21,6 +21,7 @@ declare global {
 /** Frame-rate graph plus draw-call and triangle counters, checked against the budget of the tier. */
 function DevStats({ tier }: { tier: QualityTier }) {
   const callBudget = budgetDrawCalls(tier);
+  const triangleBudget = budgetTriangles(tier);
   const gl = useThree((state) => state.gl);
   const frame = useRef(0);
   const warned = useRef(false);
@@ -51,9 +52,9 @@ function DevStats({ tier }: { tier: QualityTier }) {
     const { calls, triangles } = gl.info.render;
     window.__sceneInfo = { drawCalls: calls, triangles };
     if (text.current) {
-      text.current.textContent = `calls ${calls} / ${callBudget}  tris ${triangles} / ${BUDGET.triangles}`;
+      text.current.textContent = `calls ${calls} / ${callBudget}  tris ${triangles} / ${triangleBudget}`;
     }
-    if (!warned.current && (calls > callBudget || triangles > BUDGET.triangles)) {
+    if (!warned.current && (calls > callBudget || triangles > triangleBudget)) {
       warned.current = true;
       console.warn(`Scene over budget: ${calls} draw calls, ${triangles} triangles`);
     }

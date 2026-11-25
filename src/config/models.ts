@@ -1,6 +1,8 @@
 import { z } from "@/lib/zod";
 
+import { atlasGroup } from "./modelAtlas";
 import manifestJson from "./models.manifest.json";
+import type { QualityTier } from "./quality";
 
 /**
  * The manifest of the baked CC0 models (docs/adr/0021). `models.manifest.json` is the single source
@@ -48,12 +50,17 @@ const remapSchema = z.object({
   tolerance: z.number().positive(),
 });
 
-const entrySchema = z.object({
+const baseEntrySchema = z.object({
   /** Name used in the code; also the baked file name. */
   id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
   pack: z.string().regex(/^[a-z0-9-]+$/),
-  /** The source file inside `assets/models/<pack>/`. */
-  source: z.string().regex(/^[A-Za-z0-9_.-]+\.glb$/),
+  /**
+   * The source file inside `assets/models/<pack>/`: a GLB, or (atlas models from Poly Haven) a glTF in
+   * the folder of its asset, e.g. `sofa_02/sofa_02_1k.gltf`.
+   */
+  source: z
+    .string()
+    .regex(/^[A-Za-z0-9_-][A-Za-z0-9_.-]*(\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*\.(glb|gltf)$/),
   scale: z.number().positive(),
   yawDeg: z.number(),
   centerXZ: z.boolean(),
@@ -65,13 +72,50 @@ const entrySchema = z.object({
   remap: z.array(remapSchema).default([]),
   recolor: z.record(z.string(), hexColor).default({}),
   parts: z.array(partSchema).default([]),
-  material: z.enum(MODEL_MATERIALS),
+  /** The shared vertex-colour material the geometry merges into; atlas models have none (they use the atlas material). */
+  material: z.enum(MODEL_MATERIALS).optional(),
   maxTriangles: z.number().int().positive(),
+  /** Triangle cap of the `low` tier's variant (`<id>.low.glb`, atlas models only). */
+  lowTriangles: z.number().int().positive().optional(),
+  /**
+   * A textured model whose pictures are packed into the atlas of a group (docs/adr/0022). It keeps
+   * its UVs; `tile` is its tile's edge in pixels of the group's reference atlas (a multiple of the
+   * group's cell, default one cell).
+   */
+  atlas: z
+    .object({
+      group: z.string().regex(/^[a-z0-9-]+$/),
+      tile: z.number().int().positive().optional(),
+    })
+    .optional(),
   licence: z.string().min(1),
 });
 
+const entrySchema = baseEntrySchema.superRefine((entry, context) => {
+  const issue = (message: string) => context.addIssue({ code: "custom", message });
+  if (!entry.atlas) {
+    if (!entry.material) issue("a model without an atlas needs a material");
+    if (entry.lowTriangles !== undefined) issue("lowTriangles needs an atlas");
+    return;
+  }
+  if (entry.material) issue("an atlas model has no vertex-colour material");
+  if (entry.parts.length > 0 || entry.remap.length > 0 || entry.tint !== undefined) {
+    issue("an atlas model keeps its textures: no parts, remap or tint");
+  }
+  if (Object.keys(entry.recolor).length > 0) issue("an atlas model has no recolor");
+  if (entry.lowTriangles !== undefined && entry.lowTriangles > entry.maxTriangles) {
+    issue("lowTriangles is above maxTriangles");
+  }
+  const group = atlasGroup(entry.atlas.group);
+  if (!group) {
+    issue(`unknown atlas group "${entry.atlas.group}"`);
+  } else if (entry.atlas.tile !== undefined && entry.atlas.tile % group.tile !== 0) {
+    issue("the atlas tile must be a multiple of the group's tile");
+  }
+});
+
 const manifestSchema = z.object({
-  defaults: entrySchema
+  defaults: baseEntrySchema
     .pick({ scale: true, yawDeg: true, centerXZ: true, groundY: true, offset: true, gain: true })
     .strict(),
   licences: z.record(z.string(), z.object({ name: z.string(), url: z.string().url() })),
@@ -101,9 +145,16 @@ function parseManifest(): readonly ModelEntry[] {
 
 export const MODEL_MANIFEST: readonly ModelEntry[] = parseManifest();
 
-/** Public URL of the baked file of a model. */
-export function modelUrl(entry: Pick<ModelEntry, "pack" | "id">): string {
-  return `/models/${entry.pack}/${entry.id}.glb`;
+/**
+ * Public URL of the baked file of a model. An atlas model that has a `lowTriangles` variant gives
+ * the lighter file (`<id>.low.glb`) for the `low` tier.
+ */
+export function modelUrl(
+  entry: Pick<ModelEntry, "pack" | "id" | "lowTriangles">,
+  tier?: QualityTier,
+): string {
+  const low = tier === "low" && entry.lowTriangles !== undefined;
+  return `/models/${entry.pack}/${entry.id}${low ? ".low" : ""}.glb`;
 }
 
 /** The manifest row of a model, or undefined for an unknown id. */

@@ -38,6 +38,10 @@
       "title": "Pirate Kit",
       "url": "https://kenney.nl/assets/pirate-kit"
     },
+    "polyhaven": {
+      "title": "Poly Haven",
+      "url": "https://polyhaven.com/models"
+    },
     "watercraft-pack": {
       "title": "Watercraft Pack",
       "url": "https://kenney.nl/assets/watercraft-pack"
@@ -698,6 +702,42 @@
         "leafsGreen": "#6a9645"
       },
       "licence": "cc0-1.0"
+    },
+    {
+      "id": "sofa-02",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "atlas": {
+        "group": "room"
+      },
+      "licence": "cc0-1.0",
+      "source": "sofa_02/sofa_02_1k.gltf",
+      "maxTriangles": 3000,
+      "lowTriangles": 1500
+    },
+    {
+      "id": "side-table-01",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "atlas": {
+        "group": "room"
+      },
+      "licence": "cc0-1.0",
+      "source": "side_table_01/side_table_01_1k.gltf",
+      "maxTriangles": 3000,
+      "lowTriangles": 1500
+    },
+    {
+      "id": "television-01",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "atlas": {
+        "group": "room"
+      },
+      "licence": "cc0-1.0",
+      "source": "Television_01/Television_01_1k.gltf",
+      "maxTriangles": 2000,
+      "lowTriangles": 1000
     }
   ]
 }

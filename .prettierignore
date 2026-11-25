@@ -9,3 +9,6 @@ docs/design
 docs/BRIEF.md
 public
 .claude/worktrees
+
+# Third-party model sources are kept as downloaded (docs/adr/0022)
+/assets/models/polyhaven/

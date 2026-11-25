@@ -8,6 +8,10 @@
  *   - UVs, tangents, materials and textures are dropped: the file keeps POSITION, NORMAL, COLOR_0
  *     and indices, with named parts as named nodes.
  *
+ * Entries with an `atlas` (textured Poly Haven models, docs/adr/0022) take a second path: their UVs
+ * are kept, their pictures are packed into one atlas set per group (public/models/atlas/) and the
+ * GLB keeps POSITION, NORMAL, TEXCOORD_0 and indices (scripts/lib/atlasRun.mjs).
+ *
  * The same sources and manifest always give the same bytes. A model above its triangle cap, a
  * missing source or a model without a row in public/models/LICENSES.md fails the run.
  *
@@ -21,6 +25,7 @@ import path from "node:path";
 
 import sharp from "sharp";
 
+import { bakeAtlasGroups } from "./lib/atlasRun.mjs";
 import {
   assertTriangleCap,
   bakeGlb,
@@ -32,6 +37,7 @@ import {
 
 const ROOT = process.cwd();
 const MANIFEST = path.join(ROOT, "src", "config", "models.manifest.json");
+const ATLAS_CONFIG = path.join(ROOT, "src", "config", "modelAtlas.json");
 const SOURCE_DIR = path.join(ROOT, "assets", "models");
 const OUT_DIR = path.join(ROOT, "public", "models");
 const LICENSES = path.join(OUT_DIR, "LICENSES.md");
@@ -60,8 +66,15 @@ const written = new Set();
 let totalBytes = 0;
 const seenIds = new Set();
 
+const atlasEntries = [];
 for (const raw of manifest.models) {
   const entry = withDefaults(manifest, raw);
+  if (entry.atlas) {
+    if (seenIds.has(entry.id)) failures.push(`${entry.id}: duplicate id`);
+    seenIds.add(entry.id);
+    atlasEntries.push(entry);
+    continue;
+  }
   const outFile = path.join(OUT_DIR, entry.pack, `${entry.id}.glb`);
   try {
     if (seenIds.has(entry.id)) throw new Error("duplicate id");
@@ -113,12 +126,30 @@ for (const raw of manifest.models) {
   }
 }
 
+let atlasResult = null;
+if (atlasEntries.length > 0) {
+  atlasResult = await bakeAtlasGroups({
+    entries: atlasEntries,
+    config: JSON.parse(await readFile(ATLAS_CONFIG, "utf8")),
+    sourceDir: SOURCE_DIR,
+    outDir: OUT_DIR,
+    check: (file) => {
+      if (!licenses.includes(file)) {
+        throw new Error("no row in public/models/LICENSES.md (CLAUDE.md rule 14)");
+      }
+    },
+  });
+  for (const file of atlasResult.written) written.add(file);
+  totalBytes += atlasResult.totalBytes;
+  failures.push(...atlasResult.failures);
+}
+
 // Files of models that are no longer in the manifest do not stay behind.
 for (const pack of await readdir(OUT_DIR, { withFileTypes: true })) {
   if (!pack.isDirectory()) continue;
   for (const file of await readdir(path.join(OUT_DIR, pack.name))) {
     const full = path.join(OUT_DIR, pack.name, file);
-    if (file.endsWith(".glb") && !written.has(full) && failures.length === 0) {
+    if (/\.(glb|webp)$/.test(file) && !written.has(full) && failures.length === 0) {
       await rm(full);
       process.stdout.write(`removed ${path.relative(ROOT, full)} (not in the manifest)\n`);
     }
@@ -130,9 +161,22 @@ process.stdout.write(`${pad("id", 28)}${pad("triangles", 11)}${pad("KB", 8)}size
 for (const row of rows) {
   process.stdout.write(`${pad(row.id, 28)}${pad(row.triangles, 11)}${pad(row.kb, 8)}${row.size}\n`);
 }
+if (atlasResult) {
+  process.stdout.write(
+    `\n${pad("atlas model", 28)}${pad("triangles (full/low)", 22)}KB (full/low)\n`,
+  );
+  for (const row of atlasResult.rows) {
+    const triangles = `${row.triangles}/${row.lowTriangles ?? "-"}`;
+    process.stdout.write(`${pad(row.id, 28)}${pad(triangles, 22)}${row.kb}/${row.lowKb ?? "-"}\n`);
+  }
+  process.stdout.write(`\n${pad("atlas file", 28)}${pad("size", 22)}KB\n`);
+  for (const atlas of atlasResult.atlases) {
+    process.stdout.write(`${pad(atlas.file, 28)}${pad(`${atlas.size}px`, 22)}${atlas.kb}\n`);
+  }
+}
 const sourceBytes = await directoryBytes(SOURCE_DIR);
 process.stdout.write(
-  `\n${rows.length} models, ${(totalBytes / KB).toFixed(1)} KB baked ` +
+  `\n${rows.length + (atlasResult?.rows.length ?? 0)} models, ${(totalBytes / KB).toFixed(1)} KB baked ` +
     `(sources in assets/models: ${(sourceBytes / KB).toFixed(0)} KB, not served)\n`,
 );
 

@@ -8,7 +8,7 @@ import {
 } from "three";
 import { describe, expect, it, vi } from "vitest";
 
-import { BUDGET, budgetDrawCalls } from "@/config/budget";
+import { budgetDrawCalls, budgetTriangles } from "@/config/budget";
 import { QUALITY, QUALITY_TIERS } from "@/config/quality";
 import {
   ALL_LANTERNS,
@@ -71,7 +71,7 @@ describe("buildWorld totals", () => {
       const built = buildWorld(mats, { models, foliageScale: QUALITY[tier].foliageScale });
       const tierStats = countStats(built);
       expect(tierStats.meshes + RESERVED_DRAW_CALLS).toBeLessThanOrEqual(budgetDrawCalls(tier));
-      expect(tierStats.triangles).toBeLessThanOrEqual(BUDGET.triangles);
+      expect(tierStats.triangles).toBeLessThanOrEqual(budgetTriangles(tier));
       disposeObject3D(built, new Set<Disposable>(allMaterials(mats)));
     },
   );
