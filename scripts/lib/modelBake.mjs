@@ -299,7 +299,52 @@ function determinant3(m) {
  * @property {string} name the node's name in the baked file
  * @property {string[]} [nodes] source nodes (with everything below them) that belong to it
  * @property {string[]} [materials] source materials whose triangles belong to it
+ * @property {string[]} [colors] "#rrggbb" palette colours: a triangle whose first vertex samples one of them belongs to it
+ *   (for colormap kits, where one material holds every colour, e.g. a lamp's glass)
+ * @property {number} [colorTolerance] how far (linear rgb distance) a texel may be from a listed colour, default `COLOR_MATCH_TOLERANCE`
  */
+
+/** Default distance (linear rgb) at which a palette texel counts as one of a part's `colors`. */
+export const COLOR_MATCH_TOLERANCE = 0.02;
+
+/**
+ * A matcher for the colour parts of a model: each listed colour is converted from hex to linear rgb
+ * once, here, not once per triangle. The matcher takes a linear texel and returns the name of the
+ * first part with a colour within its tolerance, or undefined. A triangle without a texture counts as
+ * a white texel (1, 1, 1), so it only joins a part that lists white.
+ * @param {readonly PartSpec[]} partSpecs
+ * @returns {(texel: [number, number, number]) => string | undefined}
+ */
+export function colorMatcher(partSpecs) {
+  const specs = partSpecs
+    .filter((spec) => (spec.colors?.length ?? 0) > 0)
+    .map((spec) => ({
+      name: spec.name,
+      tolerance: spec.colorTolerance ?? COLOR_MATCH_TOLERANCE,
+      wants: (spec.colors ?? []).map(hexToLinear),
+    }));
+  return (texel) => {
+    for (const spec of specs) {
+      for (const want of spec.wants) {
+        if (
+          Math.hypot(texel[0] - want[0], texel[1] - want[1], texel[2] - want[2]) <= spec.tolerance
+        ) {
+          return spec.name;
+        }
+      }
+    }
+    return undefined;
+  };
+}
+
+/**
+ * The part a texel belongs to by colour, or undefined (one-off form of `colorMatcher`; the bake
+ * builds the matcher once per model).
+ * @param {readonly PartSpec[]} partSpecs @param {[number, number, number]} texel
+ */
+export function partByColor(partSpecs, texel) {
+  return colorMatcher(partSpecs)(texel);
+}
 
 /**
  * Walk the scene graph and collect every triangle primitive with the world matrix of its node and
@@ -405,6 +450,8 @@ export function bakeGlb(options) {
   );
   const images = new Map();
   const materialsSeen = new Set();
+  const colorSpecs = options.parts.filter((spec) => (spec.colors?.length ?? 0) > 0);
+  const colorPartOf = colorMatcher(colorSpecs);
 
   for (const { primitive, matrix, part, node, materialName } of collectPrimitives(
     doc,
@@ -437,12 +484,18 @@ export function bakeGlb(options) {
       image = images.get(textureIndex);
     }
 
-    const first = target.positions.length / 3;
-    for (let i = 0; i < position.count; i += 1) {
+    /** The palette texel of a source vertex (linear), before the remaps; white without a texture. */
+    const rawTexel = (i) =>
+      image && uv
+        ? sampleTexture(image, uv.array[i * 2] ?? 0, uv.array[i * 2 + 1] ?? 0)
+        : [1, 1, 1];
+
+    /** Appends source vertex `i` (transformed, with its final colour) to `into`. */
+    const pushVertex = (into, i) => {
       const x = position.array[i * 3] ?? 0;
       const y = position.array[i * 3 + 1] ?? 0;
       const z = position.array[i * 3 + 2] ?? 0;
-      target.positions.push(
+      into.positions.push(
         (world[0] ?? 0) * x + (world[4] ?? 0) * y + (world[8] ?? 0) * z + (world[12] ?? 0),
         (world[1] ?? 0) * x + (world[5] ?? 0) * y + (world[9] ?? 0) * z + (world[13] ?? 0),
         (world[2] ?? 0) * x + (world[6] ?? 0) * y + (world[10] ?? 0) * z + (world[14] ?? 0),
@@ -455,24 +508,48 @@ export function bakeGlb(options) {
       const tz = (normalMat[6] ?? 0) * nx + (normalMat[7] ?? 0) * ny + (normalMat[8] ?? 0) * nz;
       const length = Math.hypot(tx, ty, tz) || 1;
       const sign = flip ? -1 : 1;
-      target.normals.push((sign * tx) / length, (sign * ty) / length, (sign * tz) / length);
-      const texel =
-        image && uv
-          ? applyRemaps(
-              sampleTexture(image, uv.array[i * 2] ?? 0, uv.array[i * 2 + 1] ?? 0),
-              options.remap,
-            )
-          : [1, 1, 1];
+      into.normals.push((sign * tx) / length, (sign * ty) / length, (sign * tz) / length);
+      const texel = image && uv ? applyRemaps(rawTexel(i), options.remap) : [1, 1, 1];
       for (let c = 0; c < 3; c += 1) {
-        target.colors.push(
+        into.colors.push(
           Math.max(0, (texel[c] ?? 1) * (base.factor[c] ?? 1) * (tint[c] ?? 1) * options.gain),
         );
       }
-    }
+    };
+
     const indices =
       primitive.indices !== undefined
         ? readAccessor(doc, primitive.indices).array
         : Uint32Array.from({ length: position.count }, (_, i) => i);
+
+    if (part === BODY_PART && colorSpecs.length > 0) {
+      // Colour parts: each triangle goes where its first vertex's palette colour says. Vertices are
+      // copied into every part that uses them.
+      const copies = new Map();
+      const copyOf = (into, i) => {
+        let map = copies.get(into);
+        if (!map) copies.set(into, (map = new Map()));
+        let at = map.get(i);
+        if (at === undefined) {
+          at = into.positions.length / 3;
+          pushVertex(into, i);
+          map.set(i, at);
+        }
+        return at;
+      };
+      for (let i = 0; i + 2 < indices.length; i += 3) {
+        const owner = parts.get(colorPartOf(rawTexel(indices[i] ?? 0)) ?? BODY_PART);
+        const a = copyOf(owner, indices[i] ?? 0);
+        const b = copyOf(owner, indices[i + 1] ?? 0);
+        const c = copyOf(owner, indices[i + 2] ?? 0);
+        if (flip) owner.indices.push(a, c, b);
+        else owner.indices.push(a, b, c);
+      }
+      continue;
+    }
+
+    const first = target.positions.length / 3;
+    for (let i = 0; i < position.count; i += 1) pushVertex(target, i);
     for (let i = 0; i + 2 < indices.length; i += 3) {
       const a = (indices[i] ?? 0) + first;
       const b = (indices[i + 1] ?? 0) + first;

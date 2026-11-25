@@ -47,8 +47,27 @@ export const SHIP = {
   /** The bar in front of each bench. */
   bar: { beamM: 0.07, height: 0.62, z: 1.15 },
   colors: { bench: "#f2e4c4", bar: "#d9d4c6" },
-  /** A figurehead at the bow is decoration. */
-  figurehead: { radiusM: 0.5, heightM: 1.2, segments: 5, color: "#e2b948" },
+  /** A figurehead at the bow is decoration: a neck, a head and a crest on top of it. */
+  figurehead: {
+    radiusM: 0.5,
+    heightM: 1.2,
+    segments: 5,
+    color: "#e2b948",
+    head: { sizeM: 0.8, color: "#f2d27a" },
+    crest: { lengthM: 0.9, heightM: 0.35, thicknessM: 0.14, color: "#d9342b" },
+  },
+  /**
+   * The mast behind the benches and its two pennants (they fly towards the stern), and the bulbs
+   * along the gunwales (everything in the ship's own frame, so they swing with it).
+   */
+  decor: {
+    mast: { z: -0.9, heightM: 6.2, sizeM: 0.2, color: "#6b4a30", capM: 0.34, capColor: "#e2b948" },
+    pennants: [
+      { fromTopM: 0.3, lengthM: 1.7, heightM: 0.6, thicknessM: 0.05, color: "#d9342b" },
+      { fromTopM: 1.25, lengthM: 1.3, heightM: 0.5, thicknessM: 0.05, color: "#ffd23f" },
+    ],
+    bulbs: { spacingM: 0.7, radiusM: 0.1, liftM: 0.2 },
+  },
   /** The low platform the riders step from, beside the hull at rest (on the camera's side). */
   platform: {
     width: 2.6,
@@ -167,6 +186,48 @@ function shipBoxes(): BoxPart[] {
     ),
     color: SHIP.figurehead.color,
   });
+  const { head, crest } = SHIP.figurehead;
+  const bowX =
+    hull.keelLengthM * HALF + hull.endLengthM * Math.cos(END_RISE_RAD) + SHIP.figurehead.radiusM;
+  const headY =
+    KEEL_TOP_Y +
+    hull.endLengthM * Math.sin(END_RISE_RAD) +
+    SHIP.figurehead.heightM +
+    head.sizeM * HALF;
+  boxes.push(
+    { size: vec(head.sizeM, head.sizeM, head.sizeM), at: vec(bowX, headY, 0), color: head.color },
+    {
+      size: vec(crest.lengthM, crest.heightM, crest.thicknessM),
+      at: vec(bowX - head.sizeM * 0.1, headY + head.sizeM * HALF + crest.heightM * HALF, 0),
+      color: crest.color,
+    },
+  );
+  // The mast, a cap on its top and the pennants.
+  const { mast, pennants } = SHIP.decor;
+  const mastTop = KEEL_TOP_Y + mast.heightM;
+  boxes.push(
+    {
+      size: vec(mast.sizeM, mast.heightM, mast.sizeM),
+      at: vec(0, KEEL_TOP_Y + mast.heightM * HALF, mast.z),
+      color: mast.color,
+    },
+    {
+      size: vec(mast.capM, mast.capM, mast.capM),
+      at: vec(0, mastTop + mast.capM * HALF, mast.z),
+      color: mast.capColor,
+    },
+  );
+  for (const pennant of pennants) {
+    boxes.push({
+      size: vec(pennant.lengthM, pennant.heightM, pennant.thicknessM),
+      at: vec(
+        -(mast.sizeM * HALF + pennant.lengthM * HALF),
+        mastTop - pennant.fromTopM - pennant.heightM * HALF,
+        mast.z,
+      ),
+      color: pennant.color,
+    });
+  }
   return boxes;
 }
 
@@ -237,3 +298,18 @@ function shipStandingBeams(): BeamPart[] {
 }
 
 export const SHIP_STANDING_BEAMS: readonly BeamPart[] = shipStandingBeams();
+
+/** Where the bulbs on the gunwales are, in the ship's frame: along both side walls, evenly spaced. */
+export function shipBulbSpots(): { x: number; y: number; z: number }[] {
+  const { hull, decor } = SHIP;
+  const count = Math.round(hull.keelLengthM / decor.bulbs.spacingM);
+  const y = KEEL_TOP_Y + hull.wallHeightM + decor.bulbs.liftM;
+  const z = hull.widthM * HALF - hull.wallM * HALF;
+  const spots: { x: number; y: number; z: number }[] = [];
+  for (const side of [-1, 1]) {
+    for (let i = 0; i <= count; i += 1) {
+      spots.push({ x: -hull.keelLengthM * HALF + (hull.keelLengthM * i) / count, y, z: side * z });
+    }
+  }
+  return spots;
+}

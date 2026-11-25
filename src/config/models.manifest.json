@@ -78,6 +78,16 @@
       ]
     },
     {
+      "licence": "cc0-1.0",
+      "material": "flat",
+      "id": "bin",
+      "pack": "coaster-kit",
+      "source": "trash.glb",
+      "scale": 2.4,
+      "centerXZ": true,
+      "maxTriangles": 80
+    },
+    {
       "id": "boat-sail-a",
       "pack": "watercraft-pack",
       "source": "boat-sail-a.glb",
@@ -100,6 +110,18 @@
       "material": "flat",
       "maxTriangles": 480,
       "licence": "cc0-1.0"
+    },
+    {
+      "licence": "cc0-1.0",
+      "material": "flat",
+      "id": "boat-speed",
+      "pack": "watercraft-pack",
+      "source": "boat-speed-j.glb",
+      "scale": 0.985,
+      "centerXZ": true,
+      "groundY": false,
+      "offset": [0, -0.25, 0],
+      "maxTriangles": 220
     },
     {
       "id": "bush",
@@ -241,6 +263,127 @@
           "tolerance": 0.75
         }
       ]
+    },
+    {
+      "licence": "cc0-1.0",
+      "material": "flat",
+      "id": "lantern",
+      "pack": "fantasy-town-kit",
+      "source": "lantern.glb",
+      "scale": 2.27,
+      "centerXZ": true,
+      "maxTriangles": 170,
+      "parts": [
+        {
+          "name": "glass",
+          "colors": ["#f8f8fb", "#c1c1d8"]
+        }
+      ],
+      "remap": [
+        {
+          "from": "#969dbc",
+          "to": "#4a3b31",
+          "tolerance": 0.5
+        }
+      ]
+    },
+    {
+      "licence": "cc0-1.0",
+      "material": "flat",
+      "id": "lunapark-booth",
+      "pack": "coaster-kit",
+      "source": "stall-information.glb",
+      "scale": 2.8,
+      "centerXZ": true,
+      "maxTriangles": 240
+    },
+    {
+      "licence": "cc0-1.0",
+      "material": "flat",
+      "id": "lunapark-entrance",
+      "pack": "coaster-kit",
+      "source": "park-entrance.glb",
+      "scale": 5,
+      "centerXZ": true,
+      "maxTriangles": 1000
+    },
+    {
+      "licence": "cc0-1.0",
+      "material": "flat",
+      "id": "lunapark-stall-drinks",
+      "pack": "coaster-kit",
+      "source": "stall-drinks.glb",
+      "scale": 2.8,
+      "centerXZ": true,
+      "maxTriangles": 300
+    },
+    {
+      "licence": "cc0-1.0",
+      "material": "flat",
+      "id": "lunapark-stall-food",
+      "pack": "coaster-kit",
+      "source": "stall-food.glb",
+      "scale": 2.8,
+      "centerXZ": true,
+      "maxTriangles": 420
+    },
+    {
+      "licence": "cc0-1.0",
+      "material": "foliage",
+      "id": "palm-bend",
+      "pack": "nature-kit",
+      "source": "tree_palmBend.glb",
+      "scale": 4,
+      "maxTriangles": 230,
+      "parts": [
+        {
+          "name": "trunk",
+          "materials": ["woodBark"]
+        }
+      ],
+      "recolor": {
+        "woodBark": "#8a6a45",
+        "leafsGreen": "#3f9a52"
+      }
+    },
+    {
+      "licence": "cc0-1.0",
+      "material": "foliage",
+      "id": "palm-tall",
+      "pack": "nature-kit",
+      "source": "tree_palmTall.glb",
+      "scale": 4,
+      "maxTriangles": 220,
+      "parts": [
+        {
+          "name": "trunk",
+          "materials": ["woodBark"]
+        }
+      ],
+      "recolor": {
+        "woodBark": "#8a6a45",
+        "leafsGreen": "#3f9a52"
+      }
+    },
+    {
+      "licence": "cc0-1.0",
+      "material": "flat",
+      "id": "pier-chest",
+      "pack": "pirate-kit",
+      "source": "chest.glb",
+      "scale": 1.1,
+      "centerXZ": true,
+      "maxTriangles": 240
+    },
+    {
+      "licence": "cc0-1.0",
+      "material": "flat",
+      "id": "queue-straight",
+      "pack": "coaster-kit",
+      "source": "queue-straight.glb",
+      "scale": 2.4,
+      "centerXZ": true,
+      "maxTriangles": 100
     },
     {
       "id": "ship-small",

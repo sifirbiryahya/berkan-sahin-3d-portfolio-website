@@ -82,7 +82,7 @@ const BUILDERS: Record<string, () => Group> = {
   "market-stalls": () => createMarketStalls(MARKET_STALLS, mats, models),
   fence: () => createFence({ segments: 3 }, mats, models),
   planter: () => createPlanter(1, mats),
-  lantern: () => createLantern(mats),
+  lantern: () => createLantern(mats, models),
   pier: () => createPier(mats),
   sailboat: () => createSailboat(mats, 0, models),
   "sailboat:1": () => createSailboat(mats, 1, models),
@@ -113,6 +113,7 @@ const FALLBACKS: Record<string, () => Group> = {
   "sailboat (procedural)": () => createSailboat(mats),
   "castle-island (procedural)": () => createCastleIsland(mats),
   "market-stalls (procedural)": () => createMarketStalls(MARKET_STALLS, mats),
+  "lantern (procedural)": () => createLantern(mats),
   "clutter (procedural)": () =>
     createClutter({ benches: BENCHES, wells: WELLS, beds: FLOWER_BEDS }, mats),
 };
@@ -171,6 +172,7 @@ const FALLBACK_TRIANGLE_CAP: Record<string, number> = {
   "sailboat (procedural)": 400,
   "castle-island (procedural)": 3000,
   "market-stalls (procedural)": 200,
+  "lantern (procedural)": 200,
   "clutter (procedural)": 7500,
 };
 

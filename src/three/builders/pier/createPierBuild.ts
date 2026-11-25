@@ -3,11 +3,12 @@ import { Group } from "three";
 import { PIER_NAMES } from "@/config/pier";
 
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
+import type { ModelSet } from "@/three/models/modelSet";
 
 import type { DistrictContent } from "../districtContent";
 import { createPierBatches, mergeSteps } from "./batches";
 import { addPlanks, addRail, addStructure } from "./deck";
-import { addBenches, addBollards, addLamps, addLifebuoy } from "./dressing";
+import { addBenches, addBollards, addCargo, addLamps, addLifebuoy } from "./dressing";
 
 /**
  * The walkable pier's build in small steps (docs/adr/0019, 12E): the planks, the beams and piles
@@ -18,7 +19,11 @@ import { addBenches, addBollards, addLamps, addLifebuoy } from "./dressing";
  * world coordinates, so the group stays at the origin. The boat is not part of it: it is driven
  * by `BoatDriver` and lives apart from the district, which is hidden when the camera is far away.
  */
-export function createPierBuild(mats: MaterialSet, foliageScale = 1): DistrictContent {
+export function createPierBuild(
+  mats: MaterialSet,
+  foliageScale = 1,
+  models?: ModelSet,
+): DistrictContent {
   const batches = createPierBatches();
   const group = new Group();
   group.name = PIER_NAMES.group;
@@ -28,12 +33,13 @@ export function createPierBuild(mats: MaterialSet, foliageScale = 1): DistrictCo
       () => addStructure(batches),
       () => addRail(batches, foliageScale),
       () => {
-        addLamps(batches, foliageScale);
+        addLamps(batches, foliageScale, models);
         addLifebuoy(batches, foliageScale);
       },
       () => {
-        addBenches(batches);
+        addBenches(batches, models);
         addBollards(batches);
+        addCargo(batches, models);
       },
       ...mergeSteps(batches, mats, group),
     ],
@@ -42,8 +48,8 @@ export function createPierBuild(mats: MaterialSet, foliageScale = 1): DistrictCo
 }
 
 /** The whole pier at once (tests, budgets). */
-export function createWalkablePier(mats: MaterialSet, foliageScale = 1): Group {
-  const content = createPierBuild(mats, foliageScale);
+export function createWalkablePier(mats: MaterialSet, foliageScale = 1, models?: ModelSet): Group {
+  const content = createPierBuild(mats, foliageScale, models);
   for (const step of content.steps) step();
   return content.finish() as Group;
 }

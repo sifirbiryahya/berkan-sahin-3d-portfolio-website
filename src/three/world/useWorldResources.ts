@@ -5,7 +5,7 @@ import type { Group, Material, MeshStandardMaterial, Texture } from "three";
 
 import { QUALITY, type QualityTier } from "@/config/quality";
 import type { TextureName } from "@/config/materials";
-import { SQUARE_MODEL_IDS } from "@/config/models";
+import { WORLD_MODEL_IDS } from "@/config/models";
 
 import { loadTracker } from "../core/loadTracker";
 import { getProbe } from "../core/probe";
@@ -17,12 +17,18 @@ import {
 } from "../materials/createMaterialSet";
 import { configureTexture, listTextureFiles } from "../materials/textures";
 import { loadModelSet } from "../models/modelCache";
+import { emptyModelSet, type ModelSet } from "../models/modelSet";
 
 import { acquireWorldBuild, worldBuildKey, type WorldBuildHooks } from "./worldBuildCache";
+
+/** Stands in for the models of a world that was built without any (one object, so effects keep their identity). */
+const NO_MODELS = emptyModelSet();
 
 export interface WorldResources {
   world: Group;
   materials: MaterialSet;
+  /** The baked models the world was built with (the districts and the boat draw from them too). */
+  models: ModelSet;
 }
 
 /**
@@ -72,7 +78,7 @@ export function useWorldResources(buildTier: QualityTier, liveTier: QualityTier)
   const { foliageScale } = settings;
 
   // Started before the textures suspend, so the model files download at the same time.
-  const modelsLoad = loadModelSet(SQUARE_MODEL_IDS, reportModelProgress);
+  const modelsLoad = loadModelSet(WORLD_MODEL_IDS, reportModelProgress);
   const textures = useTexture(files.map((file) => file.url));
   const models = use(modelsLoad);
   const build = acquireWorldBuild(
@@ -126,5 +132,9 @@ export function useWorldResources(buildTier: QualityTier, liveTier: QualityTier)
   // Frees the build one tick after the last release (cancelled when it is retained again).
   useEffect(() => build.retain(), [build]);
 
-  return { world: resources.world, materials: resources.materials };
+  return {
+    world: resources.world,
+    materials: resources.materials,
+    models: resources.models ?? NO_MODELS,
+  };
 }

@@ -11,6 +11,7 @@ import { getProbe } from "../core/probe";
 import { whenIdle } from "../core/whenIdle";
 import { disposeObject3D } from "../geometry/dispose";
 import { allMaterials, type MaterialSet } from "../materials/createMaterialSet";
+import type { ModelSet } from "../models/modelSet";
 import { clearDistricts, recordDistrict, type DistrictState } from "./districtState";
 import { fitScaleInUse } from "../camera/closeUp";
 import { districtViewFor, updateDistrictVisibility } from "./districtVisibility";
@@ -20,6 +21,8 @@ export interface DistrictsProps {
   /** The built square: the districts are added to it (so lookups by name find them too). */
   world: Group;
   materials: MaterialSet;
+  /** The baked models the districts draw from (a missing one is drawn procedurally). */
+  models: ModelSet;
   state: DistrictState;
   /** Share of the optional vegetation to build: the tier the world was built for (`QUALITY[tier].foliageScale`). */
   foliageScale: number;
@@ -36,7 +39,7 @@ export interface DistrictsProps {
  * Every frame each district is hidden when the camera is far from it (`districtVisible`); three
  * culls what lies outside the view on top of that.
  */
-export function Districts({ world, materials, state, foliageScale }: DistrictsProps) {
+export function Districts({ world, materials, models, state, foliageScale }: DistrictsProps) {
   const gl = useThree((three) => three.gl);
   const ready = useSceneStore((scene) => scene.status === "ready");
   // The limits for this screen, rewritten each frame (no allocation).
@@ -59,7 +62,7 @@ export function Districts({ world, materials, state, foliageScale }: DistrictsPr
             gl.shadowMap.needsUpdate = true;
           },
           undefined,
-          { foliageScale },
+          { foliageScale, models },
         );
         runStagedBuild(container, stages, { signal: controller.signal }).catch((error: unknown) => {
           // A district that cannot be built leaves the square as it is; say why in the console.
@@ -77,7 +80,7 @@ export function Districts({ world, materials, state, foliageScale }: DistrictsPr
       getProbe().districtsBuilt = 0;
       gl.shadowMap.needsUpdate = true;
     };
-  }, [ready, world, materials, state, gl, foliageScale]);
+  }, [ready, world, materials, models, state, gl, foliageScale]);
 
   useFrame(({ camera, gl: renderer, size }) => {
     // A district that comes back into view was left out of the static shadow map: draw it again.

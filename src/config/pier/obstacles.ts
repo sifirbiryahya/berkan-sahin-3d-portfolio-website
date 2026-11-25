@@ -2,7 +2,14 @@ import { degToRad } from "@/lib/geometry";
 
 import { CLUTTER } from "../props";
 import type { CircleObstacle, RectObstacle } from "../world";
-import { PIER_BENCHES, PIER_BOLLARDS, PIER_LAMP, PIER_LAMPS } from "./decor";
+import {
+  PIER_BENCHES,
+  PIER_BOLLARDS,
+  PIER_CARGO,
+  PIER_CARGO_SOLID_M,
+  PIER_LAMP,
+  PIER_LAMPS,
+} from "./decor";
 import { PIER_DECK } from "./layout";
 
 /**
@@ -61,6 +68,9 @@ export function pierObstacles(): PierObstacle[] {
         : [BENCH_FOOTPRINT.length, BENCH_FOOTPRINT.depth];
       return rect(`pier:bench:${bench.id}`, bench, width, depth);
     }),
+    ...PIER_CARGO.map((item) =>
+      circle(`pier:cargo:${item.id}`, item.x, item.z, PIER_CARGO_SOLID_M[item.kind]),
+    ),
     ...PIER_BOLLARDS.xs.map((x) =>
       circle(`pier:bollard:${x}`, x, PIER_BOLLARDS.z, PIER_BOLLARDS.solidRadiusM),
     ),

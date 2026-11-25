@@ -1,12 +1,14 @@
 import { Group, Matrix4 } from "three";
 
 import { BUILDER_COLORS, HOUSE } from "@/config/builders";
+import { LANTERN_MODEL, MODEL_BODY_PART, MODEL_GLASS_PART } from "@/config/models";
 import { LANTERN } from "@/config/props";
 
-import { prepare } from "@/three/geometry/attributes";
+import { paint, prepare } from "@/three/geometry/attributes";
 import { MeshBatch } from "@/three/geometry/batch";
 import { coneGeometry, cylinderGeometry, place } from "@/three/geometry/shapes";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
+import type { ModelSet } from "@/three/models/modelSet";
 
 import { block, styled } from "./parts/style";
 
@@ -83,8 +85,27 @@ export function addHangingLantern(batches: LanternBatches, matrix: Matrix4): voi
   addCap(batches, LANTERN.lamp.height, hanging);
 }
 
-/** Prototype of the post lantern (instanced across the square): meshes stone, timber, glass. */
-export function createLantern(mats: MaterialSet): Group {
+/**
+ * The lantern from the baked Fantasy Town model (docs/adr/0021): the post and cap are the body (the
+ * flat vertex-colour mesh), the lamp is the model's "glass" part, painted warm on the glass mesh.
+ */
+function modelLantern(mats: MaterialSet, models: ModelSet): Group {
+  const body = new MeshBatch().add(models.geometryOf(LANTERN_MODEL, MODEL_BODY_PART));
+  const glass = new MeshBatch().add(
+    paint(models.geometryOf(LANTERN_MODEL, MODEL_GLASS_PART), BUILDER_COLORS.glow),
+  );
+  const group = new Group();
+  group.name = "lantern";
+  group.add(body.toMesh("body", mats.flat, { cast: true }), glass.toMesh("glass", mats.glass));
+  return group;
+}
+
+/**
+ * Prototype of the post lantern (instanced across the square): meshes stone, timber, glass, or with
+ * the baked model (`models`) body and glass.
+ */
+export function createLantern(mats: MaterialSet, models?: ModelSet): Group {
+  if (models?.has(LANTERN_MODEL)) return modelLantern(mats, models);
   const batches: LanternBatches = {
     stone: new MeshBatch(),
     timber: new MeshBatch(),

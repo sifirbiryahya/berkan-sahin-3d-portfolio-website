@@ -166,6 +166,13 @@ export const DUMBBELL_RACK = {
   overDumbbellsM: 0.1,
   postSize: 0.07,
   dumbbell: { count: 4, handle: { length: 0.3, size: 0.04 }, head: { size: 0.13, length: 0.1 } },
+  /** Detail of stage 15E: a lip on each shelf, feet, a back brace and a steel cap on every dumbbell head. */
+  detail: {
+    lip: { heightM: 0.07, thicknessM: 0.03 },
+    lipColor: GYM_COLORS.steelDark,
+    foot: { heightM: 0.05, depthM: 0.09, overhangM: 0.04 },
+    cap: { share: 0.55, lengthM: 0.025, color: GYM_COLORS.steel },
+  },
   frameColor: GYM_COLORS.coral,
   colors: [GYM_COLORS.pink, GYM_COLORS.teal, GYM_COLORS.sun, GYM_COLORS.steelDark],
   /** Footprint as a navigation obstacle. */

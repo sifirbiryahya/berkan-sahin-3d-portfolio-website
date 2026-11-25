@@ -11,7 +11,7 @@ import { LUNAPARK_GATE_X } from "./layout";
 export const BULB_COLORS = ["#ffe2a8", "#ff5b4d", "#ffd23f", "#3fd9c8"] as const;
 
 /**
- * A 5 x 7 dot font, only the letters the signs need (L U N A P R K B İ E T). Each glyph is seven
+ * A 5 x 7 dot font, only the letters the signs need (L U N A P R K B İ E T G Y M). Each glyph is seven
  * rows of five cells, `X` a bulb and `.` a gap; the rows run from the top down.
  */
 export const DOT_FONT: Readonly<Record<string, readonly string[]>> = {
@@ -27,6 +27,9 @@ export const DOT_FONT: Readonly<Record<string, readonly string[]>> = {
   İ: ["..X..", ".....", ".XXX.", "..X..", "..X..", "..X..", ".XXX."],
   E: ["XXXXX", "X....", "X....", "XXXX.", "X....", "X....", "XXXXX"],
   T: ["XXXXX", "..X..", "..X..", "..X..", "..X..", "..X..", "..X.."],
+  G: [".XXX.", "X...X", "X....", "X.XXX", "X...X", "X...X", ".XXX."],
+  Y: ["X...X", "X...X", ".X.X.", "..X..", "..X..", "..X..", "..X.."],
+  M: ["X...X", "XX.XX", "X.X.X", "X.X.X", "X...X", "X...X", "X...X"],
 };
 
 /** Columns and rows of a glyph, and the blank columns between two letters. */
@@ -60,8 +63,8 @@ export const LUNAPARK_ARCH = {
   board: { width: 14, height: 3, thickness: 0.3, bottomY: 7.2 },
   sign: {
     text: "LUNAPARK",
-    dotSpacingM: 0.27,
-    dotRadiusM: 0.085,
+    dotSpacingM: 0.29,
+    dotRadiusM: 0.115,
     color: "#ffd479",
   } satisfies BulbSign,
   /** The bulbs that frame the board: spacing along its edge. */
@@ -71,20 +74,59 @@ export const LUNAPARK_ARCH = {
   solidM: 0.55,
 } as const;
 
-/** The ticket booth just inside the gate, on its west side, with "BİLET" in bulbs above its roof. */
+/**
+ * The entrance from the baked Coaster Kit gatehouse (`park-entrance`, stage 15E): two small
+ * buildings with the passage between them, scaled 5 times, centred on the gate and just inside the
+ * fence. Each building is solid for walkers; the sign board of the arch (LUNAPARK in bulbs) stands in
+ * front of the gatehouse at its bridge's height, the flags of the gatehouse over it.
+ */
+export const LUNAPARK_ARCH_MODEL = {
+  z: 53,
+  /** The two buildings: their middle is this far to each side of the gate's middle, and they are this wide and deep. */
+  buildingOffsetX: 5.2,
+  buildingWidthM: 5,
+  buildingDepthM: 5.8,
+  /** The sign board in front of the gatehouse: its plane and the height of its bottom edge. */
+  board: { z: 56.4, bottomY: 6.6 },
+} as const;
+
+/**
+ * The baked stall's front looks along -z; this turn (degrees) makes the booth look west, towards the
+ * path. The single source of the booth's direction: `TICKET_BOOTH.facing` is derived from it.
+ */
+const TICKET_BOOTH_YAW_DEG = 90;
+/** The booth across its front and from front to back (the baked stall's own frame, before its turn). */
+const TICKET_BOOTH_WIDTH_M = 2.8;
+const TICKET_BOOTH_DEPTH_M = 3.2;
+/** A quarter turn (90 or -90 degrees) swaps which side of the booth lies along x. */
+const TICKET_BOOTH_TURNED = Math.abs(Math.sin((TICKET_BOOTH_YAW_DEG * Math.PI) / 180)) > 1 / 2;
+
+/**
+ * The ticket booth (the Coaster Kit information stall, stage 15E) just inside the gate on the east
+ * side of the path, clear of the gatehouse and in sight of the arrival, its counter towards the path
+ * (west). The procedural booth (a box with a red roof and "BİLET" in bulbs) is the fallback.
+ */
 export const TICKET_BOOTH = {
-  x: -47.4,
-  z: 55.4,
-  width: 3.6,
-  depth: 2.6,
+  x: -29.5,
+  z: 58.6,
+  /** Across the front and front to back, as the baked stall is before its turn. */
+  width: TICKET_BOOTH_WIDTH_M,
+  depth: TICKET_BOOTH_DEPTH_M,
+  /** Its footprint on the ground once turned by `yawDeg`: the procedural booth is drawn to it too. */
+  footprint: TICKET_BOOTH_TURNED
+    ? { alongX: TICKET_BOOTH_DEPTH_M, alongZ: TICKET_BOOTH_WIDTH_M }
+    : { alongX: TICKET_BOOTH_WIDTH_M, alongZ: TICKET_BOOTH_DEPTH_M },
+  /** Which way the counter looks along x: -1 west, 1 east (a quarter turn of +90 degrees looks west). */
+  facing: -Math.sign(TICKET_BOOTH_YAW_DEG),
+  yawDeg: TICKET_BOOTH_YAW_DEG,
   wallHeightM: 2.5,
   roofOverhangM: 0.35,
   roofM: 0.25,
-  /** The window on its east face, above the counter. */
+  /** The window on its west face (the side of the counter), above the counter. */
   window: { height: 1, length: 2, thickness: 0.06, offsetY: 0.7, color: "#2a2433" },
   /** The sign's bulbs stand this far in front of its board. */
   bulbLiftM: 0.06,
-  /** The counter on its east face (towards the path). */
+  /** The counter on its west face (towards the path). */
   counter: { length: 2.2, depth: 0.5, height: 1.1, thickness: 0.1 },
   /** The sign board standing on the roof. */
   board: { width: 3.7, height: 1.05, thickness: 0.16 },
@@ -181,3 +223,74 @@ export const LUNAPARK_BENCHES: readonly LunaparkBench[] = [
   { id: "s-west", x: -44.9, z: 99.5, yawDeg: 90 },
   { id: "s-east", x: -35.1, z: 99.5, yawDeg: -90 },
 ];
+
+/** A stall of the fun fair: food or drinks, its front (the counter) towards `yawDeg`'s direction. */
+export interface LunaparkStall {
+  id: string;
+  kind: "food" | "drinks";
+  x: number;
+  z: number;
+  /** Degrees: the baked stall's front looks along -z at 0; -90 makes it look east (+x), 90 west. */
+  yawDeg: number;
+}
+
+/**
+ * The stalls that fill the south half, in sight of the arrival: a pair each side of the path, their
+ * counters towards it. Their footprint (turned a quarter) is `LUNAPARK_STALL_FOOTPRINT`.
+ */
+export const LUNAPARK_STALLS: readonly LunaparkStall[] = [
+  { id: "food-west", kind: "food", x: -50.5, z: 92, yawDeg: -90 },
+  { id: "drinks-east", kind: "drinks", x: -29.5, z: 92, yawDeg: 90 },
+  { id: "drinks-west", kind: "drinks", x: -50.5, z: 108, yawDeg: -90 },
+  { id: "food-east", kind: "food", x: -29.5, z: 108, yawDeg: 90 },
+];
+
+/** A stall's footprint with its front towards east or west: along x and along z. */
+export const LUNAPARK_STALL_FOOTPRINT = { alongX: 3.4, alongZ: 2.9 } as const;
+
+/** Litter bins beside the stalls. */
+export const LUNAPARK_BINS: readonly { id: string; x: number; z: number }[] = [
+  { id: "bin-nw", x: -46.5, z: 95.6 },
+  { id: "bin-ne", x: -33.5, z: 95.6 },
+  { id: "bin-sw", x: -46.5, z: 106 },
+  { id: "bin-se", x: -33.5, z: 106 },
+];
+
+/** A bin is a solid obstacle of this radius (the baked bin is 1.02 m across). */
+export const LUNAPARK_BIN_SOLID_M = 0.51;
+
+/** A queue piece: a 2.4 m square tile lying along x, with a barrier along each of its long sides. */
+export interface LunaparkQueuePiece {
+  id: string;
+  x: number;
+  z: number;
+}
+
+/** Two short lanes of barriers that lead from the path to the food stall and the drinks stall of the north pair. */
+export const LUNAPARK_QUEUE: readonly LunaparkQueuePiece[] = [
+  { id: "q-w-1", x: -46.3, z: 90.6 },
+  { id: "q-w-2", x: -43.9, z: 90.6 },
+  { id: "q-w-3", x: -46.3, z: 93.4 },
+  { id: "q-w-4", x: -43.9, z: 93.4 },
+  { id: "q-e-1", x: -33.7, z: 90.6 },
+  { id: "q-e-2", x: -36.1, z: 90.6 },
+  { id: "q-e-3", x: -33.7, z: 93.4 },
+  { id: "q-e-4", x: -36.1, z: 93.4 },
+];
+
+/** A queue piece's footprint: its length (along x) and its width (between its two barriers, along z). */
+export const LUNAPARK_QUEUE_FOOTPRINT = { length: 2.4, width: 2.4 } as const;
+
+/**
+ * The plain boxes drawn in place of the gatehouse, stalls, bins and queue barriers when their Coaster
+ * Kit models are missing, so every solid obstacle of the fair still has something visible. A stall is a
+ * box of its footprint, a bin a square post of its solid diameter and a queue piece a low box of
+ * its footprint; heights in metres, sRGB hex colours.
+ */
+export const LUNAPARK_FALLBACK = {
+  stall: { heightM: 2.3, colors: { food: "#d9483b", drinks: "#3fb8ad" } },
+  bin: { heightM: 0.8, color: "#5e6a73" },
+  queue: { heightM: 0.9, color: "#f4f1ea" },
+  /** A gatehouse building: a box of its footprint (`LUNAPARK_ARCH_MODEL.building*`), lower than the posts. */
+  arch: { heightM: 4.5, color: "#c24545" },
+} as const;

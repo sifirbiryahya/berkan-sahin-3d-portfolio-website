@@ -2,6 +2,9 @@ import { BUILDER_COLORS } from "@/config/builders";
 import {
   PIER_BENCHES,
   PIER_BOLLARDS,
+  PIER_CARGO,
+  PIER_CARGO_FALLBACK,
+  PIER_CARGO_SOLID_M,
   PIER_LAMP,
   PIER_LAMPS,
   PIER_LIFEBUOY,
@@ -12,8 +15,11 @@ import { prepare } from "@/three/geometry/attributes";
 import { instanceMatrix } from "@/three/geometry/instantiate";
 import { coneGeometry, cylinderGeometry, place } from "@/three/geometry/shapes";
 
-import { benchParts } from "../createClutter";
+import { DISTRICT_MODELS } from "@/config/models";
+import type { ModelSet } from "@/three/models/modelSet";
+
 import { isBuilt } from "../park/decor";
+import { addBench, addLanternModel, addModel } from "../parts/districtModels";
 import { block, styled } from "../parts/style";
 import type { PierBatches } from "./batches";
 
@@ -22,10 +28,16 @@ const FULL_TURN = Math.PI * 2;
 const QUARTER_TURN = Math.PI / 2;
 
 /** The lamp posts: a pole, a glowing head and a cap each (the low tier keeps only the essential ones). */
-export function addLamps(batches: PierBatches, foliageScale: number): void {
+export function addLamps(batches: PierBatches, foliageScale: number, models?: ModelSet): void {
   const { poleRadius, poleHeight, poleSegments, head, cap, poleColor } = PIER_LAMP;
   for (const lamp of PIER_LAMPS) {
     if (!isBuilt(lamp.essential, foliageScale)) continue;
+    const modelMatrix = instanceMatrix(
+      { x: lamp.x, y: PIER_TOP_Y, z: lamp.z },
+      0,
+      PIER_LAMP.modelScale,
+    );
+    if (addLanternModel(batches, models, modelMatrix)) continue;
     const pole = cylinderGeometry(poleRadius, poleRadius, poleHeight, poleSegments);
     place(pole, { position: { x: lamp.x, y: PIER_TOP_Y, z: lamp.z } });
     batches.timber.add(styled(prepare(pole), "timber", poleColor));
@@ -46,10 +58,51 @@ export function addLamps(batches: PierBatches, foliageScale: number): void {
 }
 
 /** The benches: the square's bench, set against the north rail facing south (always built: they are sat on). */
-export function addBenches(batches: PierBatches): void {
+export function addBenches(batches: PierBatches, models?: ModelSet): void {
   for (const bench of PIER_BENCHES) {
-    const matrix = instanceMatrix({ x: bench.x, y: PIER_TOP_Y, z: bench.z }, bench.yawDeg);
-    for (const part of benchParts()) batches.timber.add(part, matrix);
+    addBench(
+      batches,
+      models,
+      instanceMatrix({ x: bench.x, y: PIER_TOP_Y, z: bench.z }, bench.yawDeg),
+    );
+  }
+}
+
+/**
+ * Barrels, crates and a chest on the deck (the Pirate Kit models). Each one that has no model is a plain
+ * stand-in of its solid footprint (`PIER_CARGO_FALLBACK`): a barrel a cylinder, the others a box.
+ */
+export function addCargo(batches: PierBatches, models?: ModelSet): void {
+  const ids = DISTRICT_MODELS.pier;
+  const modelOf = { barrel: ids.barrel, crate: ids.crate, chest: ids.chest } as const;
+  for (const item of PIER_CARGO) {
+    const id = modelOf[item.kind];
+    if (models?.has(id)) {
+      const matrix = instanceMatrix(
+        { x: item.x, y: PIER_TOP_Y, z: item.z },
+        item.yawDeg,
+        item.scale,
+      );
+      addModel(batches.flat, models, id, matrix);
+      continue;
+    }
+    const stand = PIER_CARGO_FALLBACK[item.kind];
+    const radius = PIER_CARGO_SOLID_M[item.kind];
+    if (item.kind === "barrel") {
+      const drum = cylinderGeometry(radius, radius, stand.heightM, PIER_CARGO_FALLBACK.segments);
+      place(drum, { position: { x: item.x, y: PIER_TOP_Y, z: item.z } });
+      batches.timber.add(styled(prepare(drum), "timber", stand.color));
+      continue;
+    }
+    batches.flat.add(
+      block({
+        size: { x: radius * 2, y: stand.heightM, z: radius * 2 },
+        at: { x: item.x, y: PIER_TOP_Y + stand.heightM * HALF, z: item.z },
+        surface: null,
+        color: stand.color,
+        omit: ["ny"],
+      }),
+    );
   }
 }
 

@@ -1,9 +1,16 @@
-import { SHIP, SHIP_BEAMS, SHIP_BOXES, SHIP_STANDING_BEAMS } from "@/config/lunapark/ship";
+import { BULB_COLORS } from "@/config/lunapark/decor";
+import {
+  SHIP,
+  SHIP_BEAMS,
+  SHIP_BOXES,
+  SHIP_STANDING_BEAMS,
+  shipBulbSpots,
+} from "@/config/lunapark/ship";
 import { GROUND_Y } from "@/config/world";
 
 import { block } from "../parts/style";
 import type { LunaparkBatches } from "./batches";
-import { beam, turnedBox } from "./parts";
+import { beam, bulb, turnedBox } from "./parts";
 
 const HALF = 1 / 2;
 const NO_TURN = { x: 0, y: 0, z: 0 } as const;
@@ -45,7 +52,10 @@ export function addShipStanding(batches: LunaparkBatches): void {
   );
 }
 
-/** The ship itself, in the frame of its pivot (the axle): hull, benches, lap bars, arms and figurehead. */
+/**
+ * The ship itself, in the frame of its pivot (the axle): hull, benches, lap bars, arms, the figurehead,
+ * the mast with its pennants and a row of bulbs on the gunwales (all vertex-coloured, in the moving mesh).
+ */
 export function addShip(batches: LunaparkBatches): void {
   for (const box of SHIP_BOXES) {
     batches.ship.add(turnedBox(box.size, box.at, box.turn ?? NO_TURN, box.color));
@@ -53,4 +63,13 @@ export function addShip(batches: LunaparkBatches): void {
   for (const part of SHIP_BEAMS) {
     batches.ship.add(beam(part.from, part.to, part.size, part.color));
   }
+  shipBulbSpots().forEach((spot, index) => {
+    batches.ship.add(
+      bulb(
+        spot,
+        SHIP.decor.bulbs.radiusM,
+        BULB_COLORS[index % BULB_COLORS.length] ?? BULB_COLORS[0],
+      ),
+    );
+  });
 }

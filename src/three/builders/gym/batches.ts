@@ -18,10 +18,17 @@ export interface GymBatches {
   timber: MeshBatch;
   /** The palms' fronds: faceted, flat shaded. */
   foliage: MeshBatch;
+  /** The glowing bulbs of the gate sign and the lifeguard tower's windows (they shine at night). */
+  glass: MeshBatch;
 }
 
 export function createGymBatches(): GymBatches {
-  return { flat: new MeshBatch(), timber: new MeshBatch(), foliage: new MeshBatch() };
+  return {
+    flat: new MeshBatch(),
+    timber: new MeshBatch(),
+    foliage: new MeshBatch(),
+    glass: new MeshBatch(),
+  };
 }
 
 const SOLID: ShadowFlags = { cast: true, receive: true };
@@ -39,6 +46,7 @@ export function mergeSteps(batches: GymBatches, mats: MaterialSet, group: Group)
     () => {
       merge(batches.timber, "gym:timber", mats.timber);
       merge(batches.foliage, "gym:foliage", mats.foliage);
+      merge(batches.glass, "gym:glass", mats.glass);
     },
   ];
 }

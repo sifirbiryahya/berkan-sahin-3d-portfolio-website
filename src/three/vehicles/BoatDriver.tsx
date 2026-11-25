@@ -12,6 +12,7 @@ import { damp } from "../camera/rigMath";
 import { useReducedMotion } from "../core/useReducedMotion";
 import { disposeObject3D } from "../geometry/dispose";
 import { allMaterials, type MaterialSet } from "../materials/createMaterialSet";
+import type { ModelSet } from "../models/modelSet";
 import { boatModeOf, type SquareLife } from "../life/squareLife";
 import type { PlayerSim } from "../character/playerSim";
 import type { DistrictState } from "../world/districtState";
@@ -22,6 +23,8 @@ export interface BoatDriverProps {
   life: SquareLife;
   sim: PlayerSim;
   materials: MaterialSet;
+  /** The baked models: the boat is the Watercraft Pack's speed boat when it is there. */
+  models: ModelSet;
   /** The districts built so far: the boat appears with the pier it is moored at. */
   districts: DistrictState;
   /** The square is on the screen (a room pauses it). */
@@ -73,14 +76,14 @@ function placeBoat(
  * heels into turns; under reduced motion it neither bobs nor heels (driving still works). Nothing
  * is allocated per frame.
  */
-export function BoatDriver({ life, sim, materials, districts, active }: BoatDriverProps) {
+export function BoatDriver({ life, sim, materials, models, districts, active }: BoatDriverProps) {
   const reducedMotion = useReducedMotion();
   const boat = useMemo<Group>(() => {
-    const group = createBoat(materials);
+    const group = createBoat(materials, models);
     // Hidden until the pier it is moored at is built.
     setBoatVisible(group, false);
     return group;
-  }, [materials]);
+  }, [materials, models]);
   const time = useRef(0);
   const lean = useRef({ pitch: 0, roll: 0, sway: 0 });
 

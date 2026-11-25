@@ -1,5 +1,6 @@
 import { ExtrudeGeometry, Group, Shape, ShapeGeometry, type BufferGeometry } from "three";
 
+import { DISTRICT_MODELS } from "@/config/models";
 import { MOTOR_BOAT, PIER_BOAT } from "@/config/pier/boat";
 import { degToRad } from "@/lib/geometry";
 
@@ -7,6 +8,7 @@ import { prepare } from "@/three/geometry/attributes";
 import { MeshBatch } from "@/three/geometry/batch";
 import { boxGeometry, place } from "@/three/geometry/shapes";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
+import type { ModelSet } from "@/three/models/modelSet";
 
 import { block, styled } from "./parts/style";
 
@@ -54,8 +56,19 @@ function tiltedBlock(
  * driver's bench and an outboard motor on the transom. Everything is one mesh on the plain `flat`
  * material (one draw call), painted with vertex colours. The group is the pivot the driver moves
  * and tilts (`PIER_BOAT.pivot`); the boat moves, so it casts no shadow.
+ *
+ * With the baked Watercraft Pack speed boat (`models`, docs/adr/0021) the boat is that model, scaled
+ * to the same hull (4.2 by 1.7 m, bow towards +z, the waterline at y = 0) on the same pivot and mesh;
+ * the simulation, the seat and the click volume do not change. The procedural boat is the fallback.
  */
-export function createBoat(mats: MaterialSet): Group {
+export function createBoat(mats: MaterialSet, models?: ModelSet): Group {
+  if (models?.has(DISTRICT_MODELS.pier.boat)) {
+    const group = new Group();
+    group.name = PIER_BOAT.pivot;
+    const batch = new MeshBatch().add(models.geometryOf(DISTRICT_MODELS.pier.boat));
+    group.add(batch.toMesh(PIER_BOAT.mesh, mats.flat, { cast: false, receive: false }));
+    return group;
+  }
   const { hull, seat, motor } = MOTOR_BOAT;
   const helm = MOTOR_BOAT.console;
   const deckY = hull.height - hull.draft;

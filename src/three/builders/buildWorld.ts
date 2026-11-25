@@ -265,7 +265,7 @@ export function worldBuildStages(
         }),
       ),
       flagSquareDetail(
-        instantiate(createLantern(mats), spotMatrices(ALL_LANTERNS), { name: "lanterns" }),
+        instantiate(createLantern(mats, models), spotMatrices(ALL_LANTERNS), { name: "lanterns" }),
       ),
       flagSquareFar(
         instantiate(createFence({ segments: 1 }, mats, models), fenceMatrices(), {

@@ -49,7 +49,7 @@ export const WHEEL = {
   /** The lower part of the wheel, where cabins pass at head height: closed off for walkers. */
   lowerSolid: { halfWidth: 7.8, depth: 2.4 },
   /** Bulbs along both rims (every `everySegments` rim segments) and on the hub. */
-  bulbs: { everySegments: 1, radiusM: 0.12, hubRadiusM: 0.3 },
+  bulbs: { everySegments: 0.5, radiusM: 0.12, hubRadiusM: 0.3 },
   /** Cabin: open, with half walls, a roof and a bench; its origin is the hook on the rim, the body hangs below. */
   cabin: {
     hangM: 2.2,

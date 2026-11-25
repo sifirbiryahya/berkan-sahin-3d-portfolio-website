@@ -1,3 +1,5 @@
+import { GYM_DISTRICT } from "../districts/gym";
+import { DISTRICT_SHELL } from "../districts/shell";
 import { GYM_COLORS } from "./layout";
 
 /**
@@ -101,6 +103,50 @@ export const PALM = {
   },
 } as const;
 
+/** The gym's only gate (the sign stands over it) and the shell's numbers its sign is set from. */
+const SIGN_GATE = GYM_DISTRICT.gates[0];
+if (!SIGN_GATE) throw new Error("The gym has no gate");
+
+/** How far the sign's board hangs above the DOM name label that floats over the gate (metres). */
+const LABEL_CLEARANCE_M = 1.2;
+/** The poles reach this far above the board's top edge. */
+const POLE_OVERSHOOT_M = 0.3;
+const SIGN_POLE_SIZE_M = 0.16;
+const SIGN_BOARD = { width: 5.4, height: 2.5, thickness: 0.18 } as const;
+/** The board's bottom edge: over the name label (at `labelHeightM`) and its clearance, seen from the arrival camera. */
+const SIGN_BOARD_BOTTOM_Y = DISTRICT_SHELL.labelHeightM + LABEL_CLEARANCE_M;
+
+/**
+ * The sign over the gym's gate (stage 15E): "GYM" in bulbs on a board, on two poles that reach up
+ * from the shell's gate posts, facing south (the way the camera looks in from). Miami colours. World
+ * coordinates, metres. Everything is derived from the gym's gate and the shell: the poles stand on
+ * the gate posts (outside the walkable gate corridor, so they need no obstacle of their own), the
+ * board sits on their south face and hangs above the DOM name label that floats over the gate at
+ * `DISTRICT_SHELL.labelHeightM`, so the label never covers the bulbs (the camera looks from the
+ * south and above, so a higher board appears higher on the screen).
+ */
+export const GYM_GATE_SIGN = {
+  /** The gate's middle on the north edge of the district. */
+  x: SIGN_GATE.at,
+  /** The fence line the gate posts and the poles stand on. */
+  z: GYM_DISTRICT.bounds.minZ,
+  poleSizeM: SIGN_POLE_SIZE_M,
+  /** The poles stand on the gate posts: this far to each side of the gate's middle. */
+  poleOffsetX: (SIGN_GATE.width + DISTRICT_SHELL.gatePost.size) / 2,
+  poleHeightM: SIGN_BOARD_BOTTOM_Y + SIGN_BOARD.height + POLE_OVERSHOOT_M,
+  poleColor: "#e8576b",
+  /** The board: width, height, thickness and the height of its bottom edge. */
+  board: { ...SIGN_BOARD, bottomY: SIGN_BOARD_BOTTOM_Y },
+  /** The board's middle plane: against the poles' south face. */
+  boardZ: GYM_DISTRICT.bounds.minZ + SIGN_POLE_SIZE_M / 2 + SIGN_BOARD.thickness / 2,
+  boardColor: "#24324a",
+  /** The bulbs are this far in front of the board. */
+  bulbLiftM: 0.08,
+  sign: { text: "GYM", dotSpacingM: 0.3, dotRadiusM: 0.1, color: "#46e0d4" },
+  /** A line of coral bulbs frames the board: spacing and size. */
+  frame: { spacingM: 0.55, radiusM: 0.085, insetM: 0.16, color: "#ff6f91" },
+} as const;
+
 /** A lifeguard tower: a cabin on stilts with a ladder, looking out to sea. */
 export const LIFEGUARD_TOWER = {
   at: { x: 25.8, z: 80.8 },
@@ -122,6 +168,8 @@ export const LIFEGUARD_TOWER = {
     roofThickness: 0.1,
     /** The walls' thickness as a share of the depth. */
     wallShare: 0.08,
+    /** A window in each side wall and in the back wall: size, height of its middle over the deck, glass inset. */
+    window: { width: 0.5, height: 0.5, riseShare: 0.55, frameM: 0.06 },
     /** The coral band on the back wall: its height and thickness (shares of the cabin's), how far up, how far in. */
     band: { heightShare: 0.18, depthShare: 0.1, riseShare: 0.7, insetShare: 0.09 },
   },

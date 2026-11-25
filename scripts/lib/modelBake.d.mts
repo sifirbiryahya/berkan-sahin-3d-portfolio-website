@@ -20,6 +20,8 @@ export interface PartSpec {
   name: string;
   nodes?: string[];
   materials?: string[];
+  colors?: string[];
+  colorTolerance?: number;
 }
 
 export interface Remap {
@@ -44,6 +46,14 @@ export interface BakeOptions {
 }
 
 export const BODY_PART: string;
+export const COLOR_MATCH_TOLERANCE: number;
+export function colorMatcher(
+  partSpecs: readonly PartSpec[],
+): (texel: [number, number, number]) => string | undefined;
+export function partByColor(
+  partSpecs: readonly PartSpec[],
+  texel: [number, number, number],
+): string | undefined;
 export function srgbToLinear(value: number): number;
 export function hexToLinear(hex: string): [number, number, number];
 export function sampleTexture(image: RawImage, u: number, v: number): [number, number, number];

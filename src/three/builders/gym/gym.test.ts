@@ -2,9 +2,11 @@ import { Mesh } from "three";
 import { describe, expect, it } from "vitest";
 
 import { DISTRICTS, boxContains, gatePose, mainGate, type GroundBox } from "@/config/districts";
+import { DISTRICT_SHELL } from "@/config/districts/shell";
 import {
   GYM_BOUNDS,
   GYM_EDGE_MARGIN_M,
+  GYM_GATE_SIGN,
   GYM_NAMES,
   GYM_PALMS,
   GYM_PATHS,
@@ -15,6 +17,7 @@ import {
   gymObstacles,
   type GymObstacle,
 } from "@/config/gym";
+import { DISTRICT_MODELS, DISTRICT_MODEL_IDS, MODEL_BODY_PART } from "@/config/models";
 import { SEATING } from "@/config/squareLife";
 import { SPAWN_POINT } from "@/config/world";
 import { degToRad } from "@/lib/geometry";
@@ -22,6 +25,8 @@ import { createFlatMaterialSet } from "@/three/materials/createMaterialSet";
 import { isWalkable } from "@/three/navigation/grid";
 import { planRoute } from "@/three/navigation/planner";
 import { getWorldGrid } from "@/three/navigation/worldGrid";
+import { loadModelSetFromDisk } from "@/three/models/testing";
+import { TRUNK_PART } from "@/three/models/modelParts";
 import { runStagedBuild } from "@/three/world/stagedBuild";
 
 import { createSquareLife } from "../../life/squareLife";
@@ -33,11 +38,17 @@ import { palmParts } from "./palm";
 
 const grid = getWorldGrid();
 const mats = createFlatMaterialSet();
+// The real baked models (public/models), as the browser loads them.
+const models = await loadModelSetFromDisk(DISTRICT_MODEL_IDS);
 const gym = DISTRICTS.gym;
 
 const HALF = 1 / 2;
 /** The shell (floor, gate posts and name board) is built apart: a floor and a timber mesh. */
 const SHELL_CALLS = 2;
+/** The merged meshes of the gym: flat, timber, foliage and glass (the sign's bulbs and the lifeguard tower's windows). */
+const MERGED_MESHES = 4;
+/** The barbell is one more mesh. */
+const BARBELL_MESHES = 1;
 /** The quality tiers' foliage scales (config/quality.ts: low 0.5, medium and high 1). */
 const LOW_TIER_SCALE = 0.5;
 
@@ -273,8 +284,8 @@ describe("the gym's build cost", () => {
     }
   });
 
-  it("is three merged meshes and the barbell", () => {
-    expect(full.meshes).toBe(3 + 1);
+  it("is four merged meshes (flat, timber, foliage, glass for the sign bulbs and the lifeguard windows) and the barbell", () => {
+    expect(full.meshes).toBe(MERGED_MESHES + BARBELL_MESHES);
   });
 
   it("thins its palms and dressing on the low tier and keeps every call", () => {
@@ -357,5 +368,71 @@ describe("the gym's staged build (docs/adr/0019)", () => {
     const stats = countStats(group);
     expect(stats.meshes).toBeLessThanOrEqual(gym.budget.drawCalls);
     expect(stats.triangles).toBeLessThanOrEqual(gym.budget.triangles);
+  });
+});
+
+describe("the gym's gate sign (stage 15E)", () => {
+  const gate = mainGate(gym);
+  const { gatePost } = DISTRICT_SHELL;
+  /** The sign's bulbs must hang at least this high above the DOM name label that floats over the gate (metres). */
+  const MIN_LABEL_CLEARANCE_M = 1;
+
+  it("hangs its board above the district's name label, so the label never covers the bulbs", () => {
+    expect(GYM_GATE_SIGN.board.bottomY).toBeGreaterThanOrEqual(
+      DISTRICT_SHELL.labelHeightM + MIN_LABEL_CLEARANCE_M,
+    );
+    expect(GYM_GATE_SIGN.poleHeightM).toBeGreaterThan(
+      GYM_GATE_SIGN.board.bottomY + GYM_GATE_SIGN.board.height,
+    );
+  });
+
+  it("stands on the shell's gate posts, on the gate's fence line, outside the gate's gap", () => {
+    const gap = gym.gates[0]?.width ?? 0;
+    expect(GYM_GATE_SIGN.x).toBe(gate.point.x);
+    expect(GYM_GATE_SIGN.z).toBe(gate.point.z);
+    expect(GYM_GATE_SIGN.poleOffsetX).toBeCloseTo((gap + gatePost.size) / 2);
+    expect(GYM_GATE_SIGN.poleOffsetX - GYM_GATE_SIGN.poleSizeM / 2).toBeGreaterThan(gap / 2);
+  });
+
+  it("keeps the gate corridor walkable under the sign", () => {
+    expect(isWalkable(grid, gate.approach)).toBe(true);
+    expect(planRoute(grid, SPAWN_POINT, gate.approach)?.exact).toBe(true);
+  });
+});
+
+describe("the gym with its baked models (stage 15E)", () => {
+  const full = createGym(mats, 1, models);
+  const stats = countStats(full);
+  const meshNames = (group: ReturnType<typeof createGym>): string[] => {
+    const names: string[] = [];
+    group.traverse((object) => {
+      if (object instanceof Mesh) names.push(object.name);
+    });
+    return names.sort();
+  };
+
+  it("has the same named meshes as without them", () => {
+    expect(meshNames(full)).toEqual(meshNames(createGym(mats)));
+    for (const name of ["gym:flat", "gym:timber", "gym:foliage", "gym:glass"]) {
+      expect(meshNames(full), name).toContain(name);
+    }
+  });
+
+  it("stays within the district's draw-call and triangle budget on every tier, shell included", () => {
+    for (const scale of [1, LOW_TIER_SCALE]) {
+      const built = countStats(createGym(mats, scale, models));
+      expect(built.meshes + SHELL_CALLS, `scale ${scale}`).toBeLessThanOrEqual(
+        gym.budget.drawCalls,
+      );
+      expect(built.triangles, `scale ${scale}`).toBeLessThanOrEqual(gym.budget.triangles);
+    }
+    expect(stats.triangles).toBeGreaterThan(0);
+  });
+
+  it("has both palm models, each a trunk and a crown the manifest puts on the foliage mesh", () => {
+    for (const id of DISTRICT_MODELS.gym.palms) {
+      expect(models.partsOf(id), id).toEqual(expect.arrayContaining([TRUNK_PART, MODEL_BODY_PART]));
+      expect(models.materialOf(id), id).toBe("foliage");
+    }
   });
 });

@@ -5,6 +5,8 @@ import {
   bakeGlb,
   BODY_PART,
   hexToLinear,
+  colorMatcher,
+  partByColor,
   imageUrisOf,
   readBakedGlb,
   readGlb,
@@ -229,6 +231,34 @@ describe("bakeGlb", () => {
     const parts = bakeGlb(options({ parts: [{ name: "paint", materials: ["paint"] }] }));
     expect(parts.map((part) => part.name)).toEqual([BODY_PART, "paint"]);
     expect(parts[1]?.colors.slice(0, 3)).toEqual([0.1, 0.5, 0.2]);
+  });
+
+  it("splits a part by palette colour: each triangle goes where its first vertex samples", () => {
+    // The box triangle samples the red texel (first vertex), the drawer triangle has no texture.
+    const parts = bakeGlb(options({ parts: [{ name: "glass", colors: ["#ff0000"] }] }));
+    expect(parts.map((part) => part.name)).toEqual([BODY_PART, "glass"]);
+    expect(parts.map((part) => triangleCount([part]))).toEqual([1, 1]);
+    // The glass part holds the box triangle (its own copies of the vertices) with the palette colours.
+    expect(parts[1]?.positions.slice(0, 9)).toEqual([1, 2, 0, 3, 2, 0, 1, 4, 0]);
+    expect(parts[1]?.colors.slice(0, 9)).toEqual([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+    // The body keeps the drawer triangle.
+    expect(parts[0]?.positions.slice(0, 3)).toEqual([0, 2, 3]);
+  });
+
+  it("matches a palette colour only within its tolerance", () => {
+    expect(() => bakeGlb(options({ parts: [{ name: "x", colors: ["#ee0000"] }] }))).toThrow(
+      /no triangles/,
+    );
+    const near = bakeGlb(
+      options({ parts: [{ name: "x", colors: ["#ee0000"], colorTolerance: 0.2 }] }),
+    );
+    expect(near.map((part) => part.name)).toEqual([BODY_PART, "x"]);
+    expect(partByColor([{ name: "p", colors: ["#00ff00"] }], [0, 1, 0])).toBe("p");
+    expect(partByColor([{ name: "p", colors: ["#00ff00"] }], [1, 0, 0])).toBeUndefined();
+    // The matcher converts each listed colour once; an untextured triangle is a white texel.
+    const match = colorMatcher([{ name: "w", colors: ["#ffffff"] }]);
+    expect(match([1, 1, 1])).toBe("w");
+    expect(match([0, 0, 0])).toBeUndefined();
   });
 
   it("fails on a part or recolour that matches nothing", () => {

@@ -1,24 +1,31 @@
-import { Mesh } from "three";
+import { Mesh, Vector3, type BufferGeometry } from "three";
 import { describe, expect, it } from "vitest";
 
+import { DISTRICT_MODELS, DISTRICT_MODEL_IDS } from "@/config/models";
 import { BOATS } from "@/config/scenery";
 import { DISTRICTS, boxContains, type GroundBox } from "@/config/districts";
 import {
   BOAT_DOCK,
+  MOTOR_BOAT,
   PIER_BENCHES,
   PIER_BENCH_SEAT_PREFIX,
   PIER_BOUNDS,
+  PIER_BOAT,
+  PIER_CARGO,
+  PIER_CARGO_SOLID_M,
   PIER_DECK,
   PIER_HEAD,
   PIER_NAMES,
   PIER_TOP_Y,
   SEA_RECTS,
+  pierObstacles,
 } from "@/config/pier";
 import { COAST_X, GROUND_Y } from "@/config/world";
 import { createFlatMaterialSet } from "@/three/materials/createMaterialSet";
 import { isWalkable } from "@/three/navigation/grid";
 import { planRoute } from "@/three/navigation/planner";
 import { getWorldGrid } from "@/three/navigation/worldGrid";
+import { loadModelSetFromDisk } from "@/three/models/testing";
 
 import { createSquareLife } from "../../life/squareLife";
 import { buildDistricts } from "../buildDistricts";
@@ -29,6 +36,8 @@ import { countStats } from "../stats";
 import { createWalkablePier } from "./createPierBuild";
 
 const mats = createFlatMaterialSet();
+// The real baked models (public/models), as the browser loads them.
+const models = await loadModelSetFromDisk(DISTRICT_MODEL_IDS);
 const grid = getWorldGrid();
 const pier = DISTRICTS.pier;
 const gym = DISTRICTS.gym;
@@ -192,5 +201,98 @@ describe("the boats", () => {
         materials: 1,
       });
     });
+  });
+});
+
+describe("the pier's cargo without its models (stage 15E)", () => {
+  /** How far a drawn vertex of a stand-in may be from its obstacle's circle edge (a box's corner reaches past it). */
+  const CORNER_REACH = Math.SQRT2;
+  const GEOMETRY_TOLERANCE_M = 1e-3;
+  const cargoSolids = pierObstacles().filter((o) => o.id.startsWith("pier:cargo:"));
+  const group = createWalkablePier(mats);
+  const vertices: { x: number; y: number; z: number }[] = [];
+  group.traverse((object) => {
+    if (!(object instanceof Mesh)) return;
+    const position = (object.geometry as BufferGeometry).getAttribute("position");
+    for (let i = 0; i < position.count; i += 1) {
+      vertices.push({ x: position.getX(i), y: position.getY(i), z: position.getZ(i) });
+    }
+  });
+
+  it("has an obstacle for every piece of cargo", () => {
+    expect(cargoSolids).toHaveLength(PIER_CARGO.length);
+  });
+
+  it("draws a stand-in on every cargo obstacle, so none is an invisible wall", () => {
+    for (const obstacle of cargoSolids) {
+      if (obstacle.kind !== "circle") throw new Error(`${obstacle.id} is not a circle`);
+      const { center, radius } = obstacle;
+      // The vertices of the stand-in: above the planks, within its solid circle (a box reaches to the corner).
+      const standing = vertices.filter(
+        (v) =>
+          v.y > PIER_TOP_Y + GEOMETRY_TOLERANCE_M &&
+          Math.hypot(v.x - center.x, v.z - center.z) <=
+            radius * CORNER_REACH + GEOMETRY_TOLERANCE_M,
+      );
+      expect(standing.length, obstacle.id).toBeGreaterThan(0);
+      // And it reaches out to the solid's edge on x or z (not a smaller thing in its middle).
+      const reach = Math.max(...standing.map((v) => Math.abs(v.x - center.x)));
+      expect(reach, obstacle.id).toBeGreaterThan(radius - GEOMETRY_TOLERANCE_M);
+    }
+  });
+});
+
+describe("the pier with its baked models (stage 15E)", () => {
+  /** How far a hand-written footprint may be from the baked model's own bounds (metres). */
+  const FOOTPRINT_TOLERANCE_M = 0.15;
+  const ids = DISTRICT_MODELS.pier;
+  const full = createWalkablePier(mats, 1, models);
+  const stats = countStats(full);
+  const meshNames = (group: ReturnType<typeof createWalkablePier>): string[] => {
+    const names: string[] = [];
+    group.traverse((object) => {
+      if (object instanceof Mesh) names.push(object.name);
+    });
+    return names.sort();
+  };
+
+  it("has the same four named meshes as without them", () => {
+    expect(meshNames(full)).toEqual(meshNames(createWalkablePier(mats)));
+  });
+
+  it("stays within the district's draw-call and triangle budget on every tier, shell included", () => {
+    for (const scale of [1, LOW_TIER_SCALE]) {
+      const built = countStats(createWalkablePier(mats, scale, models));
+      expect(built.meshes + SHELL_CALLS, `scale ${scale}`).toBeLessThanOrEqual(
+        pier.budget.drawCalls,
+      );
+      expect(built.triangles, `scale ${scale}`).toBeLessThanOrEqual(pier.budget.triangles);
+    }
+    expect(stats.triangles).toBeGreaterThan(countStats(createWalkablePier(mats)).triangles);
+  });
+
+  it("has a solid radius for each kind of cargo that matches its baked model", () => {
+    const modelOf = { barrel: ids.barrel, crate: ids.crate, chest: ids.chest } as const;
+    for (const kind of Object.keys(modelOf) as (keyof typeof modelOf)[]) {
+      const size = models.boundsOf(modelOf[kind]).getSize(new Vector3());
+      const half = Math.max(size.x, size.z) / 2;
+      expect(Math.abs(half - PIER_CARGO_SOLID_M[kind]), kind).toBeLessThanOrEqual(
+        FOOTPRINT_TOLERANCE_M,
+      );
+    }
+  });
+
+  it("keeps the speed boat's hull at the motor boat's measures, on the same pivot and mesh", () => {
+    const along = MOTOR_BOAT.outline.map((point) => Math.abs(point.along));
+    const across = MOTOR_BOAT.outline.map((point) => Math.abs(point.across));
+    const length = Math.max(...along) * 2;
+    const width = Math.max(...across) * 2;
+    const boat = createBoat(mats, models);
+    expect(boat.name).toBe(PIER_BOAT.pivot);
+    expect(countStats(boat)).toMatchObject({ meshes: 1, materials: 1 });
+    expect(boat.getObjectByName(PIER_BOAT.mesh)).toBeInstanceOf(Mesh);
+    const size = models.boundsOf(ids.boat).getSize(new Vector3());
+    expect(Math.abs(size.z - length)).toBeLessThanOrEqual(FOOTPRINT_TOLERANCE_M);
+    expect(Math.abs(size.x - width)).toBeLessThanOrEqual(FOOTPRINT_TOLERANCE_M);
   });
 });

@@ -3,12 +3,13 @@ import { Group } from "three";
 import { LUNAPARK_NAMES } from "@/config/lunapark/names";
 
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
+import type { ModelSet } from "@/three/models/modelSet";
 
 import type { DistrictContent } from "../districtContent";
 import { createLunaparkBatches, mergeSteps } from "./batches";
 import { addCabin, addWheel, addWheelStanding } from "./wheel";
 import { addCarousel, addHorse, addPaths } from "./carousel";
-import { addArch, addBenches, addBooth, addLightStrings } from "./entrance";
+import { addArch, addBenches, addBooth, addLightStrings, addStalls } from "./entrance";
 import { addShip, addShipStanding } from "./ship";
 
 /**
@@ -21,7 +22,11 @@ import { addShip, addShipStanding } from "./ship";
  * twelve, so a ride works the same on every tier. Everything standing is in world coordinates, so
  * the group stays at the origin; a ride's moving parts are in the frame of its pivot.
  */
-export function createLunaparkBuild(mats: MaterialSet, foliageScale = 1): DistrictContent {
+export function createLunaparkBuild(
+  mats: MaterialSet,
+  foliageScale = 1,
+  models?: ModelSet,
+): DistrictContent {
   const batches = createLunaparkBatches();
   const group = new Group();
   group.name = LUNAPARK_NAMES.group;
@@ -29,11 +34,14 @@ export function createLunaparkBuild(mats: MaterialSet, foliageScale = 1): Distri
     steps: [
       () => {
         addPaths(batches);
-        addArch(batches);
+        addArch(batches, models);
       },
-      () => addBooth(batches),
+      () => {
+        addBooth(batches, models);
+        addStalls(batches, models);
+      },
       () => addLightStrings(batches, foliageScale),
-      () => addBenches(batches),
+      () => addBenches(batches, models),
       () => {
         addWheelStanding(batches);
         addCabin(batches);
@@ -54,8 +62,8 @@ export function createLunaparkBuild(mats: MaterialSet, foliageScale = 1): Distri
 }
 
 /** The whole fun fair at once (tests, budgets). */
-export function createLunapark(mats: MaterialSet, foliageScale = 1): Group {
-  const content = createLunaparkBuild(mats, foliageScale);
+export function createLunapark(mats: MaterialSet, foliageScale = 1, models?: ModelSet): Group {
+  const content = createLunaparkBuild(mats, foliageScale, models);
   for (const step of content.steps) step();
   return content.finish() as Group;
 }

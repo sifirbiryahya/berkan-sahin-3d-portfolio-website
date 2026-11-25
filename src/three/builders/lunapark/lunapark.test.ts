@@ -1,34 +1,46 @@
-import { Box3, InstancedMesh, Mesh, MeshBasicMaterial } from "three";
+import { Box3, InstancedMesh, Mesh, MeshBasicMaterial, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 
 import { DISTRICTS, boxContains, mainGate, type GroundBox } from "@/config/districts";
 import {
   CAROUSEL,
+  LUNAPARK_ARCH_MODEL,
   LUNAPARK_BENCHES,
+  LUNAPARK_BIN_SOLID_M,
   LUNAPARK_BOUNDS,
   LUNAPARK_NAMES,
+  LUNAPARK_QUEUE_FOOTPRINT,
+  LUNAPARK_STALL_FOOTPRINT,
+  LUNAPARK_STALLS,
   LUNAPARK_USABLES,
   RIDES,
   RIDE_IDS,
+  TICKET_BOOTH,
   WHEEL,
   lunaparkObstacles,
   type LunaparkObstacle,
 } from "@/config/lunapark";
+import { DISTRICT_MODELS, DISTRICT_MODEL_IDS } from "@/config/models";
 import { SPAWN_POINT } from "@/config/world";
 import { degToRad } from "@/lib/geometry";
 import { createFlatMaterialSet } from "@/three/materials/createMaterialSet";
 import { isWalkable } from "@/three/navigation/grid";
 import { planRoute } from "@/three/navigation/planner";
 import { getWorldGrid } from "@/three/navigation/worldGrid";
+import { loadModelSetFromDisk } from "@/three/models/testing";
 import { runStagedBuild } from "@/three/world/stagedBuild";
 
 import { createSquareLife } from "../../life/squareLife";
 import { districtBuildStages, createDistrictsGroup, buildDistricts } from "../buildDistricts";
 import { districtGroupName } from "../contract";
 import { countStats } from "../stats";
+import { createLunaparkBatches } from "./batches";
 import { createLunapark } from "./createLunapark";
+import { addArch, addStalls } from "./entrance";
 
 const grid = getWorldGrid();
+// The real baked models (public/models), as the browser loads them.
+const models = await loadModelSetFromDisk(DISTRICT_MODEL_IDS);
 const mats = createFlatMaterialSet();
 const lunapark = DISTRICTS.lunapark;
 
@@ -221,6 +233,47 @@ describe("the fun fair on the navigation grid", () => {
   });
 });
 
+describe("the gatehouse, stalls, bins and queue barriers without their models (stage 15E)", () => {
+  /** How close a corner of the drawn box must be to the corner of its obstacle (metres). */
+  const CORNER_TOLERANCE_M = 1e-3;
+  const solids = lunaparkObstacles().filter((o) => /^lunapark:(arch|stall|bin|queue)/.test(o.id));
+  const batches = createLunaparkBatches();
+  addArch(batches);
+  addStalls(batches);
+  const positions = batches.flat
+    .toMesh("fallback", new MeshBasicMaterial())
+    .geometry.getAttribute("position");
+
+  const hasVertexAt = (x: number, z: number): boolean => {
+    for (let i = 0; i < positions.count; i += 1) {
+      if (
+        Math.abs(positions.getX(i) - x) < CORNER_TOLERANCE_M &&
+        Math.abs(positions.getZ(i) - z) < CORNER_TOLERANCE_M
+      ) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  it("has an obstacle for each of the four kinds", () => {
+    for (const kind of ["arch", "stall", "bin", "queue"]) {
+      expect(
+        solids.some((o) => o.id.startsWith(`lunapark:${kind}`)),
+        kind,
+      ).toBe(true);
+    }
+  });
+
+  it("draws a box on every one of their obstacles, so none is an invisible wall", () => {
+    for (const obstacle of solids) {
+      const box = boxOf(obstacle);
+      expect(hasVertexAt(box.minX, box.minZ), obstacle.id).toBe(true);
+      expect(hasVertexAt(box.maxX, box.maxZ), obstacle.id).toBe(true);
+    }
+  });
+});
+
 describe("the fun fair's build cost", () => {
   const full = countStats(createLunapark(mats));
   const medium = countStats(createLunapark(mats, 1));
@@ -355,5 +408,107 @@ describe("the fun fair's staged build (docs/adr/0019)", () => {
     const stats = countStats(group);
     expect(stats.meshes).toBeLessThanOrEqual(lunapark.budget.drawCalls);
     expect(stats.triangles).toBeLessThanOrEqual(lunapark.budget.triangles);
+  });
+});
+
+describe("the fun fair with its baked models (stage 15E)", () => {
+  /** How far a hand-written footprint may be from the baked model's own bounds (metres). */
+  const FOOTPRINT_TOLERANCE_M = 0.15;
+  /** Vertices this low stand on the ground: the footing of a building (the bridge of the gatehouse is higher). */
+  const FOOTING_Y_M = 0.05;
+  const ids = DISTRICT_MODELS.lunapark;
+  const full = createLunapark(mats, 1, models);
+  const stats = countStats(full);
+
+  /** The size of a model's bounds along x and z once it is turned by `yawDeg` (a quarter turn swaps them). */
+  const footprintOf = (id: string, yawDeg: number) => {
+    const size = models.boundsOf(id).getSize(new Vector3());
+    const turned = Math.abs(Math.sin(degToRad(yawDeg))) > HALF;
+    return turned ? { alongX: size.z, alongZ: size.x } : { alongX: size.x, alongZ: size.z };
+  };
+
+  it("builds the same nine named meshes as without them", () => {
+    const names: string[] = [];
+    full.traverse((object) => {
+      if (object instanceof Mesh) names.push(object.name);
+    });
+    expect(names.sort()).toEqual([...MESH_NAMES].sort());
+  });
+
+  it("stays within the district's draw-call and triangle budget, shell included", () => {
+    expect(stats.meshes + SHELL_CALLS).toBeLessThanOrEqual(lunapark.budget.drawCalls);
+    expect(stats.triangles).toBeLessThanOrEqual(lunapark.budget.triangles);
+  });
+
+  it("stays within the budget on the low tier too", () => {
+    const low = countStats(createLunapark(mats, LOW_TIER_SCALE, models));
+    expect(low.meshes + SHELL_CALLS).toBeLessThanOrEqual(lunapark.budget.drawCalls);
+    expect(low.triangles).toBeLessThanOrEqual(lunapark.budget.triangles);
+  });
+
+  it("has every model it draws", () => {
+    for (const id of Object.values(ids)) expect(models.has(id), id).toBe(true);
+    expect(models.has(DISTRICT_MODELS.bin)).toBe(true);
+  });
+
+  it("has stall footprints that match the baked stalls", () => {
+    for (const stall of LUNAPARK_STALLS) {
+      const id = stall.kind === "food" ? ids.stallFood : ids.stallDrinks;
+      const { alongX, alongZ } = footprintOf(id, stall.yawDeg);
+      expect(Math.abs(alongX - LUNAPARK_STALL_FOOTPRINT.alongX), stall.id).toBeLessThanOrEqual(
+        FOOTPRINT_TOLERANCE_M,
+      );
+      expect(Math.abs(alongZ - LUNAPARK_STALL_FOOTPRINT.alongZ), stall.id).toBeLessThanOrEqual(
+        FOOTPRINT_TOLERANCE_M,
+      );
+    }
+  });
+
+  it("has a queue footprint that matches the baked queue piece", () => {
+    const { alongX, alongZ } = footprintOf(ids.queueStraight, 0);
+    expect(Math.abs(alongX - LUNAPARK_QUEUE_FOOTPRINT.length)).toBeLessThanOrEqual(
+      FOOTPRINT_TOLERANCE_M,
+    );
+    expect(Math.abs(alongZ - LUNAPARK_QUEUE_FOOTPRINT.width)).toBeLessThanOrEqual(
+      FOOTPRINT_TOLERANCE_M,
+    );
+  });
+
+  it("has a bin radius that matches the baked bin", () => {
+    const size = models.boundsOf(DISTRICT_MODELS.bin).getSize(new Vector3());
+    expect(Math.abs(size.x / 2 - LUNAPARK_BIN_SOLID_M)).toBeLessThanOrEqual(FOOTPRINT_TOLERANCE_M);
+    expect(Math.abs(size.z / 2 - LUNAPARK_BIN_SOLID_M)).toBeLessThanOrEqual(FOOTPRINT_TOLERANCE_M);
+  });
+
+  it("has a booth footprint (its width and depth turned by its yaw) that matches the baked booth", () => {
+    const { alongX, alongZ } = footprintOf(ids.booth, TICKET_BOOTH.yawDeg);
+    expect(Math.abs(alongX - TICKET_BOOTH.footprint.alongX)).toBeLessThanOrEqual(
+      FOOTPRINT_TOLERANCE_M,
+    );
+    expect(Math.abs(alongZ - TICKET_BOOTH.footprint.alongZ)).toBeLessThanOrEqual(
+      FOOTPRINT_TOLERANCE_M,
+    );
+  });
+
+  it("has gatehouse buildings that match the baked gatehouse's footings", () => {
+    const position = models.geometryOf(ids.entrance).getAttribute("position");
+    let inner = Infinity;
+    let outer = -Infinity;
+    for (let i = 0; i < position.count; i += 1) {
+      const x = position.getX(i);
+      if (position.getY(i) > FOOTING_Y_M || x <= 0) continue;
+      inner = Math.min(inner, x);
+      outer = Math.max(outer, x);
+    }
+    const { buildingOffsetX, buildingWidthM, buildingDepthM } = LUNAPARK_ARCH_MODEL;
+    expect(Math.abs(inner - (buildingOffsetX - buildingWidthM / 2))).toBeLessThanOrEqual(
+      FOOTPRINT_TOLERANCE_M,
+    );
+    expect(Math.abs(outer - (buildingOffsetX + buildingWidthM / 2))).toBeLessThanOrEqual(
+      FOOTPRINT_TOLERANCE_M,
+    );
+    expect(Math.abs(footprintOf(ids.entrance, 0).alongZ - buildingDepthM)).toBeLessThanOrEqual(
+      FOOTPRINT_TOLERANCE_M,
+    );
   });
 });

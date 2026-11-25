@@ -148,12 +148,13 @@ function addWheelBulbs(batches: LunaparkBatches): void {
   const { radiusM, rimOffsetZ, rimSegments, rimBeamM, bulbs } = WHEEL;
   const faceZ = rimOffsetZ + rimBeamM * HALF + bulbs.radiusM;
   for (const side of [-1, 1]) {
-    for (let k = 0; k < rimSegments; k += bulbs.everySegments) {
+    const count = Math.round(rimSegments / bulbs.everySegments);
+    for (let i = 0; i < count; i += 1) {
       batches.wheelBulbs.add(
         bulb(
-          rimPoint((k * FULL_TURN) / rimSegments, radiusM, side * faceZ),
+          rimPoint((i * FULL_TURN) / count, radiusM, side * faceZ),
           bulbs.radiusM,
-          BULB_COLORS[k % BULB_COLORS.length] ?? BULB_COLORS[0],
+          BULB_COLORS[i % BULB_COLORS.length] ?? BULB_COLORS[0],
         ),
       );
     }

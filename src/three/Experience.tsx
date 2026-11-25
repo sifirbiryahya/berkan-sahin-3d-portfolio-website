@@ -82,7 +82,7 @@ export function Experience({ tier, view }: ExperienceProps) {
   // (then a change rebuilds it in the background and swaps it in; docs/adr/0011, addendum).
   const { locked } = useQualityPlan();
   const buildTier = useResourceTier(tier, locked);
-  const { world, materials } = useWorldResources(buildTier, tier);
+  const { world, materials, models } = useWorldResources(buildTier, tier);
   const getState = useThree((state) => state.get);
   // The room on the screen, if any (the page decides: `view`; the room machine says which house).
   const roomHouse = useRoomStore((state) => state.houseId);
@@ -133,6 +133,7 @@ export function Experience({ tier, view }: ExperienceProps) {
         <Districts
           world={world}
           materials={materials}
+          models={models}
           state={districts}
           foliageScale={QUALITY[buildTier].foliageScale}
         />
@@ -155,6 +156,7 @@ export function Experience({ tier, view }: ExperienceProps) {
           life={life}
           sim={sim}
           materials={materials}
+          models={models}
           districts={districts}
           active={squareShown}
         />

@@ -3,7 +3,20 @@ import { degToRad } from "@/lib/geometry";
 import { CLUTTER } from "../props";
 import type { CircleObstacle, RectObstacle } from "../world";
 import { CAROUSEL } from "./carousel";
-import { LIGHT_POSTS, LIGHT_STRING, LUNAPARK_ARCH, LUNAPARK_BENCHES, TICKET_BOOTH } from "./decor";
+import {
+  LIGHT_POSTS,
+  LIGHT_STRING,
+  LUNAPARK_ARCH,
+  LUNAPARK_ARCH_MODEL,
+  LUNAPARK_BENCHES,
+  LUNAPARK_BIN_SOLID_M,
+  LUNAPARK_BINS,
+  LUNAPARK_QUEUE,
+  LUNAPARK_QUEUE_FOOTPRINT,
+  LUNAPARK_STALL_FOOTPRINT,
+  LUNAPARK_STALLS,
+  TICKET_BOOTH,
+} from "./decor";
 import { SHIP } from "./ship";
 import { WHEEL } from "./wheel";
 
@@ -88,19 +101,41 @@ function shipObstacles(): LunaparkObstacle[] {
 
 export function lunaparkObstacles(): LunaparkObstacle[] {
   return [
+    // The two buildings of the gatehouse (the procedural arch's posts stand inside them).
     ...([-1, 1] as const).map((side) =>
-      circle(
+      rect(
         `lunapark:arch:${side}`,
-        LUNAPARK_ARCH.x + side * LUNAPARK_ARCH.postOffsetX,
-        LUNAPARK_ARCH.z,
-        LUNAPARK_ARCH.solidM,
+        {
+          x: LUNAPARK_ARCH.x + side * LUNAPARK_ARCH_MODEL.buildingOffsetX,
+          z: LUNAPARK_ARCH_MODEL.z,
+        },
+        LUNAPARK_ARCH_MODEL.buildingWidthM,
+        LUNAPARK_ARCH_MODEL.buildingDepthM,
       ),
     ),
     rect(
       "lunapark:booth",
       { x: TICKET_BOOTH.x, z: TICKET_BOOTH.z },
-      TICKET_BOOTH.width + TICKET_BOOTH.solidM * 2,
-      TICKET_BOOTH.depth + TICKET_BOOTH.solidM * 2,
+      TICKET_BOOTH.footprint.alongX + TICKET_BOOTH.solidM * 2,
+      TICKET_BOOTH.footprint.alongZ + TICKET_BOOTH.solidM * 2,
+    ),
+    // A stall faces east or west, so it is wider along x than along z.
+    ...LUNAPARK_STALLS.map((stall) =>
+      rect(
+        `lunapark:stall:${stall.id}`,
+        stall,
+        LUNAPARK_STALL_FOOTPRINT.alongX,
+        LUNAPARK_STALL_FOOTPRINT.alongZ,
+      ),
+    ),
+    ...LUNAPARK_BINS.map((bin) => circle(`lunapark:${bin.id}`, bin.x, bin.z, LUNAPARK_BIN_SOLID_M)),
+    ...LUNAPARK_QUEUE.map((piece) =>
+      rect(
+        `lunapark:queue:${piece.id}`,
+        piece,
+        LUNAPARK_QUEUE_FOOTPRINT.length,
+        LUNAPARK_QUEUE_FOOTPRINT.width,
+      ),
     ),
     ...LIGHT_POSTS.map((post) =>
       circle(`lunapark:light:${post.id}`, post.x, post.z, LIGHT_STRING.solidM),

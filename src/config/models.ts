@@ -32,10 +32,15 @@ const partSchema = z
     name: z.string().min(1),
     nodes: z.array(z.string().min(1)).optional(),
     materials: z.array(z.string().min(1)).optional(),
+    /** Palette colours (colormap kits): a triangle whose palette texel is one of them belongs to the part. */
+    colors: z.array(hexColor).optional(),
+    colorTolerance: z.number().positive().optional(),
   })
-  .refine((part) => (part.nodes?.length ?? 0) + (part.materials?.length ?? 0) > 0, {
-    message: "a part needs source nodes or materials",
-  });
+  .refine(
+    (part) =>
+      (part.nodes?.length ?? 0) + (part.materials?.length ?? 0) + (part.colors?.length ?? 0) > 0,
+    { message: "a part needs source nodes, materials or palette colours" },
+  );
 
 const remapSchema = z.object({
   from: hexColor,
@@ -133,6 +138,11 @@ export const SQUARE_MODELS = {
   },
 } as const;
 
+/** The square lamp post (Fantasy Town Kit): its lamp is the "glass" part. */
+export const LANTERN_MODEL = "lantern";
+/** Name of the part of a model that glows (the lamp glass of the lantern), baked by palette colour. */
+export const MODEL_GLASS_PART = "glass";
+
 /** Models of the objects the rooms and the districts draw (stage 15E and 15G use them). */
 export const CLUTTER_MODELS = { bench: "bench", barrel: "barrel", crate: "crate" } as const;
 
@@ -152,4 +162,40 @@ export const SQUARE_MODEL_IDS: readonly string[] = [
   ...SQUARE_MODELS.stalls,
   ...Object.values(SQUARE_MODELS.goods),
   ...Object.values(SQUARE_MODELS.castle),
+  LANTERN_MODEL,
+];
+
+/**
+ * The models of the districts (stage 15E, docs/adr/0021) by the object they stand in for. They load
+ * with the world, so the districts can use them when they are built after the square.
+ */
+export const DISTRICT_MODELS = {
+  /** Shared by the districts: a bench, a litter bin and the lamp post of the square. */
+  bench: "bench",
+  bin: "bin",
+  lantern: LANTERN_MODEL,
+  pier: { boat: "boat-speed", chest: "pier-chest", barrel: "barrel", crate: "crate" },
+  gym: { palms: ["palm-tall", "palm-bend"] },
+  lunapark: {
+    entrance: "lunapark-entrance",
+    booth: "lunapark-booth",
+    stallFood: "lunapark-stall-food",
+    stallDrinks: "lunapark-stall-drinks",
+    queueStraight: "queue-straight",
+  },
+} as const;
+
+/** Every model id of the districts. */
+export const DISTRICT_MODEL_IDS: readonly string[] = [
+  DISTRICT_MODELS.bench,
+  DISTRICT_MODELS.bin,
+  DISTRICT_MODELS.lantern,
+  ...Object.values(DISTRICT_MODELS.pier),
+  ...DISTRICT_MODELS.gym.palms,
+  ...Object.values(DISTRICT_MODELS.lunapark),
+];
+
+/** All the models the world loads: the square's and the districts' (without repeats). */
+export const WORLD_MODEL_IDS: readonly string[] = [
+  ...new Set([...SQUARE_MODEL_IDS, ...DISTRICT_MODEL_IDS]),
 ];

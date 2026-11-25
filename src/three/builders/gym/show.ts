@@ -1,25 +1,31 @@
 import type { BufferGeometry } from "three";
 
+import { BUILDER_COLORS } from "@/config/builders";
 import {
   DUMBBELL_RACK,
   GYM_BENCHES,
+  GYM_GATE_SIGN,
   LIFEGUARD_TOWER,
   PARALLEL_BARS,
   RINGS_FRAME,
   SHOWER_POST,
   SQUAT_RACK,
 } from "@/config/gym";
+import { GROUND_Y } from "@/config/world";
 import type { Vec3 } from "@/lib/geometry";
 
+import { paint } from "@/three/geometry/attributes";
 import { instanceMatrix } from "@/three/geometry/instantiate";
-import { cylinderGeometry, place } from "@/three/geometry/shapes";
+import { cylinderGeometry, place, placementMatrix, quadGeometry } from "@/three/geometry/shapes";
+import type { ModelSet } from "@/three/models/modelSet";
 
-import { benchParts } from "../createClutter";
-import { bar } from "../playground/parts";
+import { bulb, signBulbs } from "../lunapark/parts";
+import { addBench } from "../parts/districtModels";
 import { block, styled } from "../parts/style";
-import type { GymBatches, ItemSink } from "./batches";
-import { itemSink } from "./batches";
 import { isBuilt } from "../park/decor";
+import { bar } from "../playground/parts";
+import type { GymBatches, ItemSink } from "./batches";
+import { itemMatrix, itemSink } from "./batches";
 
 const HALF = 1 / 2;
 const QUARTER_TURN = Math.PI / 2;
@@ -221,9 +227,39 @@ function addDumbbellRack(sink: ItemSink): void {
     }
   }
   const { handle, head } = dumbbell;
+  const { lip, foot } = DUMBBELL_RACK.detail;
+  // Feet under the posts' ends keep the rack off the sand, a crossbar braces the back.
+  for (const sz of SIDES) {
+    sink.paint(
+      paintedBox(
+        { x: width + foot.overhangM * 2, y: foot.heightM, z: foot.depthM },
+        { x: 0, y: foot.heightM * HALF, z: sz * (depth * HALF - foot.depthM * HALF) },
+        frameColor,
+      ),
+    );
+  }
+  sink.paint(
+    paintedBox(
+      { x: width, y: lip.heightM, z: postSize },
+      { x: 0, y: top - lip.heightM * HALF, z: -(depth * HALF - postSize * HALF) },
+      frameColor,
+    ),
+  );
   shelves.forEach((shelfY, shelf) => {
     sink.paint(
       paintedBox({ x: width, y: shelfThickness, z: depth }, { x: 0, y: shelfY, z: 0 }, frameColor),
+    );
+    // A raised lip along the front edge so the dumbbells stay on the shelf.
+    sink.paint(
+      paintedBox(
+        { x: width, y: lip.heightM, z: lip.thicknessM },
+        {
+          x: 0,
+          y: shelfY + (shelfThickness + lip.heightM) * HALF,
+          z: depth * HALF - lip.thicknessM * HALF,
+        },
+        DUMBBELL_RACK.detail.lipColor,
+      ),
     );
     for (let i = 0; i < dumbbell.count; i += 1) {
       const x = ((i + HALF) / dumbbell.count - HALF) * (width - postSize * 2);
@@ -238,6 +274,25 @@ function addDumbbellRack(sink: ItemSink): void {
             { x: head.size, y: head.size, z: head.length },
             { x, y, z: end * (handle.length + head.length) * HALF },
             color,
+          ),
+        );
+        // A steel cap on each head's outer end.
+        sink.paint(
+          paintedBox(
+            {
+              x: head.size * DUMBBELL_RACK.detail.cap.share,
+              y: head.size * DUMBBELL_RACK.detail.cap.share,
+              z: DUMBBELL_RACK.detail.cap.lengthM,
+            },
+            {
+              x,
+              y,
+              z:
+                end *
+                ((handle.length + head.length) * HALF +
+                  (head.length + DUMBBELL_RACK.detail.cap.lengthM) * HALF),
+            },
+            DUMBBELL_RACK.detail.cap.color,
           ),
         );
       }
@@ -323,6 +378,47 @@ function addLifeguardTower(batches: GymBatches): void {
       tower.accentColor,
     ),
   );
+  // Windows: a frame and a lit pane in each side wall and in the back wall.
+  const win = cabin.window;
+  const winY = deckTop + cabin.height * win.riseShare;
+  const spots = [
+    { x: -cabin.width * HALF, z: 0, turn: -QUARTER_TURN },
+    { x: cabin.width * HALF, z: 0, turn: QUARTER_TURN },
+    { x: 0, z: -cabin.depth * HALF, turn: Math.PI },
+  ];
+  const matrix = itemMatrix({ at: tower.at, yawDeg: tower.yawDeg });
+  for (const spot of spots) {
+    const frame = placementMatrix({
+      position: { x: spot.x, y: winY, z: spot.z },
+      rotation: { x: 0, y: spot.turn, z: 0 },
+    }).premultiply(matrix);
+    // In the wall's own frame +z points out of the wall: the frame is four bars, the pane a quad.
+    for (const [w, h, x, y] of [
+      [win.width + win.frameM * 2, win.frameM, 0, (win.height + win.frameM) * HALF],
+      [win.width + win.frameM * 2, win.frameM, 0, -(win.height + win.frameM) * HALF],
+      [win.frameM, win.height, (win.width + win.frameM) * HALF, 0],
+      [win.frameM, win.height, -(win.width + win.frameM) * HALF, 0],
+    ] as const) {
+      batches.flat.add(
+        block({
+          size: { x: w, y: h, z: win.frameM },
+          at: { x, y, z: cabin.depth * cabin.wallShare * HALF + win.frameM * HALF },
+          surface: null,
+          color: tower.legColor,
+        }),
+        frame,
+      );
+    }
+    batches.glass.add(
+      paint(
+        place(quadGeometry(win.width, win.height), {
+          position: { x: 0, y: 0, z: cabin.depth * cabin.wallShare * HALF + win.frameM * HALF },
+        }),
+        BUILDER_COLORS.glow,
+      ),
+      frame,
+    );
+  }
   // The ladder leans against the back (-z) of the deck.
   const { ladder } = tower;
   const run = tower.deckHeight + ladder.reachM;
@@ -410,10 +506,59 @@ export function addShow(batches: GymBatches, foliageScale: number): void {
   if (isBuilt(SHOWER_POST.essential, foliageScale)) addShower(batches);
 }
 
+/**
+ * The sign over the gate: two poles up from the gate posts, a dark board between them and "GYM" in
+ * bulbs on its south face, with a frame of coral bulbs round it (the bulbs are on the glass batch, so
+ * they shine at night).
+ */
+export function addGateSign(batches: GymBatches): void {
+  const { x, z, boardZ, poleSizeM, poleOffsetX, poleHeightM, poleColor, board, boardColor, frame } =
+    GYM_GATE_SIGN;
+  for (const side of SIDES) {
+    batches.flat.add(
+      block({
+        size: { x: poleSizeM, y: poleHeightM, z: poleSizeM },
+        at: { x: x + side * poleOffsetX, y: GROUND_Y + poleHeightM * HALF, z },
+        surface: null,
+        color: poleColor,
+        omit: ["ny"],
+      }),
+    );
+  }
+  const boardY = board.bottomY + board.height * HALF;
+  batches.flat.add(
+    block({
+      size: { x: board.width, y: board.height, z: board.thickness },
+      at: { x, y: boardY, z: boardZ },
+      surface: null,
+      color: boardColor,
+    }),
+  );
+  const faceZ = boardZ + board.thickness * HALF + GYM_GATE_SIGN.bulbLiftM;
+  for (const part of signBulbs(GYM_GATE_SIGN.sign, { x, y: boardY, z: faceZ })) {
+    batches.glass.add(part);
+  }
+  const halfWidth = board.width * HALF - frame.insetM;
+  const halfHeight = board.height * HALF - frame.insetM;
+  const across = Math.max(1, Math.round((halfWidth * 2) / frame.spacingM));
+  const up = Math.max(1, Math.round((halfHeight * 2) / frame.spacingM));
+  const frameBulb = (bx: number, by: number) =>
+    batches.glass.add(bulb({ x: bx, y: by, z: faceZ }, frame.radiusM, frame.color));
+  for (let i = 0; i <= across; i += 1) {
+    const bx = x - halfWidth + (i * halfWidth * 2) / across;
+    frameBulb(bx, boardY + halfHeight);
+    frameBulb(bx, boardY - halfHeight);
+  }
+  for (let i = 1; i < up; i += 1) {
+    const by = boardY - halfHeight + (i * halfHeight * 2) / up;
+    frameBulb(x - halfWidth, by);
+    frameBulb(x + halfWidth, by);
+  }
+}
+
 /** The benches on the sand: the square's bench, turned to look out to sea (they are sat on, so always built). */
-export function addBenches(batches: GymBatches): void {
+export function addBenches(batches: GymBatches, models?: ModelSet): void {
   for (const bench of GYM_BENCHES) {
-    const matrix = instanceMatrix({ x: bench.x, y: 0, z: bench.z }, bench.yawDeg);
-    for (const part of benchParts()) batches.timber.add(part, matrix);
+    addBench(batches, models, instanceMatrix({ x: bench.x, y: 0, z: bench.z }, bench.yawDeg));
   }
 }

@@ -1,9 +1,13 @@
 import type { Object3D } from "three";
 
+import type { ModelSet } from "@/three/models/modelSet";
+
 /** What the quality tier changes about a district's content. */
 export interface DistrictBuildOptions {
   /** Share of the optional vegetation to build (`QUALITY[tier].foliageScale`); 1 builds it all. */
   foliageScale: number;
+  /** The baked models (docs/adr/0021); a model that is missing is drawn procedurally. Without a set every object is. */
+  models?: ModelSet;
 }
 
 /**
