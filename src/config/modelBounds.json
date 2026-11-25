@@ -133,5 +133,80 @@
     "width": 0.848,
     "height": 1.587,
     "depth": 0.789
+  },
+  "stone-fire-pit": {
+    "width": 1.445,
+    "height": 0.382,
+    "depth": 1.433
+  },
+  "garden-bench": {
+    "width": 1.037,
+    "height": 0.791,
+    "depth": 0.442
+  },
+  "planter-box-01": {
+    "width": 1.176,
+    "height": 0.552,
+    "depth": 0.533
+  },
+  "planter-box-02": {
+    "width": 1.62,
+    "height": 0.587,
+    "depth": 0.6
+  },
+  "garden-spade": {
+    "width": 0.219,
+    "height": 1.427,
+    "depth": 0.059
+  },
+  "garden-pickaxe": {
+    "width": 0.712,
+    "height": 1.447,
+    "depth": 0.089
+  },
+  "garden-watering-can": {
+    "width": 0.246,
+    "height": 0.235,
+    "depth": 0.444
+  },
+  "garden-hose": {
+    "width": 0.597,
+    "height": 0.698,
+    "depth": 0.325
+  },
+  "garden-trowel": {
+    "width": 0.129,
+    "height": 0.132,
+    "depth": 0.451
+  },
+  "garden-bucket": {
+    "width": 0.447,
+    "height": 0.452,
+    "depth": 0.436
+  },
+  "park-bench": {
+    "width": 1.037,
+    "height": 0.791,
+    "depth": 0.442
+  },
+  "park-crate-01": {
+    "width": 0.818,
+    "height": 0.344,
+    "depth": 0.402
+  },
+  "park-crate-02": {
+    "width": 0.529,
+    "height": 0.464,
+    "depth": 1.153
+  },
+  "park-drum": {
+    "width": 0.634,
+    "height": 0.928,
+    "depth": 0.639
+  },
+  "park-utility-box": {
+    "width": 0.52,
+    "height": 1.12,
+    "depth": 0.432
   }
 }

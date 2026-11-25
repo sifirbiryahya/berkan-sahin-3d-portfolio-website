@@ -210,7 +210,24 @@
       "centerXZ": true,
       "material": "flat",
       "maxTriangles": 60,
-      "licence": "cc0-1.0"
+      "licence": "cc0-1.0",
+      "remap": [
+        {
+          "from": "#fadcb8",
+          "to": "#cfcac0",
+          "tolerance": 0.2
+        },
+        {
+          "from": "#ecb28c",
+          "to": "#aaa59a",
+          "tolerance": 0.14
+        },
+        {
+          "from": "#d4926b",
+          "to": "#868278",
+          "tolerance": 0.14
+        }
+      ]
     },
     {
       "id": "castle-tower-mid",
@@ -219,7 +236,24 @@
       "centerXZ": true,
       "material": "flat",
       "maxTriangles": 400,
-      "licence": "cc0-1.0"
+      "licence": "cc0-1.0",
+      "remap": [
+        {
+          "from": "#fadcb8",
+          "to": "#cfcac0",
+          "tolerance": 0.2
+        },
+        {
+          "from": "#ecb28c",
+          "to": "#aaa59a",
+          "tolerance": 0.14
+        },
+        {
+          "from": "#d4926b",
+          "to": "#868278",
+          "tolerance": 0.14
+        }
+      ]
     },
     {
       "id": "castle-tower-roof",
@@ -231,8 +265,23 @@
       "remap": [
         {
           "from": "#5c68c5",
-          "to": "#b8553a",
+          "to": "#46505a",
           "tolerance": 0.3
+        },
+        {
+          "from": "#fadcb8",
+          "to": "#cfcac0",
+          "tolerance": 0.2
+        },
+        {
+          "from": "#ecb28c",
+          "to": "#aaa59a",
+          "tolerance": 0.14
+        },
+        {
+          "from": "#d4926b",
+          "to": "#868278",
+          "tolerance": 0.14
         }
       ],
       "licence": "cc0-1.0"
@@ -244,7 +293,24 @@
       "centerXZ": true,
       "material": "flat",
       "maxTriangles": 150,
-      "licence": "cc0-1.0"
+      "licence": "cc0-1.0",
+      "remap": [
+        {
+          "from": "#fadcb8",
+          "to": "#cfcac0",
+          "tolerance": 0.2
+        },
+        {
+          "from": "#ecb28c",
+          "to": "#aaa59a",
+          "tolerance": 0.14
+        },
+        {
+          "from": "#d4926b",
+          "to": "#868278",
+          "tolerance": 0.14
+        }
+      ]
     },
     {
       "id": "crate",
@@ -586,7 +652,19 @@
       "offset": [0, -0.4, 0],
       "material": "flat",
       "maxTriangles": 1800,
-      "licence": "cc0-1.0"
+      "licence": "cc0-1.0",
+      "remap": [
+        {
+          "from": "#e8a07a",
+          "to": "#6a4a34",
+          "tolerance": 0.25
+        },
+        {
+          "from": "#b76646",
+          "to": "#4a3222",
+          "tolerance": 0.2
+        }
+      ]
     },
     {
       "id": "stall-green",
@@ -596,7 +674,19 @@
       "yawDeg": 270,
       "material": "flat",
       "maxTriangles": 350,
-      "licence": "cc0-1.0"
+      "licence": "cc0-1.0",
+      "remap": [
+        {
+          "from": "#4aa88e",
+          "to": "#2f5a3e",
+          "tolerance": 0.26
+        },
+        {
+          "from": "#c88263",
+          "to": "#5c3d28",
+          "tolerance": 0.12
+        }
+      ]
     },
     {
       "id": "stall-red",
@@ -606,7 +696,24 @@
       "yawDeg": 270,
       "material": "flat",
       "maxTriangles": 300,
-      "licence": "cc0-1.0"
+      "licence": "cc0-1.0",
+      "remap": [
+        {
+          "from": "#cd4c5c",
+          "to": "#8e2b22",
+          "tolerance": 0.1
+        },
+        {
+          "from": "#e8505b",
+          "to": "#9a2f26",
+          "tolerance": 0.12
+        },
+        {
+          "from": "#c88263",
+          "to": "#5c3d28",
+          "tolerance": 0.12
+        }
+      ]
     },
     {
       "id": "tree-cypress",
@@ -1035,6 +1142,197 @@
       "source": "chinese_armchair/chinese_armchair_1k.gltf",
       "maxTriangles": 3000,
       "lowTriangles": 1500
+    },
+    {
+      "id": "stone-fire-pit",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "atlas": {
+        "group": "garden",
+        "tile": 512
+      },
+      "licence": "cc0-1.0",
+      "source": "stone_fire_pit/stone_fire_pit_1k.gltf",
+      "maxTriangles": 1500,
+      "lowTriangles": 800
+    },
+    {
+      "id": "garden-bench",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "scale": 0.89,
+      "atlas": {
+        "group": "garden"
+      },
+      "licence": "cc0-1.0",
+      "source": "painted_wooden_bench/painted_wooden_bench_1k.gltf",
+      "maxTriangles": 380,
+      "lowTriangles": 260
+    },
+    {
+      "id": "planter-box-01",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "scale": 1.3,
+      "atlas": {
+        "group": "garden"
+      },
+      "licence": "cc0-1.0",
+      "source": "planter_box_01/planter_box_01_1k.gltf",
+      "maxTriangles": 800,
+      "lowTriangles": 450
+    },
+    {
+      "id": "planter-box-02",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "scale": 1.3,
+      "atlas": {
+        "group": "garden"
+      },
+      "licence": "cc0-1.0",
+      "source": "planter_box_02/planter_box_02_1k.gltf",
+      "maxTriangles": 900,
+      "lowTriangles": 500
+    },
+    {
+      "id": "garden-spade",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "scale": 1.3,
+      "atlas": {
+        "group": "garden"
+      },
+      "licence": "cc0-1.0",
+      "source": "rusted_spade_01/rusted_spade_01_1k.gltf",
+      "maxTriangles": 420,
+      "lowTriangles": 260
+    },
+    {
+      "id": "garden-pickaxe",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "scale": 1.3,
+      "atlas": {
+        "group": "garden"
+      },
+      "licence": "cc0-1.0",
+      "source": "picke_dirty_01/picke_dirty_01_1k.gltf",
+      "maxTriangles": 420,
+      "lowTriangles": 260
+    },
+    {
+      "id": "garden-watering-can",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "scale": 1.3,
+      "atlas": {
+        "group": "garden"
+      },
+      "licence": "cc0-1.0",
+      "source": "watering_can_metal_01/watering_can_metal_01_1k.gltf",
+      "maxTriangles": 480,
+      "lowTriangles": 420
+    },
+    {
+      "id": "garden-hose",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "scale": 1.3,
+      "atlas": {
+        "group": "garden"
+      },
+      "licence": "cc0-1.0",
+      "source": "garden_hose_wall_mounted_01/garden_hose_wall_mounted_01_1k.gltf",
+      "maxTriangles": 560,
+      "lowTriangles": 340
+    },
+    {
+      "id": "garden-trowel",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "scale": 1.3,
+      "atlas": {
+        "group": "garden"
+      },
+      "licence": "cc0-1.0",
+      "source": "trowel_01/trowel_01_1k.gltf",
+      "maxTriangles": 340,
+      "lowTriangles": 220
+    },
+    {
+      "id": "garden-bucket",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "scale": 1.3,
+      "atlas": {
+        "group": "garden"
+      },
+      "licence": "cc0-1.0",
+      "source": "wooden_bucket_01/wooden_bucket_01_1k.gltf",
+      "maxTriangles": 380,
+      "lowTriangles": 240
+    },
+    {
+      "id": "park-bench",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "scale": 0.89,
+      "atlas": {
+        "group": "park"
+      },
+      "licence": "cc0-1.0",
+      "source": "painted_wooden_bench/painted_wooden_bench_1k.gltf",
+      "maxTriangles": 450,
+      "lowTriangles": 300
+    },
+    {
+      "id": "park-crate-01",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "atlas": {
+        "group": "park"
+      },
+      "licence": "cc0-1.0",
+      "source": "wooden_crate_01/wooden_crate_01_1k.gltf",
+      "maxTriangles": 600,
+      "lowTriangles": 350
+    },
+    {
+      "id": "park-crate-02",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "atlas": {
+        "group": "park"
+      },
+      "licence": "cc0-1.0",
+      "source": "wooden_crate_02/wooden_crate_02_1k.gltf",
+      "maxTriangles": 600,
+      "lowTriangles": 350
+    },
+    {
+      "id": "park-drum",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "atlas": {
+        "group": "park"
+      },
+      "licence": "cc0-1.0",
+      "source": "barrel_03/barrel_03_1k.gltf",
+      "maxTriangles": 700,
+      "lowTriangles": 400
+    },
+    {
+      "id": "park-utility-box",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "atlas": {
+        "group": "park"
+      },
+      "licence": "cc0-1.0",
+      "source": "utility_box_01/utility_box_01_1k.gltf",
+      "maxTriangles": 800,
+      "lowTriangles": 450
     }
   ]
 }

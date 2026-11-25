@@ -8,7 +8,7 @@ import {
   estimateRoomTextureMegabytes,
 } from "@/config/budget";
 import { INTERIOR_ROOMS, type WalkableRoom } from "@/config/interiorRooms";
-import { MODEL_MANIFEST, modelEntry } from "@/config/models";
+import { DISTRICT_ATLAS_GROUPS, MODEL_MANIFEST, modelEntry } from "@/config/models";
 import { QUALITY_TIERS, type QualityTier } from "@/config/quality";
 import {
   MODEL_SIZE_IDS,
@@ -73,8 +73,14 @@ describe("the furniture manifest (ROOM_MODEL_IDS)", () => {
     const groups = ROOM_IDS.map((id) => modelEntry(ROOM_MODEL_IDS[id][0] ?? "")?.atlas?.group);
     expect(new Set(groups).size).toBe(ROOM_IDS.length);
     const listed = new Set(ROOM_IDS.flatMap((id) => ROOM_MODEL_IDS[id]));
-    for (const entry of MODEL_MANIFEST.filter((row) => row.atlas)) {
+    // The districts' models (garden, park) are in groups of their own, not a room's.
+    for (const entry of MODEL_MANIFEST.filter((row) => row.atlas?.group.startsWith("room-"))) {
       expect(listed.has(entry.id), entry.id).toBe(true);
+    }
+    for (const entry of MODEL_MANIFEST.filter(
+      (row) => row.atlas && !row.atlas.group.startsWith("room-"),
+    )) {
+      expect(DISTRICT_ATLAS_GROUPS, entry.id).toContain(entry.atlas?.group);
     }
   });
 

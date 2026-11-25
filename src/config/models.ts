@@ -234,7 +234,39 @@ export const DISTRICT_MODELS = {
     stallDrinks: "lunapark-stall-drinks",
     queueStraight: "queue-straight",
   },
+  /**
+   * The garden's textured Poly Haven models (stage 15E', docs/adr/0022), all in the atlas group
+   * `garden`: the fire pit with its benches, two planter boxes and the tool corner's pieces.
+   */
+  garden: {
+    atlasGroup: "garden",
+    firePit: "stone-fire-pit",
+    bench: "garden-bench",
+    planters: ["planter-box-01", "planter-box-02"],
+    tools: {
+      spade: "garden-spade",
+      pickaxe: "garden-pickaxe",
+      wateringCan: "garden-watering-can",
+      hose: "garden-hose",
+      trowel: "garden-trowel",
+    },
+    bucket: "garden-bucket",
+  },
+  /** The park's textured Poly Haven models, in the atlas group `park`: benches, crates, a drum for a bin, a utility cabinet. */
+  park: {
+    atlasGroup: "park",
+    bench: "park-bench",
+    crates: ["park-crate-01", "park-crate-02"],
+    drum: "park-drum",
+    utilityBox: "park-utility-box",
+  },
 } as const;
+
+/** The atlas groups the districts draw with (their pictures load with the world, so each one is kept small). */
+export const DISTRICT_ATLAS_GROUPS: readonly string[] = [
+  DISTRICT_MODELS.garden.atlasGroup,
+  DISTRICT_MODELS.park.atlasGroup,
+];
 
 /** Every model id of the districts. */
 export const DISTRICT_MODEL_IDS: readonly string[] = [
@@ -244,6 +276,15 @@ export const DISTRICT_MODEL_IDS: readonly string[] = [
   ...Object.values(DISTRICT_MODELS.pier),
   ...DISTRICT_MODELS.gym.palms,
   ...Object.values(DISTRICT_MODELS.lunapark),
+  DISTRICT_MODELS.garden.firePit,
+  DISTRICT_MODELS.garden.bench,
+  ...DISTRICT_MODELS.garden.planters,
+  ...Object.values(DISTRICT_MODELS.garden.tools),
+  DISTRICT_MODELS.garden.bucket,
+  DISTRICT_MODELS.park.bench,
+  ...DISTRICT_MODELS.park.crates,
+  DISTRICT_MODELS.park.drum,
+  DISTRICT_MODELS.park.utilityBox,
 ];
 
 /** All the models the world loads: the square's and the districts' (without repeats). */

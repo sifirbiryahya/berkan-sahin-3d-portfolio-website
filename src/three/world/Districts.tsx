@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { Group } from "three";
 
 import { DISTRICT_SHELL } from "@/config/districts";
+import { DISTRICT_ATLAS_GROUPS } from "@/config/models";
 import { FRAME_PRIORITY } from "@/config/scene";
 import { useSceneStore } from "@/store/scene";
 
@@ -75,7 +76,12 @@ export function Districts({ world, materials, models, state, foliageScale }: Dis
       cancelIdle();
       controller.abort();
       world.remove(container);
-      disposeObject3D(container, new Set(allMaterials(materials)));
+      // The atlas materials of the districts' models belong to the model set (it frees them).
+      const atlasMaterials = DISTRICT_ATLAS_GROUPS.flatMap((group) => {
+        const material = models.atlasMaterial(group);
+        return material ? [material] : [];
+      });
+      disposeObject3D(container, new Set([...allMaterials(materials), ...atlasMaterials]));
       clearDistricts(state);
       getProbe().districtsBuilt = 0;
       gl.shadowMap.needsUpdate = true;

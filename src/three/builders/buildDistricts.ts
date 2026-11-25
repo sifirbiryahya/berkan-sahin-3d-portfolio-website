@@ -22,8 +22,8 @@ type DistrictContentBuilder = (mats: MaterialSet, options: DistrictBuildOptions)
  * each built in steps. Each later sub-stage adds its district here.
  */
 const DISTRICT_CONTENT: Partial<Record<DistrictId, DistrictContentBuilder>> = {
-  park: (mats, options) => createParkBuild(mats, options.foliageScale),
-  garden: (mats, options) => createGardenBuild(mats, options.foliageScale),
+  park: (mats, options) => createParkBuild(mats, options.foliageScale, options.models),
+  garden: (mats, options) => createGardenBuild(mats, options.foliageScale, options.models),
   gym: (mats, options) => createGymBuild(mats, options.foliageScale, options.models),
   pier: (mats, options) => createPierBuild(mats, options.foliageScale, options.models),
   lunapark: (mats, options) => createLunaparkBuild(mats, options.foliageScale, options.models),

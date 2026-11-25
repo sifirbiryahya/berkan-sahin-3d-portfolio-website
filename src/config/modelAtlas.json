@@ -93,6 +93,48 @@
           "orm": 1024
         }
       }
+    },
+    "garden": {
+      "tile": 256,
+      "padding": 8,
+      "sizes": {
+        "low": {
+          "color": 512,
+          "normal": 0,
+          "orm": 512
+        },
+        "medium": {
+          "color": 1024,
+          "normal": 512,
+          "orm": 512
+        },
+        "high": {
+          "color": 1024,
+          "normal": 512,
+          "orm": 512
+        }
+      }
+    },
+    "park": {
+      "tile": 128,
+      "padding": 4,
+      "sizes": {
+        "low": {
+          "color": 256,
+          "normal": 0,
+          "orm": 256
+        },
+        "medium": {
+          "color": 512,
+          "normal": 0,
+          "orm": 256
+        },
+        "high": {
+          "color": 512,
+          "normal": 0,
+          "orm": 256
+        }
+      }
     }
   }
 }

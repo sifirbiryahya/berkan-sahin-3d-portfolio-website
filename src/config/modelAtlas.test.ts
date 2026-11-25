@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { estimateRoomTextureMegabytes } from "./budget";
+import { DISTRICT_ATLAS_GROUPS } from "./models";
 import {
   MODEL_ATLAS,
   atlasFiles,
@@ -14,6 +15,8 @@ import { QUALITY_TIERS } from "./quality";
 const MEGABYTE = 1024 * 1024;
 const BYTES_PER_PIXEL = 4;
 const MIP_FACTOR = 4 / 3;
+/** The districts' atlases (garden, park) stay in memory with the scene, also while a room is shown: at most this much (the room view's texture budget has about 12.8 MB to spare for them). */
+const DISTRICT_ATLAS_MAX_MB = 12.8;
 const megabytesOf = (...edges: number[]) =>
   edges.reduce((sum, edge) => sum + (edge ** 2 * BYTES_PER_PIXEL * MIP_FACTOR) / MEGABYTE, 0);
 
@@ -68,7 +71,7 @@ describe("the room atlas groups (one per room)", () => {
 
 describe("estimateAtlasMegabytes", () => {
   it("counts colour, normal and orm with mip maps, and no normal map where the tier has none", () => {
-    const groups = Object.keys(MODEL_ATLAS.groups);
+    const groups = Object.keys(MODEL_ATLAS.groups).filter((name) => name.startsWith("room-"));
     expect(estimateAtlasMegabytes("medium", ["room-about"])).toBeCloseTo(
       megabytesOf(2048, 1024, 1024),
       6,
@@ -78,9 +81,21 @@ describe("estimateAtlasMegabytes", () => {
       6,
     );
     expect(estimateAtlasMegabytes("low", ["room-about"])).toBeCloseTo(megabytesOf(1024, 1024), 6);
-    expect(estimateAtlasMegabytes("medium")).toBeCloseTo(
+    // The rooms' groups are the big ones; the districts' (garden, park) are small (docs/adr/0022 addendum, stage 15E').
+    expect(estimateAtlasMegabytes("medium", groups)).toBeCloseTo(
       groups.length * megabytesOf(2048, 1024, 1024),
       6,
+    );
+    expect(estimateAtlasMegabytes("medium", ["garden"])).toBeCloseTo(
+      megabytesOf(1024, 512, 512),
+      6,
+    );
+    expect(estimateAtlasMegabytes("medium", ["park"])).toBeCloseTo(megabytesOf(512, 256), 6);
+    expect(estimateAtlasMegabytes("low", ["garden"])).toBeCloseTo(megabytesOf(512, 512), 6);
+    expect(estimateAtlasMegabytes("low", ["park"])).toBeCloseTo(megabytesOf(256, 256), 6);
+    // Both districts' pictures stay resident with the scene: they are held to a small share of memory.
+    expect(estimateAtlasMegabytes("high", DISTRICT_ATLAS_GROUPS)).toBeLessThan(
+      DISTRICT_ATLAS_MAX_MB,
     );
   });
 
