@@ -52,7 +52,7 @@ export interface MaterialSet {
   petal: MeshStandardMaterial;
   /** Brushed steel and chrome (the gym's bars, handles and cables): metallic, lit by the environment. */
   metal: MeshStandardMaterial;
-  /** A polished metal panel that reflects the environment (the gym's mirror). */
+  /** A satin steel panel with a hint of the environment (the gym's mirror). */
   mirror: MeshStandardMaterial;
   /** Plain vertex colours (sails, water, far land). */
   flat: MeshStandardMaterial;

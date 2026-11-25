@@ -91,8 +91,8 @@ export const GYM_FINISH = {
   woodDark: PALETTE.walnut,
   /** Chalk on the bucket's rim. */
   chalk: PALETTE.bone,
-  /** The mirror's tone: cool, light, a little dark so the sky shows in it. */
-  mirror: "#97a3ac",
+  /** The mirror's tone: a warm grey (the blue sky light turns it into dark steel; a cool tone read as a bright blue sign by day). */
+  mirror: "#7d786c",
 } as const;
 
 /** The base of a post: a steel plate, bolted down with four bolts. */

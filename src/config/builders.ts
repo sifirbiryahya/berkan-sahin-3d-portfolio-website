@@ -29,11 +29,13 @@ export const PETAL_ROUGHNESS = 0.55;
 
 /**
  * The gym's brushed steel and chrome (docs/adr/0022 addendum): vertex colours give the tone, the
- * environment light gives the shine, so chrome and steel merge into one mesh. The mirror panel is
- * a polished metal that reflects the sky of the scene's environment (no real-time mirror pass).
+ * environment light gives the shine, so chrome and steel merge into one mesh. The mirror panel is a
+ * satin steel panel (no real-time mirror pass): a polished metal reflected the bright sky so strongly
+ * that it read as a blue sign by day (stage 15E'), so it is rough and only a little metallic, in a
+ * warm grey tone that the blue sky light turns into dark steel.
  */
 export const METAL = { roughness: 0.32, metalness: 0.9 } as const;
-export const MIRROR = { roughness: 0.05, metalness: 1 } as const;
+export const MIRROR = { roughness: 0.7, metalness: 0.15 } as const;
 
 /** Brightness range of the glowing window panes (a random value in this range per pane). */
 export const GLASS_BRIGHTNESS = { min: 0.7, max: 1 } as const;
