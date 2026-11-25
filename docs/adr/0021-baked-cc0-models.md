@@ -1,6 +1,6 @@
 # ADR-0021: Pişirilmiş CC0 modeller ve three'nin kendi GLTFLoader'ı
 
-- **Durum:** Kabul edildi (Aşama 15B, 2026-11-20). Kod: `scripts/bake-models.mjs`, `scripts/lib/modelBake.mjs`, `src/config/models.ts` + `models.manifest.json`, `src/three/models/`, `assets/models/`, `public/models/`. Karar 1 (ADR-0011) yerine geçer.
+- **Durum:** Kabul edildi (Aşama 15B, 2026-11-20). Kod: `scripts/bake-models.mjs`, `scripts/lib/modelBake.mjs`, `src/config/models.ts` + `models.manifest.json`, `src/three/models/`, `assets/models/`, `public/models/`. Karar 1 (ADR-0011) yerine geçer. **Genişletildi: ADR-0022** (dokulu Poly Haven modelleri, doku atlası; bu ADR'deki köşe rengi hattı değişmedi).
 
 ## Bağlam
 

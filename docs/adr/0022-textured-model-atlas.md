@@ -1,0 +1,45 @@
+# ADR-0022: Textured CC0 models packed into texture atlases
+
+- **Status:** Accepted (stage 15T, 2026-11-25). Code: `scripts/fetch-polyhaven.mjs`, `scripts/bake-models.mjs`, `scripts/lib/atlasBake.mjs`, `scripts/lib/atlasPack.mjs`, `scripts/lib/atlasRun.mjs`, `src/config/modelAtlas.ts` + `modelAtlas.json`, `src/config/models.ts` + `models.manifest.json`, `src/three/models/atlas*.ts`, `assets/models/polyhaven/`, `public/models/atlas/`. Extends ADR-0021.
+
+## Context
+
+ADR-0021 bakes Kenney's models down to vertex colours and drops their textures. That keeps every model on an existing material, so a model never costs a draw call, but it cannot carry a realistic look: the quality of Poly Haven's CC0 furniture (sofa, table, television) lives in its PBR textures (diffuse, normal, arm = ambient occlusion, roughness, metalness). The owner wants furnished, higher-quality rooms (stage 15G).
+
+Giving every textured model its own material would cost one draw call per model and one texture set per model, and the draw call limits (`low` 120, `medium` and `high` 200, CLAUDE.md) are not negotiable.
+
+## Decision
+
+1. **Atlas per group.** The models of a group (the first group is `room`) have their textures packed into **one atlas set**: a colour atlas (sRGB), a normal atlas and an orm atlas (occlusion red, roughness green, metalness blue, the glTF convention). Every model of the group is drawn with **one `MeshStandardMaterial`**, so a whole room's furniture merges into one mesh and one draw call (`MeshBatch`, as before).
+2. **Manifest.** An entry may have `atlas: { group, tile? }` and `lowTriangles`; its pack is `polyhaven`. Atlas entries keep their UVs, have no vertex-colour `material` and no `parts`, `remap`, `recolor` or `tint`. The group's numbers live in `src/config/modelAtlas.json` (read by the script, validated with Zod in `modelAtlas.ts`).
+3. **Fetching.** `scripts/fetch-polyhaven.mjs` uses Poly Haven's official API (`api.polyhaven.com/files/<id>`, validated with Zod), downloads the 1k glTF, its .bin and its jpg textures into a new empty directory (the downloads are untrusted data: every path is checked to stay inside the asset folder, the download host is fixed, every md5 is checked against the API), then copies the files the glTF names to `assets/models/polyhaven/<id>/` with a `License.txt` (CC0 1.0, source URL, download date). Poly Haven models are public domain and need no account; the script sends the generic User-Agent `portfolio-asset-fetch`.
+4. **Bake** (`npm run models:bake`; the vertex-colour path is unchanged and byte-identical):
+   - parse the glTF (JSON, external .bin and images; a path may not leave the model's folder), apply node transforms, scale, yaw, centring and grounding like the vertex-colour path;
+   - **every UV must lie in 0..1** (a tiny epsilon is clamped); otherwise the bake fails naming the model (a tiling texture cannot live in an atlas tile). A model with more than one texture set also fails;
+   - simplify to `maxTriangles` (and, for the `low` tier, `lowTriangles`) with meshoptimizer, keeping normals and UVs in the error measure, each target from the original geometry;
+   - resize each model's pictures to the tile minus the padding, copy the picture's edge pixels into the padding (so mip maps and filtering never read the neighbour tile), composite the tiles in manifest order, remap each model's UVs into its tile;
+   - write the GLB with POSITION, NORMAL, TEXCOORD_0 and indices only (no material, no image), as `<id>.glb` and `<id>.low.glb`, and the atlases as WebP: `public/models/atlas/<group>-color.webp`, `-normal.webp`, `-orm.webp`, `-color.low.webp`;
+   - the same input gives the same bytes (fixed tile order, fixed resize and WebP options); a model above its cap or without a row in `public/models/LICENSES.md` fails the run.
+5. **Runtime** (`src/three/models/`): `GLTFLoader` for the geometry and `TextureLoader` for the pictures (colour sRGB, normal and orm linear, `flipY` off to match glTF UVs, mip maps, the tier's anisotropy). A counted cache (`atlasTextures.ts`, like `modelCache.ts`) loads each group and tier once and frees the textures at the last release. `ModelSet.atlasMaterial(group)` returns the one material (map, normalMap except on `low`, roughness and metalness maps from orm); `geometryOf(id)` of an atlas model returns the real UVs and a white colour, so it still follows the `prepare` rule and merges into a `MeshBatch` of that material. The `low` tier loads `<id>.low.glb` and the low atlas. When a load fails, the model is missing from the set and the builders draw the procedural version (one `console.warn`, as in ADR-0021). The set owns the atlas material: a scene built from it must skip that material when disposing.
+6. **Budget.** The draw call limits do not change. Scene triangles and the room's triangles and texture memory become per tier (`budgetTriangles`, `budgetRoomTriangles`, `budgetRoomTextureMegabytes` in `src/config/budget.ts`; `scripts/measure-scene-budget.mjs` mirrors them and a test compares). The room view's texture estimate includes the atlas memory (`estimateAtlasMegabytes`).
+
+## The meshoptimizer dependency (CLAUDE.md rule 8)
+
+`meshoptimizer` (MIT, exact version in `package.json`) is a **devDependency**. Reason: offline mesh simplification, which three.js does not provide in usable form (its `SimplifyModifier` is slow, lossy and ignores UVs). It runs only inside `scripts/lib/atlasBake.mjs`; it is never imported by `src` and never shipped to the browser, so the bundle, the content security policy (no WASM at runtime, ADR-0005) and the cold-load payload do not change. Its simplifier API (`MeshoptSimplifier.simplifyWithAttributes`, `compactMesh`) was checked in the package's typings and README in `node_modules`.
+
+## Sizes per tier
+
+| Tier             | Colour  | Normal  | Orm     | Geometry       |
+| ---------------- | ------- | ------- | ------- | -------------- |
+| `low` (phones)   | 1024 px | none    | 1024 px | `<id>.low.glb` |
+| `medium`, `high` | 2048 px | 1024 px | 1024 px | `<id>.glb`     |
+
+The layout is made once for the largest colour atlas (the reference): 512 px cells, so 4 x 4 = 16 one-cell models, with a 16 px padding. A smaller atlas scales the layout (256 px cells, 8 px padding), so the same UVs fit every size. A model may ask for a bigger tile (`atlas.tile`, a multiple of the cell). Medium and high share the same files. GPU memory (RGBA with mip maps): about 33 MB on medium and high, about 11 MB on low.
+
+## Consequences
+
+- A room's furniture is one mesh and one draw call however many pieces it has; the cost moves to texture memory and triangles, which is why the room budget rises (120k triangles, 100 MB on the desktop tiers).
+- Models are tied to their atlas: adding or removing a model of a group re-lays the tiles out and changes every file of the group (the bake rewrites them together; a group with a failed model writes nothing).
+- Each model gets a small share of the atlas (480 px of picture on the desktop tiers instead of the source's 1024 px). Close-up quality is traded for the draw call limit; a model that deserves more asks for a bigger tile.
+- Models with tiling textures, several materials or `KHR_texture_transform` cannot join an atlas; they are replaced by another piece or keep their own material.
+- Texture memory is only paid while an atlas group is loaded (the room view); the square does not load one.
