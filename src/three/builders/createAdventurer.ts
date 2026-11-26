@@ -5,10 +5,12 @@ import {
   ADVENTURER_PALETTE,
   ADVENTURER_PARTS,
   type AdventurerPart,
+  type PrismPart,
   type TricornPart,
 } from "@/config/adventurer";
 import { FULL_TURN, degToRad, type Vec3 } from "@/lib/geometry";
 
+import { bevelBoxGeometry } from "@/three/geometry/bevel";
 import { MeshBatch } from "@/three/geometry/batch";
 import { disposeObject3D } from "@/three/geometry/dispose";
 import { required } from "@/three/geometry/guard";
@@ -67,23 +69,62 @@ function tricornSheet(part: TricornPart, centre: Vec3, drop: number): Triangle[]
   });
 }
 
-/** A hat brim: an upper and a lower sheet (the upper faces up, the lower down), merged. */
+/**
+ * The braid that closes the gap between the two sheets along the brim's six outer edges (a corner,
+ * the lifted middle of the edge, the next corner): one quad per segment, facing outwards.
+ */
+function tricornEdge(part: TricornPart, centre: Vec3): Triangle[] {
+  const upper = tricornSheet(part, centre, 0);
+  const lower = tricornSheet(part, centre, part.thickness);
+  // Every sheet triangle is [middle, a, b]; the outer segment of it is a -> b.
+  return upper.flatMap((top, k): Triangle[] => {
+    const bottom = required(lower[k], "a lower brim triangle");
+    return [
+      [top[1], top[2], bottom[2]],
+      [top[1], bottom[2], bottom[1]],
+    ];
+  });
+}
+
+/** A hat brim: an upper and a lower sheet (the upper faces up, the lower down) and the braid round its edge, merged. */
 function tricornGeometry(part: TricornPart, centre: Vec3, color: string): BufferGeometry {
   const below = { x: centre.x, y: centre.y - 1, z: centre.z };
   const above = { x: centre.x, y: centre.y + 1, z: centre.z };
+  const middle = { x: centre.x, y: centre.y - part.thickness / 2, z: centre.z };
   const upper = trianglesGeometry(tricornSheet(part, centre, 0), below, "away");
   const lower = trianglesGeometry(tricornSheet(part, centre, part.thickness), above, "away");
+  const edge = trianglesGeometry(tricornEdge(part, centre), middle, "away");
   return mergeOrThrow(
-    [styled(prepare(upper), null, color), styled(prepare(lower), null, color)],
+    [
+      styled(prepare(upper), null, color),
+      styled(prepare(lower), null, color),
+      styled(prepare(edge), null, ADVENTURER_PALETTE[part.edge]),
+    ],
     "brim",
   );
+}
+
+/** A prism standing on its own axis: up (a hat), forwards (a button) or sideways (a cuff button). */
+function prismGeometry(part: PrismPart, centre: Vec3, color: string): BufferGeometry {
+  const prism = cylinderGeometry(part.radiusTop, part.radiusBottom, part.height, part.segments);
+  place(prism, { position: { x: 0, y: -part.height / 2, z: 0 } });
+  const turns = {
+    x: part.axis === "z" ? Math.PI / 2 : 0,
+    y: 0,
+    z: part.axis === "x" ? -Math.PI / 2 : 0,
+  };
+  place(prism, { rotation: turns });
+  place(prism, { position: centre });
+  return styled(prism, null, color);
 }
 
 /** One part's geometry in model space, on a side (`sign` +1: as written, -1: the mirrored copy). */
 function partGeometry(part: AdventurerPart, sign: number): BufferGeometry {
   const color = ADVENTURER_PALETTE[part.color];
   const centre = { x: part.at.x * sign, y: part.at.y, z: part.at.z };
-  if (part.shape === "box") {
+  if (part.shape === "tricorn") return tricornGeometry(part, centre, color);
+  if (part.shape === "prism") return prismGeometry(part, centre, color);
+  if (part.bevel === undefined) {
     return block({
       size: part.size,
       at: centre,
@@ -92,10 +133,9 @@ function partGeometry(part: AdventurerPart, sign: number): BufferGeometry {
       ...(part.rotZ === undefined ? {} : { rotationZ: part.rotZ * sign }),
     });
   }
-  if (part.shape === "tricorn") return tricornGeometry(part, centre, color);
-  const prism = cylinderGeometry(part.radiusTop, part.radiusBottom, part.height, part.segments);
-  place(prism, { position: { x: centre.x, y: centre.y - part.height / 2, z: centre.z } });
-  return styled(prism, null, color);
+  const rounded = bevelBoxGeometry(part.size, part.bevel, part.taper);
+  place(rounded, { rotation: { x: 0, y: 0, z: (part.rotZ ?? 0) * sign }, position: centre });
+  return styled(rounded, null, color);
 }
 
 /** Turns a part about its joint (pitch, then roll): the rest pose of the sword hanging back. */
@@ -142,8 +182,8 @@ function addParts(batch: MeshBatch): void {
 
 /**
  * The adventurer (docs/design/01-homepage-meydan.jpg, from behind: a navy long coat, a tricorn hat,
- * brown cross straps, a belt, a sword at the hip, boots), built from boxes and small prisms with
- * vertex colours, all merged into ONE skinned mesh (one draw call, material `flat` of the shared
+ * brown cross straps, a belt, a sword at the hip, boots), built from chamfered boxes and small prisms
+ * (a face with a short beard, lapels, brass buttons, gloves) with vertex colours, all merged into ONE skinned mesh (one draw call, material `flat` of the shared
  * set). Every part is bound to one joint; the joints are named bones (`ADVENTURER_JOINTS`) in a
  * hierarchy under the root `hips`. The figure stands on y = 0, faces +z and is 1.8 m tall with the
  * hat; it casts no shadow (the shadow map is static: the character has a blob shadow instead).

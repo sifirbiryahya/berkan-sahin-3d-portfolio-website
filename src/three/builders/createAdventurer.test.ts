@@ -1,7 +1,12 @@
 import { Bone, Box3, type Group, Mesh, SkinnedMesh } from "three";
 import { describe, expect, it, vi } from "vitest";
 
-import { ADVENTURER_BUDGET, ADVENTURER_JOINTS } from "@/config/adventurer";
+import {
+  ADVENTURER_BUDGET,
+  ADVENTURER_JOINTS,
+  ADVENTURER_PARTS,
+  type AdventurerPart,
+} from "@/config/adventurer";
 import { CHARACTER } from "@/config/character";
 import { createFlatMaterialSet } from "@/three/materials/createMaterialSet";
 
@@ -120,5 +125,83 @@ describe("disposeAdventurer", () => {
     expect(meshesOf(first)[0]?.geometry).not.toBe(meshesOf(second)[0]?.geometry);
     disposeAdventurer(first, materials);
     disposeAdventurer(second, materials);
+  });
+});
+
+/** The joints and pivots the poses, the fit tests and the props were written against (stage 15H keeps them). */
+const JOINT_NAMES = [
+  "hips",
+  "torso",
+  "head",
+  "upperArmL",
+  "forearmL",
+  "upperArmR",
+  "forearmR",
+  "thighL",
+  "shinL",
+  "footL",
+  "thighR",
+  "shinR",
+  "footR",
+  "coatTail",
+  "sword",
+  "satchel",
+];
+/** The most triangles the figure may have on any quality tier (it has no cheaper low-tier build). */
+const MAX_TRIANGLES = 2500;
+
+const colored = (color: AdventurerPart["color"]): AdventurerPart[] =>
+  ADVENTURER_PARTS.filter((part) => part.color === color);
+
+describe("the adventurer's detail (stage 15H)", () => {
+  it("keeps the joint names and their order, so every pose and fit number still applies", () => {
+    expect(ADVENTURER_JOINTS.map((joint) => joint.name)).toEqual(JOINT_NAMES);
+  });
+
+  it("stays at or under 2,500 triangles", () => {
+    expect(ADVENTURER_BUDGET.triangles).toBeLessThanOrEqual(MAX_TRIANGLES);
+    expect(triangles(createAdventurer(createFlatMaterialSet()))).toBeLessThanOrEqual(MAX_TRIANGLES);
+  });
+
+  it("has a face: eyes with whites, brows, a nose, a mouth and a darker short beard", () => {
+    const face = (color: AdventurerPart["color"]) =>
+      colored(color).filter((part) => part.bone === "head");
+    expect(face("eyeWhite")).toHaveLength(1);
+    expect(face("eye")).toHaveLength(1);
+    // Brows, a beard, a moustache and sideburns are all in the beard colour.
+    expect(face("beard").length).toBeGreaterThanOrEqual(4);
+    expect(face("lip")).toHaveLength(1);
+    expect(face("skin").length).toBeGreaterThanOrEqual(3);
+    expect(face("eyeWhite")[0]?.mirror).toBe(true);
+  });
+
+  it("has coat detail: lapels, a shirt, brass buttons, cuffs, a buckle, split tails and gloves", () => {
+    const brass = colored("gold");
+    const buttons = brass.filter((part) => part.shape === "prism");
+    expect(buttons.length).toBeGreaterThanOrEqual(6);
+    expect(colored("shirt")).toHaveLength(1);
+    expect(
+      colored("coatDark").filter((part) => part.bone === "torso").length,
+    ).toBeGreaterThanOrEqual(2);
+    expect(brass.some((part) => part.bone === "torso" && part.at.y === 1.07)).toBe(true);
+    const tails = ADVENTURER_PARTS.filter((part) => part.bone === "coatTail" && part.mirror);
+    expect(tails.length).toBeGreaterThanOrEqual(1);
+    expect(colored("leather").filter((part) => part.bone === "forearm").length).toBe(2);
+    expect(colored("leatherDark").filter((part) => part.bone === "foot")).toHaveLength(1);
+  });
+
+  it("bevels and tapers its body, and closes the tricorn's edge with a braid", () => {
+    const rounded = ADVENTURER_PARTS.filter((part) => part.shape === "box" && part.bevel);
+    expect(rounded.length).toBeGreaterThanOrEqual(15);
+    expect(rounded.some((part) => part.shape === "box" && part.taper !== undefined)).toBe(true);
+    const hat = ADVENTURER_PARTS.find((part) => part.shape === "tricorn");
+    expect(hat?.shape === "tricorn" && hat.edge).toBe("hatBand");
+  });
+
+  it("has a sword with a scabbard, a guard and a grip, hanging from the sword joint", () => {
+    const sword = ADVENTURER_PARTS.filter((part) => part.bone === "sword");
+    expect(sword.length).toBeGreaterThanOrEqual(8);
+    expect(sword.some((part) => part.color === "scabbard")).toBe(true);
+    expect(sword.every((part) => part.shape === "box")).toBe(true);
   });
 });
