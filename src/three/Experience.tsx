@@ -181,13 +181,14 @@ export function Experience({ tier, view }: ExperienceProps) {
             key={room.id}
             room={room}
             tier={tier}
+            modelTier={buildTier}
             materials={materials}
             square={squareGroup}
             day={day}
           />
         </Suspense>
       ) : null}
-      <RoomPrefetcher materials={materials} tier={tier} />
+      <RoomPrefetcher materials={materials} modelTier={buildTier} />
       {postFx ? (
         <Suspense fallback={null}>
           <PostFX materials={materials} />

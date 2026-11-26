@@ -35,6 +35,12 @@ function others(axis: Axis): [Axis, Axis] {
  * from one face to the next, so it reads as rounded. Non-indexed, with zero uv: ready to `paint`.
  */
 export function bevelBoxGeometry(size: Vec3, bevel: number, taper?: Taper): BufferGeometry {
+  // A flat or negative side would divide by zero in the face normals (and has no volume to bevel).
+  if (!(size.x > 0 && size.y > 0 && size.z > 0)) {
+    throw new RangeError(
+      `bevelBoxGeometry needs every size above 0 (got ${size.x}, ${size.y}, ${size.z})`,
+    );
+  }
   const half: Tuple = [size.x / 2, size.y / 2, size.z / 2];
   const edge = Math.min(bevel, ...half);
   const inner: Tuple = [half[0] - edge, half[1] - edge, half[2] - edge];

@@ -37,13 +37,14 @@ function applyMaterials(
   materials: MaterialSet,
   live: LivePalette,
   squareShown: boolean,
-  flicker: { time: number; moving: boolean },
+  flickerTime: number,
+  flickerMoves: boolean,
 ): void {
   materials.glass.color.setScalar(squareShown ? live.glow * glassBloomGain(materials) : 1);
   // The night look of the sand and the planks, and the light pools of the districts (hidden by day).
   const night = squareShown ? live.night : 0;
   applyNightSurfaces(materials, night);
-  updateNightPool(materials.nightPool, { night, time: flicker.time, flicker: flicker.moving });
+  updateNightPool(materials.nightPool, night, flickerTime, flickerMoves);
   materials.backdrop.color.copy(live.scenery);
   materials.cloud.color.copy(live.clouds).multiplyScalar(CLOUDS.gain);
 }
@@ -85,10 +86,7 @@ export function TimeOfDayDriver({ day, materials, squareShown }: TimeOfDayDriver
     stepDayState(day, dt);
     // The pools' flicker clock stands still under reduced motion (and so does the flicker itself).
     if (!reducedMotion) poolClock.current += dt;
-    applyMaterials(materials, day.live, squareShown, {
-      time: poolClock.current,
-      moving: !reducedMotion,
-    });
+    applyMaterials(materials, day.live, squareShown, poolClock.current, !reducedMotion);
     gl.toneMappingExposure = squareShown ? day.live.exposure : LIGHTING.exposure;
     publishDay(getProbe(), day);
   }, FRAME_PRIORITY.timeOfDay);

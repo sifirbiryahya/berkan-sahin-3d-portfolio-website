@@ -38,6 +38,6 @@ export const GYM_DISTRICT: District = {
   arrival: { x: ARRIVAL_X, z: ARRIVAL_Z },
   overWater: false,
   // The beach: a sand floor with no fence.
-  shell: { floor: { color: "#e8d39a", surface: "flat" }, fence: false },
+  shell: { floor: { color: "#e8d39a", surface: "sand" }, fence: false },
   budget: DISTRICT_BUDGET,
 };

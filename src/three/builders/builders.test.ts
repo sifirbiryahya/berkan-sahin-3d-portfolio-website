@@ -393,7 +393,8 @@ describe("ground", () => {
     const pick = ground.getObjectByName("ground-pick") as Mesh;
     expect(pick).toBeInstanceOf(Mesh);
     expect(pick.visible).toBe(false);
-    expect(countStats(ground).meshes).toBe(3);
+    // The plaza, the quay, the far land and the beach (its own material, for the night tint).
+    expect(countStats(ground).meshes).toBe(4);
 
     ground.updateMatrixWorld(true);
     const raycaster = new Raycaster();

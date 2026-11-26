@@ -14,6 +14,12 @@ function boundsOf(geometry: ReturnType<typeof bevelBoxGeometry>): Box3 {
 }
 
 describe("bevelBoxGeometry", () => {
+  it("refuses a box with a side of 0 or less (the normals would divide by zero)", () => {
+    expect(() => bevelBoxGeometry({ x: 0.4, y: 0, z: 0.2 }, BEVEL)).toThrow(RangeError);
+    expect(() => bevelBoxGeometry({ x: -1, y: 0.6, z: 0.2 }, BEVEL)).toThrow(RangeError);
+    expect(() => bevelBoxGeometry({ x: 0.4, y: 0.6, z: Number.NaN }, BEVEL)).toThrow(RangeError);
+  });
+
   it("is a chamfered box of 44 non-indexed triangles with the attributes a part needs", () => {
     const geometry = bevelBoxGeometry(SIZE, BEVEL);
     expect(geometry.index).toBeNull();

@@ -2,6 +2,14 @@ import { AdditiveBlending, Color, ShaderMaterial } from "three";
 
 import { NIGHT_POOLS } from "@/config/nightPools";
 
+/** One turn of the flicker's sine (radians). */
+const TURN_RAD = Math.PI * 2;
+/**
+ * The flicker's clock wraps after exactly one turn of its sine, so `uTime` stays small and `sin()`
+ * keeps its precision on GPUs with half-precision floats (the wrap is invisible: the sine repeats).
+ */
+const FLICKER_PERIOD_S = TURN_RAD / NIGHT_POOLS.flicker.speedRadS;
+
 /**
  * The shared material of the night light pools (stage 15F): a soft warm disc with a feathered
  * clip box, added on top of the ground. Additive, no depth write, not fogged, not tone mapped (the
@@ -12,6 +20,8 @@ import { NIGHT_POOLS } from "@/config/nightPools";
 
 export const POOL_VERTEX = /* glsl */ `
   attribute vec4 aClip;
+  uniform float uPhaseX;
+  uniform float uPhaseZ;
   varying vec2 vUv;
   varying vec2 vGround;
   varying vec4 vClip;
@@ -24,7 +34,7 @@ export const POOL_VERTEX = /* glsl */ `
     vPhase = 0.0;
     #ifdef USE_INSTANCING
       local = instanceMatrix * local;
-      vPhase = instanceMatrix[3].x * 0.7 + instanceMatrix[3].z * 1.3;
+      vPhase = instanceMatrix[3].x * uPhaseX + instanceMatrix[3].z * uPhaseZ;
     #endif
     #ifdef USE_INSTANCING_COLOR
       vStrength = instanceColor.r;
@@ -78,6 +88,8 @@ export function createNightPoolMaterial(): ShaderMaterial {
       uFlicker: { value: 0 },
       uFlickerSpeed: { value: flicker.speedRadS },
       uTime: { value: 0 },
+      uPhaseX: { value: flicker.phasePerMetre.x },
+      uPhaseZ: { value: flicker.phasePerMetre.z },
     },
     transparent: true,
     depthWrite: false,
@@ -91,29 +103,29 @@ export function createNightPoolMaterial(): ShaderMaterial {
   return material;
 }
 
-/** What the time of day gives the pools each frame. */
-export interface NightPoolState {
-  /** The time of day's share of night (0 by day). */
-  night: number;
-  /** Seconds on the flicker's clock (it stops under reduced motion). */
-  time: number;
-  /** Whether the flicker moves at all (false under reduced motion). */
-  flicker: boolean;
+/** Sets a uniform that `createNightPoolMaterial` made (nothing is allocated: this runs every frame). */
+function setUniform(material: ShaderMaterial, name: string, value: number): void {
+  const uniform = material.uniforms[name];
+  if (uniform) uniform.value = value;
 }
 
 /**
- * Fade the pools with the night. Below `visibleFrom` the material is hidden, so three skips every
- * pool mesh (no draw call by day, and none while a room is on the screen).
+ * Fade the pools with the night (`night` is the time of day's share of night, 0 by day). `time` is
+ * the seconds on the flicker's clock (it stops under reduced motion) and `flickers` whether the
+ * flicker moves at all. Below `visibleFrom` the material is hidden, so three skips every pool mesh
+ * (no draw call by day, and none while a room is on the screen). Scalars in, nothing allocated: it
+ * runs every frame.
  */
-export function updateNightPool(material: ShaderMaterial, state: NightPoolState): void {
-  const dark = state.night > NIGHT_POOLS.visibleFrom;
+export function updateNightPool(
+  material: ShaderMaterial,
+  night: number,
+  time: number,
+  flickers: boolean,
+): void {
+  const dark = night > NIGHT_POOLS.visibleFrom;
   material.visible = dark;
   if (!dark) return;
-  const set = (name: string, value: number) => {
-    const uniform = material.uniforms[name];
-    if (uniform) uniform.value = value;
-  };
-  set("uStrength", state.night);
-  set("uTime", state.time);
-  set("uFlicker", state.flicker ? NIGHT_POOLS.flicker.amplitude : 0);
+  setUniform(material, "uStrength", night);
+  setUniform(material, "uTime", time % FLICKER_PERIOD_S);
+  setUniform(material, "uFlicker", flickers ? NIGHT_POOLS.flicker.amplitude : 0);
 }

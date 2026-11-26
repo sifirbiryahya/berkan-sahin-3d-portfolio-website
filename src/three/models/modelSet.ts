@@ -42,7 +42,13 @@ export interface ModelSet {
    * group's pictures did not load. The set owns it: skip it when disposing a scene built from it.
    */
   atlasMaterial: (group: string) => MeshStandardMaterial | undefined;
-  /** Frees the loaded geometries and the atlas materials, and lets go of the atlas pictures (the geometries handed out by `geometryOf` are not affected). */
+  /** The material `atlasMaterial` has made for the group so far, if any; creates nothing (for cleanup code). */
+  existingAtlasMaterial: (group: string) => MeshStandardMaterial | undefined;
+  /**
+   * Frees the loaded geometries and the atlas materials, and lets go of the atlas pictures (the
+   * geometries handed out by `geometryOf` are not affected). Safe to call twice: the pictures are
+   * given back once, so a second call cannot free pictures another set has loaded since.
+   */
   dispose: () => void;
 }
 
@@ -69,6 +75,7 @@ export function createModelSet(
   atlases: ReadonlyMap<string, AtlasTextures> = new Map(),
 ): ModelSet {
   const materials = new Map<string, MeshStandardMaterial>();
+  let disposed = false;
   const sourceOf = (id: string): ModelSource => {
     const source = sources.get(id);
     if (!source) throw new Error(`Model "${id}" is not loaded`);
@@ -113,7 +120,10 @@ export function createModelSet(
       materials.set(group, material);
       return material;
     },
+    existingAtlasMaterial: (group) => materials.get(group),
     dispose: () => {
+      if (disposed) return;
+      disposed = true;
       for (const source of sources.values()) {
         for (const geometry of source.values()) geometry.dispose();
       }

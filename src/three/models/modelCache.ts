@@ -51,18 +51,28 @@ export function holdModelSet(set: ModelSet): void {
   holders.set(set, (holders.get(set) ?? 0) + 1);
 }
 
-/** Releases one hold; the last release frees the geometries and forgets the load. */
+/** Forgets the cached load of a set (the next load of its ids downloads again). */
+function forget(set: ModelSet): void {
+  for (const [key, promise] of loads) {
+    if (promise.value === set) loads.delete(key);
+  }
+}
+
+/**
+ * Releases one hold; the last release frees the geometries and forgets the load. A release without
+ * a hold (a double release, or a release after the set was already freed) does nothing, so it can
+ * never take away the hold of another owner.
+ */
 export function releaseModelSet(set: ModelSet): void {
-  const remaining = (holders.get(set) ?? 1) - 1;
-  if (remaining > 0) {
-    holders.set(set, remaining);
+  const held = holders.get(set);
+  if (held === undefined) return;
+  if (held > 1) {
+    holders.set(set, held - 1);
     return;
   }
   holders.delete(set);
   set.dispose();
-  for (const [key, promise] of loads) {
-    if (promise.value === set) loads.delete(key);
-  }
+  forget(set);
 }
 
 /** Number of loads currently cached (tests and diagnostics). */
@@ -71,13 +81,13 @@ export function cachedModelLoads(): number {
 }
 
 /**
- * Frees a loaded set that nobody holds (a prefetch that was cancelled after its download): a set
- * with a holder is left alone, the holder frees it.
+ * Frees a loaded set that nobody holds (a load nobody wanted after all): a set with a holder is
+ * left alone, the holder frees it. Nothing in the scene calls this on a set another request may
+ * still be about to use (that is what `holdModelSet` is for); it is the cleanup for a load that
+ * was never held.
  */
 export function discardModelSetIfUnheld(set: ModelSet): void {
   if (holders.has(set)) return;
   set.dispose();
-  for (const [key, promise] of loads) {
-    if (promise.value === set) loads.delete(key);
-  }
+  forget(set);
 }

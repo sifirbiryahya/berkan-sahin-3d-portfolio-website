@@ -326,10 +326,9 @@ export function assembleGround(parts: GroundParts, mats: MaterialSet): Group {
       .add(parts.land)
       .toMesh("plaza", mats.paving, { receive: true }),
     quayBatch.toMesh("quay", mats.rock, { receive: true }),
-    new MeshBatch()
-      .add(parts.far)
-      .add(parts.beach)
-      .toMesh("land-far", mats.flat, { receive: true }),
+    new MeshBatch().add(parts.far).toMesh("land-far", mats.flat, { receive: true }),
+    // The sand has a material of its own: it is tinted at night, the far land is not.
+    new MeshBatch().add(parts.beach).toMesh("beach", mats.sand, { receive: true }),
     picker,
   );
   return group;

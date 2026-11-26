@@ -58,6 +58,11 @@ export interface MaterialSet {
   mirror: MeshStandardMaterial;
   /** Plain vertex colours (sails, water, far land). */
   flat: MeshStandardMaterial;
+  /**
+   * The sand of the beach and the gym's floor: the same plain vertex colours as `flat`, but a material
+   * of its own, so the night tint of the sand (`nightSurfaces`) reaches nothing else.
+   */
+  sand: MeshStandardMaterial;
   /** Unlit vertex colours, still fogged (mountains). */
   backdrop: MeshBasicMaterial;
   /** Unlit, fogged vertex colours, brightened to survive the fog (clouds). */
@@ -149,6 +154,12 @@ export function createMaterialSet(textures: LoadedTextures = {}): MaterialSet {
     }),
     flat: new MeshStandardMaterial({
       name: "flat",
+      vertexColors: true,
+      roughness: FLAT_ROUGHNESS,
+      metalness: 0,
+    }),
+    sand: new MeshStandardMaterial({
+      name: "sand",
       vertexColors: true,
       roughness: FLAT_ROUGHNESS,
       metalness: 0,

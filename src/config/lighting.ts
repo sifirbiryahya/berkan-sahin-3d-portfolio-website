@@ -212,13 +212,13 @@ export const SEA_VARIANT_BY_TIER: Record<QualityTier, SeaVariant> = {
 
 /**
  * Night colour of the surfaces that read as flat grey under the moon (stage 15F): the sand of the
- * beach and the gym floor (the plain `flat` material) and the pier's planks. By night their colour is
+ * beach and the gym floor (the `sand` material, which only they use) and the pier's planks. By night their colour is
  * multiplied by `tint` times `gain`, faded in with the time of day's `night`: the planks go warm
  * and brighter (wood near lamps), the sand a little cool and brighter (moonlit sand). Hexes are
  * sRGB; the warm light near lamps and bulbs comes from the pools (`config/nightPools.ts`).
  */
 export const NIGHT_SURFACES = {
-  flat: { tint: "#d9e4ff", gain: 1.6 },
+  sand: { tint: "#d9e4ff", gain: 1.6 },
   planks: { tint: "#ffe0b0", gain: 1.7 },
 } as const;
 

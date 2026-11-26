@@ -5,7 +5,6 @@ import type { Group, Material, MeshStandardMaterial, Texture } from "three";
 
 import { QUALITY, type QualityTier } from "@/config/quality";
 import type { TextureName } from "@/config/materials";
-import { WORLD_MODEL_IDS } from "@/config/models";
 
 import { loadTracker } from "../core/loadTracker";
 import { getProbe } from "../core/probe";
@@ -16,10 +15,10 @@ import {
   type TextureMaps,
 } from "../materials/createMaterialSet";
 import { configureTexture, listTextureFiles } from "../materials/textures";
-import { loadModelSet } from "../models/modelCache";
 import { emptyModelSet, type ModelSet } from "../models/modelSet";
 
 import { acquireWorldBuild, worldBuildKey, type WorldBuildHooks } from "./worldBuildCache";
+import { loadWorldModels } from "./worldModels";
 
 /** Stands in for the models of a world that was built without any (one object, so effects keep their identity). */
 const NO_MODELS = emptyModelSet();
@@ -42,9 +41,6 @@ const BUILD_HOOKS: WorldBuildHooks = {
     getProbe().timing.buildMs = Math.round(ms);
   },
 };
-
-/** The models' share of the loading percentage (module level, like the build hooks). */
-const reportModelProgress = (fraction: number) => loadTracker.report("models", fraction);
 
 /** A material that can carry a normal map (the stone, roof and rock materials). */
 function hasNormalMap(material: Material): material is MeshStandardMaterial {
@@ -78,7 +74,8 @@ export function useWorldResources(buildTier: QualityTier, liveTier: QualityTier)
   const { foliageScale } = settings;
 
   // Started before the textures suspend, so the model files download at the same time.
-  const modelsLoad = loadModelSet(WORLD_MODEL_IDS, reportModelProgress);
+  // Loaded for the build tier (not the live one): a phone gets the light geometry and small atlases.
+  const modelsLoad = loadWorldModels(buildTier);
   const textures = useTexture(files.map((file) => file.url));
   const models = use(modelsLoad);
   const build = acquireWorldBuild(

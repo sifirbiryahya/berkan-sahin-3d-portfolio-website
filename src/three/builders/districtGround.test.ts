@@ -1,3 +1,4 @@
+import type { Mesh } from "three";
 import { describe, expect, it } from "vitest";
 
 import { RESERVED_LAND, boxContains, drawnPaths } from "@/config/districts";
@@ -5,8 +6,10 @@ import { WALK_BOUNDS } from "@/config/navigation";
 import { BEACH, GROUND } from "@/config/scenery";
 import { COAST_X } from "@/config/world";
 
+import { createFlatMaterialSet } from "../materials/createMaterialSet";
+
 import { beachGeometry } from "./createBeach";
-import { pickPlaneBounds } from "./createGround";
+import { createGround, pickPlaneBounds } from "./createGround";
 import { pathGeometries } from "./createPaths";
 import { flowerPlantings, forestPlantings, tuftPlantings } from "./scatter";
 import { distanceToReservedLand, landHeight } from "./terrain";
@@ -67,6 +70,18 @@ describe("the beach", () => {
     // Every face looks up.
     const normals = geometry.getAttribute("normal");
     for (let i = 0; i < normals.count; i += 1) expect(normals.getY(i)).toBeGreaterThan(0);
+  });
+
+  it("is drawn with the sand material alone, so the night tint reaches nothing else", () => {
+    const mats = createFlatMaterialSet();
+    const ground = createGround(mats);
+    const sandMeshes = ground.children.filter(
+      (child): child is Mesh => "material" in child && child.name === "beach",
+    );
+    expect(sandMeshes).toHaveLength(1);
+    expect(sandMeshes[0]?.material).toBe(mats.sand);
+    const far = ground.children.find((child) => child.name === "land-far") as Mesh | undefined;
+    expect(far?.material).toBe(mats.flat);
   });
 
   it("takes over where the quay ends", () => {

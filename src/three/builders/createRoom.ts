@@ -10,6 +10,7 @@ import { mulberry32, type Random } from "@/three/geometry/rng";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
 import type { ModelSet } from "@/three/models/modelSet";
 
+import { atlasModelReady } from "./atlasModels";
 import { createClutter } from "./createClutter";
 import { createPlanter } from "./createPlanter";
 import {
@@ -145,7 +146,8 @@ export function createRoom(options: RoomOptions, mats: MaterialSet, models?: Mod
 
   for (const item of preset.items) {
     // A model that is not there is drawn as the procedural piece of furniture with the same job.
-    const drawn = item.kind === "model" && !hasModel(models, item.id) ? fallbackItem(item) : item;
+    const drawn =
+      item.kind === "model" && !atlasModelReady(models, item.id) ? fallbackItem(item) : item;
     if (drawn === null) continue;
     const placement = resolvePlacement(ROOM_SHELL, drawn);
     kit.frame = instanceMatrix({ x: placement.x, y: 0, z: placement.z }, placement.yawDeg);
@@ -182,13 +184,6 @@ export function createRoom(options: RoomOptions, mats: MaterialSet, models?: Mod
   }
   plants.forEach((request, index) => group.add(plantGroup(request, index, mats)));
   return group;
-}
-
-/** Is the model loaded, with the material of its atlas group? */
-function hasModel(models: ModelSet | undefined, id: string): boolean {
-  if (!models?.has(id)) return false;
-  const group = models.atlasGroupOf(id);
-  return group !== undefined && models.atlasMaterial(group) !== undefined;
 }
 
 /**

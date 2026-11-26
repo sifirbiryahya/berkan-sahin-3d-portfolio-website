@@ -10,13 +10,8 @@ import {
 import { useSceneStore } from "@/store/scene";
 
 import { loadTracker } from "./loadTracker";
+import { PARALLEL_COMPILE_EXTENSION } from "./precompile";
 import { getProbe } from "./probe";
-
-/**
- * Without this extension `compileAsync` would only wait a fixed time (and three logs a warning),
- * so the precompile is skipped there and the first frame compiles as it always did.
- */
-const PARALLEL_COMPILE_EXTENSION = "KHR_parallel_shader_compile";
 
 /**
  * Announces "ready" once, after the scene content has mounted, its shaders are precompiled and a

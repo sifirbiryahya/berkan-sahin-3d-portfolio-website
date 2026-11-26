@@ -36,11 +36,29 @@ export async function loadAtlasTextures(
 ): Promise<AtlasTextures> {
   const urls = atlasUrls(group, tier);
   const { anisotropy } = QUALITY[tier];
-  const [color, normal, orm] = await Promise.all([
+  // allSettled, not all: when one picture fails the others keep loading, and the ones that did
+  // arrive must be freed (nobody else holds them) before the failure is passed on.
+  const [colorResult, normalResult, ormResult] = await Promise.allSettled([
     loader.loadAsync(urls.color),
     urls.normal === null ? Promise.resolve(null) : loader.loadAsync(urls.normal),
     loader.loadAsync(urls.orm),
   ]);
+  if (
+    colorResult.status === "rejected" ||
+    normalResult.status === "rejected" ||
+    ormResult.status === "rejected"
+  ) {
+    for (const result of [colorResult, normalResult, ormResult]) {
+      if (result.status === "fulfilled") result.value?.dispose();
+    }
+    const failed = [colorResult, normalResult, ormResult].find(
+      (result) => result.status === "rejected",
+    );
+    throw failed?.status === "rejected" ? failed.reason : new Error("an atlas picture failed");
+  }
+  const color = colorResult.value;
+  const normal = normalResult.value;
+  const orm = ormResult.value;
   return {
     group,
     tier,

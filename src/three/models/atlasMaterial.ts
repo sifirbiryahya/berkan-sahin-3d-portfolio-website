@@ -1,9 +1,17 @@
-import { DoubleSide, MeshStandardMaterial } from "three";
+import { DoubleSide, MeshStandardMaterial, Vector2 } from "three";
 
 import type { AtlasTextures } from "./atlasTextures";
 
 /** The atlas pictures carry roughness and metalness; the scalars only scale them (glTF: both 1). */
 const ATLAS_SURFACE = { roughness: 1, metalness: 1 } as const;
+
+/**
+ * The normal maps are in the glTF convention (green up) and are not flipped on upload
+ * (`flipY = false`), and the geometry has no tangents, so three derives them from the UVs. That is
+ * the case in which three's own `GLTFLoader` sets `normalScale.y = -1`; without it the bumps
+ * light from the wrong side (dents read as bumps).
+ */
+const GLTF_NORMAL_SCALE = new Vector2(1, -1);
 
 /**
  * The one material every model of an atlas group is drawn with (one draw call). Colour, normal map
@@ -17,7 +25,9 @@ export function createAtlasMaterial(textures: AtlasTextures): MeshStandardMateri
     map: textures.color,
     // The geometry's colour is white; a room may tint a piece of furniture through it (`tint` of a model item).
     vertexColors: true,
-    ...(textures.normal ? { normalMap: textures.normal } : {}),
+    ...(textures.normal
+      ? { normalMap: textures.normal, normalScale: GLTF_NORMAL_SCALE.clone() }
+      : {}),
     roughnessMap: textures.orm,
     metalnessMap: textures.orm,
     ...ATLAS_SURFACE,

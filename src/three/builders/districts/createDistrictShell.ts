@@ -179,6 +179,13 @@ function floorGeometry(district: District): BufferGeometry {
   return styled(floor, surface === "paving" ? "paving" : null, color);
 }
 
+/** The shared material a district's floor is drawn with. */
+function floorMaterialOf(surface: District["shell"]["floor"]["surface"], mats: MaterialSet) {
+  if (surface === "paving") return mats.paving;
+  if (surface === "sand") return mats.sand;
+  return mats.flat;
+}
+
 /**
  * The shell of a district (docs/adr/0019): its floor, the fence along its outline with gaps at the
  * gates, the gate posts and a name board over each gap. Two meshes at most (floor, timber: the
@@ -190,7 +197,7 @@ export function createDistrictShell(district: District, mats: MaterialSet): Grou
   group.name = `district-shell:${district.id}`;
   // A district over the sea lays no floor: its own deck is the floor (stage 12E).
   if (!district.overWater) {
-    const floorMaterial = district.shell.floor.surface === "paving" ? mats.paving : mats.flat;
+    const floorMaterial = floorMaterialOf(district.shell.floor.surface, mats);
     group.add(
       new MeshBatch()
         .add(floorGeometry(district))

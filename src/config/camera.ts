@@ -10,6 +10,17 @@ export interface RideCameraSpec {
 }
 
 /**
+ * The camera of every ride. Typed as a whole `Record<RideId, RideCameraSpec>` (not cast to it): a new
+ * ride without an entry, or an entry with an unknown field, does not compile, and `elevationDeg`
+ * stays readable on any ride.
+ */
+const RIDE_CAMERA: Record<RideId, RideCameraSpec> = {
+  wheel: { liftShare: 0.7, followShare: 0.3, extraDistanceM: 2 },
+  carousel: { liftShare: 0, followShare: 0.3, extraDistanceM: 4, elevationDeg: 8 },
+  ship: { liftShare: 0, followShare: 0, extraDistanceM: 8 },
+};
+
+/**
  * The follow camera of the town square (docs/design/01: the character seen from behind and above,
  * a fixed angle, limited zoom, no rotation). Plain data; `src/three/camera` turns it into a rig.
  * Distances are metres, angles degrees.
@@ -58,11 +69,7 @@ export const CAMERA = {
    */
   ride: {
     smoothing: 3,
-    byRide: {
-      wheel: { liftShare: 0.7, followShare: 0.3, extraDistanceM: 2 },
-      carousel: { liftShare: 0, followShare: 0.3, extraDistanceM: 4, elevationDeg: 8 },
-      ship: { liftShare: 0, followShare: 0, extraDistanceM: 8 },
-    } as Record<RideId, RideCameraSpec>,
+    byRide: RIDE_CAMERA,
   },
   /**
    * A closer camera on a narrow screen (stage 12F), while the character drives, rides or is on the

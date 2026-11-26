@@ -105,3 +105,20 @@ describe("acquireAtlasTextures", () => {
     releaseAtlasTextures(loaded);
   });
 });
+
+describe("loadAtlasTextures when a picture fails", () => {
+  it("frees the pictures that did arrive and passes the failure on", async () => {
+    const loader = new TextureLoader();
+    const arrived: Texture[] = [];
+    vi.spyOn(loader, "loadAsync").mockImplementation((url: string) => {
+      if (url.includes("-orm")) return Promise.reject(new Error("404"));
+      const texture = new Texture();
+      vi.spyOn(texture, "dispose");
+      arrived.push(texture);
+      return Promise.resolve(texture as Texture<HTMLImageElement>);
+    });
+    await expect(loadAtlasTextures("room-about", "medium", loader)).rejects.toThrow("404");
+    expect(arrived).toHaveLength(2);
+    for (const texture of arrived) expect(texture.dispose).toHaveBeenCalledTimes(1);
+  });
+});

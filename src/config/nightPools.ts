@@ -61,7 +61,15 @@ export const NIGHT_POOLS = {
   /** Pushes the pools towards the camera in the depth buffer, so the ground under them never shows through. */
   depthOffset: -2,
   /** The light's slow flicker: share of the strength and speed (radians per second); none under reduced motion. */
-  flicker: { amplitude: 0.05, speedRadS: 1.7 },
+  flicker: {
+    amplitude: 0.05,
+    speedRadS: 1.7,
+    /**
+     * Every pool flickers out of step with its neighbours: its phase (radians) is its x and z
+     * position times these (per metre), so the pools of a string do not pulse together.
+     */
+    phasePerMetre: { x: 0.7, z: 1.3 },
+  },
 
   pier: {
     /** Pools lie this far over the deck's top. */

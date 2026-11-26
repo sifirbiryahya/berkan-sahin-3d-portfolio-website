@@ -35,9 +35,10 @@ export interface DistrictShellStyle {
    * The floor laid over the whole district. `flat`: plain vertex colour (lawn, rubber); `paving`:
    * the cobble texture, tinted; `land`: the surrounding land's own colours (`landColor`, the
    * meadow's tones and forest patches) times `color`, so the floor changes only the height of the
-   * ground and not its colour.
+   * ground and not its colour; `sand`: plain vertex colour like `flat`, on the sand material (the
+   * night tint of the sand reaches it).
    */
-  floor: { color: string; surface: "flat" | "paving" | "land" };
+  floor: { color: string; surface: "flat" | "paving" | "land" | "sand" };
   /** A fence round the district with gaps at the gates. */
   fence: boolean;
 }

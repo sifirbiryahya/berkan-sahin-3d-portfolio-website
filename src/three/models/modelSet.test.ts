@@ -136,6 +136,8 @@ describe("ModelSet atlas models (docs/adr/0022)", () => {
     expect(models.atlasMaterial(ROOM_GROUP)).toBe(material);
     expect(material?.map).toBeDefined();
     expect(material?.normalMap).not.toBeNull();
+    // glTF normal maps, not flipped and without tangents: three's loader scales green by -1 here.
+    expect(material?.normalScale.toArray()).toEqual([1, -1]);
     expect(material?.roughnessMap).not.toBeNull();
     expect(material?.roughnessMap).toBe(material?.metalnessMap);
     expect(models.atlasMaterial("no-such-group")).toBeUndefined();
@@ -171,6 +173,8 @@ describe("ModelSet atlas models (docs/adr/0022)", () => {
     }
     expect(lighter).toBeGreaterThan(ATLAS_IDS.length / 2);
     expect(low.atlasMaterial(ROOM_GROUP)?.normalMap ?? null).toBeNull();
+    // Nothing to flip without a normal map: the scale stays at the default.
+    expect(low.atlasMaterial(ROOM_GROUP)?.normalScale.toArray()).toEqual([1, 1]);
     low.dispose();
   });
 });

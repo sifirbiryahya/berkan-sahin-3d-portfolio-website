@@ -33,7 +33,13 @@ import type { DayState } from "../world/timeOfDay";
 
 export interface RoomSceneProps {
   room: WalkableRoom;
+  /** The tier in force right now: lights, screens and the window view follow it. */
   tier: QualityTier;
+  /**
+   * The tier the furniture is loaded for: the tier the world was built for (`useResourceTier`), not
+   * the live one, so a frame-rate step inside the room never loads the furniture again.
+   */
+  modelTier: QualityTier;
   /** The shared material set of the scene: the room and its character draw with it. */
   materials: MaterialSet;
   /** The square's group and its time of day: the window shows the real square outside. */
@@ -49,9 +55,9 @@ export interface RoomSceneProps {
  * the room is on the screen and owns nothing but the character and where it looks: the room's
  * geometry belongs to `roomBuildCache`, the materials to the world resources.
  */
-export function RoomScene({ room, tier, materials, square, day }: RoomSceneProps) {
+export function RoomScene({ room, tier, modelTier, materials, square, day }: RoomSceneProps) {
   // The furniture of the room: loaded by the prefetch already, or now (this suspends meanwhile).
-  const models = use(loadRoomModels(room.presetId, tier));
+  const models = use(loadRoomModels(room.presetId, modelTier));
   const build = useMemo(
     () => acquireRoomBuild(room, materials, WORLD_BUILD_UNCLAIMED_TTL_MS, models),
     [room, materials, models],

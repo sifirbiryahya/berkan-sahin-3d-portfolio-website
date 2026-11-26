@@ -126,7 +126,7 @@ function pmremBytes(cubeSize: number): number {
  * draws shadows, the room's sun shadow map (docs/adr/0014) and the cube map of the window's
  * view (docs/adr/0017) and the atlas pictures of the room's textured furniture
  * (`estimateLargestAtlasMegabytes`, docs/adr/0022; one group per room) and the atlas pictures of the districts'
- * models, which stay resident with the scene (`DISTRICT_ATLAS_GROUPS`: the garden's and the park's). The posts room's picture is the feed's
+ * models, which stay resident with the scene (`DISTRICT_ATLAS_GROUPS`: the garden's, the park's and the fun fair's). The posts room's picture is the feed's
  * window, as tall as its picture however long the feed (docs/adr/0015); the covers it is drawn
  * from are decoded in the page's memory, not the GPU's.
  */
