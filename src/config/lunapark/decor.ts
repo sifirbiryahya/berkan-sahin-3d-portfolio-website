@@ -1,3 +1,4 @@
+import { PALETTE } from "../palette";
 import { LUNAPARK_GATE_X } from "./layout";
 
 /**
@@ -7,11 +8,11 @@ import { LUNAPARK_GATE_X } from "./layout";
  * strings are built (half of them).
  */
 
-/** The colours of the bulbs, in the order they are strung (warm white, red, yellow, turquoise). */
-export const BULB_COLORS = ["#ffe2a8", "#ff5b4d", "#ffd23f", "#3fd9c8"] as const;
+/** The colours of the bulbs, in the order they are strung: warm white and amber filament bulbs (stage 15E'). */
+export const BULB_COLORS = [PALETTE.warmWhite, PALETTE.amberBulb, "#ffd479", "#ffe2a8"] as const;
 
 /**
- * A 5 x 7 dot font, only the letters the signs need (L U N A P R K B İ E T G Y M). Each glyph is seven
+ * A 5 x 7 dot font, only the letters the signs need (L U N A P R K B İ E T G Y M D O). Each glyph is seven
  * rows of five cells, `X` a bulb and `.` a gap; the rows run from the top down.
  */
 export const DOT_FONT: Readonly<Record<string, readonly string[]>> = {
@@ -30,6 +31,8 @@ export const DOT_FONT: Readonly<Record<string, readonly string[]>> = {
   G: [".XXX.", "X...X", "X....", "X.XXX", "X...X", "X...X", ".XXX."],
   Y: ["X...X", "X...X", ".X.X.", "..X..", "..X..", "..X..", "..X.."],
   M: ["X...X", "XX.XX", "X.X.X", "X.X.X", "X...X", "X...X", "X...X"],
+  D: ["XXXX.", "X...X", "X...X", "X...X", "X...X", "X...X", "XXXX."],
+  O: [".XXX.", "X...X", "X...X", "X...X", "X...X", "X...X", ".XXX."],
 };
 
 /** Columns and rows of a glyph, and the blank columns between two letters. */
@@ -69,7 +72,7 @@ export const LUNAPARK_ARCH = {
   } satisfies BulbSign,
   /** The bulbs that frame the board: spacing along its edge. */
   frame: { spacingM: 0.9, radiusM: 0.1, insetM: 0.18 },
-  colors: { post: "#d94f4f", board: "#2b2f33", cap: "#ffd23f" },
+  colors: { post: PALETTE.oxblood, board: PALETTE.charcoal, cap: PALETTE.brass },
   /** Each post is solid for walkers within this radius. */
   solidM: 0.55,
 } as const;
@@ -138,9 +141,9 @@ export const TICKET_BOOTH = {
   } satisfies BulbSign,
   colors: {
     wall: "#e9d2a4",
-    roof: "#d9483b",
+    roof: PALETTE.oxblood,
     counter: "#9b6a45",
-    board: "#2b2f33",
+    board: PALETTE.charcoal,
     trim: "#f4f1ea",
   },
   /** Solid for walkers: its footprint and a small margin. */
@@ -196,15 +199,15 @@ export const LIGHT_STRING = {
   /** The strings hang from this height on the posts and sag by `sagM` in the middle. */
   attachY: 4.5,
   sagM: 0.75,
-  bulbSpacingM: 0.8,
+  bulbSpacingM: 0.55,
   bulbRadiusM: 0.11,
   /** Posts: a slim pole with a cap. */
   postSizeM: 0.16,
   postHeightM: 4.7,
   capM: 0.3,
-  postColor: "#4a3a30",
-  capColor: "#ffd23f",
-  wireColor: "#3a3a40",
+  postColor: PALETTE.walnut,
+  capColor: PALETTE.brass,
+  wireColor: PALETTE.gunmetal,
   wireM: 0.025,
   solidM: 0.2,
 } as const;
@@ -288,9 +291,9 @@ export const LUNAPARK_QUEUE_FOOTPRINT = { length: 2.4, width: 2.4 } as const;
  * its footprint; heights in metres, sRGB hex colours.
  */
 export const LUNAPARK_FALLBACK = {
-  stall: { heightM: 2.3, colors: { food: "#d9483b", drinks: "#3fb8ad" } },
+  stall: { heightM: 2.3, colors: { food: PALETTE.oxblood, drinks: PALETTE.navy } },
   bin: { heightM: 0.8, color: "#5e6a73" },
   queue: { heightM: 0.9, color: "#f4f1ea" },
   /** A gatehouse building: a box of its footprint (`LUNAPARK_ARCH_MODEL.building*`), lower than the posts. */
-  arch: { heightM: 4.5, color: "#c24545" },
+  arch: { heightM: 4.5, color: PALETTE.oxblood },
 } as const;

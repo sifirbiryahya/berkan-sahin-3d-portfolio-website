@@ -1,8 +1,10 @@
+import { PALETTE } from "../palette";
 import { HALF, vec, type BeamPart, type BoxPart } from "./parts";
 
 /**
  * The swinging ship, "gondol" (stage 12F, docs/adr/0019 and 0020): a pirate ship hung from two
- * A-frames that swings to and fro like a pendulum. It lies along x, so the camera sees its side
+ * steel A-frames that swings to and fro like a pendulum (oxblood hull with brass trim, steel arms,
+ * chrome lap bars; stage 15E' drew the metal parts with the shiny metal material). It lies along x, so the camera sees its side
  * swing. World coordinates, metres, sRGB hex colours. The swing angle is the turn about the axle
  * (z): positive swings the hull towards +x.
  */
@@ -23,8 +25,11 @@ export const SHIP = {
     axleBeamM: 0.3,
     axleOverM: 0.4,
     solidRadiusM: 0.4,
-    color: "#d9483b",
-    axleColor: "#4a3a30",
+    /** The legs are steel; the cross brace is painted navy; brass collars hold the legs at the axle. */
+    color: PALETTE.warmSteel,
+    braceColor: PALETTE.navy,
+    axleColor: PALETTE.gunmetal,
+    collar: { color: PALETTE.brass, sizeM: 0.62, lengthM: 0.5 },
   },
   hull: {
     lengthM: 12,
@@ -36,35 +41,47 @@ export const SHIP = {
     /** The raised ends: how long they are, and how steeply they rise (degrees). */
     endLengthM: 2.6,
     endRiseDeg: 26,
-    colors: { keel: "#6b4a30", wall: "#a8452f", trim: "#e2b948", deck: "#c9a878" },
+    colors: {
+      keel: PALETTE.walnut,
+      wall: PALETTE.oxblood,
+      trim: PALETTE.brass,
+      deck: PALETTE.leather,
+    },
   },
   /** Arms from the axle down to the hull: two beams, one each side of the middle seat. */
-  arms: { dz: 0.28, footDx: 1.3, beamM: 0.24, color: "#4a3a30" },
+  arms: { dz: 0.28, footDx: 1.3, beamM: 0.24, color: PALETTE.warmSteel },
   /** Riders sit on benches along the hull, facing south (the camera). */
   benches: { count: 5, spacingM: 2.1, seatM: 0.5, depthM: 0.55, lengthM: 1.5, z: 0.7 },
   /** Index of the bench next to the boarding platform. */
   boardingBench: 2,
   /** The bar in front of each bench. */
   bar: { beamM: 0.07, height: 0.62, z: 1.15 },
-  colors: { bench: "#f2e4c4", bar: "#d9d4c6" },
+  colors: { bench: PALETTE.leather, bar: PALETTE.warmChrome },
   /** A figurehead at the bow is decoration: a neck, a head and a crest on top of it. */
   figurehead: {
     radiusM: 0.5,
     heightM: 1.2,
     segments: 5,
-    color: "#e2b948",
-    head: { sizeM: 0.8, color: "#f2d27a" },
-    crest: { lengthM: 0.9, heightM: 0.35, thicknessM: 0.14, color: "#d9342b" },
+    color: PALETTE.brass,
+    head: { sizeM: 0.8, color: PALETTE.brass },
+    crest: { lengthM: 0.9, heightM: 0.35, thicknessM: 0.14, color: PALETTE.scarlet },
   },
   /**
    * The mast behind the benches and its two pennants (they fly towards the stern), and the bulbs
    * along the gunwales (everything in the ship's own frame, so they swing with it).
    */
   decor: {
-    mast: { z: -0.9, heightM: 6.2, sizeM: 0.2, color: "#6b4a30", capM: 0.34, capColor: "#e2b948" },
+    mast: {
+      z: -0.9,
+      heightM: 6.2,
+      sizeM: 0.2,
+      color: PALETTE.walnut,
+      capM: 0.34,
+      capColor: PALETTE.brass,
+    },
     pennants: [
-      { fromTopM: 0.3, lengthM: 1.7, heightM: 0.6, thicknessM: 0.05, color: "#d9342b" },
-      { fromTopM: 1.25, lengthM: 1.3, heightM: 0.5, thicknessM: 0.05, color: "#ffd23f" },
+      { fromTopM: 0.3, lengthM: 1.7, heightM: 0.6, thicknessM: 0.05, color: PALETTE.scarlet },
+      { fromTopM: 1.25, lengthM: 1.3, heightM: 0.5, thicknessM: 0.05, color: PALETTE.brass },
     ],
     bulbs: { spacingM: 0.7, radiusM: 0.1, liftM: 0.2 },
   },
@@ -75,7 +92,7 @@ export const SHIP = {
     height: 1.3,
     offsetZ: 3.1,
     color: "#9b6a45",
-    trim: "#d9483b",
+    trim: PALETTE.oxblood,
   },
   /** The hull's footprint at rest for walkers (it hangs over the ground). */
   solid: { halfWidth: 6.8, halfDepth: 2.1 },
@@ -149,6 +166,7 @@ function shipBoxes(): BoxPart[] {
       size: vec(hull.keelLengthM, hull.wallM * HALF, hull.wallM * 1.4),
       at: vec(0, KEEL_TOP_Y + hull.wallHeightM, side * (hull.widthM * HALF - hull.wallM * HALF)),
       color: hull.colors.trim,
+      metal: true,
     });
   }
   for (let slot = 0; slot < benches.count; slot += 1) {
@@ -174,6 +192,7 @@ function shipBoxes(): BoxPart[] {
         size: vec(benches.lengthM, bar.beamM, bar.beamM),
         at: vec(x, seatTop + bar.height, bar.z),
         color: colors.bar,
+        metal: true,
       },
     );
   }
@@ -185,6 +204,7 @@ function shipBoxes(): BoxPart[] {
       0,
     ),
     color: SHIP.figurehead.color,
+    metal: true,
   });
   const { head, crest } = SHIP.figurehead;
   const bowX =
@@ -195,7 +215,12 @@ function shipBoxes(): BoxPart[] {
     SHIP.figurehead.heightM +
     head.sizeM * HALF;
   boxes.push(
-    { size: vec(head.sizeM, head.sizeM, head.sizeM), at: vec(bowX, headY, 0), color: head.color },
+    {
+      size: vec(head.sizeM, head.sizeM, head.sizeM),
+      at: vec(bowX, headY, 0),
+      color: head.color,
+      metal: true,
+    },
     {
       size: vec(crest.lengthM, crest.heightM, crest.thicknessM),
       at: vec(bowX - head.sizeM * 0.1, headY + head.sizeM * HALF + crest.heightM * HALF, 0),
@@ -215,6 +240,7 @@ function shipBoxes(): BoxPart[] {
       size: vec(mast.capM, mast.capM, mast.capM),
       at: vec(0, mastTop + mast.capM * HALF, mast.z),
       color: mast.capColor,
+      metal: true,
     },
   );
   for (const pennant of pennants) {
@@ -243,6 +269,7 @@ function shipBeams(): BeamPart[] {
         to: vec(0, 0, side * armSide),
         size: arms.beamM,
         color: arms.color,
+        metal: true,
       });
     }
   }
@@ -254,6 +281,7 @@ function shipBeams(): BeamPart[] {
         to: vec(x + end * benches.lengthM * HALF, KEEL_TOP_Y + benches.seatM + bar.height, bar.z),
         size: bar.beamM,
         color: SHIP.colors.bar,
+        metal: true,
       });
     }
   }
@@ -279,13 +307,22 @@ function shipStandingBeams(): BeamPart[] {
         to: vec(center.x + side * frames.groundDx, 0, z),
         size: frames.beamM,
         color: frames.color,
+        metal: true,
       });
     }
     beams.push({
       from: vec(center.x - braceDx, frames.crossY, z),
       to: vec(center.x + braceDx, frames.crossY, z),
       size: frames.beamM * HALF,
-      color: frames.color,
+      color: frames.braceColor,
+    });
+    // A brass collar where the two legs of the frame meet at the axle.
+    beams.push({
+      from: vec(center.x, apexY - frames.collar.lengthM * HALF, z),
+      to: vec(center.x, apexY + frames.collar.lengthM * HALF, z),
+      size: frames.collar.sizeM,
+      color: frames.collar.color,
+      metal: true,
     });
   }
   beams.push({
@@ -293,6 +330,7 @@ function shipStandingBeams(): BeamPart[] {
     to: vec(center.x, apexY, center.z + frames.dz + frames.axleOverM),
     size: frames.axleBeamM,
     color: frames.axleColor,
+    metal: true,
   });
   return beams;
 }

@@ -26,14 +26,20 @@ export const RIDE_PROBE_HEIGHT_M: Record<RideId, number> = { wheel: 3, carousel:
 export const LUNAPARK_NAMES = {
   group: "lunapark:group",
   flat: "lunapark:flat",
+  /** Standing steel, chrome and brass (stage 15E'): the legs and frames, the lanterns and the roller coaster. */
+  metal: "lunapark:metal",
+  /** The textured Poly Haven props (drums, crates, dartboards), drawn with the atlas of the group `lunapark`. */
+  atlas: "lunapark:atlas",
   bulbs: "lunapark:bulbs",
   wheel: "lunapark:wheel",
   wheelBulbs: "lunapark:wheel-bulbs",
   cabins: "lunapark:cabins",
   carousel: "lunapark:carousel",
   carouselBulbs: "lunapark:carousel-bulbs",
+  carouselMetal: "lunapark:carousel-metal",
   horses: "lunapark:horses",
   ship: "lunapark:ship",
+  shipMetal: "lunapark:ship-metal",
   /** The pivots the moving meshes hang on (the ride driver turns them). */
   pivot: {
     wheel: "lunapark:wheel:pivot",

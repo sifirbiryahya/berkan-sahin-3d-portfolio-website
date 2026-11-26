@@ -1,8 +1,10 @@
+import { PALETTE } from "../palette";
 import { HALF, vec, type BeamPart, type BoxPart } from "./parts";
 
 /**
- * The ferris wheel (stage 12F, docs/adr/0019 and 0020): a white lattice wheel with open cabins that
- * hang from its rim and stay upright. The wheel stands in the x-y plane, so it shows its face to the
+ * The ferris wheel (stage 12F, docs/adr/0019 and 0020): a steel lattice wheel on chrome legs with
+ * open painted cabins (maroon, navy, bone, forest) that hang from its rim and stay upright. Its
+ * frame, hub and legs are drawn with the shiny metal material (stage 15E'; brass collars and caps). The wheel stands in the x-y plane, so it shows its face to the
  * camera (which looks north, -z). World coordinates, metres, sRGB hex colours. Angles measured on
  * the wheel: 0 is the bottom, positive turns towards +x (the cabin at the bottom goes up on the
  * east side).
@@ -24,12 +26,35 @@ export const WHEEL = {
   /** The cross lattice between the spokes, at these shares of the radius (not built on the low tier). */
   latticeRadii: [0.5, 0.78],
   latticeBeamM: 0.08,
+  /** A string of bulbs along each spoke's front face (from this share of the radius out to the rim, evenly) and a ring on the hub. */
+  spokeBulbs: { perSpoke: 5, fromShare: 0.2, toShare: 0.92, hubRing: 12, hubRingRadiusM: 1.15 },
   colors: {
-    frame: "#f4f1ea",
-    frameShade: "#d9d4c6",
-    hub: "#c9463d",
-    axle: "#8e8a80",
-    leg: "#ece8dd",
+    frame: PALETTE.warmChrome,
+    frameShade: PALETTE.warmSteel,
+    /** The thin cross lattice between the spokes. */
+    lattice: PALETTE.bone,
+    /** The hub's painted drum, its brass end caps and the brass clamps on the rim and the legs. */
+    hub: PALETTE.oxblood,
+    brass: PALETTE.brass,
+    axle: PALETTE.gunmetal,
+    leg: PALETTE.warmChrome,
+    /** The painted steel foot plate under each leg. */
+    foot: PALETTE.navy,
+  },
+  /** Brass: a clamp on each rim where a cabin hangs (both rims), collars on the legs, the hub's caps. */
+  trim: {
+    clampM: 0.4,
+    /** A leg's collar sits at these shares of its length from the axle (a ring: slightly wider than the leg). */
+    collarShares: [0.04, 0.5],
+    collarM: 0.58,
+    collarLengthM: 0.3,
+    capLengthM: 0.16,
+    capOverM: 0.34,
+    /** A foot plate under each leg, and a tie beam between the two legs of a side. */
+    footM: 1.0,
+    footHeightM: 0.12,
+    tieShare: 0.55,
+    tieBeamM: 0.2,
   },
   /** The four legs: from the axle ends down to the ground, splayed along z (and a little along x). */
   legs: { groundDx: 2.4, groundDz: 6.2, axleDz: 1.5, beamM: 0.42, solidRadiusM: 0.4 },
@@ -42,14 +67,17 @@ export const WHEEL = {
     height: 0.42,
     offsetZ: 1.9,
     color: "#9b6a45",
-    trim: "#d9483b",
+    trim: PALETTE.oxblood,
     trimM: 0.08,
     trimOverhangM: 0.1,
   },
   /** The lower part of the wheel, where cabins pass at head height: closed off for walkers. */
   lowerSolid: { halfWidth: 7.8, depth: 2.4 },
-  /** Bulbs along both rims (every `everySegments` rim segments) and on the hub. */
-  bulbs: { everySegments: 0.5, radiusM: 0.12, hubRadiusM: 0.3 },
+  /**
+   * Bulbs along both rims (`rimPerSide` on each, the low tier hangs the share `foliageScale` of them),
+   * on the front spokes (`spokeBulbs`) and on the hub. They all merge into the wheel's one bulb mesh.
+   */
+  bulbs: { rimPerSide: 96, radiusM: 0.11, spokeRadiusM: 0.09, hubRadiusM: 0.3 },
   /** Cabin: open, with half walls, a roof and a bench; its origin is the hook on the rim, the body hangs below. */
   cabin: {
     hangM: 2.2,
@@ -69,24 +97,24 @@ export const WHEEL = {
     colors: {
       floor: "#ffffff",
       wall: "#ffffff",
-      roof: "#fff3d6",
-      bench: "#f2e4c4",
-      hook: "#8e8a80",
+      roof: PALETTE.warmWhite,
+      bench: PALETTE.bone,
+      hook: PALETTE.steel,
     },
     /** Instance tints, one per cabin (cycled). */
     tints: [
-      "#e4572e",
-      "#f3a712",
-      "#4aa96c",
-      "#29a8ab",
-      "#3f7fd9",
-      "#2a4a80",
-      "#6b7a3a",
-      "#f2c230",
-      "#ee7b30",
-      "#3dbf8f",
-      "#4f9be0",
-      "#c0504d",
+      PALETTE.oxblood,
+      PALETTE.navy,
+      PALETTE.bone,
+      PALETTE.forest,
+      PALETTE.brick,
+      PALETTE.charcoal,
+      PALETTE.brass,
+      PALETTE.cobalt,
+      PALETTE.walnut,
+      PALETTE.olive,
+      PALETTE.gunmetal,
+      PALETTE.leather,
     ],
   },
   /** Motion (radians per second are derived from the periods; see `three/rides/rideMotion.ts`). */
@@ -99,6 +127,29 @@ export const WHEEL = {
     decelRadS2: 0.2,
   },
 } as const;
+
+/**
+ * How many bulbs the wheel carries (every one of them is a part of the wheel's one bulb mesh, so a
+ * bulb costs triangles, never a draw call): on both rims, on the front spokes and on the hub. The low
+ * tier (`foliageScale` below 1) hangs that share of the rim and spoke bulbs.
+ */
+export function wheelBulbCounts(foliageScale: number): {
+  rimPerSide: number;
+  perSpoke: number;
+  hub: number;
+  total: number;
+} {
+  const { bulbs, spokeBulbs, cabinCount } = WHEEL;
+  const rimPerSide = Math.max(cabinCount, Math.round(bulbs.rimPerSide * foliageScale));
+  const perSpoke = Math.max(2, Math.round(spokeBulbs.perSpoke * foliageScale));
+  const hub = spokeBulbs.hubRing + 1;
+  return {
+    rimPerSide,
+    perSpoke,
+    hub,
+    total: rimPerSide * 2 + perSpoke * cabinCount + hub,
+  };
+}
 
 /** Where the cabin's seat is relative to its hook: straight below, on the bench. */
 export const WHEEL_SEAT = {

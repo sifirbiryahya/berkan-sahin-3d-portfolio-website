@@ -9,6 +9,7 @@ import {
 } from "three";
 import { Color as ThreeColor } from "three";
 
+import { DISTRICT_MODELS } from "@/config/models";
 import { CAROUSEL } from "@/config/lunapark/carousel";
 import { LUNAPARK_NAMES } from "@/config/lunapark/names";
 import { SHIP } from "@/config/lunapark/ship";
@@ -16,6 +17,7 @@ import { WHEEL } from "@/config/lunapark/wheel";
 
 import { MeshBatch, type ShadowFlags } from "@/three/geometry/batch";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
+import type { ModelSet } from "@/three/models/modelSet";
 import { cabinMatrix, horseMatrix } from "@/three/rides/rideSeats";
 
 import { toFlatColor } from "../parts/toFlatColor";
@@ -38,7 +40,14 @@ export interface LunaparkBatches {
   timber: MeshBatch;
   /** The bulbs that stand still: the signs and the light strings (glass: they shine at night). */
   bulbs: MeshBatch;
-  /** The wheel (rims, spokes, lattice, hub) and its bulbs: turn with the wheel's pivot. */
+  /**
+   * Standing steel, chrome and brass, drawn with the shiny metal material (stage 15E'): the wheel's legs and
+   * axle, the ship's A-frames, the lanterns and the roller coaster.
+   */
+  metal: MeshBatch;
+  /** The textured Poly Haven props (drums, crates, dartboards), drawn with the atlas of the group `lunapark`. */
+  atlas: MeshBatch;
+  /** The wheel (rims, spokes, lattice, hub; all metal) and its bulbs: turn with the wheel's pivot. */
   wheel: MeshBatch;
   wheelBulbs: MeshBatch;
   /** The cabin (one, hanging from its hook): drawn twelve times as instances. */
@@ -46,10 +55,14 @@ export interface LunaparkBatches {
   /** The carousel (platform, poles, canopy) and its bulbs: turn with the carousel's pivot. */
   carousel: MeshBatch;
   carouselBulbs: MeshBatch;
+  /** The carousel's brass poles and rings and its chrome column: metal, turning with the carousel. */
+  carouselMetal: MeshBatch;
   /** The horse (one): drawn twelve times as instances. */
   horse: MeshBatch;
-  /** The ship's hull, benches and arms: swing with the ship's pivot. */
+  /** The ship's hull and benches: swing with the ship's pivot. */
   ship: MeshBatch;
+  /** The ship's steel arms, chrome lap bars and brass figurehead: metal, swinging with the ship. */
+  shipMetal: MeshBatch;
 }
 
 export function createLunaparkBatches(): LunaparkBatches {
@@ -57,13 +70,17 @@ export function createLunaparkBatches(): LunaparkBatches {
     flat: new MeshBatch(),
     timber: new MeshBatch(),
     bulbs: new MeshBatch(),
+    metal: new MeshBatch(),
+    atlas: new MeshBatch(),
     wheel: new MeshBatch(),
     wheelBulbs: new MeshBatch(),
     cabin: new MeshBatch(),
     carousel: new MeshBatch(),
     carouselBulbs: new MeshBatch(),
+    carouselMetal: new MeshBatch(),
     horse: new MeshBatch(),
     ship: new MeshBatch(),
+    shipMetal: new MeshBatch(),
   };
 }
 
@@ -121,6 +138,7 @@ export function mergeSteps(
   batches: LunaparkBatches,
   mats: MaterialSet,
   group: Group,
+  models?: ModelSet,
 ): (() => void)[] {
   const merge = (batch: MeshBatch, name: string, material: Material, shadows: ShadowFlags) =>
     batch.isEmpty ? null : batch.toMesh(name, material, shadows);
@@ -133,7 +151,12 @@ export function mergeSteps(
       }
       const flat = merge(batches.flat, LUNAPARK_NAMES.flat, mats.flat, SOLID);
       const bulbs = merge(batches.bulbs, LUNAPARK_NAMES.bulbs, mats.glass, GLOWING);
-      for (const mesh of [flat, bulbs]) if (mesh) group.add(mesh);
+      const metal = merge(batches.metal, LUNAPARK_NAMES.metal, mats.metal, SOLID);
+      const atlasMaterial = models?.atlasMaterial(DISTRICT_MODELS.lunaparkProps.atlasGroup);
+      const atlas = atlasMaterial
+        ? merge(batches.atlas, LUNAPARK_NAMES.atlas, atlasMaterial, SOLID)
+        : null;
+      for (const mesh of [flat, metal, atlas, bulbs]) if (mesh) group.add(mesh);
     },
     () => {
       const hub = pivotGroup(LUNAPARK_NAMES.wheelHub, WHEEL.center.x, WHEEL.hubY, WHEEL.center.z);
@@ -143,7 +166,7 @@ export function mergeSteps(
         WHEEL.hubY,
         WHEEL.center.z,
       );
-      const frame = merge(batches.wheel, LUNAPARK_NAMES.wheel, mats.flat, MOVING);
+      const frame = merge(batches.wheel, LUNAPARK_NAMES.wheel, mats.metal, MOVING);
       const lights = merge(batches.wheelBulbs, LUNAPARK_NAMES.wheelBulbs, mats.glass, GLOWING);
       for (const mesh of [frame, lights]) if (mesh) pivot.add(mesh);
       const cabin = merge(batches.cabin, LUNAPARK_NAMES.cabins, mats.flat, MOVING);
@@ -170,13 +193,14 @@ export function mergeSteps(
         CAROUSEL.center.z,
       );
       const body = merge(batches.carousel, LUNAPARK_NAMES.carousel, mats.flat, MOVING);
+      const metal = merge(batches.carouselMetal, LUNAPARK_NAMES.carouselMetal, mats.metal, MOVING);
       const lights = merge(
         batches.carouselBulbs,
         LUNAPARK_NAMES.carouselBulbs,
         mats.glass,
         GLOWING,
       );
-      for (const mesh of [body, lights]) if (mesh) pivot.add(mesh);
+      for (const mesh of [body, metal, lights]) if (mesh) pivot.add(mesh);
       const horse = merge(batches.horse, LUNAPARK_NAMES.horses, mats.flat, MOVING);
       if (horse) {
         pivot.add(
@@ -195,7 +219,8 @@ export function mergeSteps(
     () => {
       const pivot = pivotGroup(LUNAPARK_NAMES.pivot.ship, SHIP.center.x, SHIP.apexY, SHIP.center.z);
       const ship = merge(batches.ship, LUNAPARK_NAMES.ship, mats.flat, MOVING);
-      if (ship) pivot.add(ship);
+      const metal = merge(batches.shipMetal, LUNAPARK_NAMES.shipMetal, mats.metal, MOVING);
+      for (const mesh of [ship, metal]) if (mesh) pivot.add(mesh);
       group.add(pivot);
     },
   ];

@@ -12,6 +12,8 @@ export interface BoxPart {
   at: Vec3;
   turn?: Vec3;
   color: string;
+  /** Drawn with the shiny metal material (chrome, steel, brass) instead of the plain painted one. */
+  metal?: boolean;
 }
 
 /** A square beam of side `size` from one point to another. */
@@ -20,6 +22,8 @@ export interface BeamPart {
   to: Vec3;
   size: number;
   color: string;
+  /** Drawn with the shiny metal material (chrome, steel, brass) instead of the plain painted one. */
+  metal?: boolean;
 }
 
 export const HALF = 1 / 2;

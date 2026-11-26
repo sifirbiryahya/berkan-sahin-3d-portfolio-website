@@ -1,6 +1,6 @@
 import { Color, type BufferGeometry, type Vector3 } from "three";
 
-import { CAROUSEL, HORSE_BOXES } from "@/config/lunapark/carousel";
+import { CAROUSEL, HORSE_BOXES, carouselBulbCounts } from "@/config/lunapark/carousel";
 import { BULB_COLORS } from "@/config/lunapark/decor";
 import { LUNAPARK_APRON, LUNAPARK_PATH } from "@/config/lunapark/layout";
 import { GROUND_Y } from "@/config/world";
@@ -76,9 +76,33 @@ export function addCarousel(batches: LunaparkBatches, foliageScale: number): voi
   );
   place(trim, { position: { x: 0, y: platformHeightM - trimHeightM, z: 0 } });
   batches.carousel.add(paint(trim, colors.trim));
+  // A thin brass ring on the platform's edge, over the trim.
+  const { edgeRing, rimRing, collar } = CAROUSEL.trim;
+  const edge = cylinderGeometry(
+    platformRadiusM + CAROUSEL.trimOverhangM + edgeRing.overM,
+    platformRadiusM + CAROUSEL.trimOverhangM + edgeRing.overM,
+    edgeRing.heightM,
+    platformSegments,
+  );
+  place(edge, { position: { x: 0, y: platformHeightM, z: 0 } });
+  batches.carouselMetal.add(paint(edge, canopy.colors.apex));
+  // The chrome hub column with a brass collar at its foot and another under the canopy.
   const column = cylinderGeometry(hub.radiusM, hub.radiusM, hub.heightM, hub.segments);
   place(column, { position: { x: 0, y: platformHeightM, z: 0 } });
-  batches.carousel.add(paint(column, colors.hub));
+  batches.carouselMetal.add(paint(column, colors.hub));
+  for (const y of [
+    platformHeightM + collar.footM,
+    platformHeightM + hub.heightM - collar.heightM,
+  ]) {
+    const ring = cylinderGeometry(
+      hub.radiusM + collar.radiusOverM,
+      hub.radiusM + collar.radiusOverM,
+      collar.heightM,
+      hub.segments,
+    );
+    place(ring, { position: { x: 0, y, z: 0 } });
+    batches.carouselMetal.add(paint(ring, canopy.colors.apex));
+  }
 
   // A pole in front of each horse's saddle, from the platform up to the canopy.
   for (let slot = 0; slot < CAROUSEL.horseCount; slot += 1) {
@@ -86,7 +110,7 @@ export function addCarousel(batches: LunaparkBatches, foliageScale: number): voi
     // The pole stands a little ahead of the saddle, along the way the horse goes.
     const x = CAROUSEL.ringRadiusM * Math.sin(around) + Math.cos(around) * CAROUSEL.pole.aheadM;
     const z = CAROUSEL.ringRadiusM * Math.cos(around) - Math.sin(around) * CAROUSEL.pole.aheadM;
-    batches.carousel.add(
+    batches.carouselMetal.add(
       beam(
         { x, y: platformHeightM, z },
         { x, y: canopy.rimY, z },
@@ -108,9 +132,18 @@ export function addCarousel(batches: LunaparkBatches, foliageScale: number): voi
   );
   place(band, { position: { x: 0, y: canopy.rimY - canopy.rimBandM, z: 0 } });
   batches.carousel.add(paint(band, canopy.colors.hem));
+  // A brass ring round the canopy's rim, over the band, and the brass finial on the apex.
+  const rim = cylinderGeometry(
+    canopy.radiusM + rimRing.overM,
+    canopy.radiusM + rimRing.overM,
+    rimRing.heightM,
+    canopy.segments,
+  );
+  place(rim, { position: { x: 0, y: canopy.rimY - rimRing.heightM, z: 0 } });
+  batches.carouselMetal.add(paint(rim, canopy.colors.apex));
   const finial = coneGeometry(canopy.finial.radiusM, canopy.finial.heightM, canopy.finial.segments);
   place(finial, { position: { x: 0, y: canopy.apexY, z: 0 } });
-  batches.carousel.add(paint(finial, canopy.colors.apex));
+  batches.carouselMetal.add(paint(finial, canopy.colors.apex));
   if (isBuilt(false, foliageScale)) {
     const { count, radiusM, heightM, segments } = canopy.scallops;
     for (let k = 0; k < count; k += 1) {
@@ -127,9 +160,19 @@ export function addCarousel(batches: LunaparkBatches, foliageScale: number): voi
       batches.carousel.add(paint(scallop, canopy.colors.hem));
     }
   }
-  const { bulbs } = CAROUSEL;
-  for (let k = 0; k < bulbs.count; k += 1) {
-    const around = (k * FULL_TURN) / bulbs.count;
+  addCarouselBulbs(batches, foliageScale);
+}
+
+/**
+ * The canopy's bulbs, all in the carousel's one bulb mesh (`carouselBulbCounts`): a ring round the
+ * rim, one at the tip of each scallop and a string up each seam of the cone.
+ */
+function addCarouselBulbs(batches: LunaparkBatches, foliageScale: number): void {
+  const { bulbs, canopy } = CAROUSEL;
+  const counts = carouselBulbCounts(foliageScale);
+  const colorOf = (index: number) => BULB_COLORS[index % BULB_COLORS.length] ?? BULB_COLORS[0];
+  for (let k = 0; k < counts.rim; k += 1) {
+    const around = (k * FULL_TURN) / counts.rim;
     batches.carouselBulbs.add(
       bulb(
         {
@@ -138,9 +181,49 @@ export function addCarousel(batches: LunaparkBatches, foliageScale: number): voi
           z: Math.cos(around) * (canopy.radiusM + bulbs.radiusM),
         },
         bulbs.radiusM,
-        BULB_COLORS[k % BULB_COLORS.length] ?? BULB_COLORS[0],
+        colorOf(k),
       ),
     );
+  }
+  // The tips of the scallops hang under the band: a bulb on each.
+  for (let k = 0; k < counts.tips; k += 1) {
+    const around = (k * FULL_TURN) / canopy.scallops.count;
+    const reach = canopy.radiusM - canopy.scallops.radiusM * HALF;
+    batches.carouselBulbs.add(
+      bulb(
+        {
+          x: Math.sin(around) * reach,
+          y: canopy.rimY - canopy.rimBandM - canopy.scallops.heightM,
+          z: Math.cos(around) * reach,
+        },
+        bulbs.seamRadiusM,
+        colorOf(k + 1),
+      ),
+    );
+  }
+  // Up each seam of the cone, from near the rim to near the apex, just outside the cone's surface.
+  const rise = canopy.apexY - canopy.rimY;
+  for (let seam = 0; seam < counts.seams; seam += 1) {
+    const around = (seam * FULL_TURN) / counts.seams;
+    for (let j = 0; j < counts.perSeam; j += 1) {
+      const t =
+        counts.perSeam === 1
+          ? bulbs.seamToShare
+          : bulbs.seamFromShare +
+            ((bulbs.seamToShare - bulbs.seamFromShare) * j) / (counts.perSeam - 1);
+      const radius = canopy.radiusM * (1 - t) + bulbs.seamRadiusM;
+      batches.carouselBulbs.add(
+        bulb(
+          {
+            x: Math.sin(around) * radius,
+            y: canopy.rimY + rise * t + bulbs.seamRadiusM,
+            z: Math.cos(around) * radius,
+          },
+          bulbs.seamRadiusM,
+          colorOf(seam + j),
+        ),
+      );
+    }
   }
 }
 

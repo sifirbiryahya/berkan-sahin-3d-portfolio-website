@@ -53,18 +53,26 @@ const LOW_TIER_SCALE = 0.5;
 /** How far a slanted beam may reach under the ground at its foot (metres). */
 const LEG_SINK_M = 0.15;
 const TRIANGLE_TARGET = 25_000;
-/** The fun fair's meshes, in the order they are added. */
+/**
+ * The fun fair's meshes without models, in the order they are added: stage 15E' added the standing
+ * metal and the carousel's and the ship's moving metal (the wheel's frame became metal itself).
+ */
 const MESH_NAMES = [
   LUNAPARK_NAMES.flat,
+  LUNAPARK_NAMES.metal,
   LUNAPARK_NAMES.bulbs,
   LUNAPARK_NAMES.wheel,
   LUNAPARK_NAMES.wheelBulbs,
   LUNAPARK_NAMES.cabins,
   LUNAPARK_NAMES.carousel,
+  LUNAPARK_NAMES.carouselMetal,
   LUNAPARK_NAMES.carouselBulbs,
   LUNAPARK_NAMES.horses,
   LUNAPARK_NAMES.ship,
+  LUNAPARK_NAMES.shipMetal,
 ];
+/** With the models loaded the props' atlas mesh joins them (one more draw call). */
+const MESH_NAMES_WITH_MODELS = [...MESH_NAMES, LUNAPARK_NAMES.atlas];
 
 function boxOf(obstacle: LunaparkObstacle): GroundBox {
   if (obstacle.kind === "circle") {
@@ -291,7 +299,7 @@ describe("the fun fair's build cost", () => {
     }
   });
 
-  it("is nine meshes on every tier (the thinning leaves out parts, not calls)", () => {
+  it("is twelve meshes on every tier (the thinning leaves out parts, not calls)", () => {
     expect(full.meshes).toBe(MESH_NAMES.length);
     expect(medium.meshes).toBe(MESH_NAMES.length);
     expect(low.meshes).toBe(MESH_NAMES.length);
@@ -307,7 +315,7 @@ describe("the fun fair's meshes", () => {
   const fullGroup = createLunapark(mats);
   const lowGroup = createLunapark(mats, LOW_TIER_SCALE);
 
-  it("are named and counted: nine, each once", () => {
+  it("are named and counted: twelve, each once", () => {
     for (const group of [fullGroup, lowGroup]) {
       expect(group.name).toBe(LUNAPARK_NAMES.group);
       const names: string[] = [];
@@ -368,7 +376,7 @@ describe("the fun fair's staged build (docs/adr/0019)", () => {
     expect(stages[stages.length - 1]?.name).toBe("district:lunapark:content");
   });
 
-  it("adds only the shell to the scene until its last stage, then its nine meshes", () => {
+  it("adds only the shell to the scene until its last stage, then its twelve meshes", () => {
     const target = createDistrictsGroup();
     const stages = districtBuildStages(mats, undefined, [lunapark]);
     for (const stage of stages.slice(0, -1)) {
@@ -427,12 +435,12 @@ describe("the fun fair with its baked models (stage 15E)", () => {
     return turned ? { alongX: size.z, alongZ: size.x } : { alongX: size.x, alongZ: size.z };
   };
 
-  it("builds the same nine named meshes as without them", () => {
+  it("builds the same named meshes as without them and the atlas mesh of the props", () => {
     const names: string[] = [];
     full.traverse((object) => {
       if (object instanceof Mesh) names.push(object.name);
     });
-    expect(names.sort()).toEqual([...MESH_NAMES].sort());
+    expect(names.sort()).toEqual([...MESH_NAMES_WITH_MODELS].sort());
   });
 
   it("stays within the district's draw-call and triangle budget, shell included", () => {

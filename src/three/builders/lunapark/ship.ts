@@ -24,7 +24,9 @@ const TRIM_OVERHANG_M = 0.1;
  */
 export function addShipStanding(batches: LunaparkBatches): void {
   for (const part of SHIP_STANDING_BEAMS) {
-    batches.flat.add(beam(part.from, part.to, part.size, part.color));
+    // The legs, the axle and the brass collars are steel (the metal mesh); the cross brace is painted.
+    const target = part.metal ? batches.metal : batches.flat;
+    target.add(beam(part.from, part.to, part.size, part.color));
   }
   const { center, platform } = SHIP;
   const z = center.z + platform.offsetZ;
@@ -54,14 +56,17 @@ export function addShipStanding(batches: LunaparkBatches): void {
 
 /**
  * The ship itself, in the frame of its pivot (the axle): hull, benches, lap bars, arms, the figurehead,
- * the mast with its pennants and a row of bulbs on the gunwales (all vertex-coloured, in the moving mesh).
+ * the mast with its pennants and a row of bulbs on the gunwales (all vertex-coloured, in the moving
+ * mesh; the steel arms, chrome lap bars, brass trim, figurehead and mast cap are on the moving metal mesh).
  */
 export function addShip(batches: LunaparkBatches): void {
   for (const box of SHIP_BOXES) {
-    batches.ship.add(turnedBox(box.size, box.at, box.turn ?? NO_TURN, box.color));
+    const target = box.metal ? batches.shipMetal : batches.ship;
+    target.add(turnedBox(box.size, box.at, box.turn ?? NO_TURN, box.color));
   }
   for (const part of SHIP_BEAMS) {
-    batches.ship.add(beam(part.from, part.to, part.size, part.color));
+    const target = part.metal ? batches.shipMetal : batches.ship;
+    target.add(beam(part.from, part.to, part.size, part.color));
   }
   shipBulbSpots().forEach((spot, index) => {
     batches.ship.add(

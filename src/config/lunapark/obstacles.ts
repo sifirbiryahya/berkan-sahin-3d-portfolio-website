@@ -3,6 +3,7 @@ import { degToRad } from "@/lib/geometry";
 import { CLUTTER } from "../props";
 import type { CircleObstacle, RectObstacle } from "../world";
 import { CAROUSEL } from "./carousel";
+import { COASTER_LAYOUT, COASTER_WALK } from "./coaster";
 import {
   LIGHT_POSTS,
   LIGHT_STRING,
@@ -17,6 +18,16 @@ import {
   LUNAPARK_STALLS,
   TICKET_BOOTH,
 } from "./decor";
+import {
+  DART_STALL,
+  LANTERN,
+  LUNAPARK_LANTERNS,
+  LUNAPARK_PROPS,
+  LUNAPARK_PROP_SOLID_MARGIN_M,
+  LUNAPARK_SIGN_BOARDS,
+  SIGN_BOARD,
+  propFootprint,
+} from "./props";
 import { SHIP } from "./ship";
 import { WHEEL } from "./wheel";
 
@@ -25,13 +36,17 @@ import { WHEEL } from "./wheel";
  * builders use: the arch posts, the ticket booth, the light posts, the benches, the wheel's legs,
  * loading platform and the lower part where its cabins pass at head height, the carousel's platform,
  * and the ship's A-frames, hull (it hangs over the ground) and platform. The main path, the
- * carousel's apron and the walks to the three boarding points stay open.
+ * carousel's apron and the walks to the three boarding points stay open. Stage 15E' added the
+ * drums and crates, the dart stall, the standing lanterns and signs and the supports of the roller
+ * coaster (the track itself stands over head height; only its supports are in the way).
  */
 
 export type LunaparkObstacle = RectObstacle | CircleObstacle;
 
 /** A bench's footprint (its length across, its seat's depth and a margin for the back). */
 const BENCH_FOOTPRINT = { length: CLUTTER.bench.length, depth: CLUTTER.bench.seatDepth + 0.1 };
+
+const HALF = 1 / 2;
 
 function rect(
   id: string,
@@ -99,8 +114,53 @@ function shipObstacles(): LunaparkObstacle[] {
   ];
 }
 
+/** The props' solids: a drum is a circle of its width, a crate a box of its size turned by its yaw. */
+function propObstacles(): LunaparkObstacle[] {
+  return LUNAPARK_PROPS.map((prop) => {
+    const { width, depth } = propFootprint(prop.kind);
+    if (prop.kind === "drum") {
+      return circle(
+        `lunapark:prop:${prop.id}`,
+        prop.x,
+        prop.z,
+        Math.max(width, depth) * HALF + LUNAPARK_PROP_SOLID_MARGIN_M,
+      );
+    }
+    return {
+      ...rect(
+        `lunapark:prop:${prop.id}`,
+        prop,
+        width + LUNAPARK_PROP_SOLID_MARGIN_M * 2,
+        depth + LUNAPARK_PROP_SOLID_MARGIN_M * 2,
+      ),
+      yawDeg: prop.yawDeg,
+    };
+  });
+}
+
+/** The roller coaster's supports: one circle under each (the track overhead is out of the way). */
+export function coasterObstacles(): LunaparkObstacle[] {
+  return COASTER_WALK.supports.map((support) =>
+    circle(`lunapark:coaster:${support.id}`, support.x, support.z, COASTER_LAYOUT.support.solidM),
+  );
+}
+
 export function lunaparkObstacles(): LunaparkObstacle[] {
   return [
+    rect(
+      "lunapark:dart-stall",
+      { x: DART_STALL.x, z: DART_STALL.z },
+      DART_STALL.widthM + DART_STALL.solidM * 2,
+      DART_STALL.depthM + DART_STALL.solidM * 2,
+    ),
+    ...propObstacles(),
+    ...LUNAPARK_LANTERNS.map((lantern) =>
+      circle(`lunapark:lantern:${lantern.id}`, lantern.x, lantern.z, LANTERN.solidM),
+    ),
+    ...LUNAPARK_SIGN_BOARDS.map((board) =>
+      circle(`lunapark:sign:${board.id}`, board.x, board.z, SIGN_BOARD.solidM),
+    ),
+    ...coasterObstacles(),
     // The two buildings of the gatehouse (the procedural arch's posts stand inside them).
     ...([-1, 1] as const).map((side) =>
       rect(

@@ -18,6 +18,12 @@ export const PALETTE = {
   bone: "#e8e4da",
   /** Bright polished metal. */
   chrome: "#c9d0d6",
+  /**
+   * Chrome and steel with a warm cast, for big metal surfaces in the open (stage 15E'): the
+   * metal material reflects the blue sky, and a cool grey base reads as a blue panel by day.
+   */
+  warmChrome: "#d9d3c5",
+  warmSteel: "#a39f96",
   /** Tyres, grips and gym flooring. */
   rubberBlack: "#17191b",
   /** Deep wine red (replaces plum and burgundy-pink). */

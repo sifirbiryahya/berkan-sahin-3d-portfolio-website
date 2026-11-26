@@ -1,8 +1,11 @@
+import { PALETTE } from "../palette";
 import { HALF, vec, type BoxPart } from "./parts";
 
 /**
  * The carousel (stage 12F, docs/adr/0019 and 0020): a turning platform with a ring of horses that
- * rise and fall, poles and a conical canopy with a scalloped edge. World coordinates, metres, sRGB
+ * rise and fall, brass poles and a conical canopy of bone and oxblood stripes with a scalloped edge.
+ * The poles, the hub column, the rings and the finial are brass and chrome, drawn with the shiny
+ * metal material (stage 15E'). World coordinates, metres, sRGB
  * hex colours. Angles measured on the platform: 0 faces +z (south, the camera's side, where the
  * visitor gets on) and positive turns towards +x.
  */
@@ -23,7 +26,13 @@ export const CAROUSEL = {
   solidRadiusM: 6.3,
   hub: { radiusM: 0.55, heightM: 4.8, segments: 8 },
   /** A pole stands `aheadM` in front of each horse's seat (along the way it goes), where the hands hold on. */
-  pole: { beamM: 0.09, color: "#e2b948", aheadM: 0.42 },
+  pole: { beamM: 0.09, color: PALETTE.brass, aheadM: 0.42 },
+  /** Brass bands: on the platform's edge, round the canopy's rim and round the hub column at its foot and its top. */
+  trim: {
+    edgeRing: { heightM: 0.06, overM: 0.09 },
+    rimRing: { heightM: 0.16, overM: 0.1 },
+    collar: { radiusOverM: 0.14, heightM: 0.28, footM: 0.25 },
+  },
   canopy: {
     rimY: 5,
     /** The band under the cone's rim, and the finial on its apex. */
@@ -34,10 +43,23 @@ export const CAROUSEL = {
     segments: 16,
     /** Scalloped hem: a small downward cone per segment (not built on the low tier). */
     scallops: { count: 16, radiusM: 0.78, heightM: 0.7, segments: 5 },
-    colors: { cone: "#f4eadb", hem: "#d9483b", apex: "#e2b948" },
+    colors: { cone: PALETTE.bone, hem: PALETTE.oxblood, apex: PALETTE.brass },
   },
-  colors: { platform: "#c9a878", trim: "#d9483b", hub: "#f0e3c4" },
-  bulbs: { count: 32, radiusM: 0.13, y: 4.88 },
+  colors: { platform: PALETTE.walnut, trim: PALETTE.oxblood, hub: PALETTE.warmChrome },
+  /**
+   * The canopy's bulbs, all in the carousel's one bulb mesh: a ring round the rim (`rimCount`), one at
+   * each scallop's tip and `perSeam` along each seam of the cone (from `fromShare` to `toShare` of the
+   * way up). The low tier (`foliageScale` below 1) hangs that share of the ring and the seams.
+   */
+  bulbs: {
+    rimCount: 72,
+    radiusM: 0.12,
+    y: 4.88,
+    perSeam: 5,
+    seamFromShare: 0.14,
+    seamToShare: 0.82,
+    seamRadiusM: 0.09,
+  },
   /** Horse: its origin is on the pole's axis at the level of the saddle's seat; +z is forward. */
   horse: {
     seatM: 1.35,
@@ -82,6 +104,27 @@ export const CAROUSEL = {
     decelRadS2: 0.4,
   },
 } as const;
+
+/** The bulbs of the canopy: its rim ring, the scallop tips (as many as there are scallops) and the seams. */
+export function carouselBulbCounts(foliageScale: number): {
+  rim: number;
+  tips: number;
+  perSeam: number;
+  seams: number;
+  total: number;
+} {
+  const { bulbs, canopy } = CAROUSEL;
+  const rim = Math.max(CAROUSEL.horseCount, Math.round(bulbs.rimCount * foliageScale));
+  const perSeam = Math.max(2, Math.round(bulbs.perSeam * foliageScale));
+  const tips = foliageScale < 1 ? 0 : canopy.scallops.count;
+  return {
+    rim,
+    tips,
+    perSeam,
+    seams: canopy.segments,
+    total: rim + tips + perSeam * canopy.segments,
+  };
+}
 
 /** How far the horse's neck leans forward, its head dips and its tail hangs back (radians). */
 const HORSE_TILT = { neck: 0.5, head: 0.5, tail: 0.5 } as const;
