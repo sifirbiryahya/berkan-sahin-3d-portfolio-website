@@ -1,7 +1,14 @@
 import { SkinnedMesh } from "three";
 import { describe, expect, it } from "vitest";
 
-import { ANIMAL_JOINT_NAMES, ANIMALS, ANIMALS_PER_KIND } from "@/config/animals";
+import {
+  ANIMAL_JOINT_NAMES,
+  ANIMAL_VARIANTS,
+  ANIMALS,
+  ANIMALS_PER_KIND,
+  CAT_BODY,
+  DOG_BODY,
+} from "@/config/animals";
 import { budgetTriangles } from "@/config/budget";
 import { createFlatMaterialSet } from "@/three/materials/createMaterialSet";
 
@@ -16,8 +23,12 @@ import { animalsForTier } from "./Animals";
 import { createPose, easePose, targetPose } from "./animalPose";
 
 const mats = createFlatMaterialSet();
-/** A regression alarm for one animal (boxes are cheap). */
-const MAX_ANIMAL_TRIANGLES = 600;
+/** A regression alarm for one animal (chamfered boxes are still cheap; stage 15H raised it from 600). */
+const MAX_ANIMAL_TRIANGLES = 1200;
+/** The plain-box animals had 244 (cat) and 252 (dog) triangles: the detail must show in the count. */
+const PLAIN_ANIMAL_TRIANGLES = 260;
+/** A nose is "pink" when its red channel leads its green one by more than this (of 255). */
+const PINK_RED_MARGIN = 100;
 
 describe("createAnimal", () => {
   it.each(ANIMALS.map((spec) => [spec.id, spec] as const))(
@@ -44,6 +55,40 @@ describe("createAnimal", () => {
       mesh.geometry.computeBoundingBox();
       expect(mesh.geometry.boundingBox?.min.y).toBeCloseTo(0, 3);
       disposeAnimal(group, mats);
+    }
+  });
+});
+
+describe("the animals' detail (stage 15H)", () => {
+  it("every kind has more detail than the plain boxes had, and keeps its joints", () => {
+    for (const spec of ANIMALS) {
+      const group = createAnimal(spec, mats);
+      expect(countStats(group).triangles, spec.id).toBeGreaterThan(PLAIN_ANIMAL_TRIANGLES);
+      const names = animalMesh(group)?.skeleton.bones.map((bone) => bone.name);
+      expect(names, spec.id).toEqual([...ANIMAL_JOINT_NAMES]);
+      disposeAnimal(group, mats);
+    }
+  });
+
+  it("rounds and tapers the bodies, legs and tails, and gives cats a collar and inner ears", () => {
+    for (const body of [CAT_BODY, DOG_BODY]) {
+      const rounded = body.parts.filter((part) => part.bevel !== undefined);
+      expect(rounded.length).toBeGreaterThanOrEqual(10);
+      expect(rounded.some((part) => part.taper !== undefined)).toBe(true);
+      expect(rounded.some((part) => part.joint === "tail1")).toBe(true);
+      expect(rounded.some((part) => part.joint === "legFL")).toBe(true);
+    }
+    expect(CAT_BODY.parts.some((part) => part.color === "collar")).toBe(true);
+    expect(CAT_BODY.parts.filter((part) => part.cone).length).toBe(2);
+  });
+
+  it("uses natural fur colours: no pink noses", () => {
+    for (const variants of Object.values(ANIMAL_VARIANTS)) {
+      for (const colors of variants) {
+        const red = Number.parseInt(colors.nose.slice(1, 3), 16);
+        const green = Number.parseInt(colors.nose.slice(3, 5), 16);
+        expect(red - green).toBeLessThan(PINK_RED_MARGIN);
+      }
     }
   });
 });

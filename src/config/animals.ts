@@ -26,6 +26,12 @@ export type AnimalJoint = (typeof ANIMAL_JOINT_NAMES)[number];
 /** Colour slots of a part: a variant fills them (coat, lighter accent, dark details, patches). */
 export type AnimalColorSlot = "coat" | "accent" | "dark" | "patch" | "nose" | "collar";
 
+/** Part width kept at the top and the bottom of a tapered part (1 = as wide as its box). */
+export interface PartTaper {
+  top: number;
+  bottom: number;
+}
+
 export interface AnimalPart {
   joint: AnimalJoint;
   size: Vec3;
@@ -36,6 +42,10 @@ export interface AnimalPart {
   tiltXDeg?: number;
   /** A small cone instead of a box (ears): radius = size.x / 2, height = size.y. */
   cone?: boolean;
+  /** Chamfer the box's edges by this much (a plain box without it); not used with `cone`. */
+  bevel?: number;
+  /** Narrower at the top and/or bottom (needs `bevel`); `size` is the widest end. */
+  taper?: PartTaper;
   /** Left/right copy: the part is mirrored across x (joint names ending L/R follow the side). */
   mirror?: boolean;
 }
@@ -48,6 +58,11 @@ export interface AnimalBody {
 }
 
 const at = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
+
+/** Chamfer sizes (metres) of the animals' boxes; a limb or a tail also tapers (`PartTaper`). */
+const CAT_BEVEL = { body: 0.035, head: 0.03, limb: 0.012, fine: 0.008 } as const;
+const DOG_BEVEL = { body: 0.05, head: 0.04, limb: 0.02, fine: 0.012 } as const;
+const taper = (top: number, bottom: number): PartTaper => ({ top, bottom });
 
 export const CAT_BODY: AnimalBody = {
   legM: 0.16,
@@ -62,18 +77,69 @@ export const CAT_BODY: AnimalBody = {
     legBR: at(-0.055, 0.16, -0.14),
   },
   parts: [
-    { joint: "body", size: at(0.15, 0.13, 0.4), at: at(0, 0.23, 0), color: "coat" },
+    // Body: a rounded trunk with a heavier haunch, a pale belly and two tabby stripes.
+    {
+      joint: "body",
+      size: at(0.15, 0.13, 0.4),
+      at: at(0, 0.23, 0),
+      color: "coat",
+      bevel: CAT_BEVEL.body,
+    },
+    {
+      joint: "body",
+      size: at(0.16, 0.14, 0.16),
+      at: at(0, 0.225, -0.12),
+      color: "coat",
+      bevel: CAT_BEVEL.body,
+    },
     { joint: "body", size: at(0.12, 0.03, 0.3), at: at(0, 0.165, 0.02), color: "accent" },
     { joint: "body", size: at(0.155, 0.02, 0.05), at: at(0, 0.29, 0.06), color: "patch" },
     { joint: "body", size: at(0.155, 0.02, 0.05), at: at(0, 0.29, -0.06), color: "patch" },
-    { joint: "head", size: at(0.14, 0.12, 0.12), at: at(0, 0.31, 0.25), color: "coat" },
-    { joint: "head", size: at(0.08, 0.05, 0.04), at: at(0, 0.28, 0.32), color: "accent" },
+    // Head: a rounded skull with cheeks, a neck with a collar, a muzzle, a nose, eyes, whiskers, and
+    // pointed ears with a paler inside.
+    {
+      joint: "head",
+      size: at(0.14, 0.12, 0.12),
+      at: at(0, 0.31, 0.25),
+      color: "coat",
+      bevel: CAT_BEVEL.head,
+      taper: taper(1, 0.86),
+    },
+    {
+      joint: "head",
+      size: at(0.11, 0.12, 0.1),
+      at: at(0, 0.285, 0.2),
+      color: "coat",
+      bevel: CAT_BEVEL.head,
+    },
+    { joint: "head", size: at(0.125, 0.028, 0.115), at: at(0, 0.3, 0.2), color: "collar" },
+    {
+      joint: "head",
+      size: at(0.08, 0.05, 0.04),
+      at: at(0, 0.28, 0.32),
+      color: "accent",
+      bevel: CAT_BEVEL.fine,
+    },
     { joint: "head", size: at(0.02, 0.02, 0.01), at: at(0, 0.295, 0.343), color: "nose" },
     {
       joint: "head",
       size: at(0.022, 0.022, 0.01),
       at: at(0.035, 0.33, 0.312),
       color: "dark",
+      mirror: true,
+    },
+    {
+      joint: "head",
+      size: at(0.05, 0.003, 0.003),
+      at: at(0.065, 0.288, 0.335),
+      color: "accent",
+      mirror: true,
+    },
+    {
+      joint: "head",
+      size: at(0.05, 0.003, 0.003),
+      at: at(0.065, 0.278, 0.335),
+      color: "accent",
       mirror: true,
     },
     {
@@ -85,19 +151,40 @@ export const CAT_BODY: AnimalBody = {
       mirror: true,
     },
     {
+      joint: "head",
+      size: at(0.03, 0.045, 0.03),
+      at: at(0.04, 0.395, 0.25),
+      color: "accent",
+      cone: true,
+      mirror: true,
+    },
+    // Tail: two tapering segments.
+    {
       joint: "tail1",
       size: at(0.035, 0.17, 0.035),
       at: at(0, 0.32, -0.215),
       color: "coat",
       tiltXDeg: -12,
+      bevel: CAT_BEVEL.fine,
+      taper: taper(0.9, 1),
     },
-    { joint: "tail2", size: at(0.032, 0.13, 0.032), at: at(0, 0.46, -0.24), color: "patch" },
+    {
+      joint: "tail2",
+      size: at(0.032, 0.13, 0.032),
+      at: at(0, 0.46, -0.24),
+      color: "patch",
+      bevel: CAT_BEVEL.fine,
+      taper: taper(0.7, 1),
+    },
+    // Legs: tapering, with a thigh over each back leg and pale paws.
     {
       joint: "legFL",
       size: at(0.045, 0.17, 0.045),
       at: at(0.055, 0.085, 0.14),
       color: "coat",
       mirror: true,
+      bevel: CAT_BEVEL.limb,
+      taper: taper(1, 0.85),
     },
     {
       joint: "legBL",
@@ -105,6 +192,16 @@ export const CAT_BODY: AnimalBody = {
       at: at(0.055, 0.085, -0.14),
       color: "coat",
       mirror: true,
+      bevel: CAT_BEVEL.limb,
+      taper: taper(1, 0.85),
+    },
+    {
+      joint: "legBL",
+      size: at(0.06, 0.1, 0.1),
+      at: at(0.062, 0.19, -0.14),
+      color: "coat",
+      mirror: true,
+      bevel: CAT_BEVEL.limb,
     },
     {
       joint: "legFL",
@@ -136,12 +233,60 @@ export const DOG_BODY: AnimalBody = {
     legBR: at(-0.085, 0.3, -0.21),
   },
   parts: [
-    { joint: "body", size: at(0.22, 0.2, 0.56), at: at(0, 0.41, 0), color: "coat" },
+    // Body: a long trunk, a deep chest, a strong haunch, a pale belly, a saddle patch, a collar.
+    {
+      joint: "body",
+      size: at(0.22, 0.2, 0.56),
+      at: at(0, 0.41, 0),
+      color: "coat",
+      bevel: DOG_BEVEL.body,
+    },
+    {
+      joint: "body",
+      size: at(0.23, 0.22, 0.2),
+      at: at(0, 0.42, 0.17),
+      color: "coat",
+      bevel: DOG_BEVEL.body,
+    },
+    {
+      joint: "body",
+      size: at(0.23, 0.2, 0.2),
+      at: at(0, 0.41, -0.17),
+      color: "coat",
+      bevel: DOG_BEVEL.body,
+    },
     { joint: "body", size: at(0.18, 0.06, 0.3), at: at(0, 0.3, 0.1), color: "accent" },
-    { joint: "body", size: at(0.225, 0.1, 0.16), at: at(0, 0.44, -0.08), color: "patch" },
+    {
+      joint: "body",
+      size: at(0.225, 0.1, 0.16),
+      at: at(0, 0.44, -0.08),
+      color: "patch",
+      bevel: DOG_BEVEL.fine,
+    },
     { joint: "body", size: at(0.2, 0.04, 0.05), at: at(0, 0.48, 0.25), color: "collar" },
-    { joint: "head", size: at(0.19, 0.17, 0.18), at: at(0, 0.56, 0.37), color: "coat" },
-    { joint: "head", size: at(0.11, 0.09, 0.13), at: at(0, 0.51, 0.51), color: "accent" },
+    // Head: a neck, a broad skull, a muzzle with a nose, eyes and hanging ears.
+    {
+      joint: "head",
+      size: at(0.15, 0.18, 0.14),
+      at: at(0, 0.52, 0.3),
+      color: "coat",
+      bevel: DOG_BEVEL.head,
+    },
+    {
+      joint: "head",
+      size: at(0.19, 0.17, 0.18),
+      at: at(0, 0.56, 0.37),
+      color: "coat",
+      bevel: DOG_BEVEL.head,
+      taper: taper(1, 0.88),
+    },
+    {
+      joint: "head",
+      size: at(0.11, 0.09, 0.13),
+      at: at(0, 0.51, 0.51),
+      color: "accent",
+      bevel: DOG_BEVEL.fine,
+    },
     { joint: "head", size: at(0.05, 0.04, 0.03), at: at(0, 0.54, 0.585), color: "nose" },
     {
       joint: "head",
@@ -157,13 +302,18 @@ export const DOG_BODY: AnimalBody = {
       color: "dark",
       tiltXDeg: 10,
       mirror: true,
+      bevel: DOG_BEVEL.fine,
+      taper: taper(1, 0.8),
     },
+    // Tail: two tapering segments.
     {
       joint: "tail1",
       size: at(0.045, 0.16, 0.045),
       at: at(0, 0.53, -0.34),
       color: "coat",
       tiltXDeg: -35,
+      bevel: DOG_BEVEL.fine,
+      taper: taper(0.85, 1),
     },
     {
       joint: "tail2",
@@ -171,13 +321,18 @@ export const DOG_BODY: AnimalBody = {
       at: at(0, 0.63, -0.41),
       color: "accent",
       tiltXDeg: -20,
+      bevel: DOG_BEVEL.fine,
+      taper: taper(0.6, 1),
     },
+    // Legs: tapering, a muscular shoulder or thigh above each, plain paws.
     {
       joint: "legFL",
       size: at(0.07, 0.3, 0.07),
       at: at(0.085, 0.15, 0.21),
       color: "coat",
       mirror: true,
+      bevel: DOG_BEVEL.limb,
+      taper: taper(1, 0.82),
     },
     {
       joint: "legBL",
@@ -185,6 +340,24 @@ export const DOG_BODY: AnimalBody = {
       at: at(0.085, 0.15, -0.21),
       color: "coat",
       mirror: true,
+      bevel: DOG_BEVEL.limb,
+      taper: taper(1, 0.82),
+    },
+    {
+      joint: "legFL",
+      size: at(0.085, 0.14, 0.12),
+      at: at(0.088, 0.27, 0.21),
+      color: "coat",
+      mirror: true,
+      bevel: DOG_BEVEL.head,
+    },
+    {
+      joint: "legBL",
+      size: at(0.09, 0.14, 0.14),
+      at: at(0.09, 0.27, -0.21),
+      color: "coat",
+      mirror: true,
+      bevel: DOG_BEVEL.head,
     },
     {
       joint: "legFL",
@@ -214,7 +387,7 @@ export const ANIMAL_VARIANTS: Record<AnimalKind, readonly Record<AnimalColorSlot
       accent: "#f4e3c6",
       dark: "#2a2420",
       patch: "#a85e24",
-      nose: "#e48a8a",
+      nose: "#7a4a42",
       collar: "#d9483b",
     },
     // Black cat with a white chest.
@@ -223,7 +396,7 @@ export const ANIMAL_VARIANTS: Record<AnimalKind, readonly Record<AnimalColorSlot
       accent: "#e9e4da",
       dark: "#c7d64a",
       patch: "#2b2b31",
-      nose: "#e48a8a",
+      nose: "#7a4a42",
       collar: "#d9483b",
     },
     // Grey tabby.
@@ -232,7 +405,7 @@ export const ANIMAL_VARIANTS: Record<AnimalKind, readonly Record<AnimalColorSlot
       accent: "#e6e1d8",
       dark: "#2a2420",
       patch: "#5d6066",
-      nose: "#d98a8a",
+      nose: "#7a4a42",
       collar: "#3f6fb0",
     },
   ],

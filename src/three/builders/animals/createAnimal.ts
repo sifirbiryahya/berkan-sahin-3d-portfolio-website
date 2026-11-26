@@ -11,6 +11,7 @@ import {
 import { degToRad } from "@/lib/geometry";
 
 import { prepare } from "@/three/geometry/attributes";
+import { bevelBoxGeometry } from "@/three/geometry/bevel";
 import { MeshBatch } from "@/three/geometry/batch";
 import { disposeObject3D } from "@/three/geometry/dispose";
 import { required } from "@/three/geometry/guard";
@@ -59,6 +60,10 @@ function partGeometry(part: AnimalPart, color: string, sign: number): BufferGeom
     place(cone, { rotation: tilt, position: centre });
     return styled(cone, null, color);
   }
+  if (part.bevel !== undefined) {
+    const rounded = styled(bevelBoxGeometry(part.size, part.bevel, part.taper), null, color);
+    return place(rounded, { rotation: tilt, position: centre });
+  }
   const box = block({ size: part.size, at: { x: 0, y: 0, z: 0 }, surface: null, color });
   return place(box, { rotation: tilt, position: centre });
 }
@@ -82,7 +87,7 @@ function createBones(spec: AnimalSpec): Bone[] {
 }
 
 /**
- * A cat or a dog from `ANIMAL_BODIES`: boxes (and cones for cat ears) in the colours of its variant,
+ * A cat or a dog from `ANIMAL_BODIES`: chamfered, tapered boxes (and cones for cat ears) in the colours of its variant,
  * merged into ONE skinned mesh (one draw call, the shared `flat` material). Every part is bound
  * rigidly to one joint; the joints are named bones (`ANIMAL_JOINT_NAMES`) under the root `body`.
  * The animal stands on y = 0 and faces +z. No shadow is cast (the shadow map is static); the scene
