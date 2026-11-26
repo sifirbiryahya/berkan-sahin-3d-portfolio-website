@@ -136,3 +136,6 @@ export const PARK_CRATES: readonly ParkCrate[] = [
 
 /** The utility cabinet by the south fence (Poly Haven `park-utility-box`). Its footprint is the model's, with a margin. */
 export const PARK_UTILITY_BOX = { x: -114.8, z: 89.6, yawDeg: 0, margin: 0.1 } as const;
+
+/** The painted timber of a crate or cabinet that stands in for a model that did not load. */
+export const PARK_STAND_IN = { crate: "#8a5a34", cabinet: "#5f6770" } as const;

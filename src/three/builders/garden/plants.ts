@@ -3,8 +3,11 @@ import { Vector3, type Matrix4 } from "three";
 import {
   CONIFER_MODELS,
   GARDEN_CONIFERS,
+  GARDEN_FALLBACK_COLORS,
   GARDEN_GRASS,
+  GARDEN_STAND_IN_CONIFER,
   GARDEN_TOPIARY,
+  GRASS_BLADE_SHADE,
   GRASS_TUFT,
   TOPIARY_SHAPES,
   type Topiary,
@@ -24,19 +27,6 @@ import type { GardenBatches } from "./batches";
 const HALF = 1 / 2;
 /** Does the grass of a patch thin with the tier? Tufts of a non-essential patch are left out on the low tier. */
 const FULL_FOLIAGE = 1;
-/** A blade's colour is its tuft's, brightened or darkened by a factor in this range. */
-const BLADE_SHADE = { min: 0.88, max: 1.1 } as const;
-/** A conifer without its model is a trunk and three cones (sized for scale 1, about the model's 6 m): their size and colour. */
-const STAND_IN_CONIFER = {
-  trunk: { radius: 0.12, height: 0.9, sides: 6, color: "#4a3222" },
-  tiers: [
-    { radius: 1.1, height: 2.2, at: 0.7 },
-    { radius: 0.85, height: 2, at: 2 },
-    { radius: 0.55, height: 1.8, at: 3.4 },
-  ],
-  sides: 8,
-  color: "#2f5a3a",
-} as const;
 
 /**
  * A tuft of ornamental grass at `at` (in the frame of `matrix` when given): blades as thin
@@ -56,8 +46,14 @@ export function addGrassTuft(
   for (let i = 0; i < blades; i += 1) {
     const tall = between(random, height.min, height.max) * heightScale;
     const angle = start + (i / blades) * Math.PI * 2 + (random() - HALF) * GRASS_TUFT.angleJitter;
-    const shade = between(random, BLADE_SHADE.min, BLADE_SHADE.max);
-    const blade = cone(bladeRadius, tall, sides, base ?? "#b8a35a", ramp(GRASS_TUFT.ramp, tall));
+    const shade = between(random, GRASS_BLADE_SHADE.min, GRASS_BLADE_SHADE.max);
+    const blade = cone(
+      bladeRadius,
+      tall,
+      sides,
+      base ?? GARDEN_FALLBACK_COLORS.grass,
+      ramp(GRASS_TUFT.ramp, tall),
+    );
     blade.scale(shade, 1, shade);
     const foot = new Vector3(
       at.x + Math.cos(angle) * footSpread * random(),
@@ -87,7 +83,7 @@ export function addGrass(batches: GardenBatches, foliageScale: number): void {
 /** One clipped boxwood: a ball, a cone or three tiers on a short trunk, a little different in shade each. */
 function addTopiary(batches: GardenBatches, bush: Topiary, index: number): void {
   const { ball, cone: coneShape, tiers, trunk, colors } = TOPIARY_SHAPES;
-  const color = colors[index % colors.length] ?? colors[0] ?? "#2f5a30";
+  const color = colors[index % colors.length] ?? colors[0] ?? GARDEN_FALLBACK_COLORS.topiary;
   const matrix = instanceMatrix({ x: bush.x, y: 0, z: bush.z }, 0, bush.scale);
   const stem = (height: number) =>
     styled(
@@ -145,7 +141,7 @@ export function addTopiaries(batches: GardenBatches): void {
 
 /** A conifer where its model did not load: a trunk and three stacked cones. */
 function addStandInConifer(batches: GardenBatches, matrix: Matrix4): void {
-  const { trunk, tiers, sides, color } = STAND_IN_CONIFER;
+  const { trunk, tiers, sides, color } = GARDEN_STAND_IN_CONIFER;
   batches.flat.add(
     styled(
       cylinderGeometry(trunk.radius, trunk.radius, trunk.height, trunk.sides),

@@ -1,6 +1,6 @@
 import type { Matrix4 } from "three";
 
-import { COASTER_LAYOUT, COASTER_WALK } from "@/config/lunapark/coaster";
+import { COASTER_LAYOUT, COASTER_STAND_IN, COASTER_WALK } from "@/config/lunapark/coaster";
 import { DISTRICT_MODELS } from "@/config/models";
 import { GROUND_Y } from "@/config/world";
 
@@ -13,13 +13,6 @@ import type { LunaparkBatches } from "./batches";
 import { beam } from "./parts";
 
 const HALF = 1 / 2;
-
-/**
- * The plain gunmetal beams that stand in for the track and its supports when the Coaster Kit models
- * did not load: a square beam of the rail's width from the start to the end of each piece, and one
- * under each support. Every support obstacle (`coasterObstacles`) therefore still has something drawn.
- */
-const STAND_IN = { trackM: 0.8, supportM: 0.6, color: "#3a4047" } as const;
 
 /**
  * The standing roller coaster (`config/lunapark/coaster.ts`): the steel track pieces of the Coaster Kit laid
@@ -43,13 +36,13 @@ export function addCoaster(batches: LunaparkBatches, models?: ModelSet): void {
       );
     } else {
       // The stand-in beam runs from the start to the end of the step, half its width over the underside.
-      const lift = GROUND_Y + STAND_IN.trackM * HALF;
+      const lift = GROUND_Y + COASTER_STAND_IN.trackM * HALF;
       batches.metal.add(
         beam(
           { x: placement.from.x, y: lift + placement.from.y, z: placement.from.z },
           { x: placement.to.x, y: lift + placement.to.y, z: placement.to.z },
-          STAND_IN.trackM,
-          STAND_IN.color,
+          COASTER_STAND_IN.trackM,
+          COASTER_STAND_IN.color,
         ),
       );
     }
@@ -68,8 +61,8 @@ export function addCoaster(batches: LunaparkBatches, models?: ModelSet): void {
         beam(
           { x: stand.x, y: GROUND_Y, z: stand.z },
           { x: stand.x, y: GROUND_Y + height, z: stand.z },
-          STAND_IN.supportM,
-          STAND_IN.color,
+          COASTER_STAND_IN.supportM,
+          COASTER_STAND_IN.color,
         ),
       );
     }

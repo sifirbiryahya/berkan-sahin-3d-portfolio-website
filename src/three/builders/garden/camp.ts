@@ -3,6 +3,7 @@ import { Vector3 } from "three";
 import {
   FIRE_PIT,
   GARDEN_DECK,
+  GARDEN_FALLBACK_COLORS,
   GARDEN_PLANTERS,
   PICNIC_TABLE,
   PLANTER_PLANTING,
@@ -271,7 +272,7 @@ function plantPlanter(batches: GardenBatches, planter: GardenPlanter, seed: numb
     );
   }
   for (let i = 0; i < blooms; i += 1) {
-    const color = bloomColors[i % bloomColors.length] ?? "#f2efe6";
+    const color = bloomColors[i % bloomColors.length] ?? GARDEN_FALLBACK_COLORS.bloom;
     const at = {
       x: between(random, -reach.x, reach.x),
       y: soilY + between(random, bloomLift.min, bloomLift.max),
@@ -329,7 +330,7 @@ function addToolWall(batches: GardenBatches): void {
         y: wall.height * HALF,
         z: wall.center.z,
       },
-      wall.colors[i % wall.colors.length] ?? "#4a3222",
+      wall.colors[i % wall.colors.length] ?? GARDEN_FALLBACK_COLORS.timber,
     );
   }
   for (const along of [-1, 0, 1]) {

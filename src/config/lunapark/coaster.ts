@@ -12,6 +12,13 @@ import { DISTRICT_MODELS } from "../models";
  * be laid `reversed` (turned about, placed at its far end), so the same ramp climbs and descends.
  */
 
+/**
+ * The plain gunmetal beams that stand in for the track and its supports when the Coaster Kit models
+ * did not load: a square beam of the rail's width (`trackM`) under each piece, one of `supportM` under
+ * each support.
+ */
+export const COASTER_STAND_IN = { trackM: 0.8, supportM: 0.6, color: "#3a4047" } as const;
+
 export type CoasterPieceKind = "straight" | "corner" | "ramp" | "bump";
 
 export interface CoasterPieceSpec {

@@ -5,10 +5,18 @@ import { describe, expect, it } from "vitest";
 
 /**
  * Owner's palette rule (2026-11-25): no pink, no purple/violet/lilac, no pastel peach.
- * Scans every hex literal in src/config and fails on forbidden hues.
+ * Scans the colours the scene can show and fails on forbidden hues:
+ * - every hex literal in src/config (`#rgb`, `#rrggbb`);
+ * - the colours the baked models are remapped, recoloured or tinted to (`models.manifest.json`);
+ * - every hex literal and `0x......` number in src/three (builders should take their colours from
+ *   the config; whatever stays there is checked all the same).
+ * The colours a remap reads (`from`) are the source kit's own and are not scanned.
  */
 
-const CONFIG_DIR = join(process.cwd(), "src", "config");
+const SRC_DIR = join(process.cwd(), "src");
+const CONFIG_DIR = join(SRC_DIR, "config");
+const THREE_DIR = join(SRC_DIR, "three");
+const MANIFEST_FILE = join(CONFIG_DIR, "models.manifest.json");
 
 /** Blue-violet to magenta/pink band (degrees); navy and cobalt sit below 240. */
 const PURPLE_HUE_MIN = 255;
@@ -23,7 +31,8 @@ const PEACH_MIN_LIGHTNESS = 0.75;
 
 /**
  * Exact "file:hex" allowlist. Every entry needs a reason.
- * Paths are relative to src/config, forward slashes, hex lowercase six digits.
+ * Paths are relative to src/config (files of src/three: "three/..."), forward slashes, hex
+ * lowercase six digits.
  */
 const ALLOWLIST: Record<string, string> = {
   // House exteriors must not change (owner decision). These roof tints multiply a terracotta texture.
@@ -41,23 +50,27 @@ interface HexHit {
   readonly file: string;
   readonly line: number;
   readonly hex: string;
+  /** The model of a manifest colour. */
+  readonly id?: string;
 }
 
-function listTsFiles(dir: string): string[] {
+/** Source files under `dir` (`.ts`, and `.tsx` when asked); tests are not scanned. */
+function listSourceFiles(dir: string, extensions: readonly string[]): string[] {
   const out: string[] = [];
   for (const name of readdirSync(dir)) {
     const full = join(dir, name);
     if (statSync(full).isDirectory()) {
-      out.push(...listTsFiles(full));
-    } else if (name.endsWith(".ts") && !name.endsWith("noPink.test.ts")) {
+      out.push(...listSourceFiles(full, extensions));
+    } else if (extensions.some((ext) => name.endsWith(ext)) && !/\.test\.tsx?$/.test(name)) {
       out.push(full);
     }
   }
   return out;
 }
 
+/** `#abc`, `#aabbcc` or `0xaabbcc` as lowercase `#aabbcc`. */
 function expandHex(raw: string): string {
-  const digits = raw.slice(1).toLowerCase();
+  const digits = raw.toLowerCase().replace(/^#|^0x/, "");
   if (digits.length === 3) {
     return `#${digits
       .split("")
@@ -100,14 +113,18 @@ function isForbidden(hex: string): boolean {
   return purple || peach;
 }
 
-function collectHits(): HexHit[] {
+const HEX_LITERAL = /#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/g;
+const HEX_NUMBER = /\b0x[0-9a-fA-F]{6}\b/g;
+
+function scanFiles(root: string, extensions: readonly string[], prefix: string, numbers: boolean) {
   const hits: HexHit[] = [];
-  const hexPattern = /#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/g;
-  for (const file of listTsFiles(CONFIG_DIR)) {
-    const rel = relative(CONFIG_DIR, file).split("\\").join("/");
+  for (const file of listSourceFiles(root, extensions)) {
+    const rel = prefix + relative(root, file).split("\\").join("/");
     const lines = readFileSync(file, "utf8").split(/\r?\n/);
     lines.forEach((text, index) => {
-      for (const match of text.matchAll(hexPattern)) {
+      const found = [...text.matchAll(HEX_LITERAL)];
+      if (numbers) found.push(...text.matchAll(HEX_NUMBER));
+      for (const match of found) {
         hits.push({ file: rel, line: index + 1, hex: expandHex(match[0]) });
       }
     });
@@ -115,9 +132,56 @@ function collectHits(): HexHit[] {
   return hits;
 }
 
-describe("palette guard: no pink, purple or pastel peach in src/config", () => {
-  it("finds hex literals to scan", () => {
-    expect(collectHits().length).toBeGreaterThan(100);
+/** The colours of the config files (hex literals). */
+function configHits(): HexHit[] {
+  return scanFiles(CONFIG_DIR, [".ts"], "", false);
+}
+
+/** The colours the builders and the scene code write themselves (hex literals and 0x numbers). */
+function threeHits(): HexHit[] {
+  return scanFiles(THREE_DIR, [".ts", ".tsx"], "three/", true);
+}
+
+/** The colours the models are remapped, recoloured or tinted to in the manifest (not the ones a remap reads). */
+function manifestHits(): HexHit[] {
+  const hits: HexHit[] = [];
+  const manifest = JSON.parse(readFileSync(MANIFEST_FILE, "utf8")) as { models: unknown[] };
+  const add = (id: string, value: unknown) => {
+    if (typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value)) {
+      hits.push({ file: "models.manifest.json", line: 0, hex: `${expandHex(value)}`, id });
+    }
+  };
+  for (const model of manifest.models) {
+    if (typeof model !== "object" || model === null) continue;
+    const entry = model as { id?: string; tint?: unknown; remap?: unknown; recolor?: unknown };
+    const id = entry.id ?? "?";
+    add(id, entry.tint);
+    if (Array.isArray(entry.remap)) {
+      for (const row of entry.remap as { to?: unknown }[]) add(id, row.to);
+    }
+    if (typeof entry.recolor === "object" && entry.recolor !== null) {
+      for (const value of Object.values(entry.recolor)) add(id, value);
+    }
+  }
+  return hits;
+}
+
+function collectHits(): HexHit[] {
+  return [...configHits(), ...threeHits(), ...manifestHits()];
+}
+
+describe("palette guard: no pink, purple or pastel peach in the config, the builders and the model manifest", () => {
+  it("finds colours to scan in each place", () => {
+    expect(configHits().length).toBeGreaterThan(100);
+    expect(threeHits().length).toBeGreaterThan(5);
+    expect(manifestHits().length).toBeGreaterThan(50);
+  });
+
+  it("reads hex numbers (0x......) and the short form", () => {
+    expect(expandHex("0xFF00AA")).toBe("#ff00aa");
+    expect(expandHex("#f0a")).toBe("#ff00aa");
+    expect(isForbidden("#ff00aa")).toBe(true);
+    expect(isForbidden("#3a4047")).toBe(false);
   });
 
   it("has no forbidden hex colours outside the allowlist", () => {

@@ -153,3 +153,30 @@ export const GRASS_TUFT = {
   colors: ["#b8a35a", "#8f9a4a", "#c9b46a", "#6f8a3d"],
   seed: 101,
 } as const;
+
+/** A grass blade's colour is its tuft's, brightened or darkened by a factor in this range. */
+export const GRASS_BLADE_SHADE = { min: 0.88, max: 1.1 } as const;
+
+/** A conifer without its model is a trunk and three cones (sized for scale 1, about the model's 6 m): their size and colour. */
+export const GARDEN_STAND_IN_CONIFER = {
+  trunk: { radius: 0.12, height: 0.9, sides: 6, color: "#4a3222" },
+  tiers: [
+    { radius: 1.1, height: 2.2, at: 0.7 },
+    { radius: 0.85, height: 2, at: 2 },
+    { radius: 0.55, height: 1.8, at: 3.4 },
+  ],
+  sides: 8,
+  color: "#2f5a3a",
+} as const;
+
+/**
+ * The colour a builder takes when a list of colours has no entry for an index (never with the
+ * shipped lists; the code indexes them with `noUncheckedIndexedAccess`). The literals live here so
+ * the palette guard (`tests/config/noPink.test.ts`) sees them.
+ */
+export const GARDEN_FALLBACK_COLORS = {
+  grass: "#b8a35a",
+  topiary: "#2f5a30",
+  bloom: "#f2efe6",
+  timber: "#4a3222",
+} as const;

@@ -10,6 +10,7 @@ import {
   PARK_FOUNTAIN,
   PARK_LAMP,
   PARK_LAMPS,
+  PARK_STAND_IN,
   PARK_TREE,
   PARK_TREES,
   PARK_UTILITY_BOX,
@@ -28,8 +29,6 @@ import { block, styled } from "../parts/style";
 import type { ParkBatches } from "./batches";
 
 const PARK_MODELS = DISTRICT_MODELS.park;
-/** The painted timber of a crate or cabinet that stands in for a model that did not load. */
-const STAND_IN = { crate: "#8a5a34", cabinet: "#5f6770" } as const;
 
 /**
  * The benches, turned to face the play area each looks at: the Poly Haven bench (`park-bench`,
@@ -239,7 +238,7 @@ export function addFurniture(batches: ParkBatches, foliageScale: number, models?
     const id = PARK_MODELS.crates[crate.model];
     const matrix = instanceMatrix({ x: crate.x, y: 0, z: crate.z }, crate.yawDeg);
     if (atlasModelReady(models, id) && models) addAtlasModel(batches.atlas, models, id, matrix);
-    else addStandIn(batches, id, matrix, STAND_IN.crate);
+    else addStandIn(batches, id, matrix, PARK_STAND_IN.crate);
   }
   const cabinet = PARK_MODELS.utilityBox;
   const cabinetMatrix = instanceMatrix(
@@ -249,7 +248,7 @@ export function addFurniture(batches: ParkBatches, foliageScale: number, models?
   if (atlasModelReady(models, cabinet) && models) {
     addAtlasModel(batches.atlas, models, cabinet, cabinetMatrix);
   } else {
-    addStandIn(batches, cabinet, cabinetMatrix, STAND_IN.cabinet);
+    addStandIn(batches, cabinet, cabinetMatrix, PARK_STAND_IN.cabinet);
   }
   addFountain(batches);
 }
