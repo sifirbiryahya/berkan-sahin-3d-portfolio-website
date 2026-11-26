@@ -11,6 +11,7 @@
 export * from "./decor";
 export * from "./detail";
 export * from "./equipment";
+export * from "./floodlights";
 export * from "./fit";
 export * from "./gear";
 export * from "./layout";

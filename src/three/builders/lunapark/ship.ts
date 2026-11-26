@@ -56,8 +56,8 @@ export function addShipStanding(batches: LunaparkBatches): void {
 
 /**
  * The ship itself, in the frame of its pivot (the axle): hull, benches, lap bars, arms, the figurehead,
- * the mast with its pennants and a row of bulbs on the gunwales (all vertex-coloured, in the moving
- * mesh; the steel arms, chrome lap bars, brass trim, figurehead and mast cap are on the moving metal mesh).
+ * the mast with its pennants (all vertex-coloured, in the moving mesh) and a row of bulbs on the
+ * gunwales (the glass mesh, so they shine at night and bloom on the high tier); the steel arms, chrome lap bars, brass trim, figurehead and mast cap are on the moving metal mesh).
  */
 export function addShip(batches: LunaparkBatches): void {
   for (const box of SHIP_BOXES) {
@@ -69,7 +69,7 @@ export function addShip(batches: LunaparkBatches): void {
     target.add(beam(part.from, part.to, part.size, part.color));
   }
   shipBulbSpots().forEach((spot, index) => {
-    batches.ship.add(
+    batches.shipBulbs.add(
       bulb(
         spot,
         SHIP.decor.bulbs.radiusM,

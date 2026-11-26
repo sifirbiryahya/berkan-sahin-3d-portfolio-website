@@ -10,6 +10,8 @@ import { useSettingsStore } from "@/store/settings";
 import { getProbe, type SceneProbe } from "../core/probe";
 import { useReducedMotion } from "../core/useReducedMotion";
 import { glassBloomGain, type MaterialSet } from "../materials/createMaterialSet";
+import { updateNightPool } from "../materials/nightPool";
+import { applyNightSurfaces } from "./nightSurfaces";
 import {
   aimDayState,
   hourForSetting,
@@ -27,11 +29,21 @@ export interface TimeOfDayDriverProps {
 
 /**
  * The shared materials that follow the time of day: the warm glass of windows and lanterns (it is
- * unlit, so at night it outshines the lit walls), the far mountains and the clouds. A room shows
+ * unlit, so at night it outshines the lit walls), the sand and the planks (a night colour gain), the
+ * night light pools of the districts, the far mountains and the clouds. A room shows
  * the glass as built, so it is put back while a room is on the screen.
  */
-function applyMaterials(materials: MaterialSet, live: LivePalette, squareShown: boolean): void {
+function applyMaterials(
+  materials: MaterialSet,
+  live: LivePalette,
+  squareShown: boolean,
+  flicker: { time: number; moving: boolean },
+): void {
   materials.glass.color.setScalar(squareShown ? live.glow * glassBloomGain(materials) : 1);
+  // The night look of the sand and the planks, and the light pools of the districts (hidden by day).
+  const night = squareShown ? live.night : 0;
+  applyNightSurfaces(materials, night);
+  updateNightPool(materials.nightPool, { night, time: flicker.time, flicker: flicker.moving });
   materials.backdrop.color.copy(live.scenery);
   materials.cloud.color.copy(live.clouds).multiplyScalar(CLOUDS.gain);
 }
@@ -55,6 +67,7 @@ export function TimeOfDayDriver({ day, materials, squareShown }: TimeOfDayDriver
   const hydrated = useSettingsStore((state) => state.hydrated);
   const reducedMotion = useReducedMotion();
   const sinceClock = useRef(0);
+  const poolClock = useRef(0);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -70,7 +83,12 @@ export function TimeOfDayDriver({ day, materials, squareShown }: TimeOfDayDriver
       aimDayState(day, hourForSetting(setting, new Date()), reducedMotion);
     }
     stepDayState(day, dt);
-    applyMaterials(materials, day.live, squareShown);
+    // The pools' flicker clock stands still under reduced motion (and so does the flicker itself).
+    if (!reducedMotion) poolClock.current += dt;
+    applyMaterials(materials, day.live, squareShown, {
+      time: poolClock.current,
+      moving: !reducedMotion,
+    });
     gl.toneMappingExposure = squareShown ? day.live.exposure : LIGHTING.exposure;
     publishDay(getProbe(), day);
   }, FRAME_PRIORITY.timeOfDay);

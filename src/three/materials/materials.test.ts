@@ -16,6 +16,8 @@ describe("createFlatMaterialSet", () => {
   it("has no textures at all and reads vertex colours everywhere", () => {
     const set = createFlatMaterialSet();
     for (const material of allMaterials(set)) {
+      // The night pool is a shader of its own: it reads per-instance attributes, not vertex colours.
+      if (material === set.nightPool) continue;
       expect(material.vertexColors).toBe(true);
       if ("map" in material) expect(material.map).toBeNull();
       if ("normalMap" in material) expect(material.normalMap).toBeNull();

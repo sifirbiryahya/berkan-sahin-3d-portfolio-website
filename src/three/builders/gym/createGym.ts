@@ -45,6 +45,8 @@ import { addMirror } from "./mirror";
 import { addPowerRack } from "./powerRack";
 import { addPaths, addPlatform, addRail } from "./ground";
 import { palmParts } from "./palm";
+import { addFloodlights } from "./floodlights";
+import { createLightPools } from "../parts/lightPools";
 import { addBenches, addGateSign, addShow } from "./show";
 import { addBenchPress, addPullup, addSitup, barbellParts } from "./stations";
 
@@ -172,6 +174,7 @@ export function createGymBuild(
       () => {
         addShow(batches, foliageScale);
         addGateSign(batches);
+        addFloodlights(batches);
       },
       () => addRackZone(batches, foliageScale),
       () => addFreeWeights(batches, foliageScale),
@@ -180,6 +183,10 @@ export function createGymBuild(
       () => addPalms(batches, foliageScale, models),
       () => group.add(createBarbell(mats, detail)),
       ...mergeSteps(batches, mats, group),
+      () => {
+        const pools = createLightPools("gym", mats, foliageScale);
+        if (pools) group.add(pools);
+      },
     ],
     finish: () => group,
   };

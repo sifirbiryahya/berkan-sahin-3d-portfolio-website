@@ -20,6 +20,7 @@ import {
   SEA_RECTS,
   pierObstacles,
 } from "@/config/pier";
+import { NIGHT_POOL_NAMES } from "@/config/nightPools";
 import { COAST_X, GROUND_Y } from "@/config/world";
 import { createFlatMaterialSet } from "@/three/materials/createMaterialSet";
 import { isWalkable } from "@/three/navigation/grid";
@@ -141,7 +142,7 @@ describe("the pier's build cost", () => {
     }
   });
 
-  it("is four merged meshes with the names the scene looks for", () => {
+  it("is four merged meshes and the light pools, with the names the scene looks for", () => {
     const group = createWalkablePier(mats);
     const names: string[] = [];
     group.traverse((object) => {
@@ -149,7 +150,13 @@ describe("the pier's build cost", () => {
     });
     expect(group.name).toBe(PIER_NAMES.group);
     expect(names.sort()).toEqual(
-      [PIER_NAMES.planks, PIER_NAMES.timber, PIER_NAMES.flat, PIER_NAMES.glass].sort(),
+      [
+        PIER_NAMES.planks,
+        PIER_NAMES.timber,
+        PIER_NAMES.flat,
+        PIER_NAMES.glass,
+        NIGHT_POOL_NAMES.pier,
+      ].sort(),
     );
   });
 

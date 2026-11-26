@@ -63,6 +63,8 @@ export interface LunaparkBatches {
   ship: MeshBatch;
   /** The ship's steel arms, chrome lap bars and brass figurehead: metal, swinging with the ship. */
   shipMetal: MeshBatch;
+  /** The bulbs along the ship's gunwales: glass (they shine at night), swinging with the ship. */
+  shipBulbs: MeshBatch;
 }
 
 export function createLunaparkBatches(): LunaparkBatches {
@@ -81,6 +83,7 @@ export function createLunaparkBatches(): LunaparkBatches {
     horse: new MeshBatch(),
     ship: new MeshBatch(),
     shipMetal: new MeshBatch(),
+    shipBulbs: new MeshBatch(),
   };
 }
 
@@ -220,7 +223,8 @@ export function mergeSteps(
       const pivot = pivotGroup(LUNAPARK_NAMES.pivot.ship, SHIP.center.x, SHIP.apexY, SHIP.center.z);
       const ship = merge(batches.ship, LUNAPARK_NAMES.ship, mats.flat, MOVING);
       const metal = merge(batches.shipMetal, LUNAPARK_NAMES.shipMetal, mats.metal, MOVING);
-      for (const mesh of [ship, metal]) if (mesh) pivot.add(mesh);
+      const lights = merge(batches.shipBulbs, LUNAPARK_NAMES.shipBulbs, mats.glass, GLOWING);
+      for (const mesh of [ship, metal, lights]) if (mesh) pivot.add(mesh);
       group.add(pivot);
     },
   ];

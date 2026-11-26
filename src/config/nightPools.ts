@@ -1,0 +1,230 @@
+import { GYM_DISTRICT } from "./districts/gym";
+import { LUNAPARK_DISTRICT } from "./districts/lunapark";
+import type { GroundBox } from "./districts/types";
+import { GYM_GATE_SIGN } from "./gym/decor";
+import { gymFloodlightSpots } from "./gym/floodlights";
+import { GYM_PLATFORM } from "./gym/layout";
+import { CAROUSEL } from "./lunapark/carousel";
+import {
+  LIGHT_POSTS,
+  LIGHT_STRINGS,
+  LUNAPARK_ARCH,
+  LUNAPARK_ARCH_MODEL,
+  TICKET_BOOTH,
+} from "./lunapark/decor";
+import { DART_STALL, LUNAPARK_LANTERNS } from "./lunapark/props";
+import { SHIP } from "./lunapark/ship";
+import { WHEEL } from "./lunapark/wheel";
+import { PALETTE } from "./palette";
+import { PIER_DECK, PIER_HEAD, PIER_LAMPS, PIER_TOP_Y } from "./pier";
+import { GROUND_Y } from "./world";
+
+/**
+ * Fake light on the ground at night (stage 15F): a soft amber disc under every lamp, bulb string
+ * and ride base of the pier, the fun fair and the gym. Each district draws all of its pools as one
+ * instanced mesh on the shared `nightPool` material (additive, no real light, nothing drawn by
+ * day). Plain data: the spots are derived from the lamp, bulb and ride configs, so a moved lamp
+ * moves its pool. Metres, sRGB hex colours; a pool's `strength` is its peak brightness.
+ */
+
+/** One pool: a soft ellipse lying on the ground at `y`, cut off at the `clip` box (never over water or beyond a floor). */
+export interface PoolSpot {
+  x: number;
+  y: number;
+  z: number;
+  /** Half the pool's size along x and along z. */
+  radiusX: number;
+  radiusZ: number;
+  strength: number;
+  clip: GroundBox;
+}
+
+/** The districts that have a pool mesh. */
+export type PoolDistrictId = "pier" | "lunapark" | "gym";
+
+/** Names of the three pool meshes in the built scene. */
+export const NIGHT_POOL_NAMES: Readonly<Record<PoolDistrictId, string>> = {
+  pier: "pier:light-pools",
+  lunapark: "lunapark:light-pools",
+  gym: "gym:light-pools",
+};
+
+export const NIGHT_POOLS = {
+  /** Below this share of night (the time of day's `night`) the pools are not drawn at all: no draw call by day. */
+  visibleFrom: 0.01,
+  /** Warm amber, the glow of the lamps and bulbs. */
+  color: PALETTE.amberBulb,
+  /** The falloff from the middle to the edge: `(1 - smoothstep(0, 1, d)) ^ power` (2 is a soft pool with no visible rim). */
+  falloffPower: 2.4,
+  /** A pool fades out over this many metres at its clip box's edge. */
+  clipFeatherM: 0.5,
+  /** Pushes the pools towards the camera in the depth buffer, so the ground under them never shows through. */
+  depthOffset: -2,
+  /** The light's slow flicker: share of the strength and speed (radians per second); none under reduced motion. */
+  flicker: { amplitude: 0.05, speedRadS: 1.7 },
+
+  pier: {
+    /** Pools lie this far over the deck's top. */
+    lift: 0.03,
+    lamp: { radius: 2.6, strength: 0.65 },
+    /** The deck's outline, extended to the head's end: the pools stop at the water's edge. */
+    clip: { ...PIER_DECK, maxX: PIER_HEAD.maxX } satisfies GroundBox,
+  },
+
+  lunapark: {
+    lift: 0.05,
+    /** Under each string of bulbs: one pool for every `spacingM` of its length. */
+    strings: { spacingM: 3.5, radius: 3.4, strength: 0.25 },
+    /** Under each standing lantern. */
+    lantern: { radius: 3, strength: 0.5 },
+    /** The ride bases: the wheel's (long along its face), the carousel's and the ship's platform. */
+    wheel: { radiusX: 9, radiusZ: 4.5, strength: 0.26, frontM: 2.5 },
+    carousel: { radius: 8.5, strength: 0.3 },
+    ship: { radiusX: 6, radiusZ: 3.2, strength: 0.28 },
+    /** In front of the entrance sign, the ticket booth and the dart stall. */
+    entrance: { radiusX: 7, radiusZ: 3.6, strength: 0.3, frontM: 3.6 },
+    booth: { radius: 2.6, strength: 0.4, frontM: 1.9 },
+    dart: { radiusX: 3.6, radiusZ: 2.4, strength: 0.42, frontM: 1.7 },
+    clip: LUNAPARK_DISTRICT.bounds,
+  },
+
+  gym: {
+    lift: 0.04,
+    /** Each floodlight throws its pool this far from its post towards the middle of the platform. */
+    flood: { radius: 5.6, strength: 0.4, throwM: 4.2 },
+    /** In front of the gate sign's board (south of it, on the sand). */
+    gate: { radiusX: 5.5, radiusZ: 3.4, strength: 0.34, frontM: 3.4 },
+    /** The floodlights' pools are clipped to the platform's rubber. */
+    clip: GYM_PLATFORM.box,
+  },
+} as const;
+
+/** A round pool. */
+function round(
+  at: { x: number; z: number },
+  y: number,
+  radius: number,
+  strength: number,
+  clip: GroundBox,
+): PoolSpot {
+  return { x: at.x, y, z: at.z, radiusX: radius, radiusZ: radius, strength, clip };
+}
+
+/** A pool under each built lamp post of the pier (the low tier builds only the `essential` ones). */
+export function pierPoolSpots(foliageScale = 1): PoolSpot[] {
+  const { lift, lamp, clip } = NIGHT_POOLS.pier;
+  return PIER_LAMPS.filter((post) => post.essential || foliageScale >= 1).map((post) =>
+    round(post, PIER_TOP_Y + lift, lamp.radius, lamp.strength, clip),
+  );
+}
+
+/**
+ * The fun fair's pools: under the strings of bulbs (the same strings the builder hangs, so the low
+ * tier's half of them lights half the path), under the lanterns, and at the ride bases, the
+ * entrance sign, the ticket booth and the dart stall.
+ */
+export function lunaparkPoolSpots(foliageScale = 1): PoolSpot[] {
+  const { lift, strings, lantern, wheel, carousel, ship, entrance, booth, dart, clip } =
+    NIGHT_POOLS.lunapark;
+  const y = GROUND_Y + lift;
+  const spots: PoolSpot[] = [];
+  for (const string of LIGHT_STRINGS) {
+    if (!string.essential && foliageScale < 1) continue;
+    const from = LIGHT_POSTS.find((post) => post.id === string.from);
+    const to = LIGHT_POSTS.find((post) => post.id === string.to);
+    if (!from || !to) continue;
+    const length = Math.hypot(to.x - from.x, to.z - from.z);
+    const count = Math.max(1, Math.round(length / strings.spacingM));
+    for (let i = 0; i < count; i += 1) {
+      const t = (i + 0.5) / count;
+      const at = { x: from.x + (to.x - from.x) * t, z: from.z + (to.z - from.z) * t };
+      spots.push(round(at, y, strings.radius, strings.strength, clip));
+    }
+  }
+  for (const post of LUNAPARK_LANTERNS) {
+    spots.push(round(post, y, lantern.radius, lantern.strength, clip));
+  }
+  spots.push({
+    x: WHEEL.center.x,
+    y,
+    z: WHEEL.center.z + wheel.frontM,
+    radiusX: wheel.radiusX,
+    radiusZ: wheel.radiusZ,
+    strength: wheel.strength,
+    clip,
+  });
+  spots.push(round(CAROUSEL.center, y, carousel.radius, carousel.strength, clip));
+  spots.push({
+    x: SHIP.center.x,
+    y,
+    z: SHIP.center.z + SHIP.platform.offsetZ,
+    radiusX: ship.radiusX,
+    radiusZ: ship.radiusZ,
+    strength: ship.strength,
+    clip,
+  });
+  spots.push({
+    x: LUNAPARK_ARCH.x,
+    y,
+    z: LUNAPARK_ARCH_MODEL.board.z + entrance.frontM,
+    radiusX: entrance.radiusX,
+    radiusZ: entrance.radiusZ,
+    strength: entrance.strength,
+    clip,
+  });
+  const boothAt = { x: TICKET_BOOTH.x + TICKET_BOOTH.facing * booth.frontM, z: TICKET_BOOTH.z };
+  spots.push(round(boothAt, y, booth.radius, booth.strength, clip));
+  spots.push({
+    x: DART_STALL.x,
+    y,
+    z: DART_STALL.z + DART_STALL.depthM / 2 + dart.frontM,
+    radiusX: dart.radiusX,
+    radiusZ: dart.radiusZ,
+    strength: dart.strength,
+    clip,
+  });
+  return spots;
+}
+
+/**
+ * The gym's pools: one for each floodlight, thrown from the post's corner towards the middle of
+ * the platform (clipped to the rubber), and one in front of the gate sign's board.
+ */
+export function gymPoolSpots(): PoolSpot[] {
+  const { lift, flood, gate, clip } = NIGHT_POOLS.gym;
+  const y = GROUND_Y + lift;
+  const middle = {
+    x: (GYM_PLATFORM.box.minX + GYM_PLATFORM.box.maxX) / 2,
+    z: (GYM_PLATFORM.box.minZ + GYM_PLATFORM.box.maxZ) / 2,
+  };
+  const spots = gymFloodlightSpots().map((post) => {
+    const dx = middle.x - post.x;
+    const dz = middle.z - post.z;
+    const distance = Math.hypot(dx, dz) || 1;
+    const throwM = Math.min(flood.throwM, distance);
+    const at = { x: post.x + (dx / distance) * throwM, z: post.z + (dz / distance) * throwM };
+    return round(at, y, flood.radius, flood.strength, clip);
+  });
+  spots.push({
+    x: GYM_GATE_SIGN.x,
+    y,
+    z: GYM_DISTRICT.bounds.minZ + gate.frontM,
+    radiusX: gate.radiusX,
+    radiusZ: gate.radiusZ,
+    strength: gate.strength,
+    clip: GYM_DISTRICT.bounds,
+  });
+  return spots;
+}
+
+/** The pools of a district (the low tier passes a `foliageScale` below 1). */
+export function poolSpotsOf(district: PoolDistrictId, foliageScale = 1): PoolSpot[] {
+  switch (district) {
+    case "pier":
+      return pierPoolSpots(foliageScale);
+    case "lunapark":
+      return lunaparkPoolSpots(foliageScale);
+    case "gym":
+      return gymPoolSpots();
+  }
+}

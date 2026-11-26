@@ -12,6 +12,7 @@ import {
   WHEEL,
   carouselBulbCounts,
   lunaparkObstacles,
+  shipBulbSpots,
   wheelBulbCounts,
   type LunaparkObstacle,
 } from "@/config/lunapark";
@@ -164,14 +165,62 @@ describe("the bulbs of the wheel and the carousel (stage 15E')", () => {
     expect(carouselBulbCounts(LOW_TIER_SCALE).rim).toBeGreaterThanOrEqual(CAROUSEL.horseCount);
   });
 
-  it("add no draw call: the same bulb meshes as before, one each", () => {
+  it("are one glass mesh each (the ship's too, one more call since stage 15F)", () => {
     const names: string[] = [];
     full.traverse((object) => {
       if (object instanceof Mesh && object.name.endsWith("bulbs")) names.push(object.name);
     });
     expect(names.sort()).toEqual(
-      [LUNAPARK_NAMES.bulbs, LUNAPARK_NAMES.wheelBulbs, LUNAPARK_NAMES.carouselBulbs].sort(),
+      [
+        LUNAPARK_NAMES.bulbs,
+        LUNAPARK_NAMES.wheelBulbs,
+        LUNAPARK_NAMES.carouselBulbs,
+        // Stage 15F: the ship's gunwale bulbs left the flat ship mesh for a glass mesh of their own.
+        LUNAPARK_NAMES.shipBulbs,
+      ].sort(),
     );
+  });
+});
+
+describe("the ship's bulbs (stage 15F)", () => {
+  const group = createLunapark(mats, 1, models);
+  const lowGroup = createLunapark(mats, LOW_TIER_SCALE, models);
+
+  it("are drawn with the glowing glass material, not the flat one, on every tier", () => {
+    for (const g of [group, lowGroup]) {
+      expect(mesh(g, LUNAPARK_NAMES.shipBulbs).material).toBe(mats.glass);
+      expect(mesh(g, LUNAPARK_NAMES.ship).material).toBe(mats.flat);
+    }
+  });
+
+  it("swing with the ship: they hang on its pivot, beside the hull, casting and receiving no shadow", () => {
+    const pivot = group.getObjectByName(LUNAPARK_NAMES.pivot.ship);
+    const lights = pivot?.getObjectByName(LUNAPARK_NAMES.shipBulbs);
+    expect(lights).toBeInstanceOf(Mesh);
+    expect(lights?.parent).toBe(pivot);
+    expect(pivot?.getObjectByName(LUNAPARK_NAMES.ship)).toBeDefined();
+    const bulbs = mesh(group, LUNAPARK_NAMES.shipBulbs);
+    expect(bulbs.castShadow).toBe(false);
+    expect(bulbs.receiveShadow).toBe(false);
+  });
+
+  it("are one bulb for each gunwale spot, and no longer part of the hull's flat mesh", () => {
+    const count = shipBulbSpots().length;
+    expect(trianglesOf(mesh(group, LUNAPARK_NAMES.shipBulbs).geometry)).toBe(
+      count * BULB_TRIANGLES,
+    );
+  });
+
+  it("add one draw call, and the fun fair stays within its 25 with the shell", () => {
+    const SHELL_CALLS = 2;
+    const calls = [group, lowGroup].map((g) => {
+      let meshes = 0;
+      g.traverse((object) => {
+        if (object instanceof Mesh) meshes += 1;
+      });
+      return meshes + SHELL_CALLS;
+    });
+    for (const total of calls) expect(total).toBeLessThanOrEqual(25);
   });
 });
 

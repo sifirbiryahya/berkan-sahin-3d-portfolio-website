@@ -40,6 +40,8 @@ export const LUNAPARK_NAMES = {
   horses: "lunapark:horses",
   ship: "lunapark:ship",
   shipMetal: "lunapark:ship-metal",
+  /** The bulbs along the ship's gunwales (glass, swinging with the ship; stage 15F). */
+  shipBulbs: "lunapark:ship-bulbs",
   /** The pivots the moving meshes hang on (the ride driver turns them). */
   pivot: {
     wheel: "lunapark:wheel:pivot",

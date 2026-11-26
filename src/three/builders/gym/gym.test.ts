@@ -53,10 +53,12 @@ const SHELL_CALLS = 2;
 const MERGED_MESHES = 6;
 /** The barbell is two more: its rubber plates and its chrome bar. */
 const BARBELL_MESHES = 2;
+/** The night light pools (stage 15F): one instanced mesh, hidden by day. */
+const POOL_MESHES = 1;
 /** The gym added at most this many meshes of its own materials to the scene (metal, mirror, the barbell's bar). */
 const ADDED_MESHES = 3;
-/** The gym's materials: flat, timber, metal, mirror, foliage, glass. */
-const MATERIALS = 6;
+/** The gym's materials: flat, timber, metal, mirror, foliage, glass and the night pool. */
+const MATERIALS = 7;
 /** The quality tiers' foliage scales (config/quality.ts: low 0.5, medium and high 1). */
 const LOW_TIER_SCALE = 0.5;
 /** The low tier draws well under this share of the full tier's triangles. */
@@ -359,14 +361,14 @@ describe("the gym's build cost", () => {
   });
 
   it("is six merged meshes (flat, timber, metal, mirror, foliage, glass) and the barbell's two", () => {
-    expect(full.meshes).toBe(MERGED_MESHES + BARBELL_MESHES);
+    expect(full.meshes).toBe(MERGED_MESHES + BARBELL_MESHES + POOL_MESHES);
     expect(full.materials).toBe(MATERIALS);
   });
 
   it("adds only the metal, the mirror and the barbell's bar to the gym's draw calls (stage 15E')", () => {
     // Before the iron gym the gym was five meshes: flat, timber, foliage, glass and the barbell.
     const BEFORE = 5;
-    expect(full.meshes - BEFORE).toBeLessThanOrEqual(ADDED_MESHES);
+    expect(full.meshes - BEFORE - POOL_MESHES).toBeLessThanOrEqual(ADDED_MESHES);
   });
 
   it.each([
@@ -402,7 +404,7 @@ describe("the gym's build cost", () => {
       }
       // The merged meshes are the group's other children: none of them is the barbell.
       const merged = group.children.filter((child) => child instanceof Mesh);
-      expect(merged).toHaveLength(MERGED_MESHES);
+      expect(merged).toHaveLength(MERGED_MESHES + POOL_MESHES);
     }
   });
 

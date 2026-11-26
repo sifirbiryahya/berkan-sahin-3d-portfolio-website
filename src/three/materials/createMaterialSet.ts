@@ -3,6 +3,7 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   type Material,
+  type ShaderMaterial,
   type Texture,
 } from "three";
 
@@ -17,6 +18,7 @@ import {
 import { TEXTURES, type TextureName } from "@/config/materials";
 import { CLOUDS } from "@/config/sky";
 
+import { createNightPoolMaterial } from "./nightPool";
 import { SURFACE_TEXTURE, type SurfaceName } from "./surfaces";
 
 export interface TextureMaps {
@@ -60,6 +62,8 @@ export interface MaterialSet {
   backdrop: MeshBasicMaterial;
   /** Unlit, fogged vertex colours, brightened to survive the fog (clouds). */
   cloud: MeshBasicMaterial;
+  /** The night light pools of the districts (additive, hidden by day: `updateNightPool`). */
+  nightPool: ShaderMaterial;
 }
 
 function surfaceMaterial(
@@ -151,6 +155,7 @@ export function createMaterialSet(textures: LoadedTextures = {}): MaterialSet {
     }),
     backdrop: new MeshBasicMaterial({ name: "backdrop", vertexColors: true }),
     cloud: cloudMaterial(),
+    nightPool: createNightPoolMaterial(),
   };
 }
 

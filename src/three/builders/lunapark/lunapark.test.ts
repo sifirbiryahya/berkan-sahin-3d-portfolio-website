@@ -20,6 +20,7 @@ import {
   lunaparkObstacles,
   type LunaparkObstacle,
 } from "@/config/lunapark";
+import { NIGHT_POOL_NAMES } from "@/config/nightPools";
 import { DISTRICT_MODELS, DISTRICT_MODEL_IDS } from "@/config/models";
 import { SPAWN_POINT } from "@/config/world";
 import { degToRad } from "@/lib/geometry";
@@ -70,6 +71,9 @@ const MESH_NAMES = [
   LUNAPARK_NAMES.horses,
   LUNAPARK_NAMES.ship,
   LUNAPARK_NAMES.shipMetal,
+  // Stage 15F: the ship's bulbs on the glass material, and the night light pools (one instanced mesh).
+  LUNAPARK_NAMES.shipBulbs,
+  NIGHT_POOL_NAMES.lunapark,
 ];
 /** With the models loaded the props' atlas mesh joins them (one more draw call). */
 const MESH_NAMES_WITH_MODELS = [...MESH_NAMES, LUNAPARK_NAMES.atlas];
@@ -299,7 +303,7 @@ describe("the fun fair's build cost", () => {
     }
   });
 
-  it("is twelve meshes on every tier (the thinning leaves out parts, not calls)", () => {
+  it("is fourteen meshes on every tier (the thinning leaves out parts, not calls)", () => {
     expect(full.meshes).toBe(MESH_NAMES.length);
     expect(medium.meshes).toBe(MESH_NAMES.length);
     expect(low.meshes).toBe(MESH_NAMES.length);
@@ -315,7 +319,7 @@ describe("the fun fair's meshes", () => {
   const fullGroup = createLunapark(mats);
   const lowGroup = createLunapark(mats, LOW_TIER_SCALE);
 
-  it("are named and counted: twelve, each once", () => {
+  it("are named and counted: fourteen, each once", () => {
     for (const group of [fullGroup, lowGroup]) {
       expect(group.name).toBe(LUNAPARK_NAMES.group);
       const names: string[] = [];
@@ -376,7 +380,7 @@ describe("the fun fair's staged build (docs/adr/0019)", () => {
     expect(stages[stages.length - 1]?.name).toBe("district:lunapark:content");
   });
 
-  it("adds only the shell to the scene until its last stage, then its twelve meshes", () => {
+  it("adds only the shell to the scene until its last stage, then its fourteen meshes", () => {
     const target = createDistrictsGroup();
     const stages = districtBuildStages(mats, undefined, [lunapark]);
     for (const stage of stages.slice(0, -1)) {
