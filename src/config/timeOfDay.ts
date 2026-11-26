@@ -158,12 +158,15 @@ const DAY: DayPalette = {
 const DUSK: DayPalette = {
   sun: { color: "#ff9a40", intensity: 2 },
   hemisphere: { skyColor: "#3f5a85", groundColor: "#a07a58", intensity: 1.05 },
-  sky: { horizon: "#ff9a3c", middle: "#4a6a98", zenith: "#16294f" },
+  // The sun's halo and glow are added on top of the blue sky, so they carry nearly as much green as
+  // red: a red-orange glow over blue reads as lilac or pink (owner rule, stage 15P). The middle band
+  // leans steel teal for the same reason, so its blend with the amber horizon stays neutral.
+  sky: { horizon: "#ff9a3c", middle: "#46708f", zenith: "#16294f" },
   skySun: {
     elevationDeg: 0,
-    color: "#ffbc66",
-    haloColor: "#ff9a44",
-    glowColor: "#ff8a3a",
+    color: "#ffc870",
+    haloColor: "#ffc25a",
+    glowColor: "#ffb84a",
     strength: 1,
   },
   moon: 0.45,
