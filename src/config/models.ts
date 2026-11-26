@@ -252,6 +252,31 @@ export const DISTRICT_MODELS = {
     },
     bucket: "garden-bucket",
   },
+  /**
+   * The fun fair's textured Poly Haven props (stage 15E', docs/adr/0022), in the atlas group
+   * `lunapark`: a painted drum for a barrel, a wooden crate and a dartboard. The wine barrel and the
+   * standing chalkboard were left out: the barrel's simplifier run empties it below 2 500 triangles,
+   * and the chalkboard has two texture sets (the atlas takes one), so the sign is drawn by code.
+   */
+  lunaparkProps: {
+    atlasGroup: "lunapark",
+    drum: "lunapark-drum",
+    crate: "lunapark-crate",
+    dartboard: "lunapark-dartboard",
+  },
+  /**
+   * The Coaster Kit's steel track pieces (stage 15E'), baked at twice the kit's size (a tile is 8 m
+   * long) and remapped to steel grey with dark supports: the standing roller coaster of the
+   * background (`config/lunapark/coaster.ts`). A `ramp` climbs one unit (2 m), a `bump` is a level
+   * piece with a hump, a `corner` turns a quarter circle of 4 m radius to the left.
+   */
+  lunaparkCoaster: {
+    straight: "coaster-straight",
+    corner: "coaster-corner",
+    ramp: "coaster-ramp",
+    bump: "coaster-bump",
+    support: "coaster-support",
+  },
   /** The park's textured Poly Haven models, in the atlas group `park`: benches, crates, a drum for a bin, a utility cabinet. */
   park: {
     atlasGroup: "park",
@@ -266,6 +291,7 @@ export const DISTRICT_MODELS = {
 export const DISTRICT_ATLAS_GROUPS: readonly string[] = [
   DISTRICT_MODELS.garden.atlasGroup,
   DISTRICT_MODELS.park.atlasGroup,
+  DISTRICT_MODELS.lunaparkProps.atlasGroup,
 ];
 
 /** Every model id of the districts. */
@@ -285,6 +311,10 @@ export const DISTRICT_MODEL_IDS: readonly string[] = [
   ...DISTRICT_MODELS.park.crates,
   DISTRICT_MODELS.park.drum,
   DISTRICT_MODELS.park.utilityBox,
+  DISTRICT_MODELS.lunaparkProps.drum,
+  DISTRICT_MODELS.lunaparkProps.crate,
+  DISTRICT_MODELS.lunaparkProps.dartboard,
+  ...Object.values(DISTRICT_MODELS.lunaparkCoaster),
 ];
 
 /** All the models the world loads: the square's and the districts' (without repeats). */

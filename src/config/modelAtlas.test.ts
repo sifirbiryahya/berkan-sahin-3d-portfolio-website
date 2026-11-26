@@ -1,7 +1,10 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
-import { estimateRoomTextureMegabytes } from "./budget";
-import { DISTRICT_ATLAS_GROUPS } from "./models";
+import { budgetRoomTextureMegabytes, estimateRoomTextureMegabytes } from "./budget";
+import { DISTRICT_ATLAS_GROUPS, DISTRICT_MODELS, MODEL_MANIFEST, modelUrl } from "./models";
 import {
   MODEL_ATLAS,
   atlasFiles,
@@ -93,6 +96,11 @@ describe("estimateAtlasMegabytes", () => {
     expect(estimateAtlasMegabytes("medium", ["park"])).toBeCloseTo(megabytesOf(512, 256), 6);
     expect(estimateAtlasMegabytes("low", ["garden"])).toBeCloseTo(megabytesOf(512, 512), 6);
     expect(estimateAtlasMegabytes("low", ["park"])).toBeCloseTo(megabytesOf(256, 256), 6);
+    expect(estimateAtlasMegabytes("medium", ["lunapark"])).toBeCloseTo(
+      megabytesOf(512, 256, 256),
+      6,
+    );
+    expect(estimateAtlasMegabytes("low", ["lunapark"])).toBeCloseTo(megabytesOf(256, 256), 6);
     // Both districts' pictures stay resident with the scene: they are held to a small share of memory.
     expect(estimateAtlasMegabytes("high", DISTRICT_ATLAS_GROUPS)).toBeLessThan(
       DISTRICT_ATLAS_MAX_MB,
@@ -109,6 +117,55 @@ describe("estimateAtlasMegabytes", () => {
       // One room's group at a time, not every room's.
       expect(estimateRoomTextureMegabytes(tier)).toBeGreaterThan(
         estimateLargestAtlasMegabytes(tier),
+      );
+    }
+  });
+});
+
+describe("the fun fair's atlas group (stage 15E', docs/adr/0022)", () => {
+  const name = DISTRICT_MODELS.lunaparkProps.atlasGroup;
+  const group = atlasGroup(name);
+  const rows = MODEL_MANIFEST.filter((row) => row.atlas?.group === name);
+  const PUBLIC = join(process.cwd(), "public");
+
+  it("is a small group that loads with the world", () => {
+    expect(group).toBeDefined();
+    expect(DISTRICT_ATLAS_GROUPS).toContain(DISTRICT_MODELS.lunaparkProps.atlasGroup);
+    expect(group?.sizes.medium).toEqual({ color: 512, normal: 256, orm: 256 });
+    expect(group?.sizes.high).toEqual(group?.sizes.medium);
+    expect(group?.sizes.low).toEqual({ color: 256, normal: 0, orm: 256 });
+  });
+
+  it("holds exactly the props' models, one cell each, and they fit its cells", () => {
+    const { drum, crate, dartboard } = DISTRICT_MODELS.lunaparkProps;
+    expect(rows.map((row) => row.id).sort()).toEqual([crate, dartboard, drum].sort());
+    const cells = (group?.sizes.medium.color ?? 0) / (group?.tile ?? 1);
+    const used = rows.reduce(
+      (sum, row) => sum + ((row.atlas?.tile ?? group?.tile ?? 0) / (group?.tile ?? 1)) ** 2,
+      0,
+    );
+    expect(used).toBeLessThanOrEqual(cells ** 2);
+    for (const row of rows) expect(row.pack, row.id).toBe("polyhaven");
+  });
+
+  it("has every baked file on disk: the atlas pictures of each tier and both geometries of each model", () => {
+    for (const tier of QUALITY_TIERS) {
+      const urls = atlasUrls("lunapark", tier);
+      for (const url of [urls.color, urls.normal, urls.orm]) {
+        if (url !== null) expect(existsSync(join(PUBLIC, url)), `${tier} ${url}`).toBe(true);
+      }
+    }
+    for (const row of rows) {
+      for (const tier of QUALITY_TIERS) {
+        expect(existsSync(join(PUBLIC, modelUrl(row, tier))), `${row.id} ${tier}`).toBe(true);
+      }
+    }
+  });
+
+  it("keeps the room view's texture estimate within its budget with the group resident", () => {
+    for (const tier of QUALITY_TIERS) {
+      expect(estimateRoomTextureMegabytes(tier), tier).toBeLessThanOrEqual(
+        budgetRoomTextureMegabytes(tier),
       );
     }
   });

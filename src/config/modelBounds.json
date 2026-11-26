@@ -208,5 +208,20 @@
     "width": 0.52,
     "height": 1.12,
     "depth": 0.432
+  },
+  "lunapark-drum": {
+    "width": 0.629,
+    "height": 0.928,
+    "depth": 0.628
+  },
+  "lunapark-crate": {
+    "width": 0.99,
+    "height": 0.461,
+    "depth": 0.54
+  },
+  "lunapark-dartboard": {
+    "width": 0.981,
+    "height": 0.99,
+    "depth": 0.087
   }
 }

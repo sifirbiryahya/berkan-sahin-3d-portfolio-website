@@ -103,6 +103,11 @@
           "from": "#8b91ae",
           "to": "#5f6770",
           "tolerance": 0.2
+        },
+        {
+          "from": "#df8760",
+          "to": "#7a4a2e",
+          "tolerance": 0.15
         }
       ]
     },
@@ -140,6 +145,36 @@
           "from": "#8b91ae",
           "to": "#5f6770",
           "tolerance": 0.2
+        },
+        {
+          "from": "#eb6246",
+          "to": "#7a2323",
+          "tolerance": 0.13
+        },
+        {
+          "from": "#d3554e",
+          "to": "#6e1f1f",
+          "tolerance": 0.12
+        },
+        {
+          "from": "#eb9268",
+          "to": "#a67c52",
+          "tolerance": 0.3
+        },
+        {
+          "from": "#658dd6",
+          "to": "#2f4a7a",
+          "tolerance": 0.12
+        },
+        {
+          "from": "#20896b",
+          "to": "#2f4a35",
+          "tolerance": 0.12
+        },
+        {
+          "from": "#48b27f",
+          "to": "#3f6b4b",
+          "tolerance": 0.12
         }
       ]
     },
@@ -443,6 +478,36 @@
           "from": "#8b91ae",
           "to": "#5f6770",
           "tolerance": 0.2
+        },
+        {
+          "from": "#eb6246",
+          "to": "#7a2323",
+          "tolerance": 0.13
+        },
+        {
+          "from": "#d3554e",
+          "to": "#6e1f1f",
+          "tolerance": 0.12
+        },
+        {
+          "from": "#eb9268",
+          "to": "#a67c52",
+          "tolerance": 0.3
+        },
+        {
+          "from": "#658dd6",
+          "to": "#2f4a7a",
+          "tolerance": 0.12
+        },
+        {
+          "from": "#c06e4c",
+          "to": "#7a4528",
+          "tolerance": 0.1
+        },
+        {
+          "from": "#b36343",
+          "to": "#6e3d25",
+          "tolerance": 0.1
         }
       ]
     },
@@ -480,6 +545,46 @@
           "from": "#8b91ae",
           "to": "#5f6770",
           "tolerance": 0.2
+        },
+        {
+          "from": "#eb6246",
+          "to": "#7a2323",
+          "tolerance": 0.13
+        },
+        {
+          "from": "#d3554e",
+          "to": "#6e1f1f",
+          "tolerance": 0.12
+        },
+        {
+          "from": "#eb9268",
+          "to": "#a67c52",
+          "tolerance": 0.3
+        },
+        {
+          "from": "#658dd6",
+          "to": "#2f4a7a",
+          "tolerance": 0.12
+        },
+        {
+          "from": "#ff952f",
+          "to": "#b08d57",
+          "tolerance": 0.15
+        },
+        {
+          "from": "#ffd061",
+          "to": "#d6b46a",
+          "tolerance": 0.12
+        },
+        {
+          "from": "#c06e4c",
+          "to": "#7a4528",
+          "tolerance": 0.1
+        },
+        {
+          "from": "#b36343",
+          "to": "#6e3d25",
+          "tolerance": 0.1
         }
       ]
     },
@@ -517,6 +622,36 @@
           "from": "#8b91ae",
           "to": "#5f6770",
           "tolerance": 0.2
+        },
+        {
+          "from": "#eb6246",
+          "to": "#7a2323",
+          "tolerance": 0.13
+        },
+        {
+          "from": "#d3554e",
+          "to": "#6e1f1f",
+          "tolerance": 0.12
+        },
+        {
+          "from": "#eb9268",
+          "to": "#a67c52",
+          "tolerance": 0.3
+        },
+        {
+          "from": "#658dd6",
+          "to": "#2f4a7a",
+          "tolerance": 0.12
+        },
+        {
+          "from": "#c06e4c",
+          "to": "#7a4528",
+          "tolerance": 0.1
+        },
+        {
+          "from": "#b36343",
+          "to": "#6e3d25",
+          "tolerance": 0.1
         }
       ]
     },
@@ -554,6 +689,36 @@
           "from": "#8b91ae",
           "to": "#5f6770",
           "tolerance": 0.2
+        },
+        {
+          "from": "#eb6246",
+          "to": "#7a2323",
+          "tolerance": 0.13
+        },
+        {
+          "from": "#d3554e",
+          "to": "#6e1f1f",
+          "tolerance": 0.12
+        },
+        {
+          "from": "#eb9268",
+          "to": "#a67c52",
+          "tolerance": 0.3
+        },
+        {
+          "from": "#658dd6",
+          "to": "#2f4a7a",
+          "tolerance": 0.12
+        },
+        {
+          "from": "#c06e4c",
+          "to": "#7a4528",
+          "tolerance": 0.1
+        },
+        {
+          "from": "#b36343",
+          "to": "#6e3d25",
+          "tolerance": 0.1
         }
       ]
     },
@@ -639,6 +804,26 @@
           "from": "#8b91ae",
           "to": "#5f6770",
           "tolerance": 0.2
+        },
+        {
+          "from": "#eb6246",
+          "to": "#7a2323",
+          "tolerance": 0.13
+        },
+        {
+          "from": "#d3554e",
+          "to": "#6e1f1f",
+          "tolerance": 0.12
+        },
+        {
+          "from": "#eb9268",
+          "to": "#a67c52",
+          "tolerance": 0.3
+        },
+        {
+          "from": "#658dd6",
+          "to": "#2f4a7a",
+          "tolerance": 0.12
         }
       ]
     },
@@ -1333,6 +1518,157 @@
       "source": "utility_box_01/utility_box_01_1k.gltf",
       "maxTriangles": 800,
       "lowTriangles": 450
+    },
+    {
+      "id": "coaster-straight",
+      "pack": "coaster-kit",
+      "source": "coaster-steel-straight.glb",
+      "scale": 2,
+      "offset": [0, 2, 0],
+      "groundY": false,
+      "material": "flat",
+      "maxTriangles": 600,
+      "licence": "cc0-1.0",
+      "remap": [
+        {
+          "from": "#658dd6",
+          "to": "#b9b3a6",
+          "tolerance": 0.1
+        },
+        {
+          "from": "#585abf",
+          "to": "#4a4742",
+          "tolerance": 0.12
+        }
+      ]
+    },
+    {
+      "id": "coaster-corner",
+      "pack": "coaster-kit",
+      "source": "coaster-steel-corner-small.glb",
+      "scale": 2,
+      "offset": [0, 2, 0],
+      "groundY": false,
+      "material": "flat",
+      "maxTriangles": 600,
+      "licence": "cc0-1.0",
+      "remap": [
+        {
+          "from": "#658dd6",
+          "to": "#b9b3a6",
+          "tolerance": 0.1
+        },
+        {
+          "from": "#585abf",
+          "to": "#4a4742",
+          "tolerance": 0.12
+        }
+      ]
+    },
+    {
+      "id": "coaster-ramp",
+      "pack": "coaster-kit",
+      "source": "coaster-steel-straight-hill-complete.glb",
+      "scale": 2,
+      "offset": [0, 2, 0],
+      "groundY": false,
+      "material": "flat",
+      "maxTriangles": 700,
+      "licence": "cc0-1.0",
+      "remap": [
+        {
+          "from": "#658dd6",
+          "to": "#b9b3a6",
+          "tolerance": 0.1
+        },
+        {
+          "from": "#585abf",
+          "to": "#4a4742",
+          "tolerance": 0.12
+        }
+      ]
+    },
+    {
+      "id": "coaster-bump",
+      "pack": "coaster-kit",
+      "source": "coaster-steel-straight-bump-up.glb",
+      "scale": 2,
+      "offset": [0, 2, 0],
+      "groundY": false,
+      "material": "flat",
+      "maxTriangles": 700,
+      "licence": "cc0-1.0",
+      "remap": [
+        {
+          "from": "#658dd6",
+          "to": "#b9b3a6",
+          "tolerance": 0.1
+        },
+        {
+          "from": "#585abf",
+          "to": "#4a4742",
+          "tolerance": 0.12
+        }
+      ]
+    },
+    {
+      "id": "coaster-support",
+      "pack": "coaster-kit",
+      "source": "support-large.glb",
+      "scale": 2,
+      "material": "flat",
+      "maxTriangles": 60,
+      "licence": "cc0-1.0",
+      "remap": [
+        {
+          "from": "#6794d9",
+          "to": "#8d8981",
+          "tolerance": 0.1
+        },
+        {
+          "from": "#5b66c4",
+          "to": "#4d4a45",
+          "tolerance": 0.14
+        }
+      ]
+    },
+    {
+      "id": "lunapark-drum",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "atlas": {
+        "group": "lunapark"
+      },
+      "licence": "cc0-1.0",
+      "source": "barrel_03/barrel_03_1k.gltf",
+      "maxTriangles": 240,
+      "lowTriangles": 180
+    },
+    {
+      "id": "lunapark-crate",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "scale": 1.4,
+      "atlas": {
+        "group": "lunapark"
+      },
+      "licence": "cc0-1.0",
+      "source": "wooden_crate_01/wooden_crate_01_1k.gltf",
+      "maxTriangles": 220,
+      "lowTriangles": 160
+    },
+    {
+      "id": "lunapark-dartboard",
+      "pack": "polyhaven",
+      "centerXZ": true,
+      "scale": 2.2,
+      "atlas": {
+        "group": "lunapark"
+      },
+      "licence": "cc0-1.0",
+      "source": "dartboard/dartboard_1k.gltf",
+      "maxTriangles": 200,
+      "lowTriangles": 100
     }
   ]
 }
