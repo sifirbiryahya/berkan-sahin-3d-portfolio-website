@@ -25,7 +25,8 @@ import path from "node:path";
 
 import sharp from "sharp";
 
-import { bakeAtlasGroups } from "./lib/atlasRun.mjs";
+import { bakeAtlasGroups, resolveInside } from "./lib/atlasRun.mjs";
+import { parseModelsManifest } from "./lib/manifestSchema.mjs";
 import {
   assertTriangleCap,
   bakeGlb,
@@ -54,12 +55,8 @@ async function decodeImage(file) {
   return { width: info.width, height: info.height, channels: info.channels, data };
 }
 
-/** The manifest row with the file's `defaults` filled in. */
-function withDefaults(manifest, entry) {
-  return { ...manifest.defaults, ...entry };
-}
-
-const manifest = JSON.parse(await readFile(MANIFEST, "utf8"));
+// Validated before any of its fields is used in a path (the rows come back with the defaults filled in).
+const manifest = parseModelsManifest(JSON.parse(await readFile(MANIFEST, "utf8")));
 const licenses = await readFile(LICENSES, "utf8");
 const failures = [];
 const rows = [];
@@ -68,8 +65,7 @@ let totalBytes = 0;
 const seenIds = new Set();
 
 const atlasEntries = [];
-for (const raw of manifest.models) {
-  const entry = withDefaults(manifest, raw);
+for (const entry of manifest.models) {
   if (entry.atlas) {
     if (seenIds.has(entry.id)) failures.push(`${entry.id}: duplicate id`);
     seenIds.add(entry.id);
@@ -84,7 +80,8 @@ for (const raw of manifest.models) {
     const glb = await readFile(sourceFile);
     const images = new Map();
     for (const uri of imageUrisOf(glb)) {
-      images.set(uri, await decodeImage(path.join(path.dirname(sourceFile), uri)));
+      // The glTF names its pictures: they must stay inside the model's folder.
+      images.set(uri, await decodeImage(resolveInside(path.dirname(sourceFile), uri)));
     }
     const parts = bakeGlb({
       glb,

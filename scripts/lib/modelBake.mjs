@@ -148,8 +148,13 @@ export function readGlb(bytes) {
   return { json, bin };
 }
 
+/** The most elements an accessor without a buffer view (all zeros) may declare: nothing real is near it. */
+const MAX_UNBACKED_ACCESSOR_COUNT = 1 << 22;
+
 /**
- * Read an accessor as a flat array of numbers (normalised integers become floats).
+ * Read an accessor as a flat array of numbers (normalised integers become floats). The declared
+ * count is checked against the buffer before anything is allocated, so a file that claims a huge
+ * count cannot make the script allocate gigabytes or read past its buffer.
  * @returns {{ array: Float32Array | Uint32Array, count: number, size: number }}
  */
 export function readAccessor(doc, accessorIndex) {
@@ -162,12 +167,30 @@ export function readAccessor(doc, accessorIndex) {
   const componentBytes = BYTES[accessor.componentType] ?? SIGNED_BYTES[accessor.componentType];
   if (!size || !componentBytes) throw new Error(`Unsupported accessor ${accessorIndex}`);
   const count = accessor.count;
+  if (!Number.isInteger(count) || count < 0) {
+    throw new Error(`Accessor ${accessorIndex} has an invalid count`);
+  }
+  if (accessor.bufferView === undefined && count > MAX_UNBACKED_ACCESSOR_COUNT) {
+    throw new Error(`Accessor ${accessorIndex} declares ${count} elements without any data`);
+  }
+  const bufferView =
+    accessor.bufferView === undefined ? undefined : json.bufferViews?.[accessor.bufferView];
+  if (accessor.bufferView !== undefined && !bufferView) {
+    throw new Error(`Accessor ${accessorIndex} names a missing buffer view`);
+  }
+  const base = (bufferView?.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
+  const stride = bufferView?.byteStride ?? size * componentBytes;
+  if (bufferView && count > 0) {
+    const end = base + (count - 1) * stride + size * componentBytes;
+    if (!Number.isFinite(end) || end > bin.byteLength) {
+      throw new Error(
+        `Accessor ${accessorIndex} reads ${end} bytes of a ${bin.byteLength}-byte buffer`,
+      );
+    }
+  }
   const array = isIndex ? new Uint32Array(count * size) : new Float32Array(count * size);
-  if (accessor.bufferView === undefined) return { array, count, size };
+  if (!bufferView) return { array, count, size };
 
-  const bufferView = json.bufferViews[accessor.bufferView];
-  const base = (bufferView.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
-  const stride = bufferView.byteStride ?? size * componentBytes;
   const view = new DataView(bin.buffer, bin.byteOffset, bin.byteLength);
   const normalizer = accessor.normalized ? (NORMALIZERS[accessor.componentType] ?? 1) : 1;
   const read = (at) => {

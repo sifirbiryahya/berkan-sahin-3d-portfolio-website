@@ -25,6 +25,16 @@ export const MODEL_MATERIALS = [
 ] as const;
 export type ModelMaterial = (typeof MODEL_MATERIALS)[number];
 
+/**
+ * The patterns of the fields the bake script puts into file paths. `scripts/lib/manifestSchema.mjs`
+ * keeps a copy (a plain Node script cannot import this file); `tests/scripts/manifestSchema.test.ts`
+ * checks that the two are equal.
+ */
+export const MODEL_ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+export const MODEL_PACK_PATTERN = /^[a-z0-9-]+$/;
+export const MODEL_SOURCE_PATTERN =
+  /^[A-Za-z0-9_-][A-Za-z0-9_.-]*(\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*\.(glb|gltf)$/;
+
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 const hexColor = z.string().regex(HEX_COLOR);
 const vector3 = z.tuple([z.number(), z.number(), z.number()]);
@@ -52,15 +62,13 @@ const remapSchema = z.object({
 
 const baseEntrySchema = z.object({
   /** Name used in the code; also the baked file name. */
-  id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
-  pack: z.string().regex(/^[a-z0-9-]+$/),
+  id: z.string().regex(MODEL_ID_PATTERN),
+  pack: z.string().regex(MODEL_PACK_PATTERN),
   /**
    * The source file inside `assets/models/<pack>/`: a GLB, or (atlas models from Poly Haven) a glTF in
    * the folder of its asset, e.g. `sofa_02/sofa_02_1k.gltf`.
    */
-  source: z
-    .string()
-    .regex(/^[A-Za-z0-9_-][A-Za-z0-9_.-]*(\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*\.(glb|gltf)$/),
+  source: z.string().regex(MODEL_SOURCE_PATTERN),
   scale: z.number().positive(),
   yawDeg: z.number(),
   centerXZ: z.boolean(),

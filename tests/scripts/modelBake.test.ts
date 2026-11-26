@@ -8,6 +8,7 @@ import {
   colorMatcher,
   partByColor,
   imageUrisOf,
+  readAccessor,
   readBakedGlb,
   readGlb,
   applyRemaps,
@@ -124,6 +125,39 @@ function options(overrides: Partial<BakeOptions> = {}): BakeOptions {
     ...overrides,
   };
 }
+
+describe("readAccessor", () => {
+  type Doc = ReturnType<typeof readGlb>;
+  const accessors = (doc: Doc) => doc.json.accessors as { count: number; bufferView?: number }[];
+
+  it("reads an accessor that fits its buffer", () => {
+    const doc = readGlb(sourceGlb());
+    const read = readAccessor(doc, 0);
+    expect(read.count).toBe(3);
+    expect(Array.from(read.array.slice(3, 6))).toEqual([1, 0, 0]);
+  });
+
+  it("refuses a count that reaches past the buffer, before it allocates", () => {
+    const doc = readGlb(sourceGlb());
+    const first = accessors(doc)[0];
+    if (!first) throw new Error("the source has accessors");
+    first.count = 2_000_000_000;
+    expect(() => readAccessor(doc, 0)).toThrow(/buffer/);
+  });
+
+  it("refuses a negative or fractional count and an unbacked accessor with a huge one", () => {
+    const doc = readGlb(sourceGlb());
+    const first = accessors(doc)[0];
+    if (!first) throw new Error("the source has accessors");
+    first.count = -1;
+    expect(() => readAccessor(doc, 0)).toThrow(/invalid count/);
+    first.count = 1.5;
+    expect(() => readAccessor(doc, 0)).toThrow(/invalid count/);
+    delete first.bufferView;
+    first.count = 2_000_000_000;
+    expect(() => readAccessor(doc, 0)).toThrow(/without any data/);
+  });
+});
 
 describe("srgbToLinear", () => {
   it("keeps black and white and darkens the middle", () => {

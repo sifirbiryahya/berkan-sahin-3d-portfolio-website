@@ -342,8 +342,9 @@ const SOFTWARE_RENDERER = /swiftshader|llvmpipe|software/i;
 const softwareRenderer = SOFTWARE_RENDERER.test(String(first?.renderer ?? ""));
 const payload = pick("sceneChunkBytes") + pick("postfxBytes") + pick("textureBytes");
 const measuredTier = first?.quality ?? "medium";
-const callBudget = BUDGET_CALLS[measuredTier] ?? BUDGET_CALLS.medium;
-const triangleBudget = BUDGET_TRIANGLES[measuredTier] ?? BUDGET_TRIANGLES.medium;
+// A tier the script does not know is held to the strictest budget (low), never a looser one.
+const callBudget = BUDGET_CALLS[measuredTier] ?? BUDGET_CALLS.low;
+const triangleBudget = BUDGET_TRIANGLES[measuredTier] ?? BUDGET_TRIANGLES.low;
 const out = [
   `## 3D budget: ${label} (median of ${runs} cold loads${query ? `, ?${query}` : ""}${timeOfDay ? `, time: ${timeOfDay}` : ""}${uncapped ? ", frame limiter off" : ""})`,
   "",

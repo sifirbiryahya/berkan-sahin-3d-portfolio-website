@@ -58,6 +58,11 @@ export function srgbToLinear(value: number): number;
 export function hexToLinear(hex: string): [number, number, number];
 export function sampleTexture(image: RawImage, u: number, v: number): [number, number, number];
 export function readGlb(bytes: Uint8Array): { json: Record<string, unknown>; bin: Uint8Array };
+
+export function readAccessor(
+  doc: { json: Record<string, unknown>; bin: Uint8Array },
+  accessorIndex: number,
+): { array: Float32Array | Uint32Array; count: number; size: number };
 export function applyRemaps(
   texel: [number, number, number],
   remaps: readonly Remap[],

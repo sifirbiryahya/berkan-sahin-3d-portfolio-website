@@ -1,0 +1,93 @@
+/**
+ * The shape of `src/config/models.manifest.json` as the bake script needs it. The script puts
+ * `pack`, `source` and `id` into file paths, so it checks them (and every number it computes with)
+ * before it reads or writes anything. The three path patterns are the app's own
+ * (`src/config/models.ts`: MODEL_ID_PATTERN, MODEL_PACK_PATTERN, MODEL_SOURCE_PATTERN); a test
+ * (`tests/scripts/manifestSchema.test.ts`) keeps the two copies equal, because this plain Node
+ * script cannot import the TypeScript config.
+ */
+import { z } from "zod";
+
+export const MODEL_ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+export const MODEL_PACK_PATTERN = /^[a-z0-9-]+$/;
+export const MODEL_SOURCE_PATTERN =
+  /^[A-Za-z0-9_-][A-Za-z0-9_.-]*(\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*\.(glb|gltf)$/;
+
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const vector3 = z.tuple([z.number(), z.number(), z.number()]);
+
+const part = z.object({
+  name: z.string().min(1),
+  nodes: z.array(z.string().min(1)).optional(),
+  materials: z.array(z.string().min(1)).optional(),
+  colors: z.array(hexColor).optional(),
+  colorTolerance: z.number().positive().optional(),
+});
+
+const entry = z.object({
+  id: z.string().regex(MODEL_ID_PATTERN),
+  pack: z.string().regex(MODEL_PACK_PATTERN),
+  source: z.string().regex(MODEL_SOURCE_PATTERN),
+  scale: z.number().positive(),
+  yawDeg: z.number(),
+  centerXZ: z.boolean(),
+  groundY: z.boolean(),
+  offset: vector3,
+  gain: z.number().positive(),
+  tint: hexColor.optional(),
+  remap: z
+    .array(z.object({ from: hexColor, to: hexColor, tolerance: z.number().positive() }))
+    .default([]),
+  recolor: z.record(z.string(), hexColor).default({}),
+  parts: z.array(part).default([]),
+  material: z.string().optional(),
+  maxTriangles: z.number().int().positive(),
+  lowTriangles: z.number().int().positive().optional(),
+  atlas: z
+    .object({
+      group: z.string().regex(MODEL_PACK_PATTERN),
+      tile: z.number().int().positive().optional(),
+    })
+    .optional(),
+  licence: z.string().min(1),
+});
+
+const defaults = z.object({
+  scale: z.number().positive(),
+  yawDeg: z.number(),
+  centerXZ: z.boolean(),
+  groundY: z.boolean(),
+  offset: vector3,
+  gain: z.number().positive(),
+});
+
+const manifest = z.object({
+  defaults,
+  models: z.array(z.record(z.string(), z.unknown())),
+});
+
+/**
+ * The manifest's rows with the file's defaults filled in, every one validated (a path-forming
+ * field that does not match its pattern, a duplicate id or a missing number is an error that names
+ * the row). The rest of the file (licences, packs) belongs to the app.
+ * @param {unknown} json the parsed manifest file
+ * @returns {{ defaults: object, models: object[] }}
+ */
+export function parseModelsManifest(json) {
+  const parsed = manifest.parse(json);
+  const seen = new Set();
+  const models = parsed.models.map((raw, index) => {
+    const result = entry.safeParse({ ...parsed.defaults, ...raw });
+    if (!result.success) {
+      const name = typeof raw.id === "string" ? raw.id : `row ${index}`;
+      throw new Error(
+        `models.manifest.json, ${name}: ${result.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; ")}`,
+      );
+    }
+    if (seen.has(result.data.id))
+      throw new Error(`models.manifest.json: duplicate id "${result.data.id}"`);
+    seen.add(result.data.id);
+    return result.data;
+  });
+  return { defaults: parsed.defaults, models };
+}
