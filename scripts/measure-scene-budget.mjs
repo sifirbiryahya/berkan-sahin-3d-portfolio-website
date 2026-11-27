@@ -221,6 +221,13 @@ async function coldLoad(browser, shared) {
     FPS_SAMPLE_MS,
   );
 
+  // Everything after "ready" too: the districts, the environment and the composer come in then.
+  const allTasks = await page.evaluate(() => window.__longTasks);
+  const totalBlockingWholeMs = allTasks.reduce(
+    (sum, task) => sum + Math.max(0, task.duration - LONG_TASK_FREE_MS),
+    0,
+  );
+
   const probe = await page.evaluate(() => ({
     render: window.__scene?.render,
     quality: window.__scene?.quality,
@@ -252,6 +259,7 @@ async function coldLoad(browser, shared) {
   return {
     readyMs,
     totalBlockingMs,
+    totalBlockingWholeMs,
     longestTaskMs,
     fps,
     sceneChunkBytes,
@@ -366,6 +374,7 @@ const out = [
   ]),
   line(["time to scene ready", ms(pick("readyMs"))]),
   line(["total blocking time until ready", ms(pick("totalBlockingMs"))]),
+  line(["total blocking time, whole load (ready + 5 s)", ms(pick("totalBlockingWholeMs"))]),
   line(["longest long task", ms(pick("longestTaskMs"))]),
   line(["fps (5 s, rAF)", pick("fps").toFixed(1)]),
   line(["draw calls", String(first?.render?.calls ?? 0)]),

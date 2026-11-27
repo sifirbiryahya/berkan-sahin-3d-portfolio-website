@@ -5,10 +5,11 @@ import { useEffect, useState } from "react";
 
 import { LIGHTING } from "@/config/lighting";
 import { POSTFX } from "@/config/postfx";
-import { FRAME_PRIORITY } from "@/config/scene";
+import { FRAME_PRIORITY, SHADER_COMPILE_TIMEOUT_MS } from "@/config/scene";
 import { useSceneStore } from "@/store/scene";
 
 import { canRenderHalfFloat } from "../core/halfFloat";
+import { PARALLEL_COMPILE_EXTENSION, precompileAsync, setComposerTarget } from "../core/precompile";
 import { getProbe } from "../core/probe";
 import { setGlassBloomGain, type MaterialSet } from "../materials/createMaterialSet";
 
@@ -49,6 +50,46 @@ function ComposerSession({ materials }: { materials: MaterialSet }) {
   return null;
 }
 
+/**
+ * Builds the programs the composer will draw the scene with (linear output, no tone mapping: see
+ * `setComposerTarget`) in parallel, as soon as the composer exists, and says when they are ready.
+ * The composer only takes over then, so its first frame does not compile them on the main thread.
+ * Until then R3F keeps drawing to the canvas. The target stays registered while the composer
+ * lives, so the districts that are built later compile for it as well. Gives up waiting after
+ * `SHADER_COMPILE_TIMEOUT_MS` (the composer then takes over and compiles what is left itself).
+ */
+function useComposerPrecompile(composer: ComposerImpl | null): boolean {
+  const gl = useThree((state) => state.gl);
+  const scene = useThree((state) => state.scene);
+  const camera = useThree((state) => state.camera);
+  const [compiled, setCompiled] = useState(false);
+
+  useEffect(() => {
+    if (!composer) return undefined;
+    let cancelled = false;
+    setComposerTarget(composer.inputBuffer);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, SHADER_COMPILE_TIMEOUT_MS);
+    });
+    const compile = gl.extensions.has(PARALLEL_COMPILE_EXTENSION)
+      ? precompileAsync(gl, scene, camera, scene)
+      : Promise.resolve();
+    void Promise.race([compile, timeout]).then(() => {
+      clearTimeout(timer);
+      if (!cancelled) setCompiled(true);
+    });
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      setComposerTarget(null);
+      setCompiled(false);
+    };
+  }, [composer, gl, scene, camera]);
+
+  return compiled;
+}
+
 export interface PostFXProps {
   materials: MaterialSet;
 }
@@ -61,8 +102,9 @@ export interface PostFXProps {
  * Render takeover: <EffectComposer> renders at a positive `useFrame` priority, which switches R3F's
  * own render off. Three things keep that safe:
  * - it mounts only after "ready", so it never competes with ReadySignal's precompile hold;
- * - it is `enabled` (positive priority) only once the composer exists, so R3F keeps rendering until
- *   then and no frame is skipped;
+ * - it is `enabled` (positive priority) only once the composer exists and the programs it draws
+ *   with are compiled (`useComposerPrecompile`), so R3F keeps rendering until then and no frame is
+ *   skipped or stalled on a shader;
  * - label projection runs at a negative priority, before the composer draws.
  * The renderer's own tone mapping is switched off by the composer (it cannot apply to render
  * targets), so a ToneMapping effect closes the chain with the same operator and exposure.
@@ -72,6 +114,7 @@ export default function PostFX({ materials }: PostFXProps) {
   const gl = useThree((state) => state.gl);
   // The composer hands itself over once it is built (before that the ref value is not an object).
   const [composer, setComposer] = useState<ComposerImpl | null>(null);
+  const compiled = useComposerPrecompile(composer);
 
   if (!ready || !canRenderHalfFloat(gl)) return null;
 
@@ -80,7 +123,7 @@ export default function PostFX({ materials }: PostFXProps) {
     <>
       <EffectComposer
         ref={setComposer}
-        enabled={Boolean(composer)}
+        enabled={Boolean(composer) && compiled}
         renderPriority={FRAME_PRIORITY.postFx}
         multisampling={POSTFX.multisampling}
       >
