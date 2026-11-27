@@ -72,8 +72,8 @@ const EVENING: DayPalette = {
 };
 
 const NIGHT: DayPalette = {
-  sun: { color: "#9fb4ff", intensity: 1.1 },
-  hemisphere: { skyColor: "#34467a", groundColor: "#262a3c", intensity: 0.85 },
+  sun: { color: "#aab8d6", intensity: 1.1 },
+  hemisphere: { skyColor: "#48535f", groundColor: "#2b2e33", intensity: 0.9 },
   sky: { horizon: "#1f2d4f", middle: "#111d3c", zenith: "#060c22" },
   skySun: {
     elevationDeg: -12,
@@ -100,8 +100,8 @@ const NIGHT: DayPalette = {
 };
 
 const DAWN: DayPalette = {
-  sun: { color: "#ffc070", intensity: 2.8 },
-  hemisphere: { skyColor: "#8aa0d8", groundColor: "#d9a07a", intensity: 1.25 },
+  sun: { color: "#ffc783", intensity: 2.8 },
+  hemisphere: { skyColor: "#a3afbf", groundColor: "#cfa27c", intensity: 1.25 },
   sky: { horizon: "#ffd08a", middle: "#9fb6e6", zenith: "#4f74c4" },
   skySun: {
     elevationDeg: 3,
@@ -129,7 +129,7 @@ const DAWN: DayPalette = {
 
 const DAY: DayPalette = {
   sun: { color: "#fff1d6", intensity: 4.6 },
-  hemisphere: { skyColor: "#8fbaf5", groundColor: "#d8c09a", intensity: 1.8 },
+  hemisphere: { skyColor: "#a9b6c4", groundColor: "#dcc096", intensity: 1.8 },
   sky: { horizon: "#d6ecff", middle: "#7ab8f2", zenith: "#2f78dc" },
   skySun: {
     elevationDeg: 38,
@@ -156,12 +156,12 @@ const DAY: DayPalette = {
 };
 
 const DUSK: DayPalette = {
-  sun: { color: "#ff9a40", intensity: 2 },
-  hemisphere: { skyColor: "#3f5a85", groundColor: "#a07a58", intensity: 1.05 },
+  sun: { color: "#ffb260", intensity: 2 },
+  hemisphere: { skyColor: "#667584", groundColor: "#a67f5a", intensity: 1.05 },
   // The sun's halo and glow are added on top of the blue sky, so they carry nearly as much green as
   // red: a red-orange glow over blue reads as lilac or pink (owner rule, stage 15P). The middle band
   // leans steel teal for the same reason, so its blend with the amber horizon stays neutral.
-  sky: { horizon: "#ff9a3c", middle: "#46708f", zenith: "#16294f" },
+  sky: { horizon: "#ff9a3c", middle: "#4a7d8f", zenith: "#16294f" },
   skySun: {
     elevationDeg: 0,
     color: "#ffc870",

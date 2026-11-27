@@ -60,22 +60,50 @@ function createSkyScene() {
     }),
   );
   // Below the horizon the light that comes back is the plaza's and the land's, not the sky's.
+  const groundMaterial = new MeshBasicMaterial({ color: ENVIRONMENT.ground, side: DoubleSide });
   const ground = new Mesh(
     new CircleGeometry(ENVIRONMENT.sceneRadius, SPHERE_SEGMENTS.width),
-    new MeshBasicMaterial({ color: ENVIRONMENT.ground, side: DoubleSide }),
+    groundMaterial,
   );
   ground.rotation.x = -QUARTER_TURN;
   ground.position.y = -ENVIRONMENT.groundDepth;
   scene.add(sky, ground);
-  return { scene, uniforms, meshes: [sky, ground] };
+  return { scene, uniforms, meshes: [sky, ground], groundColor: groundMaterial.color };
 }
 
-/** The sky of the copy without its sun disc and halo: the sun's light is the directional light's. */
-function applyEnvironmentSky(uniforms: Record<string, IUniform>, day: DayState): void {
+/** Luminance weights of linear sRGB (Rec. 709). */
+const LUMA = { r: 0.2126, g: 0.7152, b: 0.0722 } as const;
+const grey = new Color();
+const nightGround = new Color();
+
+/** Pulls a colour towards the grey of its own brightness, keeping `share` of its saturation. */
+function dull(color: Color, share: number): void {
+  const luma = color.r * LUMA.r + color.g * LUMA.g + color.b * LUMA.b;
+  color.lerp(grey.setScalar(luma), 1 - share);
+}
+
+/**
+ * The sky of the copy without its sun disc and halo (the sun's light is the directional light's),
+ * and with its colours dulled (`ENVIRONMENT.skyColorShare`): the light it sends back keeps the
+ * sky's brightness but not its blue, so shadows stay neutral and dark reds stay red.
+ */
+function applyEnvironmentSky(
+  uniforms: Record<string, IUniform>,
+  groundColor: Color,
+  day: DayState,
+): void {
+  // The ground goes from its warm brown (by day) to a dark steel grey (at night).
+  groundColor
+    .set(ENVIRONMENT.ground)
+    .lerp(nightGround.set(ENVIRONMENT.groundNight), day.live.night);
   applySkyDay(uniforms, day.live);
-  for (const name of ["uSunStrength", "uHaloStrength"]) {
+  for (const name of ["uSunStrength", "uHaloStrength", "uMoonHaloStrength"]) {
     const uniform = uniforms[name];
     if (uniform) uniform.value = 0;
+  }
+  for (const name of ["uHorizon", "uMiddle", "uZenith"]) {
+    const value: unknown = uniforms[name]?.value;
+    if (value instanceof Color) dull(value, ENVIRONMENT.skyColorShare);
   }
 }
 
@@ -196,7 +224,7 @@ function updateEnvironment(
     const changed = Math.abs(key - state.key) > ENVIRONMENT.changeThreshold;
     const due = state.target === null || (changed && nowS - state.lastS >= ENVIRONMENT.regenerateS);
     if (settled && due) {
-      applyEnvironmentSky(sky.uniforms, day);
+      applyEnvironmentSky(sky.uniforms, sky.groundColor, day);
       const previous = state.target;
       state.target = generator.fromScene(sky.scene, 0, ENVIRONMENT.near, ENVIRONMENT.far, {
         size: cubeSize,

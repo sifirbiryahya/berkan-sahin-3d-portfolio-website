@@ -29,6 +29,17 @@ export const ENVIRONMENT = {
   sceneRadius: 50,
   groundDepth: 2,
   ground: "#6b5440",
+  /**
+   * The ground the sky copy stands on at night (the warm ground above by day, blended to this with
+   * the palette's `night`): a dark steel grey, so a warm brown does not fill the night's shadows.
+   */
+  groundNight: "#3a3f47",
+  /**
+   * How much of the sky's colour the image-based light keeps (1 = the sky as drawn, 0 = a grey of
+   * the same brightness). The sky's blue would fill every shadow with the colour a dark red lacks
+   * and turn it plum; the drawn sky keeps its colours, only this copy is dulled (stage 15 QA).
+   */
+  skyColorShare: 0.06,
   near: 0.1,
   far: 100,
   changeThreshold: 0.004,
@@ -56,8 +67,13 @@ export const LIGHTING = {
   toneMapping: "neutral" as "neutral" | "aces",
   exposure: 1.25,
 
-  sun: { color: "#ffc27c", intensity: 4.4, azimuthDeg: -35, elevationDeg: 32 },
-  hemisphere: { skyColor: "#7aa8f2", groundColor: "#ebb678", intensity: 1.6 },
+  sun: { color: "#ffcf94", intensity: 4.4, azimuthDeg: -35, elevationDeg: 32 },
+  /**
+   * The fill is a steel grey, not the sky blue (owner rule, stage 15 QA): a blue fill lit the
+   * shadows with the one colour a dark red lacks, and dark reds and browns turned plum or violet
+   * there (red albedo times a blue light has more blue than green). The ground leans warm.
+   */
+  hemisphere: { skyColor: "#9aa7b5", groundColor: "#e8b274", intensity: 1.6 },
 
   /** Static shadow of the sun over the plaza (map size comes from the quality tier). */
   shadow: {
@@ -92,7 +108,7 @@ export const LIGHTING = {
   sky: {
     radius: 500,
     horizon: "#f6d6ae",
-    middle: "#62a8f0",
+    middle: "#5eb0e0",
     zenith: "#2a6fd6",
     /** Heights (sine of the elevation) where the gradient reaches the middle and the zenith colour. */
     middleHeight: 0.08,
