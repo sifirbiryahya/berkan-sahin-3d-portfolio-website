@@ -1,6 +1,8 @@
 import { GYM_DISTRICT } from "./districts/gym";
 import { LUNAPARK_DISTRICT } from "./districts/lunapark";
+import { PARK_DISTRICT } from "./districts/park";
 import type { GroundBox } from "./districts/types";
+import { FIRE_PIT, GARDEN_DECK } from "./garden/camp";
 import { GYM_GATE_SIGN } from "./gym/decor";
 import { gymFloodlightSpots } from "./gym/floodlights";
 import { GYM_PLATFORM } from "./gym/layout";
@@ -16,6 +18,7 @@ import { DART_STALL, LUNAPARK_LANTERNS } from "./lunapark/props";
 import { SHIP } from "./lunapark/ship";
 import { WHEEL } from "./lunapark/wheel";
 import { PALETTE } from "./palette";
+import { PARK_LAMPS } from "./park/decor";
 import { PIER_DECK, PIER_HEAD, PIER_LAMPS, PIER_TOP_Y } from "./pier";
 import { GROUND_Y } from "./world";
 
@@ -40,13 +43,15 @@ export interface PoolSpot {
 }
 
 /** The districts that have a pool mesh. */
-export type PoolDistrictId = "pier" | "lunapark" | "gym";
+export type PoolDistrictId = "pier" | "lunapark" | "gym" | "park" | "garden";
 
 /** Names of the three pool meshes in the built scene. */
 export const NIGHT_POOL_NAMES: Readonly<Record<PoolDistrictId, string>> = {
   pier: "pier:light-pools",
   lunapark: "lunapark:light-pools",
   gym: "gym:light-pools",
+  park: "park:light-pools",
+  garden: "garden:light-pools",
 };
 
 export const NIGHT_POOLS = {
@@ -93,7 +98,28 @@ export const NIGHT_POOLS = {
     entrance: { radiusX: 7, radiusZ: 3.6, strength: 0.3, frontM: 3.6 },
     booth: { radius: 2.6, strength: 0.4, frontM: 1.9 },
     dart: { radiusX: 3.6, radiusZ: 2.4, strength: 0.42, frontM: 1.7 },
+    /** Inside the dart stall: under its awning, where the front pool does not reach (stage 15 QA). */
+    dartInside: { radiusX: 1.9, radiusZ: 1.5, strength: 0.4 },
     clip: LUNAPARK_DISTRICT.bounds,
+  },
+
+  /** Under each lamp post of the park (the low tier builds only the essential ones). */
+  park: {
+    lift: 0.06,
+    lamp: { radius: 3.4, strength: 0.5 },
+    clip: PARK_DISTRICT.bounds,
+  },
+
+  /**
+   * The garden's fire pit throws a warm pool over its deck (clipped to the deck's boards, so it
+   * does not float over the grass). Warmer and stronger than a lamp's; the pool's own slow flicker
+   * (it stops under reduced motion) is the fire's.
+   */
+  garden: {
+    /** The pool lies this far over the deck's top. */
+    lift: 0.02,
+    firePit: { radius: 4.6, strength: 0.6 },
+    clip: GARDEN_DECK.box satisfies GroundBox,
   },
 
   gym: {
@@ -132,7 +158,7 @@ export function pierPoolSpots(foliageScale = 1): PoolSpot[] {
  * entrance sign, the ticket booth and the dart stall.
  */
 export function lunaparkPoolSpots(foliageScale = 1): PoolSpot[] {
-  const { lift, strings, lantern, wheel, carousel, ship, entrance, booth, dart, clip } =
+  const { lift, strings, lantern, wheel, carousel, ship, entrance, booth, dart, dartInside, clip } =
     NIGHT_POOLS.lunapark;
   const y = GROUND_Y + lift;
   const spots: PoolSpot[] = [];
@@ -191,6 +217,15 @@ export function lunaparkPoolSpots(foliageScale = 1): PoolSpot[] {
     strength: dart.strength,
     clip,
   });
+  spots.push({
+    x: DART_STALL.x,
+    y,
+    z: DART_STALL.z,
+    radiusX: dartInside.radiusX,
+    radiusZ: dartInside.radiusZ,
+    strength: dartInside.strength,
+    clip,
+  });
   return spots;
 }
 
@@ -225,6 +260,20 @@ export function gymPoolSpots(): PoolSpot[] {
   return spots;
 }
 
+/** A pool under each built lamp post of the park (the low tier builds only the essential ones). */
+export function parkPoolSpots(foliageScale = 1): PoolSpot[] {
+  const { lift, lamp, clip } = NIGHT_POOLS.park;
+  return PARK_LAMPS.filter((post) => post.essential || foliageScale >= 1).map((post) =>
+    round(post, GROUND_Y + lift, lamp.radius, lamp.strength, clip),
+  );
+}
+
+/** The fire pit's pool on its deck. */
+export function gardenPoolSpots(): PoolSpot[] {
+  const { lift, firePit, clip } = NIGHT_POOLS.garden;
+  return [round(FIRE_PIT.at, GARDEN_DECK.height + lift, firePit.radius, firePit.strength, clip)];
+}
+
 /** The pools of a district (the low tier passes a `foliageScale` below 1). */
 export function poolSpotsOf(district: PoolDistrictId, foliageScale = 1): PoolSpot[] {
   switch (district) {
@@ -234,5 +283,9 @@ export function poolSpotsOf(district: PoolDistrictId, foliageScale = 1): PoolSpo
       return lunaparkPoolSpots(foliageScale);
     case "gym":
       return gymPoolSpots();
+    case "park":
+      return parkPoolSpots(foliageScale);
+    case "garden":
+      return gardenPoolSpots();
   }
 }

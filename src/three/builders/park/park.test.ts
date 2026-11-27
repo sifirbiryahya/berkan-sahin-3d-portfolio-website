@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { Mesh, Vector3 } from "three";
 
+import { NIGHT_POOL_NAMES, poolSpotsOf } from "@/config/nightPools";
+
 import { benchModelStretchX } from "@/config/benchModel";
 import { budgetDrawCalls, budgetTriangles } from "@/config/budget";
 import { CAMERA } from "@/config/camera";
@@ -18,6 +20,8 @@ import {
   PARK_APPARATUS,
   PARK_BENCHES,
   PARK_BOUNDS,
+  PARK_LAMPS,
+  PARK_NAMES,
   PARK_EDGE_MARGIN_M,
   PARK_PADS,
   PARK_PATHS,
@@ -50,6 +54,8 @@ const park = DISTRICTS.park;
 const models = await loadModelSetFromDisk(DISTRICT_MODEL_IDS);
 const lowModels = await loadModelSetFromDisk(DISTRICT_MODEL_IDS, "low");
 
+/** A lamp head is one box: 36 vertices (two triangles on each of 6 faces, not indexed). */
+const HEAD_VERTICES = 36;
 /** Resolution of the overlap check (metres). */
 const CELL_M = 0.2;
 const HALF = 1 / 2;
@@ -306,12 +312,13 @@ describe("the park on the navigation grid", () => {
 describe("the park's build cost", () => {
   /** The shell (floor, fence and gate posts, name boards) is built apart: two calls. */
   const SHELL_CALLS = 2;
-  /** Flat, timber, canopy and the metal; and the moving parts: three swing seats and the plank. */
-  const MERGED_MESHES = 4;
+  /** Flat, timber, canopy, the metal and the lamp heads' glass; the night light pools; and the moving parts: three swing seats and the plank. */
+  const MERGED_MESHES = 5 + 1;
   const MOVING_MESHES = 3 + 1;
   /** Stage 15E' added at most three meshes to the seven the park had: the metal, the atlas and one spare. */
   const MESHES_BEFORE = 3 + MOVING_MESHES;
-  const ADDED_MESHES_MAX = 3;
+  /** Stage 15 QA added the lamp heads' glass and the lamps' night light pools: two more. */
+  const ADDED_MESHES_MAX = 3 + 2;
   /** The quality tiers' foliage scales (config/quality.ts: low 0.5, medium and high 1). */
   const LOW_TIER_SCALE = 0.5;
   /** The park alone stays a small part of what a whole view may draw (calls and triangles of its tier). */
@@ -360,6 +367,32 @@ describe("the park's build cost", () => {
     });
     expect(bare).toContain("park:metal");
     expect(bare).not.toContain("park:atlas");
+  });
+});
+
+describe("the park's lamps at night (stage 15 QA)", () => {
+  it("draw every lamp head on the glowing glass material, one mesh for all", () => {
+    for (const scale of [1, 0.5]) {
+      const group = createPark(mats, scale);
+      const glass = group.getObjectByName(PARK_NAMES.glass);
+      expect(glass).toBeInstanceOf(Mesh);
+      expect((glass as Mesh).material).toBe(mats.glass);
+      const lamps = PARK_LAMPS.filter((lamp) => scale >= 1 || lamp.essential);
+      const heads = (glass as Mesh).geometry.getAttribute("position").count / HEAD_VERTICES;
+      expect(heads).toBe(lamps.length);
+    }
+  });
+
+  it("has one pool of light per built lamp, on the shared pool material", () => {
+    for (const scale of [1, 0.5]) {
+      const group = createPark(mats, scale);
+      const pools = group.getObjectByName(NIGHT_POOL_NAMES.park);
+      expect(pools).toBeInstanceOf(Mesh);
+      expect((pools as Mesh).material).toBe(mats.nightPool);
+      expect(poolSpotsOf("park", scale)).toHaveLength(
+        PARK_LAMPS.filter((lamp) => scale >= 1 || lamp.essential).length,
+      );
+    }
   });
 });
 

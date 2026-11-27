@@ -93,6 +93,17 @@ export const DART_STALL = {
   bulbLiftM: 0.06,
   /** The bulbs along the awning's front edge (count) and their size. */
   edgeBulbs: { count: 9, radiusM: 0.07 },
+  /**
+   * The inside is lit at night (stage 15 QA: it was pitch black): a row of glowing bulbs under the
+   * roof above the boards (`count`, their size, how far under the roof and in front of the back
+   * wall), and a glowing brass plate behind each board, `plateGrow` times the board's size, so the
+   * boards stand out dark against a warm glow. All of it is glass (one call, shared with the signs).
+   * A pool of light lies on the floor under it (`NIGHT_POOLS.lunapark.dartInside`).
+   */
+  inner: {
+    bulbs: { count: 5, radiusM: 0.06, belowRoofM: 0.22, fromBackM: 0.45 },
+    plate: { grow: 1.5, thicknessM: 0.02, offWallM: 0.004, color: PALETTE.brass },
+  },
   colors: {
     wall: PALETTE.navy,
     inside: PALETTE.charcoal,

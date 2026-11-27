@@ -1,6 +1,7 @@
 import { Mesh, type Group, type Material } from "three";
 
 import { DISTRICT_MODELS } from "@/config/models";
+import { PARK_NAMES } from "@/config/park";
 
 import { MeshBatch, type ShadowFlags } from "@/three/geometry/batch";
 import { mergeOrThrow } from "@/three/geometry/merge";
@@ -24,6 +25,8 @@ export interface ParkBatches {
   metal: MeshBatch;
   /** The textured Poly Haven models (benches, crates, bins, the cabinet), drawn with the atlas of the group `park`. */
   atlas: MeshBatch;
+  /** The lamp heads: warm glass (unlit, so they shine at night and bloom on the high tier). */
+  glass: MeshBatch;
 }
 
 export function createParkBatches(): ParkBatches {
@@ -33,10 +36,13 @@ export function createParkBatches(): ParkBatches {
     canopy: new MeshBatch(),
     metal: new MeshBatch(),
     atlas: new MeshBatch(),
+    glass: new MeshBatch(),
   };
 }
 
 const SOLID: ShadowFlags = { cast: true, receive: true };
+/** The lamp heads shine by themselves: no shadow of theirs, none on them. */
+const GLOWING: ShadowFlags = {};
 
 /**
  * A moving part (a swing seat, the seesaw plank) as a mesh of its own: it casts no shadow, because
@@ -77,6 +83,9 @@ export function mergeSteps(
       merge(batches.timber, "park:timber", mats.timber);
       merge(batches.canopy, "park:canopy", mats.canopy);
       merge(batches.metal, "park:metal", mats.metal);
+      if (!batches.glass.isEmpty) {
+        group.add(batches.glass.toMesh(PARK_NAMES.glass, mats.glass, GLOWING));
+      }
       const atlas = models?.atlasMaterial(DISTRICT_MODELS.park.atlasGroup);
       if (atlas) merge(batches.atlas, "park:atlas", atlas);
     },

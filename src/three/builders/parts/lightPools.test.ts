@@ -8,7 +8,7 @@ import { createFlatMaterialSet } from "@/three/materials/createMaterialSet";
 import { countStats } from "../stats";
 import { createLightPools } from "./lightPools";
 
-const DISTRICT_IDS: readonly PoolDistrictId[] = ["pier", "lunapark", "gym"];
+const DISTRICT_IDS: readonly PoolDistrictId[] = ["pier", "lunapark", "gym", "park", "garden"];
 const LOW_TIER_SCALE = 0.5;
 /** Components of an instance's clip box. */
 const CLIP_COMPONENTS = 4;
@@ -56,14 +56,15 @@ describe("createLightPools", () => {
     expect(clips?.count).toBe(spots.length);
     expect(clips?.itemSize).toBe(CLIP_COMPONENTS);
     spots.forEach((spot, index) => {
-      expect(clips?.getX(index)).toBe(spot.clip.minX);
-      expect(clips?.getZ(index)).toBe(spot.clip.maxX);
+      // The clip box rides in 32-bit floats.
+      expect(clips?.getX(index)).toBeCloseTo(spot.clip.minX, 4);
+      expect(clips?.getZ(index)).toBeCloseTo(spot.clip.maxX, 4);
       expect(mesh?.instanceColor?.getX(index)).toBeCloseTo(spot.strength);
     });
   });
 
-  it("draws fewer pools on the low tier for the pier and the fun fair", () => {
-    for (const id of ["pier", "lunapark"] as const) {
+  it("draws fewer pools on the low tier for the pier, the fun fair and the park", () => {
+    for (const id of ["pier", "lunapark", "park"] as const) {
       const full = createLightPools(id, mats, 1);
       const low = createLightPools(id, mats, LOW_TIER_SCALE);
       expect(low?.count ?? 0).toBeLessThan(full?.count ?? 0);

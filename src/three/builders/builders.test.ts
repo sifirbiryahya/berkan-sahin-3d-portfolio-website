@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { HOUSE, HOUSE_VARIANTS } from "@/config/builders";
 import { BUDGET } from "@/config/budget";
 import { BENCHES, FLOWER_BEDS, MARKET_STALLS, WELLS } from "@/config/props";
+import { NIGHT_POOL_NAMES } from "@/config/nightPools";
 import { BOATS, PIER } from "@/config/scenery";
 import { DOOR_FRONT_DISTANCE, WORLD_HOUSE_LIST, type WorldHouse } from "@/config/world";
 import { PART_ATTRIBUTES } from "@/three/geometry/attributes";
@@ -34,6 +35,16 @@ import { countStats } from "./stats";
 import { meshesOf, positionHash } from "./testing";
 
 const mats: MaterialSet = createFlatMaterialSet();
+
+/**
+ * The meshes the part contract (position, normal, uv, colour; counter-clockwise triangles) holds
+ * for: the night light pools are not parts, they are instanced quads on their own shader (their
+ * own tests are in `parts/lightPools.test.ts`).
+ */
+function contractMeshes(root: Object3D): Mesh[] {
+  const pools: readonly string[] = Object.values(NIGHT_POOL_NAMES);
+  return meshesOf(root).filter((mesh) => !pools.includes(mesh.name));
+}
 // The real baked models (public/models), as the browser loads them (docs/adr/0021).
 const models = await loadModelSetFromDisk();
 const RAY_HEIGHT = 50;
@@ -222,7 +233,7 @@ describe("builder contract", () => {
       });
 
       it("merged meshes carry exactly position, normal, uv and color", () => {
-        for (const mesh of meshesOf(group)) {
+        for (const mesh of contractMeshes(group)) {
           const geometry = mesh.geometry;
           expect(Object.keys(geometry.attributes).sort()).toEqual([...PART_ATTRIBUTES].sort());
           const count = geometry.getAttribute("position").count;
@@ -233,7 +244,7 @@ describe("builder contract", () => {
       });
 
       it("has finite positions, normals, uvs and colours, and valid indices", () => {
-        for (const mesh of meshesOf(group)) {
+        for (const mesh of contractMeshes(group)) {
           const geometry = mesh.geometry;
           const count = geometry.getAttribute("position").count;
           for (const attribute of PART_ATTRIBUTES) {
@@ -256,7 +267,7 @@ describe("builder contract", () => {
         const b = new Vector3();
         const c = new Vector3();
         const n = new Vector3();
-        for (const mesh of meshesOf(group)) {
+        for (const mesh of contractMeshes(group)) {
           const position = mesh.geometry.getAttribute("position");
           const normal = mesh.geometry.getAttribute("normal");
           let wrong = 0;

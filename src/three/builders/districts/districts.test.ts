@@ -2,6 +2,7 @@ import { Mesh, type Object3D } from "three";
 import { describe, expect, it } from "vitest";
 
 import { DISTRICTS, OPEN_DISTRICTS, gatePose, type DistrictId } from "@/config/districts";
+import { NIGHT_POOL_NAMES } from "@/config/nightPools";
 import { PARK_NAMES, SWING_SET } from "@/config/park";
 import { createFlatMaterialSet } from "@/three/materials/createMaterialSet";
 import { runStagedBuild } from "@/three/world/stagedBuild";
@@ -22,15 +23,17 @@ function districtGroup(root: Object3D, id: DistrictId): Object3D {
 
 /** The meshes the garden is merged into, in the order of its merging. */
 /** The meshes the park is merged into (besides its moving parts). */
-const PARK_MESHES = ["park:flat", "park:timber", "park:canopy"];
+const PARK_MESHES = ["park:flat", "park:timber", "park:canopy", "park:glass"];
 
 const GARDEN_MESHES = [
   "garden:flat",
   "garden:stone",
   "garden:timber",
+  "garden:glass",
   "garden:canopy",
   "garden:leaves",
   "garden:petals",
+  NIGHT_POOL_NAMES.garden,
 ];
 
 describe("the district build (docs/adr/0019)", () => {
@@ -88,7 +91,7 @@ describe("the district build (docs/adr/0019)", () => {
     for (const stage of stages) expect(stage.weight).toBeGreaterThan(0);
   });
 
-  it("adds only the garden's shell to the scene until its last stage, then its six meshes", () => {
+  it("adds only the garden's shell to the scene until its last stage, then its eight meshes", () => {
     const target = createDistrictsGroup();
     const stages = districtBuildStages(mats, undefined, [DISTRICTS.garden]);
     const shellMeshes = ["floor", "timber"];

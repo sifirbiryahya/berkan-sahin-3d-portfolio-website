@@ -16,11 +16,13 @@ import {
   createMovers,
 } from "./equipment";
 import { addPads, addPaths } from "./parkGround";
+import { createLightPools } from "../parts/lightPools";
 
 /**
  * The park's build in small steps (docs/adr/0019, 12C addendum): the paths; the rubber and sand pads
  * under the equipment; one step for each group of equipment (swings, slide and tower, monkey bars, seesaw and
  * sandbox); the benches; the trees; the lamps, bins and fountain; the merging into meshes. The
+ * lamp heads are warm glass with a night light pool under each (stage 15 QA). The
  * moving parts (each swing seat, the seesaw plank) are meshes of their own on named pivots
  * (`PARK_NAMES`). `foliageScale` below 1 (the low tier) leaves out the trees, lamps and bins that are
  * not essential and the equipment's bolt heads (the chains get fewer links); the equipment and the
@@ -50,6 +52,10 @@ export function createParkBuild(
       () => addFurniture(batches, foliageScale, models),
       () => group.add(...createMovers(mats, foliageScale)),
       ...mergeSteps(batches, mats, group, models),
+      () => {
+        const pools = createLightPools("park", mats, foliageScale);
+        if (pools) group.add(pools);
+      },
     ],
     finish: () => group,
   };

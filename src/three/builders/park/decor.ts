@@ -108,7 +108,8 @@ function addLamp(batches: ParkBatches, matrix: Matrix4): void {
     matrix,
   );
   const headY = base.height + post.height;
-  batches.flat.add(
+  // The head is warm glass (unlit): it shines at night, and a pool of light lies under it.
+  batches.glass.add(
     block({
       size: { x: head.size, y: head.height, z: head.size },
       at: { x: 0, y: headY + head.height / 2, z: 0 },

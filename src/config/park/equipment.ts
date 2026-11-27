@@ -318,6 +318,8 @@ export const PARK_SOLIDS = {
 /** Names of the moving parts in the built world (the animation finds them by name). */
 export const PARK_NAMES = {
   group: "park",
+  /** The lamp heads: one merged mesh on the glowing glass material (stage 15 QA). */
+  glass: "park:glass",
   swingSeat: (index: number) => `park:swing-seat:${index}`,
   seesawPlank: "park:seesaw-plank",
 } as const;

@@ -5,8 +5,10 @@ import { DISTRICTS, type DistrictId } from "@/config/districts";
 import { NIGHT_POOL_NAMES, type PoolDistrictId } from "@/config/nightPools";
 import { createFlatMaterialSet } from "@/three/materials/createMaterialSet";
 
+import { createGarden } from "./garden/createGarden";
 import { createGym } from "./gym/createGym";
 import { createLunapark } from "./lunapark/createLunapark";
+import { createPark } from "./park/createPark";
 import { createWalkablePier } from "./pier/createPierBuild";
 import { countStats } from "./stats";
 
@@ -21,6 +23,8 @@ const BUILDS: Record<PoolDistrictId, (scale: number) => Group> = {
   pier: (scale) => createWalkablePier(mats, scale),
   lunapark: (scale) => createLunapark(mats, scale),
   gym: (scale) => createGym(mats, scale),
+  park: (scale) => createPark(mats, scale),
+  garden: (scale) => createGarden(mats, scale),
 };
 
 function poolMeshes(group: Group, id: PoolDistrictId): Mesh[] {

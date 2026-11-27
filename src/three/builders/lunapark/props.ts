@@ -28,6 +28,8 @@ import { beam, bulb, signBulbs, turnedBox } from "./parts";
 
 const HALF = 1 / 2;
 const QUARTER_TURN = Math.PI / 2;
+/** The inner bulbs span this share of the space between the side walls. */
+const INNER_SPAN_SHARE = 0.85;
 
 /**
  * The drums and crates (Poly Haven models of the atlas group `lunapark`): a crate stack is crates
@@ -156,6 +158,7 @@ export function addDartStall(batches: LunaparkBatches, models?: ModelSet): void 
     ),
   );
   addAwning(batches);
+  addInnerLight(batches, backZ + wallM);
   addDartboards(batches, models, backZ + wallM);
   addDartSign(batches);
 }
@@ -208,6 +211,47 @@ function addAwning(batches: LunaparkBatches): void {
         colors.bulb[i % colors.bulb.length] ?? colors.bulb[0],
       ),
     );
+  }
+}
+
+/**
+ * What lights the inside of the dart stall at night: glowing bulbs under the roof and a glowing
+ * brass plate behind each board (the glass batch, so they shine at night and bloom on the high tier).
+ */
+function addInnerLight(batches: LunaparkBatches, wallFaceZ: number): void {
+  const { x, widthM, wallHeightM, boards, colors, inner } = DART_STALL;
+  const { bulbs, plate } = inner;
+  const board = modelSize(DISTRICT_MODELS.lunaparkProps.dartboard);
+  const span = (widthM - DART_STALL.wallM * 2) * HALF;
+  for (let i = 0; i < bulbs.count; i += 1) {
+    const t = bulbs.count > 1 ? i / (bulbs.count - 1) : HALF;
+    batches.bulbs.add(
+      bulb(
+        {
+          x: x + (t * 2 - 1) * span * INNER_SPAN_SHARE,
+          y: GROUND_Y + wallHeightM - bulbs.belowRoofM,
+          z: wallFaceZ + bulbs.fromBackM,
+        },
+        bulbs.radiusM,
+        colors.bulb[i % colors.bulb.length] ?? colors.bulb[0],
+      ),
+    );
+  }
+  const radius = Math.max(board.width, board.height) * HALF * plate.grow;
+  for (let i = 0; i < boards.count; i += 1) {
+    const disc = paint(
+      cylinderGeometry(radius, radius, plate.thicknessM, LUNAPARK_STAND_IN_SIDES.disc),
+      plate.color,
+    );
+    // A disc facing south: a cylinder turned a quarter about x, its back on the wall.
+    disc.translate(0, -plate.thicknessM * HALF, 0);
+    disc.applyMatrix4(new Matrix4().makeRotationX(QUARTER_TURN));
+    disc.translate(
+      x + (i - (boards.count - 1) * HALF) * boards.spacingM,
+      GROUND_Y + boards.centerY,
+      wallFaceZ + plate.offWallM + plate.thicknessM * HALF,
+    );
+    batches.bulbs.add(disc);
   }
 }
 

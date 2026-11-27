@@ -260,6 +260,33 @@ describe("the props, the dart stall, the lanterns, the signs and the coaster wit
     expect(missing.map((o) => o.id)).toEqual([]);
   });
 
+  it("light the inside of the dart stall at night: glowing bulbs under the roof and a glowing plate behind each board (stage 15 QA)", () => {
+    const group = createLunapark(mats, 1, models);
+    const stall = DART_STALL;
+    const glass = mesh(group, LUNAPARK_NAMES.bulbs);
+    expect((glass.material as MeshBasicMaterial).name).toBe("glass");
+    const position = glass.geometry.getAttribute("position");
+    const backZ = stall.z - stall.depthM * HALF + stall.wallM;
+    const insideBulbs = new Set<string>();
+    const plateVertices: number[] = [];
+    for (let i = 0; i < position.count; i += 1) {
+      const x = position.getX(i);
+      const y = position.getY(i);
+      const z = position.getZ(i);
+      const inX = Math.abs(x - stall.x) <= stall.widthM * HALF - stall.wallM;
+      // Under the roof, between the walls and in front of the back wall: the inner bulbs.
+      if (inX && z > backZ + stall.inner.bulbs.fromBackM / 2 && z < stall.z + stall.depthM * HALF) {
+        if (y > stall.wallHeightM - stall.inner.bulbs.belowRoofM * 2 && y < stall.wallHeightM) {
+          insideBulbs.add(`${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}`);
+        }
+      }
+      // A plate lies flat against the back wall.
+      if (inX && Math.abs(z - backZ) < stall.inner.plate.thicknessM * 2) plateVertices.push(y);
+    }
+    expect(insideBulbs.size).toBeGreaterThanOrEqual(stall.inner.bulbs.count);
+    expect(plateVertices.length).toBeGreaterThan(0);
+  });
+
   it("keep the dart stall's boards inside its walls and its sign on the roof", () => {
     const group = createLunapark(mats, 1, models);
     const points = standingVertices(group);

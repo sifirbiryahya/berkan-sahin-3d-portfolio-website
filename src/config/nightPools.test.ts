@@ -6,7 +6,17 @@ import { GYM_PLATFORM } from "./gym/layout";
 import { CAROUSEL } from "./lunapark/carousel";
 import { LIGHT_POSTS, LIGHT_STRINGS } from "./lunapark/decor";
 import { LUNAPARK_LANTERNS } from "./lunapark/props";
-import { NIGHT_POOLS, gymPoolSpots, lunaparkPoolSpots, pierPoolSpots } from "./nightPools";
+import { FIRE_PIT, GARDEN_DECK } from "./garden/camp";
+import {
+  NIGHT_POOLS,
+  gardenPoolSpots,
+  gymPoolSpots,
+  lunaparkPoolSpots,
+  parkPoolSpots,
+  pierPoolSpots,
+} from "./nightPools";
+import { PARK_LAMPS } from "./park/decor";
+import { DART_STALL } from "./lunapark/props";
 import { PIER_DECK, PIER_HEAD, PIER_LAMPS, PIER_TOP_Y } from "./pier";
 
 const LOW_TIER_SCALE = 0.5;
@@ -130,6 +140,60 @@ describe("the gym's light pools", () => {
       expect(spot.clip).toEqual(GYM_PLATFORM.box);
     }
     expect(spots[spots.length - 1]?.clip).toEqual(DISTRICTS.gym.bounds);
+  });
+});
+
+describe("the park's light pools (stage 15 QA)", () => {
+  const spots = parkPoolSpots();
+
+  it("lie under every lamp post, one each, derived from the lamp config", () => {
+    expect(spots).toHaveLength(PARK_LAMPS.length);
+    PARK_LAMPS.forEach((lamp, index) => {
+      expect(spots[index]).toMatchObject({ x: lamp.x, z: lamp.z });
+    });
+  });
+
+  it("light only the lamps the low tier builds", () => {
+    const low = parkPoolSpots(LOW_TIER_SCALE);
+    expect(low).toHaveLength(PARK_LAMPS.filter((lamp) => lamp.essential).length);
+    expect(low.length).toBeGreaterThan(0);
+    expect(low.length).toBeLessThan(spots.length);
+  });
+
+  it("stay inside the park, clipped to it, and dim enough not to blow out", () => {
+    for (const spot of spots) {
+      expect(boxContains(DISTRICTS.park.bounds, spot)).toBe(true);
+      expect(spot.clip).toEqual(DISTRICTS.park.bounds);
+      expect(spot.strength).toBeLessThan(MAX_PEAK);
+    }
+  });
+});
+
+describe("the garden's fire pit pool (stage 15 QA)", () => {
+  const spots = gardenPoolSpots();
+
+  it("lies on the deck under the fire pit, clipped to the deck's boards", () => {
+    expect(spots).toHaveLength(1);
+    expect(spots[0]).toMatchObject({ x: FIRE_PIT.at.x, z: FIRE_PIT.at.z });
+    expect(spots[0]?.y).toBeGreaterThan(GARDEN_DECK.height);
+    expect(spots[0]?.clip).toEqual(GARDEN_DECK.box);
+    expect(middleInside(spots[0] ?? { x: 0, z: 0 }, GARDEN_DECK.box)).toBe(true);
+  });
+
+  it("is warmer and stronger than a lamp's pool but still below the blow-out limit", () => {
+    const [spot] = spots;
+    expect(spot?.strength ?? 0).toBeGreaterThan(NIGHT_POOLS.park.lamp.strength);
+    expect(spot?.strength ?? 1).toBeLessThan(MAX_PEAK + EDGE_TOLERANCE_M);
+  });
+});
+
+describe("the dart stall's inner pool (stage 15 QA)", () => {
+  it("lies on the floor inside the stall, not only in front of it", () => {
+    const inside = lunaparkPoolSpots().find(
+      (spot) => spot.x === DART_STALL.x && spot.z === DART_STALL.z,
+    );
+    expect(inside).toBeDefined();
+    expect(inside?.radiusX).toBeLessThanOrEqual(DART_STALL.widthM);
   });
 });
 
