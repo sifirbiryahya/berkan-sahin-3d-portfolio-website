@@ -22,6 +22,7 @@ import { cylinderGeometry, place, placementMatrix } from "@/three/geometry/shape
 import type { ModelSet } from "@/three/models/modelSet";
 
 import { addAtlasModel, atlasModelReady } from "../atlasModels";
+import { bulb } from "../lunapark/parts";
 import { ball } from "../flowers/parts";
 import { block, styled } from "../parts/style";
 import { bar } from "../playground/parts";
@@ -125,6 +126,28 @@ function addLogs(batches: GardenBatches): void {
   }
 }
 
+/** Glowing embers scattered between the logs, on the glass material (so they shine at night). */
+function addEmbers(batches: GardenBatches): void {
+  const { at, embers } = FIRE_PIT;
+  const random = mulberry32(embers.seed);
+  for (let i = 0; i < embers.count; i += 1) {
+    const angle = random() * TAU;
+    // The square root spreads the lumps evenly over the disc instead of crowding its middle.
+    const distance = Math.sqrt(random()) * embers.radius;
+    batches.glass.add(
+      bulb(
+        {
+          x: at.x + Math.cos(angle) * distance,
+          y: embers.y + between(random, 0, embers.sizeM),
+          z: at.z + Math.sin(angle) * distance,
+        },
+        embers.sizeM * between(random, embers.scale.min, embers.scale.max),
+        embers.color,
+      ),
+    );
+  }
+}
+
 /**
  * The fire pit: the Poly Haven stone ring (`stone-fire-pit`) when it is loaded; else a ring of stone
  * blocks round an ash bed. Either way three logs lie in it.
@@ -164,6 +187,7 @@ export function addFirePit(batches: GardenBatches, models?: ModelSet): void {
     );
   }
   addLogs(batches);
+  addEmbers(batches);
 }
 
 /** The picnic table (timber): a top of boards, a bench each side and two trestles, built along x and turned. */

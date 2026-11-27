@@ -38,7 +38,8 @@ export const GARDEN_CONIFERS: readonly Conifer[] = [
   { id: "west-3", kind: "slender", x: -90.7, z: 10.4, yawDeg: 90, scale: 0.85 },
   { id: "north-west", kind: "pine", x: -90.6, z: -22.6, yawDeg: 20, scale: 0.9 },
   { id: "north-1", kind: "slender", x: -71.4, z: -22.6, yawDeg: 0, scale: 0.8 },
-  { id: "north-east", kind: "cypress", x: -43.4, z: -14.6, yawDeg: 0, scale: 0.9 },
+  // Behind the rosemary rows' east end, not at the tool corner's door: it closed the way in (stage 15 QA).
+  { id: "north-east", kind: "cypress", x: -43.4, z: -21, yawDeg: 0, scale: 0.9 },
 ];
 
 /** A conifer's trunk as a navigation obstacle (radius times its scale). */

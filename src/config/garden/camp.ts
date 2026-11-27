@@ -54,6 +54,22 @@ export const FIRE_PIT = {
     stack: 1.3,
     color: "#3b2a1d",
   },
+  /**
+   * The embers between the logs: small glowing lumps on the glass material (unlit, so they shine at
+   * night and bloom on the high tier), scattered over a disc of `radius` at `y` over the ground.
+   * The glow by day is dim (the glass follows the time of day). A warm pool lies under them at night
+   * (`NIGHT_POOLS.garden`). The same lumps are drawn with or without the pit model.
+   */
+  embers: {
+    count: 11,
+    radius: 0.36,
+    sizeM: 0.075,
+    /** A lump is this share of `sizeM` across (random between the two). */
+    scale: { min: 0.7, max: 1 },
+    y: 0.1,
+    color: "#ff7424",
+    seed: 71,
+  },
   /** The ring of blocks that stands in for the model: block count, radius, size and heights. */
   standIn: {
     blocks: 9,
@@ -92,7 +108,7 @@ export interface GardenPlanter extends CampPlace {
 export const GARDEN_PLANTERS: readonly GardenPlanter[] = [
   { id: "deck-north-east", model: 1, x: -82.4, z: 12.9, yawDeg: 0 },
   { id: "deck-south-west", model: 0, x: -89.5, z: 18.3, yawDeg: 0 },
-  { id: "tool-corner", model: 0, x: -44.4, z: -15.8, yawDeg: 90 },
+  { id: "tool-corner", model: 0, x: -53, z: -17.2, yawDeg: 90 },
 ];
 
 /** The size of a planter box as the baked model (width along its length, depth across). */
@@ -124,10 +140,17 @@ export const PLANTER_PLANTING = {
   seed: 83,
 } as const;
 
-/** The tool wall in the north east: planks on two posts, the tools hung and leaned on it, a workbench in front. */
+/**
+ * The tool wall in the north east: planks on two posts, the tools hung and leaned on it, a workbench
+ * in front. It stands in the free ground between the rosemary rows (north) and the hydrangeas
+ * (south), nearly 1 m in front of the rosemary (the ground between is blocked) and with a 2.2 m walk between
+ * the bench and the hydrangeas, so it can be walked up to (stage 15 QA: it stood against them, and the lane between
+ * the rows let the character walk behind it and through the bed; `obstacles.ts` now closes the rows,
+ * the lane and the ground behind the wall).
+ */
 export const TOOL_CORNER = {
   wall: {
-    center: { x: -49, z: -17.75 },
+    center: { x: -49, z: -17.2 },
     width: 6,
     height: 1.9,
     thickness: 0.14,
@@ -144,7 +167,7 @@ export const TOOL_CORNER = {
     obstacleDepth: 0.9,
   },
   workbench: {
-    at: { x: -49.2, z: -16.4 },
+    at: { x: -49.2, z: -15.85 },
     width: 2.4,
     depth: 0.8,
     height: 0.85,
@@ -152,8 +175,8 @@ export const TOOL_CORNER = {
     leg: 0.08,
     shelfHeight: 0.28,
     shelfThickness: 0.04,
-    wood: "#5a3e27",
-    woodDark: "#3a281c",
+    wood: "#9a7650",
+    woodDark: "#6a4a30",
   },
   /** The tools by their x on the wall (z is the wall's front). `leanDeg` tilts a tool back against it. */
   items: {
@@ -162,7 +185,7 @@ export const TOOL_CORNER = {
     hose: { x: -47.1, y: 0.95 },
     wateringCan: { x: -50.2, yawDeg: 30 },
     trowel: { x: -48.2, yawDeg: -25 },
-    bucket: { x: -46.3, z: -16.5 },
+    bucket: { x: -46.3, z: -15.95 },
   },
   /** A tool leans out from the wall by this much more than its tilt needs. */
   footGap: 0.04,

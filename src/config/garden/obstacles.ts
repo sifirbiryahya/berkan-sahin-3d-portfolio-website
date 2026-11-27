@@ -8,6 +8,7 @@ import {
   TOOL_CORNER,
   planterSize,
 } from "./camp";
+import { GARDEN_BOUNDS } from "./layout";
 import { CONIFER_SOLID_RADIUS_M, GARDEN_CONIFERS, GARDEN_TOPIARY, TOPIARY_SHAPES } from "./plants";
 import { GARDEN_HUB, BIRD_BATH, ROSE_BEDS, ROSE_HEDGE, roseBedCenters } from "./roses";
 import {
@@ -127,12 +128,40 @@ function structureObstacles(): GardenObstacle[] {
 }
 
 /**
+ * The rosemary rows in the north east with the lane between them and the strip behind them up to
+ * the fence, as one block: the character cannot walk in the lane, which read as walking through the
+ * bed, nor behind the tool wall that stands in front of the rows. The wall's own obstacle reaches
+ * back to this block's front, so no gap is left between them.
+ */
+const ROSEMARY_BED_PREFIX = "rosemary-";
+
+function rosemaryBlock(): RectObstacle & { frontZ: number } {
+  const rows = GARDEN_FLOWER_BEDS.filter((bed) => bed.id.startsWith(ROSEMARY_BED_PREFIX));
+  const minX = Math.min(...rows.map((bed) => bed.center.x - bed.width * HALF));
+  const maxX = Math.max(...rows.map((bed) => bed.center.x + bed.width * HALF));
+  const frontZ = Math.max(...rows.map((bed) => bed.center.z + bed.depth * HALF));
+  const backZ = GARDEN_BOUNDS.minZ;
+  return {
+    ...rect(
+      "garden:rosemary-block",
+      (minX + maxX) * HALF,
+      (backZ + frontZ) * HALF,
+      maxX - minX,
+      frontZ - backZ,
+    ),
+    frontZ,
+  };
+}
+
+/**
  * The fire-pit corner and the tool corner (`camp.ts`): the pit, the picnic table, the planter boxes,
  * the tool wall, the workbench and the bucket. They are drawn on every tier and with or without the
  * models (the stand-ins have the models' sizes), so each obstacle always has something to block it.
  */
 function campObstacles(): GardenObstacle[] {
   const { wall, workbench, items, bucketRadius } = TOOL_CORNER;
+  const { frontZ: rosemaryFrontZ, ...block } = rosemaryBlock();
+  const wallFrontZ = wall.center.z + wall.obstacleDepth * HALF;
   return [
     circle("garden:fire-pit", FIRE_PIT.at.x, FIRE_PIT.at.z, FIRE_PIT.solidRadius),
     rect(
@@ -154,7 +183,15 @@ function campObstacles(): GardenObstacle[] {
         planter.yawDeg,
       );
     }),
-    rect("garden:tool-wall", wall.center.x, wall.center.z, wall.width, wall.obstacleDepth),
+    // From the rosemary block's front to the wall's front: nothing is left to walk behind the wall.
+    rect(
+      "garden:tool-wall",
+      wall.center.x,
+      (rosemaryFrontZ + wallFrontZ) * HALF,
+      wall.width,
+      wallFrontZ - rosemaryFrontZ,
+    ),
+    block,
     rect("garden:workbench", workbench.at.x, workbench.at.z, workbench.width, workbench.depth),
     circle("garden:bucket", items.bucket.x, items.bucket.z, bucketRadius),
   ];

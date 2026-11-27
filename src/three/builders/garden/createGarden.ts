@@ -4,6 +4,7 @@ import type { MaterialSet } from "@/three/materials/createMaterialSet";
 import type { ModelSet } from "@/three/models/modelSet";
 
 import type { DistrictContent } from "../districtContent";
+import { createLightPools } from "../parts/lightPools";
 import { archSteps } from "./arch";
 import { createGardenBatches, mergeSteps } from "./batches";
 import { addBenches } from "./benches";
@@ -70,6 +71,10 @@ function gardenBuild(
         addGrass(batches, foliageScale);
       },
       ...mergeSteps(batches, mats, group, models),
+      () => {
+        const pools = createLightPools("garden", mats, foliageScale);
+        if (pools) group.add(pools);
+      },
     ],
     finish: () => group,
   };

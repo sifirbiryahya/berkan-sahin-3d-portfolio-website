@@ -13,6 +13,7 @@ import {
   FIRE_PIT_BENCH_RING_M,
   GARDEN_DECK,
   GARDEN_FLOWER_BEDS,
+  GARDEN_PLANTERS,
   GARDEN_BENCH,
   GARDEN_BENCHES,
   gardenBenchSeatId,
@@ -27,13 +28,16 @@ import {
   POND_LANDING_POINT,
   ROSE_ARCH,
   ROSE_BEDS,
+  TOOL_CORNER,
   ROSE_HEDGE,
   bridgeBox,
   gardenObstacles,
+  planterSize,
   roseBedCenters,
   type Oval,
 } from "@/config/garden";
 import { NAV } from "@/config/navigation";
+import { NIGHT_POOL_NAMES } from "@/config/nightPools";
 import { CLUTTER } from "@/config/props";
 import { SEATING } from "@/config/squareLife";
 import { SPAWN_POINT } from "@/config/world";
@@ -102,6 +106,16 @@ function ovalShape(id: string, oval: Oval, grow: number): Shape {
 /** The obstacles of the fire-pit corner, the tool corner and the plants (stage 15E'). */
 const CAMP_OBSTACLE =
   /^garden:(fire-pit|picnic-table|planter:|tool-wall|workbench|bucket|conifer:|topiary:)/;
+
+/** The tool wall as drawn: its planks, posts and cap board. */
+function toolWallBox(): GroundBox {
+  const { wall } = TOOL_CORNER;
+  return around(
+    wall.center,
+    wall.width + wall.cap.overhang * 2,
+    wall.thickness + wall.postSize + wall.cap.overhang * 2,
+  );
+}
 
 /** A circle or rectangle obstacle as a shape (a rectangle may be turned). */
 function obstacleShape(obstacle: ReturnType<typeof gardenObstacles>[number]): Shape {
@@ -203,10 +217,13 @@ function shapes(): Shape[] {
   });
   // The fire-pit corner and the tool corner (stage 15E'): the deck is ground, the rest stands on it.
   list.push(rectShape("path:deck", "path", GARDEN_DECK.box));
+  // The tool wall's obstacle reaches back to the rosemary block (nobody walks behind it): the
+  // thing that must not touch a bed is the wall as drawn.
   for (const obstacle of gardenObstacles()) {
-    if (!CAMP_OBSTACLE.test(obstacle.id)) continue;
+    if (!CAMP_OBSTACLE.test(obstacle.id) || obstacle.id === "garden:tool-wall") continue;
     list.push(obstacleShape(obstacle));
   }
+  list.push(rectShape("structure:tool-wall-drawn", "structure", toolWallBox()));
   const archHalf = ROSE_ARCH.gapWidth / 2 + ROSE_ARCH.postSize / 2;
   for (const side of [-1, 1]) {
     list.push(
@@ -413,10 +430,11 @@ describe("the garden on the navigation grid", () => {
 });
 
 describe("the garden's build (docs/adr/0019, 12B addendum)", () => {
-  it("collects geometry in many small steps and makes the six meshes only in the last four", () => {
+  it("collects geometry in many small steps and makes the eight meshes only in the last five", () => {
     const build = createGardenBuild(mats);
     const group = build.finish();
-    const merging = 4;
+    // The four merging steps and the one that makes the fire pit's night light pool.
+    const merging = 5;
     expect(build.steps.length).toBeGreaterThan(30);
     expect(group.children).toHaveLength(0);
     build.steps.forEach((step, index) => {
@@ -429,9 +447,11 @@ describe("the garden's build (docs/adr/0019, 12B addendum)", () => {
       "garden:flat",
       "garden:stone",
       "garden:timber",
+      "garden:glass",
       "garden:canopy",
       "garden:leaves",
       "garden:petals",
+      NIGHT_POOL_NAMES.garden,
     ]);
   });
 
@@ -444,10 +464,12 @@ describe("the garden's build (docs/adr/0019, 12B addendum)", () => {
       "garden:flat",
       "garden:stone",
       "garden:timber",
+      "garden:glass",
       "garden:canopy",
       "garden:atlas",
       "garden:leaves",
       "garden:petals",
+      NIGHT_POOL_NAMES.garden,
     ]);
   });
 
@@ -565,5 +587,138 @@ describe("the fire-pit corner and the tool corner (stage 15E')", () => {
       expect(shape.box.minZ, obstacle.id).toBeGreaterThanOrEqual(GARDEN_BOUNDS.minZ);
       expect(shape.box.maxZ, obstacle.id).toBeLessThanOrEqual(GARDEN_BOUNDS.maxZ);
     }
+  });
+});
+
+describe("the tool corner and the fire-pit deck on foot (stage 15 QA)", () => {
+  const garden = DISTRICTS.garden;
+  const { wall, workbench, items } = TOOL_CORNER;
+  const rosemary = GARDEN_FLOWER_BEDS.filter((bed) => bed.id.startsWith("rosemary-"));
+  /** A point this far in front of the workbench, and how near to it a walk must end. */
+  const FRONT_OF_BENCH_M = 0.8;
+  const WALK_UP_TOLERANCE_M = 0.5;
+  /** The tool corner keeps at least this far from every bed (clear ground between them and the plants). */
+  const CLEARANCE_M = 0.75;
+
+  function gap(a: GroundBox, b: GroundBox): number {
+    const dx = Math.max(a.minX - b.maxX, b.minX - a.maxX, 0);
+    const dz = Math.max(a.minZ - b.maxZ, b.minZ - a.maxZ, 0);
+    return Math.hypot(dx, dz);
+  }
+
+  it("stands clear of every flower bed: wall, workbench, bucket and planter", () => {
+    const planter = GARDEN_PLANTERS.find((entry) => entry.id === "tool-corner");
+    if (!planter) throw new Error("no tool-corner planter");
+    const size = planterSize(planter);
+    const things: Record<string, GroundBox> = {
+      wall: toolWallBox(),
+      workbench: around(workbench.at, workbench.width, workbench.depth),
+      bucket: around(items.bucket, TOOL_CORNER.bucketRadius * 2, TOOL_CORNER.bucketRadius * 2),
+      // The planter is turned a quarter: its width runs along z.
+      planter: around(planter, size.depth, size.width),
+    };
+    for (const [name, box] of Object.entries(things)) {
+      for (const bed of GARDEN_FLOWER_BEDS) {
+        expect(
+          gap(box, around(bed.center, bed.width, bed.depth)),
+          `${name} / ${bed.id}`,
+        ).toBeGreaterThanOrEqual(name === "planter" ? 0 : CLEARANCE_M);
+      }
+    }
+  });
+
+  it("cannot be walked behind: the ground between the wall and the rosemary, the lane between the rows and the strip to the fence are blocked", () => {
+    const frontOfRows = Math.max(...rosemary.map((bed) => bed.center.z + bed.depth / 2));
+    const lane = (rosemary[0]!.center.z + rosemary[1]!.center.z) / 2;
+    const behindWall = (frontOfRows + (wall.center.z - wall.thickness / 2)) / 2;
+    const stripBehind =
+      (GARDEN_BOUNDS.minZ + Math.min(...rosemary.map((bed) => bed.center.z - bed.depth / 2))) / 2;
+    for (const x of [
+      wall.center.x - wall.width / 2,
+      wall.center.x,
+      wall.center.x + wall.width / 2,
+    ]) {
+      for (const [name, z] of Object.entries({ behindWall, lane, stripBehind })) {
+        expect(isWalkable(grid, { x, z }), `${name} at x ${x}`).toBe(false);
+      }
+    }
+  });
+
+  it("keeps the tool wall's footprint closed from the rows to its front, with no walkable gap", () => {
+    const frontOfRows = Math.max(...rosemary.map((bed) => bed.center.z + bed.depth / 2));
+    const front = wall.center.z + wall.obstacleDepth / 2;
+    for (let z = frontOfRows + CELL_M; z < front; z += CELL_M) {
+      expect(isWalkable(grid, { x: wall.center.x, z }), `z ${z.toFixed(1)}`).toBe(false);
+    }
+  });
+
+  it("can be walked up to: the way in from the east gate is open to the front of the workbench", () => {
+    const inFront = {
+      x: workbench.at.x,
+      z: workbench.at.z + workbench.depth / 2 + FRONT_OF_BENCH_M,
+    };
+    const route = planRoute(grid, garden.arrival, inFront);
+    const stop = route?.target ?? { x: Infinity, z: Infinity };
+    expect(Math.hypot(stop.x - inFront.x, stop.z - inFront.z)).toBeLessThanOrEqual(
+      WALK_UP_TOLERANCE_M,
+    );
+  });
+
+  it("lets the character walk onto the fire-pit deck from the arrival point", () => {
+    const { box } = GARDEN_DECK;
+    const walkable: { x: number; z: number }[] = [];
+    for (let x = box.minX; x <= box.maxX; x += 0.5) {
+      for (let z = box.minZ; z <= box.maxZ; z += 0.5) {
+        if (isWalkable(grid, { x, z })) walkable.push({ x, z });
+      }
+    }
+    // Most of the deck is open ground round the pit, the table and the planters.
+    expect(walkable.length).toBeGreaterThan(40);
+    for (const point of walkable) {
+      expect(planRoute(grid, garden.arrival, point)?.exact, `${point.x}, ${point.z}`).toBe(true);
+    }
+    // And from the garden\'s paths: the plaza and the east gate.
+    const east = mainGate(garden).approach;
+    const near = walkable.reduce((best, point) =>
+      Math.hypot(point.x - east.x, point.z - east.z) < Math.hypot(best.x - east.x, best.z - east.z)
+        ? point
+        : best,
+    );
+    expect(planRoute(grid, east, near)?.exact).toBe(true);
+  });
+});
+
+describe("the fire pit's embers at night (stage 15 QA)", () => {
+  /** An ember is an octahedron: eight triangles. */
+  const EMBER_TRIANGLES = 8;
+  const MIDDLE = 2;
+
+  it("are glowing glass lumps lying in the pit, with or without the models, on every tier", () => {
+    for (const [scale, set] of [
+      [1, undefined],
+      [1, models],
+      [LOW_TIER_SCALE, lowModels],
+    ] as const) {
+      const group = createGarden(mats, scale, set);
+      const glass = group.getObjectByName("garden:glass");
+      expect(glass).toBeInstanceOf(Mesh);
+      const mesh = glass as Mesh;
+      expect(mesh.material).toBe(mats.glass);
+      expect(countStats(mesh).triangles).toBe(FIRE_PIT.embers.count * EMBER_TRIANGLES);
+      const position = mesh.geometry.getAttribute("position");
+      for (let i = 0; i < position.count; i += 1) {
+        expect(
+          Math.hypot(position.getX(i) - FIRE_PIT.at.x, position.getZ(i) - FIRE_PIT.at.z),
+        ).toBeLessThanOrEqual(FIRE_PIT.embers.radius + FIRE_PIT.embers.sizeM);
+        expect(position.getY(i)).toBeLessThan(FIRE_PIT.logs.height + FIRE_PIT.logs.radius * MIDDLE);
+      }
+    }
+  });
+
+  it("have a warm night pool under them on the deck (one call, none by day)", () => {
+    const pools = createGarden(mats, 1).getObjectByName(NIGHT_POOL_NAMES.garden);
+    expect(pools).toBeInstanceOf(Mesh);
+    expect((pools as Mesh).material).toBe(mats.nightPool);
+    expect(mats.nightPool.visible).toBe(false);
   });
 });

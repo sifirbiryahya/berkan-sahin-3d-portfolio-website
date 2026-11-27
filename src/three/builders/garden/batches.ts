@@ -29,6 +29,8 @@ export interface GardenBatches {
   timber: MeshBatch;
   /** The textured Poly Haven models (fire pit, benches, planters, tools), drawn with the atlas of the group `garden`. */
   atlas: MeshBatch;
+  /** The fire pit's embers: warm glass (unlit, so they shine at night and bloom on the high tier). */
+  glass: MeshBatch;
 }
 
 export function createGardenBatches(): GardenBatches {
@@ -40,11 +42,14 @@ export function createGardenBatches(): GardenBatches {
     stone: new MeshBatch(),
     timber: new MeshBatch(),
     atlas: new MeshBatch(),
+    glass: new MeshBatch(),
   };
 }
 
 const SOLID: ShadowFlags = { cast: true, receive: true };
 const SOFT: ShadowFlags = { receive: true };
+/** The embers shine by themselves: no shadow of theirs, none on them. */
+const GLOWING: ShadowFlags = {};
 
 /**
  * The merging of the batches into the garden's meshes, in steps (the merge is the one expensive
@@ -71,6 +76,7 @@ export function mergeSteps(
     },
     () => {
       merge(batches.timber, "garden:timber", mats.timber, SOLID);
+      merge(batches.glass, "garden:glass", mats.glass, GLOWING);
       merge(batches.canopy, "garden:canopy", mats.canopy, SOLID);
       // The atlas material belongs to the model set (it frees it); the mesh is only made when the set has it.
       const atlas = models?.atlasMaterial(DISTRICT_MODELS.garden.atlasGroup);
