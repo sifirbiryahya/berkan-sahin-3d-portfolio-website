@@ -16,11 +16,11 @@
 
 /* 1. Raw palette: literal values only (the contrast test reads these). */
 @theme static {
-  /* Primary blue: fills and surfaces. 300 is the lightest-readable-on-dark tint (>= 7:1). */
+  /* Primary blue: fills and surfaces. 300 is the lightest-readable-on-dark tint (>= 7:1), a steel blue (hue 210), not periwinkle: the owner rule is no violet or lilac. */
   --color-primary-50: #eef2ff;
   --color-primary-100: #dfe5fd;
   --color-primary-200: #c3cefb;
-  --color-primary-300: #8da2f3;
+  --color-primary-300: #7db3e8;
   --color-primary-400: #5873e0;
   --color-primary-500: #1e3aba;
   --color-primary-600: #19309a;
