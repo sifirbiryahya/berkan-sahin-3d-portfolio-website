@@ -45,19 +45,20 @@ describe("buildSitemap", () => {
   ];
   const entries = buildSitemap(SITE, posts);
 
-  it("lists the home page, the four interior pages and the privacy page", () => {
-    expect(entries.slice(0, 6).map((entry) => entry.url)).toEqual([
+  it("lists the home page, the four interior pages, the privacy page and the credits", () => {
+    expect(entries.slice(0, 7).map((entry) => entry.url)).toEqual([
       `${SITE}/`,
       `${SITE}/hakkimda`,
       `${SITE}/cv`,
       `${SITE}/paylasimlar`,
       `${SITE}/iletisim`,
       `${SITE}/gizlilik`,
+      `${SITE}/kaynaklar`,
     ]);
   });
 
   it("lists every post with its date as the last modification", () => {
-    expect(entries.slice(6)).toEqual([
+    expect(entries.slice(7)).toEqual([
       { url: `${SITE}/paylasimlar/ilk-yazi`, lastModified: "2026-11-01" },
       { url: `${SITE}/paylasimlar/ikinci-yazi`, lastModified: "2026-11-10" },
     ]);

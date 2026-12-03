@@ -1,0 +1,154 @@
+[
+  {
+    "title": "Weight Bench",
+    "author": "Kroko.blend",
+    "authorUrl": "https://sketchfab.com/jaromir.ternavskiy",
+    "source": "https://sketchfab.com/3d-models/weight-bench-7d3f36991a0c41daa7b142a82fc10a3c",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "ids": ["gym-weight-bench"]
+  },
+  {
+    "title": "45lb Metal Plate",
+    "author": "Pichael Productions",
+    "authorUrl": "https://sketchfab.com/Pichael3000",
+    "source": "https://sketchfab.com/3d-models/45lb-metal-plate-ccee477902ec42cf9a5cb80325fb71c0",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "ids": ["gym-plate-45"]
+  },
+  {
+    "title": "Training Bench, Incline Bench",
+    "author": "XaaH",
+    "authorUrl": "https://sketchfab.com/XaaH",
+    "source": "https://sketchfab.com/3d-models/training-bench-incline-bench-139b642ce45c4567a43fd75616f92ab1",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "ids": ["gym-adjustable-bench"]
+  },
+  {
+    "title": "Weight Room Set 2",
+    "author": "Tyler P Halterman",
+    "authorUrl": "https://sketchfab.com/tylerhalterman",
+    "source": "https://sketchfab.com/3d-models/weight-room-set-2-fa481412927e43dfbeab9f6da464c15b",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "ids": ["gym-dumbbell-rack"]
+  },
+  {
+    "title": "Chest trainer",
+    "author": "Andrei",
+    "authorUrl": "https://sketchfab.com/gamermpik",
+    "source": "https://sketchfab.com/3d-models/chest-trainer-78de7bc5ff4646d3ae9f70aa7622daa5",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "ids": ["gym-pec-deck"]
+  },
+  {
+    "title": "Seated Row Machine",
+    "author": "louis_l2y",
+    "authorUrl": "https://sketchfab.com/louis_l2y",
+    "source": "https://sketchfab.com/3d-models/seated-row-machine-8c1d79d01dff4786a0ce2da6419b3e19",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "ids": ["gym-seated-row"]
+  },
+  {
+    "title": "Leg Press Machine",
+    "author": "silentsheri",
+    "authorUrl": "https://sketchfab.com/silentsheri",
+    "source": "https://sketchfab.com/3d-models/leg-press-machine-99b9c28dd70d4131918d23f0b58cb14a",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "ids": ["gym-leg-press"]
+  },
+  {
+    "title": "LEG EXTENSION",
+    "author": "Jay Mandal",
+    "authorUrl": "https://sketchfab.com/mandaljay10",
+    "source": "https://sketchfab.com/3d-models/leg-extension-7427426bc4e94381a8b21f7dd689caa1",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "ids": ["gym-leg-extension"]
+  },
+  {
+    "title": "Seated Leg Curl Trainer",
+    "author": "Gerhald",
+    "authorUrl": "https://sketchfab.com/Gerhald",
+    "source": "https://sketchfab.com/3d-models/seated-leg-curl-trainer-47fbe914b0044042ad4b2ddcdaa93ce2",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "ids": ["gym-leg-curl"]
+  },
+  {
+    "title": "Treadmill Machine",
+    "author": "Sousinho",
+    "authorUrl": "https://sketchfab.com/sousinho",
+    "source": "https://sketchfab.com/3d-models/treadmill-machine-faed3a2a275b4fd68089e1d8bdfb7f89",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "ids": ["gym-treadmill"]
+  },
+  {
+    "title": "MUSKONGE_N24T6N23S5001",
+    "author": "MUSKONGE",
+    "authorUrl": "https://sketchfab.com/MOUSIOON",
+    "source": "https://sketchfab.com/3d-models/muskonge-n24t6n23s5001-8610274b3f4447658ba9a469f42daf38",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "ids": ["gym-air-bike"]
+  },
+  {
+    "title": "Metal  Gym/Boxing Locker",
+    "author": "CAL21",
+    "authorUrl": "https://sketchfab.com/CAL21",
+    "source": "https://sketchfab.com/3d-models/metal-gymboxing-locker-975fe97634ad4812bc3b7450e7de6efb",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "ids": ["gym-locker"]
+  },
+  {
+    "title": "Water Dispenser",
+    "author": "Dmytro Nikonov",
+    "authorUrl": "https://sketchfab.com/dmytronikonov",
+    "source": "https://sketchfab.com/3d-models/water-dispenser-457cd4e59d634c4cafc67d32b8212032",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "ids": ["gym-water-cooler"]
+  },
+  {
+    "title": "Squat Rack",
+    "author": "Chenchanchong",
+    "authorUrl": "https://sketchfab.com/Chenchanchong",
+    "source": "https://sketchfab.com/3d-models/squat-rack-1d0d3075570d4964b32dbee69b7bb0be",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "ids": ["gym-squat-rack"]
+  },
+  {
+    "title": "Inspire - FT1 Functional Trainer",
+    "author": "Douglas.Alves1",
+    "authorUrl": "https://sketchfab.com/Douglas.Alves1",
+    "source": "https://sketchfab.com/3d-models/inspire-ft1-functional-trainer-71a03da0c43f4054a5c9249f62b29ddc",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "ids": ["gym-cable-trainer"]
+  },
+  {
+    "title": "Power Tower with Pull-Up Bar and Dip Station",
+    "author": "WelderUP!",
+    "authorUrl": "https://sketchfab.com/master34",
+    "source": "https://sketchfab.com/3d-models/power-tower-with-pull-up-bar-and-dip-station-d76f3338a1a84ae398c14e0eef67802e",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "ids": ["gym-power-tower"]
+  },
+  {
+    "title": "ROMAN CHAIR - Premium 3D Gym Equipment Model",
+    "author": "JK3Dstudios",
+    "authorUrl": "https://sketchfab.com/JK3Dstudio",
+    "source": "https://sketchfab.com/3d-models/roman-chair-premium-3d-gym-equipment-model-300da23766f648648456da5dd717ee8d",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "ids": ["gym-roman-chair"]
+  },
+  {
+    "title": "Incline Bench Press Machine",
+    "author": "Chenchanchong",
+    "authorUrl": "https://sketchfab.com/Chenchanchong",
+    "source": "https://sketchfab.com/3d-models/incline-bench-press-machine-1460febeb0444ab597cc7e12957a54c6",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "ids": ["gym-incline-press"]
+  },
+  {
+    "title": "Gym Equipment",
+    "author": "Low Poly Models",
+    "authorUrl": "https://sketchfab.com/LowPolyModelsWorld",
+    "source": "https://sketchfab.com/3d-models/gym-equipment-0582bd07f01b49b09b3552553c3467b8",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "ids": ["gym-lat-pulldown", "gym-pack-shoulder-press", "gym-pack-bar-rack"]
+  }
+]

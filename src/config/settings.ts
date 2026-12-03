@@ -96,6 +96,8 @@ export const SETTINGS_TEXT = {
   title: "Ayarlar",
   description: "Tercihleriniz yalnızca bu tarayıcıda saklanır.",
   close: "Kapat",
+  /** The link to the credits of the 3D models (CC BY asks for them to be visible). */
+  creditsLink: "3D model kaynakları",
   quality: {
     legend: "Kalite",
     help: `Düşük kalite daha az güç harcar. Otomatik, cihazınızın hızına göre kendini ayarlar. ${QUALITY_NEXT_LOAD_NOTE}`,

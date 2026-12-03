@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useRef, type KeyboardEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
@@ -12,6 +13,7 @@ import { isSimpleModeReason, simpleReasonForMode } from "@/components/scene/simp
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { X } from "@/components/ui/icons";
 import { MUSIC, MUSIC_TEXT } from "@/config/audio";
+import { ROUTES } from "@/config/routes";
 import { SETTINGS_TEXT } from "@/config/settings";
 import { trapTab } from "@/lib/focusTrap";
 import { useMusicStore } from "@/store/music";
@@ -225,6 +227,18 @@ export function SettingsPanel({ open, onClose, returnFocusRef }: SettingsPanelPr
             />
           )}
         </div>
+
+        {/* The CC BY models must be credited where a visitor can find them (docs/adr/0023). */}
+        <p className="mt-6 border-t border-border pt-4 text-sm">
+          <Link
+            href={ROUTES.credits}
+            prefetch={false}
+            onClick={onClose}
+            className="font-medium text-link underline underline-offset-4 hover:text-foreground focus-visible:rounded-sm"
+          >
+            {SETTINGS_TEXT.creditsLink}
+          </Link>
+        </p>
       </GlassPanel>
     </div>,
     document.body,

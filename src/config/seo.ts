@@ -12,6 +12,7 @@ export const SITEMAP_PAGE_PATHS = [
   ROUTES.posts,
   ROUTES.contact,
   ROUTES.privacy,
+  ROUTES.credits,
 ] as const;
 
 /** Name of the Vercel environment variable that tells production from preview deployments. */

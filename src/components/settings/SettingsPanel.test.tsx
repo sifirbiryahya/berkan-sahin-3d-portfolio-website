@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetWebgl2Cache } from "@/lib/webgl";
 import { holdPageInert } from "@/components/scene/pageInert";
 import { MUSIC, MUSIC_TEXT } from "@/config/audio";
-import { SETTINGS_STORAGE } from "@/config/settings";
+import { SETTINGS_STORAGE, SETTINGS_TEXT } from "@/config/settings";
 import { PAGE_CONTENT_ID } from "@/config/site";
 import { useMusicStore } from "@/store/music";
 import { useSceneStore } from "@/store/scene";
@@ -292,13 +292,28 @@ describe("SettingsButton and SettingsPanel", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
+  it("links the 3D model credits page, and closes when it is followed", async () => {
+    const user = userEvent.setup();
+    renderInPage();
+    await user.click(gear());
+    const link = within(screen.getByRole("dialog")).getByRole("link", {
+      name: SETTINGS_TEXT.creditsLink,
+    });
+    expect(link).toHaveAttribute("href", "/kaynaklar");
+
+    fireEvent.click(link);
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("keeps Tab inside the dialog, in both directions", async () => {
     const user = userEvent.setup();
     renderInPage();
     await user.click(gear());
     const dialog = screen.getByRole("dialog");
     const close = within(dialog).getByRole("button", { name: "Kapat" });
-    const last = within(dialog).getByRole("slider", { name: MUSIC_TEXT.volume });
+    // The last stop is the link to the 3D model credits, under the settings.
+    const last = within(dialog).getByRole("link", { name: SETTINGS_TEXT.creditsLink });
 
     await user.tab();
     expect(close).toHaveFocus();

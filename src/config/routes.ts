@@ -8,6 +8,8 @@ export const ROUTES = {
   contact: "/iletisim",
   /** Not a house and not in the menus: linked from the contact form's note (docs/adr/0005). */
   privacy: "/gizlilik",
+  /** Not a house: the credits of the CC BY 3D models (docs/adr/0023), linked from the settings panel. */
+  credits: "/kaynaklar",
 } as const;
 
 /**
