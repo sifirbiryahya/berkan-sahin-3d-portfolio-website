@@ -29,7 +29,8 @@ import {
 import type { NavGrid } from "../navigation/grid";
 import type { GroundPoint } from "../navigation/shapes";
 import { createApparatusRuntimes, placeOnRoute, type ApparatusRuntime } from "./apparatus/using";
-import { POSTURE_OF_STATION, carryBarbell, placeOnStation } from "./exercise/place";
+import { holdStationParts, moveStationParts } from "./exercise/parts";
+import { POSTURE_OF_STATION, placeOnStation } from "./exercise/place";
 import { exerciseRep } from "./exercise/rep";
 import { mountOnSeat, settleMount } from "./settle";
 import {
@@ -75,8 +76,8 @@ export interface SquareLife {
   /** The apparatus of the park with their routes built, by id. */
   apparatus: Map<string, ApparatusRuntime>;
   /**
-   * The pivots of the swings and the seesaw in the built world, by seat id, and the barbell by
-   * station id (found once the districts are built).
+   * The pivots of the swings and the seesaw in the built world, by seat id, and the gym stations'
+   * moving parts by their names (found once the districts are built).
    */
   pivots: Map<string, Object3D>;
   /** The motor boat of the pier (12E): where it is, what steers it. Moored while nobody drives. */
@@ -252,9 +253,9 @@ export function endActivity(sim: PlayerSim, life: SquareLife, reducedMotion: boo
     if (pivot) pivot.userData.occupied = false;
   }
   if (activity.kind === "exercising") {
-    // The barbell is let go: the world's motion puts it back on its rack.
-    const pivot = life.pivots.get(activity.stationId);
-    if (pivot) pivot.userData.occupied = false;
+    // The moving parts are let go: the world's motion puts them back where they rest.
+    const station = stationOf(life, activity.stationId);
+    if (station) holdStationParts(station, life.pivots, false);
     // Broken off on request (another tool from "Aletler", a click): the body is back where it stood
     // before it took the station, so a new walk does not start inside the bench. Not when a walk or
     // a jump has already moved the character since (the versions differ).
@@ -506,8 +507,7 @@ function startExercise(
   reducedMotion: boolean,
 ): void {
   const from = { x: sim.follower.x, z: sim.follower.z, yaw: sim.follower.yaw };
-  const pivot = station.pivotName ? life.pivots.get(station.id) : undefined;
-  if (pivot) pivot.userData.occupied = true;
+  holdStationParts(station, life.pivots, true);
   const elapsedS = reducedMotion ? SEATING.sitDownS : 0;
   sim.activity = {
     kind: "exercising",
@@ -519,7 +519,7 @@ function startExercise(
     rep: { amount: 0, count: 0 },
   };
   placeOnStation(sim, station, 0, from, elapsedS);
-  if (pivot) carryBarbell(pivot, 0, elapsedS);
+  moveStationParts(station, life.pivots, 0, elapsedS);
 }
 
 function sitDown(sim: PlayerSim, life: SquareLife, seat: Seat, reducedMotion: boolean): void {
@@ -967,8 +967,7 @@ function stepExercise(
   }
   exerciseRep(activity.elapsedS - SEATING.sitDownS, station, reducedMotion, activity.rep);
   placeOnStation(sim, station, activity.rep.amount, activity.from, activity.elapsedS);
-  const pivot = life.pivots.get(station.id);
-  if (pivot) carryBarbell(pivot, activity.rep.amount, activity.elapsedS);
+  moveStationParts(station, life.pivots, activity.rep.amount, activity.elapsedS);
 }
 
 /** One frame of the character's activity and of the heart. */

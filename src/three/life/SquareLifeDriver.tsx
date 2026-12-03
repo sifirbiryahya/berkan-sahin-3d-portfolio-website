@@ -23,7 +23,8 @@ import type { DistrictState } from "../world/districtState";
 import { publishActivityState } from "./activityStatus";
 import { rideAngle, rideSeatMatrix } from "../rides/rideRuntime";
 import { isDocked } from "../vehicles/boatRuntime";
-import { stepActivity, targetPoint, type SquareLife } from "./squareLife";
+import { holdStationParts } from "./exercise/parts";
+import { stationOf, stepActivity, targetPoint, type SquareLife } from "./squareLife";
 
 const HALF = 0.5;
 
@@ -181,9 +182,9 @@ function markOccupied(life: SquareLife, id: string): void {
 }
 
 /**
- * Finds the pivot of every swing seat and of the seesaw and the barbell of the bench press in the
- * world (they stand in the park and the gym, built after the square, so a seat may have none yet: it
- * is then a plain seat, not carried).
+ * Finds the pivot of every swing seat and of the seesaw, and of every moving part of the gym's
+ * stations (by the part's name), in the world (they stand in the park and the gym, built after the
+ * square, so a seat may have none yet: it is then a plain seat, not carried).
  */
 function resolvePivots(life: SquareLife, world: Group, sim: PlayerSim): void {
   life.pivots.clear();
@@ -193,14 +194,18 @@ function resolvePivots(life: SquareLife, world: Group, sim: PlayerSim): void {
     if (pivot) life.pivots.set(seat.id, pivot);
   }
   for (const station of life.stations) {
-    if (!station.pivotName) continue;
-    const pivot = world.getObjectByName(station.pivotName);
-    if (pivot) life.pivots.set(station.id, pivot);
+    for (const part of station.moving) {
+      const pivot = world.getObjectByName(part.name);
+      if (pivot) life.pivots.set(part.name, pivot);
+    }
   }
   // A rebuilt world (a tier change) while the character rides or lifts: the new pivot is still taken.
   const { activity } = sim;
   if (activity.kind === "seated") markOccupied(life, activity.seatId);
-  if (activity.kind === "exercising") markOccupied(life, activity.stationId);
+  if (activity.kind === "exercising") {
+    const station = stationOf(life, activity.stationId);
+    if (station) holdStationParts(station, life.pivots, true);
+  }
 }
 
 export interface SquareLifeDriverProps {

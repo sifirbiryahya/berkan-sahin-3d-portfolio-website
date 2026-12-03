@@ -4,14 +4,14 @@ import { describe, expect, it } from "vitest";
 import { CHARACTER } from "@/config/character";
 import {
   BARBELL,
+  BENCH_PAD,
   BENCH_PAD_TOP_M,
-  BENCH_PRESS,
+  BENCH_UPRIGHTS,
   PLATE,
   PULLUP,
   PULLUP_BAR,
   PULLUP_DETAIL,
   STATION_IDS,
-  benchBarLocal,
   stationById,
   type Station,
 } from "@/config/gym";
@@ -23,9 +23,10 @@ import { exerciseRep } from "./rep";
 import { createDummy, hatBrimPoints } from "./dummy";
 
 /**
- * Clearances measured on the real skeleton (stage 15E'): the hat's brim against the pad and the
- * pull-up bar, and the lifter's arms against the barbell's plates and the rack's uprights. The two
- * fixes behind them: a nod of the head on the bench and a tipped head at the top of the pull-up.
+ * Clearances measured on the real skeleton (stage 15E', the bench model's pad and uprights since
+ * stage 16D): the hat's brim against the pad and the pull-up bar, and the lifter's arms against the
+ * barbell's plates and the bench's uprights. The two fixes behind them: a nod of the head on the
+ * bench and a tipped head at the top of the pull-up.
  */
 
 const SAMPLES = 41;
@@ -85,13 +86,13 @@ describe("the hat brim on the pull-up bar", () => {
 describe("the hat brim on the bench press", () => {
   const dummy = createDummy();
   const bench = station(STATION_IDS.benchPress);
-  const { pad } = BENCH_PRESS;
+  const pad = BENCH_PAD;
 
   it("stays over the pad's top all through a repetition", () => {
     for (const amount of amounts(bench)) {
       dummy.pose(bench, amount);
       for (const point of hatBrimPoints(dummy.rig)) {
-        const local = toItem(BENCH_PRESS.item, point);
+        const local = toItem(bench.item, point);
         const overPad = Math.abs(local.x) < pad.width / 2 && local.z > pad.from && local.z < pad.to;
         if (overPad) {
           expect(point.y, `rep ${amount}`).toBeGreaterThanOrEqual(BENCH_PAD_TOP_M + BRIM_MARGIN_M);
@@ -108,10 +109,7 @@ describe("the hat brim on the bench press", () => {
 describe("the arms on the bench press", () => {
   const dummy = createDummy();
   const bench = station(STATION_IDS.benchPress);
-  const { rack } = BENCH_PRESS;
-  const uprightFace = rack.halfWidth - rack.size / 2;
   const plateFace = (BARBELL.plateOffsets[0] ?? 0) - PLATE.thicknessM / 2;
-  const uprightZ = benchBarLocal(0).z - rack.behindBarM;
 
   /** The joints of both arms (shoulder, elbow, hand) in the bench's frame, over a repetition. */
   function armPoints(amount: number) {
@@ -122,15 +120,12 @@ describe("the arms on the bench press", () => {
         joint.getWorldPosition(new Vector3()),
         joint.localToWorld(glove.clone()),
       ])
-      .map((point) => toItem(BENCH_PRESS.item, point));
+      .map((point) => toItem(bench.item, point));
   }
 
-  it("stay inside the rack's uprights and the plates, sideways", () => {
+  it("stay inside the plates, sideways", () => {
     for (const amount of amounts(bench)) {
       for (const point of armPoints(amount)) {
-        expect(Math.abs(point.x) + ARM_RADIUS_M, `rep ${amount}`).toBeLessThanOrEqual(
-          uprightFace - RACK_MARGIN_M,
-        );
         expect(Math.abs(point.x) + ARM_RADIUS_M, `rep ${amount}`).toBeLessThanOrEqual(
           plateFace - RACK_MARGIN_M,
         );
@@ -138,12 +133,12 @@ describe("the arms on the bench press", () => {
     }
   });
 
-  it("stay in front of the uprights (towards the feet), never behind the rack", () => {
+  it("never reach into the uprights: in front of them (towards the feet) or between them", () => {
     for (const amount of amounts(bench)) {
       for (const point of armPoints(amount)) {
-        expect(point.z - ARM_RADIUS_M, `rep ${amount}`).toBeGreaterThanOrEqual(
-          uprightZ + rack.size / 2 + RACK_MARGIN_M,
-        );
+        const inFront = point.z - ARM_RADIUS_M >= BENCH_UPRIGHTS.nearZ + RACK_MARGIN_M;
+        const between = Math.abs(point.x) + ARM_RADIUS_M <= BENCH_UPRIGHTS.innerX - RACK_MARGIN_M;
+        expect(inFront || between, `rep ${amount}`).toBe(true);
       }
     }
   });

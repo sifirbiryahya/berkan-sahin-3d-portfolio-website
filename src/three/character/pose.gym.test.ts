@@ -7,6 +7,33 @@ import { createPose, createPoseParams, poseAt, type Posture, type PoseParams } f
 
 const POSTURES = CHARACTER.pose.postures;
 const GYM_POSTURES = ["pullup", "benchPress", "situp"] as const satisfies readonly Posture[];
+/** The real gym's postures (stage 16D): the mount seats, lays or reclines the body on these. */
+const MOUNTED_16D = [
+  "shoulderPress",
+  "pecDeck",
+  "latPulldown",
+  "seatedRow",
+  "legPress",
+  "legExtension",
+  "legCurl",
+  "bike",
+] as const satisfies readonly Posture[];
+/** …and on these it stands on its own feet (on the floor or the treadmill's deck). */
+const STANDING_16D = [
+  "squat",
+  "lateralRaise",
+  "dumbbellCurl",
+  "ezCurl",
+  "treadmill",
+] as const satisfies readonly Posture[];
+/** The cardio runs on its own clock, not on the repetition. */
+const CYCLING_16D = ["treadmill", "bike"] as const satisfies readonly Posture[];
+const ALL_GYM: readonly Posture[] = [...GYM_POSTURES, ...MOUNTED_16D, ...STANDING_16D];
+const REPS_16D: readonly Posture[] = [...MOUNTED_16D, ...STANDING_16D].filter(
+  (posture) => !(CYCLING_16D as readonly Posture[]).includes(posture),
+);
+/** Angles equal to this many digits (radians). */
+const DIGITS = 9;
 
 function params(overrides: Partial<PoseParams> = {}): PoseParams {
   return { ...createPoseParams(), ...overrides };
@@ -75,7 +102,7 @@ describe("the gym's postures (docs/adr/0019, 12D)", () => {
   });
 
   it("ease in from the standing pose with the blend (0 = standing)", () => {
-    for (const posture of GYM_POSTURES) {
+    for (const posture of ALL_GYM) {
       const standing = poseAt(params());
       const halfway = poseAt(params({ posture, postureBlend: 0.5, exerciseRep: 1 }));
       const full = into(posture, 1);
@@ -99,5 +126,69 @@ describe("the gym's postures (docs/adr/0019, 12D)", () => {
   it("clamp the repetition to 0..1", () => {
     expect(into("pullup", 3).upperArmL.x).toBeCloseTo(into("pullup", 1).upperArmL.x, 9);
     expect(into("pullup", -2).upperArmL.x).toBeCloseTo(into("pullup", 0).upperArmL.x, 9);
+  });
+});
+
+describe("the real gym's postures (stage 16D)", () => {
+  it("float on the machines: the hips keep their height, since the mount seats or reclines the body", () => {
+    for (const posture of MOUNTED_16D) {
+      for (const rep of [0, 0.5, 1]) {
+        expect(into(posture, rep).hipsOffset.y, `${posture} ${rep}`).toBe(0);
+      }
+    }
+  });
+
+  it("stand on their own feet with the free weights and on the treadmill: the hips sink to the legs", () => {
+    for (const posture of STANDING_16D) {
+      for (const rep of [0, 0.5, 1]) {
+        expect(into(posture, rep).hipsOffset.y, `${posture} ${rep}`).toBeLessThanOrEqual(0);
+      }
+    }
+    // The squat goes down with the repetition.
+    expect(into("squat", 1).hipsOffset.y).toBeLessThan(into("squat", 0).hipsOffset.y - 0.2);
+  });
+
+  it("move with the repetition: the start and the peak differ", () => {
+    for (const posture of REPS_16D) {
+      const start = into(posture, 0);
+      const peak = into(posture, 1);
+      expect(start, posture).not.toEqual(peak);
+    }
+  });
+
+  it("move both arms alike (mirrored), except the cardio's swinging arms", () => {
+    for (const posture of REPS_16D) {
+      for (const rep of [0, 0.5, 1]) {
+        const pose = into(posture, rep);
+        const label = `${posture} ${rep}`;
+        expect(pose.upperArmL.x, label).toBeCloseTo(pose.upperArmR.x, DIGITS);
+        expect(pose.upperArmL.z, label).toBeCloseTo(-pose.upperArmR.z, DIGITS);
+        expect(pose.forearmL.x, label).toBeCloseTo(pose.forearmR.x, DIGITS);
+        expect(pose.forearmL.z, label).toBeCloseTo(-pose.forearmR.z, DIGITS);
+      }
+    }
+  });
+
+  it("run the cardio on its own clock, still under reduced motion", () => {
+    for (const posture of CYCLING_16D) {
+      const cycleS = POSTURES[posture].cycleS;
+      const now = into(posture, 0, { timeS: 0 });
+      const quarter = into(posture, 0, { timeS: cycleS / 4 });
+      expect(quarter.thighL.x, posture).not.toBeCloseTo(now.thighL.x, 3);
+      expect(into(posture, 0, { timeS: cycleS }).thighL.x, posture).toBeCloseTo(now.thighL.x, 6);
+      // The legs take turns.
+      expect(quarter.thighL.x, posture).not.toBeCloseTo(quarter.thighR.x, 3);
+      const still = into(posture, 0, { timeS: cycleS / 4, reducedMotion: true });
+      expect(still, posture).toEqual(into(posture, 0, { timeS: 0, reducedMotion: true }));
+    }
+  });
+
+  it("lat pulldown: the hands stay at the grip's width, the elbows come down to the sides", () => {
+    const top = into("latPulldown", 0);
+    const bottom = into("latPulldown", 1);
+    // Overhead the arms are raised far out; at the bar's low point the upper arms come down.
+    expect(top.upperArmL.z).toBeGreaterThan(bottom.upperArmL.z);
+    expect(bottom.forearmL.z).toBeGreaterThan(top.forearmL.z);
+    expect(top.torso.x).toBeCloseTo(degToRad(POSTURES.latPulldown.torsoDeg), DIGITS);
   });
 });

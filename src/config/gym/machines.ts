@@ -75,7 +75,12 @@ export interface GymMachine {
   essential: boolean;
   /** A wider navigation footprint across the item (its x), for parts drawn apart (a barbell's plates). */
   solidWidthM?: number;
+  /** Parts of the baked model that a station moves (drawn on a pivot of their own, not here). */
+  moving?: readonly string[];
 }
+
+/** The lat pulldown's bar: the part of the baked model that moves (`npm run models:bake` splits it). */
+export const LAT_BAR_PART = "bar";
 
 /** The yaw of a row of machines: facing south (towards the camera) or north. */
 const SOUTH = 0;
@@ -161,6 +166,7 @@ export const GYM_MACHINES: readonly GymMachine[] = [
     anchor: ORIGIN,
     zone: "hall",
     essential: true,
+    moving: [LAT_BAR_PART],
   },
   {
     id: "seated-row",
@@ -292,6 +298,41 @@ export const GYM_MACHINES: readonly GymMachine[] = [
     essential: false,
   },
 ];
+
+/** A model-space point (metres, before the scale). */
+export interface ModelPoint {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/**
+ * Points measured on the baked models for the stations (stage 16D), model space: where the seat's
+ * top lies under the hips (the hips joint is placed over it), the weight bench's pad and the hooks
+ * its bar rested on (the bar is dropped in the bake: the moving barbell rests there instead), the
+ * squat rack's hooks and the lat pulldown's bar (a part of its own, `bar`). Read off the bake's
+ * vertices (the seat cushions' tops, the removed bars' middles).
+ */
+export const GYM_MODEL_FIT = {
+  weightBench: {
+    padTopY: 0.39,
+    /** The pad along the model's x (the head end at +x) and its half width. */
+    pad: { fromX: -0.85, toX: 0.53, halfWidthZ: 0.16 },
+    hooks: { x: 0.424, y: 0.911, z: 0 },
+    /** The uprights the hooks are on: along x, and their inner face across (each side). */
+    uprights: { fromX: 0.38, toX: 0.46, innerZ: 0.41 },
+  },
+  squatRack: { hooks: { x: 0, y: 1.45, z: 0.085 } },
+  latPulldown: { seat: { x: 0.392, y: 0.62, z: 0 }, bar: { x: 0.3925, y: 1.8315, z: 0 } },
+  adjustableBench: { seat: { x: 0, y: 0.44, z: 0.27 } },
+  pecDeck: { seat: { x: 0.3, y: 0.5, z: 0.155 } },
+  seatedRow: { seat: { x: 0, y: 0.89, z: 0.61 } },
+  legPress: { seat: { x: -0.55, y: 0.66, z: 0 }, reclineDeg: 40 },
+  legExtension: { seat: { x: -0.05, y: 0.62, z: 0.25 } },
+  legCurl: { seat: { x: -0.1, y: 0.58, z: 0.17 } },
+  airBike: { seat: { x: 0, y: 0.93, z: -0.49 } },
+  treadmill: { deck: { x: 0.15, y: 0.2, z: 0 } },
+} as const satisfies Record<string, Record<string, ModelPoint | number | object>>;
 
 /** The machine with this id (throws: the layout's ids are fixed). */
 export function gymMachine(id: string): GymMachine {

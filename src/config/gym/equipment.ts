@@ -42,35 +42,12 @@ export const BARBELL = {
   ringColors: [GYM_COLORS.safety, GYM_COLORS.brick] as readonly string[],
 } as const;
 
-/** The bench press: a flat bench along z (the head at -z, the hips at z = 0) and a rack behind the head. */
+/** The bench press's place (the baked weight bench stands on it since stage 16C; its fit is in `fit.ts`). */
 export const BENCH_PRESS = {
   /** The item's frame: +z runs towards the feet, so yaw 90 puts the head in the west. */
   item: { at: { x: 11.3, z: 63 }, yawDeg: 90 } satisfies ParkItem,
-  /** The pad: width, thickness and its ends along z. */
-  pad: { width: 0.5, thickness: 0.12, from: -1.4, to: 0.85 },
-  /** Two supports under it: a post and a cross foot, at these z. */
-  support: { size: 0.1, footWidth: 0.72, footSize: 0.08, zs: [-1.15, 0.55] },
-  /** The rack: uprights behind the bar, either side, with a foot each and a hook for the bar. */
-  rack: {
-    /**
-     * The uprights stand this far behind the bar, past the lifter's head: nearer, they hid the
-     * lifter's arms from the follow camera. The J-hooks reach forward from them to the bar.
-     */
-    behindBarM: 0.34,
-    halfWidth: 0.68,
-    size: 0.09,
-    footLength: 1.05,
-    footSize: 0.09,
-    /** The uprights reach this far over the bar. */
-    overBarM: 0.28,
-    /** The safety arms stand this far under the bar's lowest point, and reach forward this far. */
-    safetyBelowM: 0.07,
-    safetyLengthM: 0.5,
-  },
   /** Half the depth (across the bench) of its navigation footprint: room for the barbell's plates. */
   solidHalfDepth: 0.95,
-  frameColor: GYM_COLORS.gunmetal,
-  padColor: GYM_COLORS.cushion,
 } as const;
 
 /** The sit-up bench: a decline bench along z with a roller for the feet. */
@@ -130,6 +107,37 @@ export const HEX_DUMBBELL = {
   head: { sizeFrom: 0.1, sizeTo: 0.15, lengthFrom: 0.07, lengthTo: 0.1 },
   cap: { share: 0.55, lengthM: 0.012 },
   markColors: [GYM_COLORS.safety, GYM_COLORS.brick] as readonly string[],
+} as const;
+
+/**
+ * The EZ bar of the EZ curl (stage 16D, a moving part): a chrome bar along x, cambered in its grip
+ * (the `camber` points: along the bar, and how far the bar is bent forwards there), with a sleeve,
+ * a small iron plate and a collar at each end. Metres.
+ */
+export const EZ_BAR = {
+  radiusM: 0.014,
+  camber: [
+    { x: 0, z: 0.035 },
+    { x: 0.12, z: 0 },
+    { x: 0.26, z: 0.04 },
+    { x: 0.4, z: 0 },
+  ] as readonly { x: number; z: number }[],
+  sleeve: { fromM: 0.4, toM: 0.62, radiusM: 0.024 },
+  plate: { atM: 0.5, radiusM: 0.12, thicknessM: 0.03 },
+  collar: { atM: 0.45, radiusM: 0.034, lengthM: 0.03 },
+  color: GYM_COLORS.chrome,
+  plateColor: GYM_COLORS.gunmetal,
+  collarColor: GYM_COLORS.black,
+} as const;
+
+/** The EZ bar's stand (stage 16D): two posts on a foot with a hook each, black steel. */
+export const EZ_STAND = {
+  postSizeM: 0.05,
+  footM: { length: 0.42, size: 0.05 },
+  halfWidthM: 0.32,
+  hook: { reachM: 0.07, sizeM: 0.03 },
+  color: GYM_COLORS.black,
+  hookColor: GYM_COLORS.steel,
 } as const;
 
 /** Solid footprints (navigation obstacles) of the equipment and the decor. */

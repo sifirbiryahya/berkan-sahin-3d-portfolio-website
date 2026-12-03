@@ -1,4 +1,4 @@
-import { Group, Mesh } from "three";
+import { Group, Mesh, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 
 import { DISTRICTS, boxContains, gatePose, mainGate, type GroundBox } from "@/config/districts";
@@ -64,12 +64,16 @@ const SHELL_CALLS = 2;
  * glass (the sign's bulbs and the lifeguard tower's windows).
  */
 const MERGED_MESHES = 6;
-/** The barbell is two more: its rubber plates and its chrome bar. */
+/** A barbell (the bench press's and the squat's) is two meshes: its rubber plates and its chrome bar. */
 const BARBELL_MESHES = 2;
+/**
+ * The stations' moving parts (stage 16D), each on a pivot of its own: two barbells (two meshes
+ * each), a dumbbell in each hand on the shoulder press, the lateral raise and the curl,
+ * the EZ bar and the lat pulldown's bar (one mesh each).
+ */
+const MOVING_MESHES = 12;
 /** The night light pools (stage 15F): one instanced mesh, hidden by day. */
 const POOL_MESHES = 1;
-/** The gym added at most this many meshes of its own materials to the scene (metal, mirror, the barbell's bar). */
-const ADDED_MESHES = 3;
 /** The gym's materials: flat, timber, metal, mirror, foliage, glass and the night pool. */
 const MATERIALS = 7;
 /** The quality tiers' foliage scales (config/quality.ts: low 0.5, medium and high 1). */
@@ -119,6 +123,9 @@ const HALL_IDS = new Set([
     (machine) => `gym:${machine.id}`,
   ),
   ...awningPosts().map((post) => `gym:awning-post:${post.id}`),
+  ...gymObstacles()
+    .filter((obstacle) => obstacle.id.startsWith("gym:free-"))
+    .map((obstacle) => obstacle.id),
 ]);
 /**
  * A machine's front is reached this far in front of its footprint (item frame +z): the body's
@@ -333,18 +340,27 @@ describe("the gym on the navigation grid", () => {
 describe("the gym's obstacles and what is drawn (stage 15E')", () => {
   // With the baked machines (a stand-in box has only its corners, on the footprint's very edge).
   const group = createGym(mats, 1, models);
-  const world = group.children.filter((child): child is Mesh => child instanceof Mesh);
+  group.updateMatrixWorld(true);
+  const world: Mesh[] = [];
+  group.traverse((object) => {
+    if (object instanceof Mesh) world.push(object);
+  });
+  const vertex = new Vector3();
 
-  /** The highest vertex of the gym's merged meshes inside a footprint (the barbell moves, it is left out). */
+  /** The highest vertex of the gym's meshes inside a footprint (the moving parts where they rest). */
   function topInside(box: GroundBox): number {
     let top = 0;
     for (const mesh of world) {
       const position = mesh.geometry.getAttribute("position");
       for (let i = 0; i < position.count; i += 1) {
-        const x = position.getX(i);
-        const z = position.getZ(i);
-        if (x >= box.minX && x <= box.maxX && z >= box.minZ && z <= box.maxZ) {
-          top = Math.max(top, position.getY(i));
+        vertex.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
+        if (
+          vertex.x >= box.minX &&
+          vertex.x <= box.maxX &&
+          vertex.z >= box.minZ &&
+          vertex.z <= box.maxZ
+        ) {
+          top = Math.max(top, vertex.y);
         }
       }
     }
@@ -431,15 +447,9 @@ describe("the gym's build cost", () => {
     expect(GYM_LOW_TRIANGLES).toBe(GYM_BUDGET.triangles.low);
   });
 
-  it("is six merged meshes (flat, timber, metal, mirror, foliage, glass) and the barbell's two", () => {
-    expect(full.meshes).toBe(MERGED_MESHES + BARBELL_MESHES + POOL_MESHES);
+  it("is six merged meshes (flat, timber, metal, mirror, foliage, glass), the moving parts and the pools", () => {
+    expect(full.meshes).toBe(MERGED_MESHES + MOVING_MESHES + POOL_MESHES);
     expect(full.materials).toBe(MATERIALS);
-  });
-
-  it("adds only the metal, the mirror and the barbell's bar to the gym's draw calls (stage 15E')", () => {
-    // Before the iron gym the gym was five meshes: flat, timber, foliage, glass and the barbell.
-    const BEFORE = 5;
-    expect(full.meshes - BEFORE - POOL_MESHES).toBeLessThanOrEqual(ADDED_MESHES);
   });
 
   it.each([
@@ -461,17 +471,24 @@ describe("the gym's build cost", () => {
     expect(low.meshes).toBe(full.meshes);
   });
 
-  it("carries the barbell on a named pivot of its own, apart from the merged meshes", () => {
+  it("carries every moving part of the stations on a named pivot of its own, apart from the merged meshes", () => {
     for (const scale of [1, LOW_TIER_SCALE]) {
       const group = createGym(mats, scale);
       expect(group.name).toBe(GYM_NAMES.group);
-      const pivot = group.getObjectByName(GYM_NAMES.barbell);
-      expect(pivot).toBeInstanceOf(Group);
-      expect(pivot?.parent).toBe(group);
-      expect(pivot?.children).toHaveLength(BARBELL_MESHES);
-      for (const mesh of pivot?.children ?? []) {
-        expect(mesh).toBeInstanceOf(Mesh);
-        expect((mesh as Mesh).castShadow).toBe(false);
+      let partMeshes = 0;
+      for (const part of GYM_STATIONS.flatMap((station) => station.moving)) {
+        const pivot = group.getObjectByName(part.name);
+        expect(pivot, part.name).toBeInstanceOf(Group);
+        expect(pivot?.parent, part.name).toBe(group);
+        for (const mesh of pivot?.children ?? []) {
+          expect(mesh).toBeInstanceOf(Mesh);
+          expect((mesh as Mesh).castShadow).toBe(false);
+          partMeshes += 1;
+        }
+      }
+      expect(partMeshes).toBe(MOVING_MESHES);
+      for (const name of [GYM_NAMES.barbell, GYM_NAMES.squatBarbell]) {
+        expect(group.getObjectByName(name)?.children, name).toHaveLength(BARBELL_MESHES);
       }
       // The merged meshes are the group's other children: none of them is the barbell.
       const merged = group.children.filter((child) => child instanceof Mesh);
@@ -479,10 +496,13 @@ describe("the gym's build cost", () => {
     }
   });
 
-  it("draws the barbell's bar in metal and its plates in the flat material", () => {
-    const pivot = createGym(mats).getObjectByName(GYM_NAMES.barbell);
-    const materials = (pivot?.children ?? []).map((mesh) => (mesh as Mesh).material);
-    expect(materials).toEqual([mats.flat, mats.metal]);
+  it("draws the barbells' bars in metal and their plates in the flat material", () => {
+    const gymGroup = createGym(mats);
+    for (const name of [GYM_NAMES.barbell, GYM_NAMES.squatBarbell]) {
+      const pivot = gymGroup.getObjectByName(name);
+      const materials = (pivot?.children ?? []).map((mesh) => (mesh as Mesh).material);
+      expect(materials, name).toEqual([mats.flat, mats.metal]);
+    }
   });
 
   it("thins its detail on the low tier but builds every piece of equipment", () => {
@@ -515,7 +535,7 @@ describe("the gym's staged build (docs/adr/0019)", () => {
     expect(stages[stages.length - 1]?.name).toBe("district:gym:content");
   });
 
-  it("adds only the shell to the scene until its last stage, then its meshes and the barbell", () => {
+  it("adds only the shell to the scene until its last stage, then its meshes and the moving parts", () => {
     const target = createDistrictsGroup();
     const stages = districtBuildStages(mats, undefined, [gym]);
     for (const stage of stages.slice(0, -1)) {

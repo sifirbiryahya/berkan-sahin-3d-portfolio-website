@@ -88,7 +88,8 @@ function addLockerDetail(batches: GymBatches, matrix: Matrix4): void {
 }
 
 /**
- * One machine: every part of its baked model in the gym's meshes (no draw call of its own), or a
+ * One machine: every part of its baked model in the gym's meshes (no draw call of its own; the
+ * parts a station moves are left to `stationParts.ts`), or a
  * stand-in of its size when the model did not load (tests without the files), and the locker's
  * door detail.
  */
@@ -96,6 +97,7 @@ export function addMachine(batches: GymBatches, machine: GymMachine, models?: Mo
   const matrix = machineMatrix(machine, GYM_PLATFORM.lift);
   if (models?.has(machine.model)) {
     for (const part of models.partsOf(machine.model)) {
+      if (machine.moving?.includes(part)) continue;
       batchOfPart(batches, models, machine.model, part).add(
         models.geometryOf(machine.model, part),
         matrix,

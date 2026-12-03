@@ -1,9 +1,9 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
-import type { BufferGeometry, Group, Mesh, Object3D } from "three";
+import { Vector3, type BufferGeometry, type Group, type Mesh, type Object3D } from "three";
 
 import { FOUNTAIN_JETS } from "@/config/flora";
-import { BENCH_BAR_REST, GYM_MOTION, GYM_NAMES } from "@/config/gym";
+import { GYM_MOTION, GYM_STATIONS } from "@/config/gym";
 import { PARK_MOTION, PARK_NAMES, SEESAW_REST_TILT, SWING_SET } from "@/config/park";
 import { FRAME_PRIORITY, MAX_FRAME_DT_S } from "@/config/scene";
 import { degToRad } from "@/lib/geometry";
@@ -12,6 +12,7 @@ import { CASTLE_FLAGS_MESH, castleFlagAmplitude } from "../builders/createCastle
 import { FOUNTAIN_JETS_MESH } from "../builders/createFountain";
 import { updateFlagWave } from "../builders/parts/waveFlag";
 import { useReducedMotion } from "../core/useReducedMotion";
+import { partRest, settleStationPart } from "../life/exercise/parts";
 import type { DistrictState } from "./districtState";
 
 export interface WorldMotionProps {
@@ -66,28 +67,41 @@ function settleSeesaw(plank: Object3D | null, dt: number | null): void {
   plank.rotation.z += (SEESAW_REST_TILT - plank.rotation.z) * k;
 }
 
+/** A moving part of a gym station found in the world, with where it rests. */
+interface StationPart {
+  pivot: Object3D;
+  rest: Vector3;
+}
+
+/** The moving parts of the gym's stations that are built (the gym may not be). */
+function findStationParts(world: Group): StationPart[] {
+  const found: StationPart[] = [];
+  for (const station of GYM_STATIONS) {
+    for (const part of station.moving) {
+      const pivot = world.getObjectByName(part.name);
+      if (pivot) found.push({ pivot, rest: partRest(station, part, new Vector3()) });
+    }
+  }
+  return found;
+}
+
 /**
- * Lets an empty barbell that was let go (mid-repetition) settle back onto its rack, or puts it there
- * at once (`dt` null: reduced motion). A barbell someone holds is carried by the exercise
+ * Lets the gym's moving parts that were let go (mid-repetition) settle back to where they rest, or
+ * puts them there at once (`dt` null: reduced motion). A part someone uses is moved by the exercise
  * (squareLife), not here.
  */
-function settleBarbell(barbell: Object3D | null, dt: number | null): void {
-  if (!barbell || barbell.userData.occupied === true) return;
-  const rest = BENCH_BAR_REST;
-  if (dt === null) {
-    barbell.position.set(rest.x, rest.y, rest.z);
-    return;
+function settleStationParts(parts: readonly StationPart[], dt: number | null): void {
+  const k = dt === null ? null : 1 - Math.exp(-GYM_MOTION.parts.settlePerS * dt);
+  for (let index = 0; index < parts.length; index += 1) {
+    const part = parts[index];
+    if (part) settleStationPart(part.pivot, part.rest, k);
   }
-  const k = 1 - Math.exp(-GYM_MOTION.barbell.settlePerS * dt);
-  barbell.position.x += (rest.x - barbell.position.x) * k;
-  barbell.position.y += (rest.y - barbell.position.y) * k;
-  barbell.position.z += (rest.z - barbell.position.z) * k;
 }
 
 /**
  * Small ambient motion of the world: the castle flags wave (a few hundred vertices re-evaluated per
  * frame), the fountain jets pulse (one scale), the empty swings sway a little (one rotation
- * each), an empty seesaw settles to its rest tilt and a barbell that was let go returns to its rack.
+ * each), an empty seesaw settles to its rest tilt and a gym part that was let go returns to where it rests.
  * Own accumulated time, nothing allocated per frame, nothing at all under reduced motion
  * (the flags keep the wave they were built with, the swings hang still), nothing while `active` is
  * false (a room is shown). Renders nothing.
@@ -97,7 +111,7 @@ export function WorldMotion({ world, districts, active }: WorldMotionProps) {
   const jets = useRef<Object3D | null>(null);
   const swings = useRef<Object3D[]>([]);
   const seesaw = useRef<Object3D | null>(null);
-  const barbell = useRef<Object3D | null>(null);
+  const stationParts = useRef<StationPart[]>([]);
   const time = useRef(0);
   const seenRevision = useRef(-1);
   const reducedMotion = useReducedMotion();
@@ -112,7 +126,7 @@ export function WorldMotion({ world, districts, active }: WorldMotionProps) {
       jets.current = null;
       swings.current = [];
       seesaw.current = null;
-      barbell.current = null;
+      stationParts.current = [];
     };
   }, [world]);
 
@@ -123,13 +137,13 @@ export function WorldMotion({ world, districts, active }: WorldMotionProps) {
       seenRevision.current = districts.revision;
       swings.current = findSwingSeats(world);
       seesaw.current = world.getObjectByName(PARK_NAMES.seesawPlank) ?? null;
-      barbell.current = world.getObjectByName(GYM_NAMES.barbell) ?? null;
+      stationParts.current = findStationParts(world);
     }
     if (reducedMotion) {
       // Swings hang still (a seat may have been mid-sway when the setting changed).
       swaySwings(swings.current, null, 0);
       settleSeesaw(seesaw.current, null);
-      settleBarbell(barbell.current, null);
+      settleStationParts(stationParts.current, null);
       return;
     }
     time.current += Math.min(delta, MAX_FRAME_DT_S);
@@ -140,7 +154,7 @@ export function WorldMotion({ world, districts, active }: WorldMotionProps) {
     }
     swaySwings(swings.current, time.current, Math.min(delta, MAX_FRAME_DT_S));
     settleSeesaw(seesaw.current, Math.min(delta, MAX_FRAME_DT_S));
-    settleBarbell(barbell.current, Math.min(delta, MAX_FRAME_DT_S));
+    settleStationParts(stationParts.current, Math.min(delta, MAX_FRAME_DT_S));
   }, FRAME_PRIORITY.ambient);
 
   return null;

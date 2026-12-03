@@ -5,6 +5,8 @@ import { FULL_TURN, degToRad } from "@/lib/geometry";
 import { clamp01, ease } from "@/store/sequence";
 
 import type { GestureKind } from "./gesture";
+import { applyGymPosture } from "./gymPostures";
+import { legReach } from "./limbs";
 
 /**
  * The pose of the adventurer's joints as a pure function of a few numbers: no three types, no
@@ -83,7 +85,21 @@ export type Posture =
   | "slide"
   | "pullup"
   | "benchPress"
-  | "situp";
+  | "situp"
+  /** The real gym's exercises (stage 16D). */
+  | "squat"
+  | "shoulderPress"
+  | "lateralRaise"
+  | "dumbbellCurl"
+  | "ezCurl"
+  | "pecDeck"
+  | "latPulldown"
+  | "seatedRow"
+  | "legPress"
+  | "legExtension"
+  | "legCurl"
+  | "treadmill"
+  | "bike";
 
 const zero = (): Euler3 => ({ x: 0, y: 0, z: 0 });
 
@@ -347,24 +363,54 @@ function towards(joint: Euler3, angle: number, t: number): void {
 
 /**
  * Postures in which the feet are off the ground (the hips keep their height): hanging and climbing,
- * and the gym's, where the body is hung or laid down by its mount and the legs are posed outright.
+ * and the gym's, where the body is hung, laid down or seated by its mount and the legs are posed
+ * outright. The gym's standing exercises (the squat, the curls, the treadmill) keep the feet on the
+ * ground: the hips sink to meet the legs.
  */
+const FLOATING: ReadonlySet<Posture> = new Set<Posture>([
+  "hang",
+  "climb",
+  "pullup",
+  "benchPress",
+  "situp",
+  "shoulderPress",
+  "pecDeck",
+  "latPulldown",
+  "seatedRow",
+  "legPress",
+  "legExtension",
+  "legCurl",
+  "bike",
+]);
+
 function floats(posture: Posture): boolean {
-  return (
-    posture === "hang" ||
-    posture === "climb" ||
-    posture === "pullup" ||
-    posture === "benchPress" ||
-    posture === "situp"
-  );
+  return FLOATING.has(posture);
 }
 
 /** The ankle angle (degrees) the lying postures set outright, or null when the ankle levels the sole. */
 function lyingFootDeg(posture: Posture): number | null {
   if (posture === "benchPress") return POSTURE_DEG.benchPress.footDeg;
   if (posture === "situp") return POSTURE_DEG.situp.footDeg;
+  if (posture === "legPress") return POSTURE_DEG.legPress.footDeg;
   return null;
 }
+
+/** The gym postures that come from `gymPostures.ts` (stage 16D). */
+const GYM_EXTRA: ReadonlySet<Posture> = new Set<Posture>([
+  "squat",
+  "shoulderPress",
+  "lateralRaise",
+  "dumbbellCurl",
+  "ezCurl",
+  "pecDeck",
+  "latPulldown",
+  "seatedRow",
+  "legPress",
+  "legExtension",
+  "legCurl",
+  "treadmill",
+  "bike",
+]);
 
 /** The free-running alternation of a climbing or hanging body: -1..1, still under reduced motion. */
 function alternation(params: PoseParams, speed: number): number {
@@ -524,6 +570,7 @@ function applyPosture(params: PoseParams, posture: Posture, t: number, out: Pose
   if (posture === "pullup") return applyPullup(params, out, t);
   if (posture === "benchPress") return applyBenchPress(params, out, t);
   if (posture === "situp") return applySitup(params, out, t);
+  if (GYM_EXTRA.has(posture)) return applyGymPosture(params, posture, out, t);
   if (posture === "astride") return applyAstride(out, t);
   const sit = POSTURE_DEG.sit;
   // On the low seat of a seesaw the knees come up and the legs straddle the plank.
@@ -558,18 +605,7 @@ function applyPosture(params: PoseParams, posture: Posture, t: number, out: Pose
   }
 }
 
-/** How far below the hip the ankle is, for a thigh angle and the knee's bend. */
-export function legReach(thighX: number, kneeX: number): number {
-  return ADVENTURER_LEG.thighM * Math.cos(thighX) + ADVENTURER_LEG.shinM * Math.cos(thighX + kneeX);
-}
-
-/** How far in front of the hip the ankle is (negative thigh angles swing it forwards). */
-export function legForward(thighX: number, kneeX: number): number {
-  return -(
-    ADVENTURER_LEG.thighM * Math.sin(thighX) +
-    ADVENTURER_LEG.shinM * Math.sin(thighX + kneeX)
-  );
-}
+export { legForward, legReach } from "./limbs";
 
 /** Hip joint height above the root for a seated posture (model space): the sitter's seat lies there. */
 const HIPS_JOINT_Y = ADVENTURER_JOINTS.find((joint) => joint.name === "hips")?.at.y ?? 0;

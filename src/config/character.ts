@@ -245,7 +245,7 @@ export const CHARACTER = {
       benchPress: {
         upperArmDeg: { rest: -90, peak: -25 },
         forearmDeg: { rest: 0, peak: -65 },
-        thighDeg: 0,
+        thighDeg: 10,
         shinDeg: 90,
         footDeg: 0,
         thighSpreadDeg: 6,
@@ -261,6 +261,127 @@ export const CHARACTER = {
         upperArmDeg: -155,
         forearmDeg: -135,
         armOutDeg: 40,
+      },
+      /**
+       * The real gym's exercises (stage 16D), with the same `{ rest, peak }` ranges (peak: the
+       * hardest point). `armOutDeg` spreads the arms sideways (upper arm `z`). Free weights and
+       * standing work: a back squat (the bar on the upper back, the hips sink and go back, the
+       * feet stay planted), a shoulder press seated upright, a lateral raise, dumbbell and EZ-bar
+       * curls. The seated machines float like the bench (the mount sets the seat) with the legs
+       * posed outright: the pec deck (forearms up, the arms swing in), the lat pulldown, the
+       * seated row, the leg press (reclined), the leg extension and the leg curl. Cardio cycles on
+       * the free clock (`cycleS`), still under reduced motion: walking in place on the treadmill,
+       * pedalling the air bike with the arms pushing and pulling.
+       */
+      squat: {
+        thighDeg: { rest: -6, peak: -92 },
+        shinDeg: { rest: 10, peak: 112 },
+        torsoDeg: { rest: 4, peak: 34 },
+        headDeg: { rest: 0, peak: -22 },
+        /**
+         * The upper arms back and level, the forearms turned up and in: the hands hold the bar
+         * on the upper back, behind the neck (fitted on the skeleton, `life/exercise/hands.ts`).
+         */
+        upperArmDeg: 95,
+        armOutDeg: 10,
+        forearmUpDeg: 110,
+      },
+      shoulderPress: {
+        upperArmDeg: { rest: -62, peak: -168 },
+        forearmDeg: { rest: -112, peak: -8 },
+        armOutDeg: 14,
+        thighDeg: -90,
+        shinDeg: 100,
+        thighSpreadDeg: 10,
+      },
+      lateralRaise: {
+        armOutDeg: { rest: 8, peak: 84 },
+        upperArmDeg: -10,
+        forearmDeg: -18,
+      },
+      dumbbellCurl: {
+        forearmDeg: { rest: -8, peak: -132 },
+        upperArmDeg: 2,
+        armOutDeg: 9,
+      },
+      ezCurl: {
+        forearmDeg: { rest: -12, peak: -128 },
+        upperArmDeg: -16,
+        armOutDeg: 2,
+      },
+      pecDeck: {
+        /** The arms swing in about the vertical (upper arm `y`), held out at shoulder height. */
+        swingDeg: { rest: 0, peak: 68 },
+        armOutDeg: 80,
+        forearmUpDeg: 88,
+        thighDeg: -86,
+        shinDeg: 86,
+        thighSpreadDeg: 12,
+      },
+      latPulldown: {
+        /**
+         * The hands on the bar, in the torso's frame (model metres): each this far out from the
+         * body's middle and in front of the shoulders, at these heights over the shoulder joints
+         * (the start: the arms nearly straight overhead; the peak: the bar at the upper chest). The
+         * arms reach them (`gymPostures.ts`), so the hands go down a straight line.
+         */
+        grip: { halfWidthM: 0.5, forwardM: 0.34, heightM: { rest: 0.44, peak: 0.04 } },
+        torsoDeg: -10,
+        thighDeg: -88,
+        shinDeg: 80,
+        thighSpreadDeg: 8,
+      },
+      seatedRow: {
+        upperArmDeg: { rest: -80, peak: 22 },
+        forearmDeg: { rest: -6, peak: -108 },
+        torsoDeg: { rest: 8, peak: -6 },
+        armOutDeg: 8,
+        thighDeg: -80,
+        shinDeg: 70,
+        thighSpreadDeg: 10,
+      },
+      legPress: {
+        thighDeg: { rest: -82, peak: -124 },
+        shinDeg: { rest: 24, peak: 112 },
+        footDeg: -20,
+        thighSpreadDeg: 12,
+        upperArmDeg: 12,
+        forearmDeg: -36,
+        armOutDeg: 22,
+      },
+      legExtension: {
+        shinDeg: { rest: 86, peak: 6 },
+        thighDeg: -88,
+        upperArmDeg: 10,
+        forearmDeg: -30,
+        armOutDeg: 20,
+      },
+      legCurl: {
+        shinDeg: { rest: 16, peak: 112 },
+        thighDeg: -86,
+        upperArmDeg: 10,
+        forearmDeg: -30,
+        armOutDeg: 20,
+      },
+      treadmill: {
+        cycleS: 1.1,
+        thighSwingDeg: 22,
+        kneeDeg: 34,
+        armSwingDeg: 20,
+        elbowDeg: 32,
+        torsoDeg: 4,
+      },
+      bike: {
+        cycleS: 1.25,
+        thighDeg: -72,
+        thighSwingDeg: 20,
+        shinDeg: 74,
+        shinSwingDeg: 26,
+        upperArmDeg: -58,
+        upperArmSwingDeg: 12,
+        forearmDeg: -38,
+        armOutDeg: 10,
+        torsoDeg: 14,
       },
     },
   },

@@ -22,6 +22,7 @@ import {
 import { GYM_AWNING, awningPosts } from "./hall";
 import { GYM_PLATFORM, GYM_RAIL_RUNS } from "./layout";
 import { GYM_MACHINES, machineFootprint } from "./machines";
+import { FREE_WEIGHTS } from "./stations";
 import { itemPoint, type ParkItem } from "../park/equipment";
 
 /**
@@ -111,6 +112,17 @@ export function gymObstacles(): GymObstacle[] {
     ...GYM_MACHINES.map((machine) =>
       itemRect(`gym:${machine.id}`, machine.item, machineFootprint(machine)),
     ),
+    // The free-weight corner (stage 16D): the dumbbells on the floor and the EZ bar's stand.
+    itemRect("gym:free-lateral-raise", FREE_WEIGHTS.lateralRaise, FREE_WEIGHTS.solid),
+    itemRect("gym:free-dumbbell-curl", FREE_WEIGHTS.dumbbellCurl, {
+      ...FREE_WEIGHTS.solid,
+      offsetZ: FREE_WEIGHTS.dumbbellFrontM,
+    }),
+    itemRect("gym:free-ez-curl", FREE_WEIGHTS.ezCurl, {
+      width: FREE_WEIGHTS.solid.width,
+      depth: FREE_WEIGHTS.solid.standDepth,
+      offsetZ: FREE_WEIGHTS.ezStand.frontM,
+    }),
     ...awningPosts().map((post) =>
       circle(`gym:awning-post:${post.id}`, post.x, post.z, GYM_AWNING.solid.radius),
     ),

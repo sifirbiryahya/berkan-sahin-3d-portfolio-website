@@ -323,6 +323,7 @@ function modelPlate(
 export function barbellParts(
   detail: GymDetail,
   models?: ModelSet,
+  yawDeg: number = BENCH_PRESS.item.yawDeg,
 ): {
   flat: BufferGeometry[];
   metal: BufferGeometry[];
@@ -354,7 +355,7 @@ export function barbellParts(
     if (ring) flat.push(ring);
     if (clamp) metal.push(clamp);
   }
-  const turn = instanceMatrix({ x: 0, y: 0, z: 0 }, BENCH_PRESS.item.yawDeg);
+  const turn = instanceMatrix({ x: 0, y: 0, z: 0 }, yawDeg);
   for (const part of [...flat, ...metal]) part.applyMatrix4(turn);
   return { flat, metal };
 }

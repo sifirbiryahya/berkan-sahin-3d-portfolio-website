@@ -1,8 +1,7 @@
-import { Group, type Mesh } from "three";
+import { Group } from "three";
 
 import {
   BATTLE_ROPE,
-  BENCH_BAR_REST,
   CHALK_BUCKET,
   GYM_MIRROR,
   GYM_NAMES,
@@ -16,7 +15,6 @@ import {
   POWER_RACK,
   TRACTOR_TYRE,
   gymDetail,
-  type GymDetail,
 } from "@/config/gym";
 import { DISTRICT_MODELS, MODEL_BODY_PART } from "@/config/models";
 
@@ -26,7 +24,6 @@ import type { ModelSet } from "@/three/models/modelSet";
 import { TRUNK_PART } from "@/three/models/modelParts";
 
 import type { DistrictContent } from "../districtContent";
-import { movingMesh } from "../park/batches";
 import { isBuilt } from "../park/decor";
 import {
   batchOfMaterial,
@@ -46,7 +43,8 @@ import { palmParts } from "./palm";
 import { addFloodlights } from "./floodlights";
 import { createLightPools } from "../parts/lightPools";
 import { addBenches, addGateSign, addShow } from "./show";
-import { addPullup, addSitup, barbellParts } from "./stations";
+import { addEzStand, createStationParts } from "./stationParts";
+import { addPullup, addSitup } from "./stations";
 
 /**
  * The palms on the sand; the low tier keeps only the essential ones. With the baked Nature Kit
@@ -72,22 +70,6 @@ function addPalms(batches: GymBatches, foliageScale: number, models?: ModelSet):
     batches.timber.add(parts.trunk, matrix);
     batches.foliage.add(parts.crown, matrix);
   });
-}
-
-/**
- * The barbell of the bench press, on a named pivot at its rack (the exercise carries it by name):
- * two meshes, the plates (flat material; the baked plate model when `models` has it) and the
- * chrome bar (metal), both moving with it.
- */
-function createBarbell(mats: MaterialSet, detail: GymDetail, models?: ModelSet): Group {
-  const pivot = new Group();
-  pivot.name = GYM_NAMES.barbell;
-  pivot.position.set(BENCH_BAR_REST.x, BENCH_BAR_REST.y, BENCH_BAR_REST.z);
-  const parts = barbellParts(detail, models);
-  const plates: Mesh = movingMesh(`${pivot.name}:mesh`, parts.flat, mats);
-  const bar: Mesh = movingMesh(`${pivot.name}:metal`, parts.metal, mats, mats.metal);
-  pivot.add(plates, bar);
-  return pivot;
 }
 
 /** The racks along the north side: the power rack and the mirror (the baked machines are `addMachines`). */
@@ -128,9 +110,10 @@ function addConditioning(batches: GymBatches, foliageScale: number): void {
  * The gym's build in small steps (docs/adr/0019, 12D; stage 16): the platform and the paths, the
  * rail, the procedural stations (pull-up, sit-up), the show equipment and the beach dressing, the
  * baked machines on the platform (the bench press's bench, the racks) and in the machine hall with
- * its floor and awning, the benches, the palms, the barbell, and the merging into meshes. The
- * machines join the gym's material meshes (no draw call each). The moving barbell is a mesh of
- * its own on a named pivot (`GYM_NAMES.barbell`). `foliageScale` below 1 (the low tier) leaves out the
+ * its floor and awning, the benches, the palms, the stations' moving parts, and the merging into
+ * meshes. The machines join the gym's material meshes (no draw call each). Each moving part (the
+ * barbells, the free dumbbells, the EZ bar, the lat pulldown's bar) is a mesh of its own on a
+ * pivot named as the part (`GYM_NAMES`, stage 16D). `foliageScale` below 1 (the low tier) leaves out the
  * palms, the spare machines and the dressing that are not essential; the stations and the benches are always built
  * whole. Everything is in world coordinates, so the group stays at the origin. A step only adds
  * parts to the gym's batches (or makes a mesh); `finish` returns the group the last steps filled.
@@ -166,7 +149,10 @@ export function createGymBuild(
       () => addConditioning(batches, foliageScale),
       () => addBenches(batches, models),
       () => addPalms(batches, foliageScale, models),
-      () => group.add(createBarbell(mats, detail, models)),
+      () => {
+        addEzStand(batches);
+        for (const pivot of createStationParts(mats, detail, models)) group.add(pivot);
+      },
       ...mergeSteps(batches, mats, group),
       () => {
         const pools = createLightPools("gym", mats, foliageScale);
