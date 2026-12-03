@@ -4,19 +4,33 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { readAtlasGlb } from "../../scripts/lib/atlasBake.mjs";
-import { readBakedGlb, triangleCount } from "../../scripts/lib/modelBake.mjs";
+import { readBakedGlb, readGlb, triangleCount } from "../../scripts/lib/modelBake.mjs";
+import { MODEL_CREDITS } from "../content/modelCredits";
 
 import { atlasFiles } from "./modelAtlas";
-import { MODEL_MANIFEST, SQUARE_MODEL_IDS, modelEntry, modelUrl } from "./models";
+import {
+  MODEL_BYTES_TARGET,
+  MODEL_MANIFEST,
+  MODEL_PACKS,
+  SQUARE_MODEL_IDS,
+  modelEntry,
+  modelUrl,
+  type ModelEntry,
+} from "./models";
 
 const ROOT = process.cwd();
 const KB = 1024;
-/** The plan's target for all baked models together (docs/plans/stage-15-visual-quality.md). */
-const TOTAL_BYTES_TARGET = 1.5 * KB * KB;
+const BYTE = 5120;
+const UNSIGNED_BYTE = 5121;
 /** The files one room loads for its furniture: its models and its three atlas pictures (stage 15G). */
 const ROOM_GROUP_BYTES_TARGET = 2 * KB * KB;
 
 const VERTEX_COLOR_MODELS = MODEL_MANIFEST.filter((entry) => !entry.atlas);
+
+/** Bytes of a baked file. */
+const sizeOf = (url: string) => statSync(path.join(ROOT, "public", url)).size;
+/** Are the pack's sources kept outside git (docs/adr/0023)? */
+const localSources = (entry: ModelEntry) => MODEL_PACKS[entry.pack]?.localSources === true;
 const ATLAS_MODELS = MODEL_MANIFEST.filter((entry) => entry.atlas);
 
 describe("MODEL_MANIFEST", () => {
@@ -38,6 +52,33 @@ describe("MODEL_MANIFEST", () => {
           parts.some((part) => part.name === spec.name),
           `${entry.id}: ${spec.name}`,
         ).toBe(true);
+      }
+      if (entry.lowTriangles !== undefined) {
+        const low = readBakedGlb(readFileSync(path.join(ROOT, "public", modelUrl(entry, "low"))));
+        expect(triangleCount(low), `${entry.id} (low)`).toBeLessThanOrEqual(entry.lowTriangles);
+        expect(low[0]?.name, entry.id).toBe("body");
+      }
+    }
+  });
+
+  it("writes quantized normals and colours as normalised bytes when the manifest asks", () => {
+    const quantized = VERTEX_COLOR_MODELS.filter((entry) => entry.quantize);
+    expect(quantized.length).toBeGreaterThan(0);
+    for (const entry of quantized) {
+      const { json } = readGlb(readFileSync(path.join(ROOT, "public", modelUrl(entry))));
+      const accessors = json.accessors as { componentType: number; normalized?: boolean }[];
+      const meshes = json.meshes as { primitives: { attributes: Record<string, number> }[] }[];
+      expect(json.extensionsRequired, entry.id).toEqual(["KHR_mesh_quantization"]);
+      for (const mesh of meshes) {
+        const { NORMAL = -1, COLOR_0 = -1 } = mesh.primitives[0]?.attributes ?? {};
+        expect(accessors[NORMAL], entry.id).toMatchObject({
+          componentType: BYTE,
+          normalized: true,
+        });
+        expect(accessors[COLOR_0], entry.id).toMatchObject({
+          componentType: UNSIGNED_BYTE,
+          normalized: true,
+        });
       }
     }
   });
@@ -77,31 +118,56 @@ describe("MODEL_MANIFEST", () => {
   it("keeps the source file, the licence and a row in LICENSES.md for every model", () => {
     const licenses = readFileSync(path.join(ROOT, "public", "models", "LICENSES.md"), "utf8");
     for (const entry of MODEL_MANIFEST) {
-      expect(
-        existsSync(path.join(ROOT, "assets", "models", entry.pack, entry.source)),
-        entry.id,
-      ).toBe(true);
-      // Kenney's kits keep one License.txt per pack, Poly Haven's one per model folder.
-      const folder = entry.atlas ? path.dirname(entry.source) : ".";
-      expect(
-        existsSync(path.join(ROOT, "assets", "models", entry.pack, folder, "License.txt")),
-        entry.id,
-      ).toBe(true);
       const row = licenses
         .split("\n")
         .find((line) => line.includes(`${entry.pack}/${entry.id}.glb`));
       expect(row, entry.id).toBeDefined();
-      expect(row).toContain("CC0 1.0");
-      expect(row).toContain(entry.atlas ? "polyhaven.com/a/" : "kenney.nl/assets/");
+      if (localSources(entry)) {
+        // Sources outside git (docs/adr/0023): the baked files and the row are what must be here.
+        expect(existsSync(path.join(ROOT, "public", modelUrl(entry))), entry.id).toBe(true);
+        if (entry.lowTriangles !== undefined) {
+          expect(row, entry.id).toContain(`${entry.pack}/${entry.id}.low.glb`);
+        }
+      } else {
+        expect(
+          existsSync(path.join(ROOT, "assets", "models", entry.pack, entry.source)),
+          entry.id,
+        ).toBe(true);
+        // Kenney's kits keep one License.txt per pack, Poly Haven's one per model folder.
+        const folder = entry.atlas ? path.dirname(entry.source) : ".";
+        expect(
+          existsSync(path.join(ROOT, "assets", "models", entry.pack, folder, "License.txt")),
+          entry.id,
+        ).toBe(true);
+      }
+      if (entry.licence === "cc-by-4.0") {
+        // Attribution: licence, author, the model's Sketchfab page and the note that it was changed.
+        const credit = MODEL_CREDITS.find((item) => item.ids.includes(entry.id));
+        expect(credit, entry.id).toBeDefined();
+        expect(row).toContain("CC BY 4.0");
+        expect(row).toContain("https://creativecommons.org/licenses/by/4.0/");
+        expect(row).toContain(credit?.author ?? "?");
+        expect(row).toContain("https://sketchfab.com/3d-models/");
+        expect(row).toContain("değiştirildi");
+      } else {
+        expect(row).toContain("CC0 1.0");
+        expect(row).toContain(entry.atlas ? "polyhaven.com/a/" : "kenney.nl/assets/");
+      }
     }
   });
 
-  it("serves no more than the size target in total (the textured models load with their room)", () => {
-    const total = VERTEX_COLOR_MODELS.reduce(
-      (sum, entry) => sum + statSync(path.join(ROOT, "public", modelUrl(entry))).size,
-      0,
-    );
-    expect(total).toBeLessThanOrEqual(TOTAL_BYTES_TARGET);
+  it("serves no more than the size target per pack (the textured models load with their room)", () => {
+    const shared = VERTEX_COLOR_MODELS.filter((entry) => !MODEL_BYTES_TARGET.packs[entry.pack]);
+    const total = shared.reduce((sum, entry) => sum + sizeOf(modelUrl(entry)), 0);
+    expect(total).toBeLessThanOrEqual(MODEL_BYTES_TARGET.shared);
+    for (const [pack, target] of Object.entries(MODEL_BYTES_TARGET.packs)) {
+      const entries = VERTEX_COLOR_MODELS.filter((entry) => entry.pack === pack);
+      expect(entries.length, pack).toBeGreaterThan(0);
+      const full = entries.reduce((sum, entry) => sum + sizeOf(modelUrl(entry)), 0);
+      const low = entries.reduce((sum, entry) => sum + sizeOf(modelUrl(entry, "low")), 0);
+      expect(full, pack).toBeLessThanOrEqual(target.full);
+      expect(low, `${pack} (low)`).toBeLessThanOrEqual(target.low);
+    }
   });
 
   it("keeps the files of one room's furniture (models and atlas pictures) within the room target", () => {
@@ -123,7 +189,7 @@ describe("MODEL_MANIFEST", () => {
     }
   });
 
-  it("names the low variant of an atlas model only on the low tier, and only when it has one", () => {
+  it("names the low variant of a model only on the low tier, and only when it has one", () => {
     const sofa = modelEntry("sofa-02");
     expect(sofa?.lowTriangles).toBeDefined();
     expect(modelUrl(sofa ?? { pack: "x", id: "y", lowTriangles: 1 }, "low")).toBe(
@@ -133,5 +199,11 @@ describe("MODEL_MANIFEST", () => {
       "/models/polyhaven/sofa-02.glb",
     );
     expect(modelUrl({ pack: "p", id: "m" }, "low")).toBe("/models/p/m.glb");
+    // A simplified vertex-colour model has a low variant too (docs/adr/0023).
+    const bench = modelEntry("gym-weight-bench");
+    expect(bench?.atlas).toBeUndefined();
+    expect(modelUrl(bench ?? { pack: "x", id: "y" }, "low")).toBe(
+      "/models/sketchfab-gym/gym-weight-bench.low.glb",
+    );
   });
 });

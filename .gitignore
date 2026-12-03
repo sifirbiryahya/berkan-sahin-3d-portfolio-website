@@ -36,6 +36,12 @@ Thumbs.db
 # Playwright MCP scratch (screenshots, snapshots, console logs)
 /.playwright-mcp/
 
+# Raw Sketchfab gym sources (315 MB, CC BY 4.0; re-download links in public/models/LICENSES.md, docs/adr/0023)
+/assets/models/sketchfab-gym/
+
+# Model preview pictures (node scripts/preview-models.mjs)
+/.model-previews/
+
 # Raw downloaded texture packs (only the processed WebP files in public/textures are committed)
 /raw-textures/
 

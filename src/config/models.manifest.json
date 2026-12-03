@@ -11,6 +11,10 @@
     "cc0-1.0": {
       "name": "CC0 1.0",
       "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "cc-by-4.0": {
+      "name": "CC BY 4.0",
+      "url": "https://creativecommons.org/licenses/by/4.0/"
     }
   },
   "packs": {
@@ -45,6 +49,11 @@
     "watercraft-pack": {
       "title": "Watercraft Pack",
       "url": "https://kenney.nl/assets/watercraft-pack"
+    },
+    "sketchfab-gym": {
+      "title": "Sketchfab (gym)",
+      "url": "https://sketchfab.com/3d-models",
+      "localSources": true
     }
   },
   "models": [
@@ -1669,6 +1678,466 @@
       "source": "dartboard/dartboard_1k.gltf",
       "maxTriangles": 200,
       "lowTriangles": 100
+    },
+    {
+      "id": "gym-weight-bench",
+      "pack": "sketchfab-gym",
+      "source": "weight_bench.glb",
+      "scale": 0.0438,
+      "centerXZ": true,
+      "groundY": true,
+      "material": "flat",
+      "maxTriangles": 3000,
+      "lowTriangles": 1200,
+      "parts": [
+        {
+          "name": "metal",
+          "materials": ["Material.002", "Material.004"]
+        }
+      ],
+      "recolor": {
+        "Material": "#4a5058",
+        "Material.002": "#4a5058",
+        "Material.004": "#4a5058"
+      },
+      "quantize": true,
+      "autoGlass": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "gym-plate-45",
+      "pack": "sketchfab-gym",
+      "source": "45lb_metal_plate.glb",
+      "scale": 0.225,
+      "centerXZ": true,
+      "groundY": true,
+      "material": "flat",
+      "maxTriangles": 640,
+      "lowTriangles": 260,
+      "quantize": true,
+      "autoGlass": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "gym-adjustable-bench",
+      "pack": "sketchfab-gym",
+      "source": "training_bench_incline_bench.glb",
+      "scale": 1.0385,
+      "centerXZ": true,
+      "groundY": true,
+      "material": "flat",
+      "maxTriangles": 2500,
+      "lowTriangles": 1000,
+      "quantize": true,
+      "autoGlass": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "gym-dumbbell-rack",
+      "pack": "sketchfab-gym",
+      "source": "weight_room_set_2.glb",
+      "scale": 0.6,
+      "centerXZ": true,
+      "groundY": true,
+      "material": "flat",
+      "maxTriangles": 3000,
+      "lowTriangles": 1200,
+      "remap": [
+        {
+          "from": "#b0b0b0",
+          "to": "#4a5058",
+          "tolerance": 0.12
+        }
+      ],
+      "quantize": true,
+      "autoGlass": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "gym-pec-deck",
+      "pack": "sketchfab-gym",
+      "source": "chest_trainer.glb",
+      "scale": 0.794,
+      "centerXZ": true,
+      "groundY": true,
+      "material": "flat",
+      "maxTriangles": 4000,
+      "lowTriangles": 1600,
+      "drop": {
+        "materials": ["Room_8_UV", "Floor_8_40_53_UV"]
+      },
+      "remap": [
+        {
+          "from": "#aa0000",
+          "to": "#8e2b22",
+          "tolerance": 0.2,
+          "mode": "shade"
+        },
+        {
+          "from": "#e0c840",
+          "to": "#6b4226",
+          "tolerance": 0.2,
+          "mode": "shade"
+        },
+        {
+          "from": "#2a2f8c",
+          "to": "#1f2f4a",
+          "tolerance": 0.15,
+          "mode": "shade"
+        },
+        {
+          "from": "#89897c",
+          "to": "#4a5058",
+          "tolerance": 0.12
+        }
+      ],
+      "quantize": true,
+      "autoGlass": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "gym-seated-row",
+      "pack": "sketchfab-gym",
+      "source": "seated_row_machine.glb",
+      "scale": 0.253,
+      "centerXZ": true,
+      "groundY": true,
+      "material": "flat",
+      "maxTriangles": 5000,
+      "lowTriangles": 2000,
+      "parts": [
+        {
+          "name": "metal",
+          "materials": ["Light_iron", "Light_iron_0"]
+        }
+      ],
+      "quantize": true,
+      "autoGlass": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "gym-leg-press",
+      "pack": "sketchfab-gym",
+      "source": "leg_press_machine.glb",
+      "scale": 0.814,
+      "centerXZ": true,
+      "groundY": true,
+      "material": "flat",
+      "maxTriangles": 5000,
+      "lowTriangles": 2000,
+      "remap": [
+        {
+          "from": "#a07000",
+          "to": "#1f2f4a",
+          "tolerance": 0.25,
+          "mode": "shade"
+        },
+        {
+          "from": "#6a4c00",
+          "to": "#1f2f4a",
+          "tolerance": 0.08,
+          "mode": "shade"
+        }
+      ],
+      "quantize": true,
+      "autoGlass": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "gym-leg-extension",
+      "pack": "sketchfab-gym",
+      "source": "leg_extension.glb",
+      "scale": 0.858,
+      "centerXZ": true,
+      "groundY": true,
+      "material": "flat",
+      "maxTriangles": 4500,
+      "lowTriangles": 1800,
+      "quantize": true,
+      "autoGlass": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "gym-leg-curl",
+      "pack": "sketchfab-gym",
+      "source": "seated_leg_curl_trainer.glb",
+      "scale": 0.9186,
+      "centerXZ": true,
+      "groundY": true,
+      "material": "flat",
+      "maxTriangles": 4500,
+      "lowTriangles": 1800,
+      "parts": [
+        {
+          "name": "metal",
+          "materials": ["Hrom"]
+        }
+      ],
+      "recolor": {
+        "Hrom": "#4a5058"
+      },
+      "quantize": true,
+      "autoGlass": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "gym-treadmill",
+      "pack": "sketchfab-gym",
+      "source": "treadmill_machine.glb",
+      "scale": 0.5466,
+      "centerXZ": true,
+      "groundY": true,
+      "material": "flat",
+      "maxTriangles": 2500,
+      "lowTriangles": 1000,
+      "quantize": true,
+      "autoGlass": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "gym-air-bike",
+      "pack": "sketchfab-gym",
+      "source": "muskonge_n24t6n23s5001.glb",
+      "scale": 1.112,
+      "centerXZ": true,
+      "groundY": true,
+      "material": "flat",
+      "maxTriangles": 3500,
+      "lowTriangles": 1400,
+      "quantize": true,
+      "autoGlass": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "gym-locker",
+      "pack": "sketchfab-gym",
+      "source": "metal__gymboxing_locker.glb",
+      "scale": 16.27,
+      "centerXZ": true,
+      "groundY": true,
+      "material": "flat",
+      "maxTriangles": 600,
+      "lowTriangles": 300,
+      "quantize": true,
+      "autoGlass": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "gym-water-cooler",
+      "pack": "sketchfab-gym",
+      "source": "water_dispenser.glb",
+      "scale": 0.1914,
+      "centerXZ": true,
+      "groundY": true,
+      "material": "flat",
+      "maxTriangles": 1500,
+      "lowTriangles": 600,
+      "quantize": true,
+      "autoGlass": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "gym-squat-rack",
+      "pack": "sketchfab-gym",
+      "source": "squat_rack.glb",
+      "scale": 0.969,
+      "centerXZ": true,
+      "groundY": true,
+      "material": "flat",
+      "maxTriangles": 5000,
+      "lowTriangles": 2000,
+      "quantize": true,
+      "autoGlass": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "gym-cable-trainer",
+      "pack": "sketchfab-gym",
+      "source": "inspire_-_ft1_functional_trainer.glb",
+      "scale": 1.0224,
+      "centerXZ": true,
+      "groundY": true,
+      "material": "flat",
+      "maxTriangles": 6000,
+      "lowTriangles": 2400,
+      "parts": [
+        {
+          "name": "metal",
+          "materials": [
+            "Chrome_Fingerprints",
+            "Chrome_Fingerprints_dots",
+            "Iron_Fingerprints",
+            "Iron_Rough_Worn_Edges"
+          ]
+        }
+      ],
+      "recolor": {
+        "Carpaint_Simple_Brown": "#2b2f33",
+        "Carpaint_Simple_Brown_0": "#2b2f33",
+        "Carpaint_Simple_Brown_Logo": "#2b2f33",
+        "Carpaint_Simple_Brown_Logo_invert": "#2b2f33",
+        "Chrome_Fingerprints": "#c9d0d6",
+        "Chrome_Fingerprints_dots": "#c9d0d6",
+        "Iron_Fingerprints": "#4a5058",
+        "Iron_Rough_Worn_Edges": "#4a5058",
+        "PVC_Black_Matte_Rough": "#17191b",
+        "PVC_Black_Glossy": "#17191b",
+        "plastico_Preto_claro": "#2b2f33",
+        "PVC_Autumn_Maple_Matte": "#4a3222",
+        "Fabric_Linen": "#2b2f33",
+        "01_-_Default": "#2b2f33",
+        "Rubber_Rough_Dirty": "#17191b",
+        "cordas": "#17191b"
+      },
+      "quantize": true,
+      "autoGlass": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "gym-power-tower",
+      "pack": "sketchfab-gym",
+      "source": "power_tower_with_pull-up_bar_and_dip_station.glb",
+      "scale": 0.02252,
+      "centerXZ": true,
+      "groundY": true,
+      "material": "flat",
+      "maxTriangles": 3500,
+      "lowTriangles": 1400,
+      "parts": [
+        {
+          "name": "metal",
+          "materials": ["Steel_Brushed_Stainless", "Steel_Brushed_Stainless_0"]
+        }
+      ],
+      "recolor": {
+        "RAL_5010": "#1f2f4a",
+        "0040_Peru": "#6b4226"
+      },
+      "drop": {
+        "materials": ["0131_Silver"]
+      },
+      "quantize": true,
+      "autoGlass": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "gym-roman-chair",
+      "pack": "sketchfab-gym",
+      "source": "roman_chair_-_premium_3d_gym_equipment_model.glb",
+      "scale": 0.2086,
+      "centerXZ": true,
+      "groundY": true,
+      "material": "flat",
+      "maxTriangles": 2500,
+      "lowTriangles": 1000,
+      "parts": [
+        {
+          "name": "metal",
+          "materials": ["Vanadium"]
+        }
+      ],
+      "recolor": {
+        "Vanadium": "#c9d0d6",
+        "PMMA_Op_Blue_Atoll": "#1f2f4a",
+        "Label": "#2b2f33",
+        "Anodized_AL_Dark_Grey": "#4a5058",
+        "Anodized_AL_Light_Grey": "#8a939b"
+      },
+      "quantize": true,
+      "autoGlass": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "gym-incline-press",
+      "pack": "sketchfab-gym",
+      "source": "incline_bench_press_machine.glb",
+      "scale": 0.3778,
+      "centerXZ": true,
+      "groundY": true,
+      "material": "flat",
+      "maxTriangles": 3000,
+      "lowTriangles": 1200,
+      "parts": [
+        {
+          "name": "metal",
+          "materials": ["details", "metal_1"]
+        }
+      ],
+      "recolor": {
+        "frame": "#2f4a35"
+      },
+      "quantize": true,
+      "autoGlass": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "gym-lat-pulldown",
+      "pack": "sketchfab-gym",
+      "source": "gym_equipment.glb",
+      "scale": 0.3826,
+      "centerXZ": true,
+      "groundY": true,
+      "material": "flat",
+      "keepNodes": ["Armpit_3"],
+      "maxTriangles": 2500,
+      "lowTriangles": 1000,
+      "remap": [
+        {
+          "from": "#ffcb00",
+          "to": "#6b4226",
+          "tolerance": 0.3,
+          "mode": "shade"
+        }
+      ],
+      "quantize": true,
+      "autoGlass": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "gym-pack-shoulder-press",
+      "pack": "sketchfab-gym",
+      "source": "gym_equipment.glb",
+      "scale": 0.3826,
+      "centerXZ": true,
+      "groundY": true,
+      "material": "flat",
+      "keepNodes": ["Shoulder_6"],
+      "maxTriangles": 1500,
+      "lowTriangles": 600,
+      "remap": [
+        {
+          "from": "#ffcb00",
+          "to": "#6b4226",
+          "tolerance": 0.3,
+          "mode": "shade"
+        }
+      ],
+      "quantize": true,
+      "autoGlass": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "gym-pack-bar-rack",
+      "pack": "sketchfab-gym",
+      "source": "gym_equipment.glb",
+      "scale": 0.3826,
+      "centerXZ": true,
+      "groundY": true,
+      "material": "flat",
+      "keepNodes": ["Hulter stand_10"],
+      "maxTriangles": 1500,
+      "lowTriangles": 600,
+      "remap": [
+        {
+          "from": "#ffcb00",
+          "to": "#6b4226",
+          "tolerance": 0.3,
+          "mode": "shade"
+        }
+      ],
+      "quantize": true,
+      "autoGlass": true,
+      "licence": "cc-by-4.0"
     }
   ]
 }
