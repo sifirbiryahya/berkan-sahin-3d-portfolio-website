@@ -6,7 +6,10 @@
  * macOS).
  *
  *   node scripts/measure-scene-budget.mjs [--label before] [--runs 3] [--write file.md]
- *       [--query "quality=high"] [--time day|evening|night] [--uncapped] [--viewpoints]
+ *       [--query "quality=high"] [--time day|evening|night] [--uncapped] [--viewpoints] [--phone]
+ *
+ * --phone measures in a phone viewport (390x844 CSS px, device pixel ratio 3, touch) instead of the
+ * 1440x900 desktop window: pair it with --query "quality=low", the tier phones get.
  *
  * --viewpoints also measures the draw calls and triangles where the visitor can stand (docs/adr/0019:
  * the budget holds for the scene seen from any point): the spawn point and every open district,
@@ -94,6 +97,11 @@ const SAMPLE_FRAMES = 2 * 30;
 const SCENE_URL = query ? `${BASE}/?${query}` : BASE;
 const UNCAPPED_ARGS = ["--disable-frame-rate-limit", "--disable-gpu-vsync"];
 const gpu = args.includes("--gpu");
+const phone = args.includes("--phone");
+/** The browser window measured: a desktop window, or a phone (--phone) like the e2e mobile checks. */
+const VIEWPORT = phone
+  ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }
+  : { viewport: { width: 1440, height: 900 } };
 /** The ANGLE back end that reaches the GPU on each desktop platform (as in playwright.config.ts). */
 const GPU_ANGLE = { win32: "d3d11", darwin: "metal" };
 const angle = GPU_ANGLE[process.platform];
@@ -169,7 +177,7 @@ async function sharedScripts(browser) {
 
 /** One cold load of "/" in a fresh context; resolves with everything measured. */
 async function coldLoad(browser, shared) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const context = await browser.newContext({ ...VIEWPORT });
   await seedTimeOfDay(context);
   const page = await context.newPage();
   const session = await context.newCDPSession(page);
@@ -273,7 +281,7 @@ async function coldLoad(browser, shared) {
 /** Draw calls and triangles at the spawn point and in every open district (docs/adr/0019). */
 async function measureViewpoints(browser) {
   const context = await browser.newContext({
-    viewport: { width: 1440, height: 900 },
+    ...VIEWPORT,
     reducedMotion: "reduce",
   });
   await seedTimeOfDay(context);
@@ -354,7 +362,7 @@ const measuredTier = first?.quality ?? "medium";
 const callBudget = BUDGET_CALLS[measuredTier] ?? BUDGET_CALLS.low;
 const triangleBudget = BUDGET_TRIANGLES[measuredTier] ?? BUDGET_TRIANGLES.low;
 const out = [
-  `## 3D budget: ${label} (median of ${runs} cold loads${query ? `, ?${query}` : ""}${timeOfDay ? `, time: ${timeOfDay}` : ""}${uncapped ? ", frame limiter off" : ""})`,
+  `## 3D budget: ${label} (median of ${runs} cold loads${query ? `, ?${query}` : ""}${timeOfDay ? `, time: ${timeOfDay}` : ""}${uncapped ? ", frame limiter off" : ""}${phone ? ", phone 390x844 DPR 3" : ""})`,
   "",
   `Renderer: ${first?.renderer ?? "unknown"}`,
   ...(softwareRenderer
