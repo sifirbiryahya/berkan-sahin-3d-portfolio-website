@@ -3,14 +3,15 @@ import { PALETTE } from "../palette";
 import { GYM_FINISH } from "./detail";
 
 /**
- * The gym's decor equipment (stage 15E', docs/adr/0022): a power rack on a lifting platform, a cable
- * crossover, a plate tree, a row of kettlebells, a heavy bag on a chain, three plyo boxes, a battle
+ * The gym's decor equipment (stage 15E', docs/adr/0022): a power rack on a lifting platform, a plate
+ * tree, a row of kettlebells, a heavy bag on a chain, three plyo boxes, a battle
  * rope round an anchor post, a tractor tyre, medicine balls, a chalk bucket and a mirror. None of it
  * is used by the character: each piece only stands there and is a navigation obstacle (`solid`, a
  * footprint in the item's frame, listed in `obstacles.ts`). World coordinates, metres, degrees; an
  * item faces +z (south, towards the arrival camera) at yaw 0. The zones: free weights and the rack
  * zone along the north side, conditioning (tyre, rope, boxes, balls) and the kettlebells on the
- * south side, the bag corner in the north-east. Every piece keeps clear of the three stations'
+ * south side, the heavy bag in the south-east corner (stage 16 moved it there from the north-east,
+ * which became the free-weight stations' room). Every piece keeps clear of the three stations'
  * approaches and of the lane from the gate to the south opening.
  */
 
@@ -46,14 +47,13 @@ export const LIFTING_PLATFORM = {
 /** The power rack: four uprights, a top frame, a pull-up bar, J-hooks, spotter arms and plate pegs. */
 /**
  * Work lights (bulbs on the glass batch, they shine at night): a row along the mirror's top edge,
- * one under the power rack's top front rail and one under the cable crossover's beam.
+ * one under the power rack's top front rail.
  */
 export const GYM_LIGHTS = {
   radiusM: 0.04,
   color: PALETTE.warmWhite,
   mirror: { count: 9, liftM: 0.06 },
   rack: { count: 4, dropM: 0.06, frontM: 0.05 },
-  cable: { count: 5, dropM: 0.07 },
 } as const;
 
 export const POWER_RACK = {
@@ -84,47 +84,6 @@ export const POWER_RACK = {
   capBand: { heightM: 0.12, growM: 0.006, color: GYM_FINISH.accentRed },
   frameColor: GYM_FINISH.paint,
   solid: { width: 2.3, depth: 2.3, offsetZ: 0.2 } satisfies GearSolid,
-  essential: true,
-} as const;
-
-/** The cable crossover: two towers with weight stacks, pulleys, cables and handles, a bar between. */
-export const CABLE_STATION = {
-  item: { at: { x: 4.2, z: 56.5 }, yawDeg: 0 } satisfies ParkItem,
-  /** The towers stand this far either side of the middle. */
-  halfSpan: 1.55,
-  tower: { width: 0.46, depth: 0.5, height: 2.5, postSize: 0.07 },
-  /** The beam between the towers. */
-  beam: { size: 0.1, drop: 0.12 },
-  stack: {
-    plates: 14,
-    width: 0.3,
-    depth: 0.22,
-    /** The stack's lowest plate is this far over the guide rods' lower end. */
-    baseGapM: 0.02,
-    thicknessM: 0.046,
-    pitchM: 0.056,
-    fromY: 0.14,
-    /** The plate the pin sits in (0 is the lowest). */
-    pinned: 5,
-    rodRadiusM: 0.012,
-    rodSpread: 0.11,
-    color: GYM_FINISH.darkSteel,
-    pinnedColor: GYM_FINISH.accentRed,
-  },
-  pulley: {
-    radiusM: 0.075,
-    thicknessM: 0.03,
-    topY: 2.38,
-    frontZ: 0.28,
-    bracketM: 0.012,
-    /** The groove's radius as a share of the wheel's. */
-    grooveShare: 0.82,
-  },
-  cable: { radiusM: 0.011, color: GYM_FINISH.steel },
-  handle: { y: 1.05, reachX: 0.32, frontZ: 0.55, gripLengthM: 0.16, gripRadiusM: 0.016 },
-  pin: { lengthM: 0.1, radiusM: 0.011, knobM: 0.04, color: GYM_FINISH.accentOrange },
-  frameColor: GYM_FINISH.paint,
-  solid: { width: 4.0, depth: 1.0, offsetZ: 0.1 } satisfies GearSolid,
   essential: true,
 } as const;
 
@@ -171,8 +130,8 @@ export const KETTLEBELLS = {
 
 /** The heavy bag: a post and an arm over it, a chain and the bag; the item's origin is under the bag. */
 export const HEAVY_BAG = {
-  item: { at: { x: 18.1, z: 60.8 }, yawDeg: 0 } satisfies ParkItem,
-  /** The post stands this far east of the bag; the arm runs from it over the bag. */
+  item: { at: { x: 18.6, z: 66.9 }, yawDeg: 180 } satisfies ParkItem,
+  /** The post stands this far along the item's x from the bag (west, turned); the arm runs from it over the bag. */
   postOffsetX: 1.15,
   postSize: 0.14,
   armY: 2.55,

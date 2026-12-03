@@ -1,15 +1,10 @@
 import { BUILDER_COLORS } from "@/config/builders";
 import {
   GYM_BENCHES,
-  GYM_FINISH,
   GYM_GATE_SIGN,
-  HOOK_DETAIL,
   LIFEGUARD_TOWER,
-  OLYMPIC_BAR,
-  PARALLEL_BARS,
   RINGS_FRAME,
   SHOWER_POST,
-  SQUAT_RACK,
   gymDetail,
   type GymDetail,
 } from "@/config/gym";
@@ -27,8 +22,8 @@ import { isBuilt } from "../park/decor";
 import { bar } from "../playground/parts";
 import type { GymBatches, ItemSink } from "./batches";
 import { itemMatrix, itemSink } from "./batches";
-import { paintedBox, ringProfile, revolve, tube } from "./kit";
-import { addHoleRow, addJHook, addPost, addSafetyArm, bumperPlate, olympicBar } from "./parts";
+import { paintedBox, ringProfile, revolve } from "./kit";
+import { addPost } from "./parts";
 
 const HALF = 1 / 2;
 const QUARTER_TURN = Math.PI / 2;
@@ -45,40 +40,6 @@ function foot(
   color: string,
 ): void {
   sink.paint(paintedBox({ x: width, y: size, z: length }, { x, y: size * HALF, z }, color));
-}
-
-/** Parallel bars: two round steel rails on welded posts, a cross foot under each end. */
-function addParallelBars(sink: ItemSink, detail: GymDetail): void {
-  const { length, height, halfSpread, railSize, postSize, footSize, footLength, color, railColor } =
-    PARALLEL_BARS;
-  const endX = length * HALF - PARALLEL_BARS.postInset;
-  for (const side of SIDES) {
-    sink.metal(
-      tube(
-        { x: -length * HALF, y: height, z: side * halfSpread },
-        { x: length * HALF, y: height, z: side * halfSpread },
-        railSize * HALF,
-        detail.thinSides,
-        railColor,
-        true,
-      ),
-    );
-    for (const end of SIDES) {
-      addPost(
-        sink,
-        {
-          x: end * endX,
-          z: side * halfSpread,
-          size: postSize,
-          height: height - footSize,
-          bottom: footSize,
-          color,
-        },
-        detail,
-      );
-    }
-  }
-  for (const end of SIDES) foot(sink, end * endX, 0, footSize, footLength, footSize, color);
 }
 
 /** The rings frame: two welded posts with a foot each, a beam on top, two straps and two rings. */
@@ -136,69 +97,6 @@ function addRingsFrame(sink: ItemSink, detail: GymDetail): void {
         at: { x, y: rings.height, z: 0 },
       }),
     );
-  }
-}
-
-/**
- * The squat rack: two welded uprights with feet and numbered holes, a top beam, J-hooks and safety
- * arms, and a loaded barbell resting in the hooks, its plates outside the uprights.
- */
-function addSquatRack(sink: ItemSink, detail: GymDetail): void {
-  const {
-    halfWidth,
-    height,
-    size,
-    foot: base,
-    hook,
-    safety,
-    frameColor,
-    plateOffsets,
-  } = SQUAT_RACK;
-  const faceZ = size * HALF;
-  const barRadius = OLYMPIC_BAR.shaftRadiusM;
-  const barZ = faceZ + HOOK_DETAIL.plateThicknessM + barRadius + HOOK_DETAIL.barClearanceM;
-  for (const side of SIDES) {
-    const x = side * halfWidth;
-    foot(sink, x, 0, base.size, base.length, base.size, frameColor);
-    addPost(
-      sink,
-      { x, z: 0, size, height: height - base.size, bottom: base.size, color: frameColor },
-      detail,
-    );
-    addHoleRow(sink, { x, faceZ, bottom: base.size }, height - base.size, detail);
-    addJHook(sink, {
-      x,
-      faceZ,
-      barY: hook.height,
-      barZ,
-      barRadius,
-      width: size * HOOK_DETAIL.widthShare,
-    });
-    addSafetyArm(sink, { x, y: safety.height, fromZ: faceZ, toZ: faceZ + safety.length }, detail);
-  }
-  sink.paint(
-    paintedBox(
-      { x: halfWidth * 2 + size, y: size, z: size },
-      { x: 0, y: height - size * HALF, z: 0 },
-      frameColor,
-    ),
-  );
-  // The bar rests in the hooks, plates outside them.
-  sink.metal(olympicBar({ x: 0, y: hook.height, z: barZ }, detail));
-  for (const side of SIDES) {
-    plateOffsets.forEach((offset, index) => {
-      sink.paint(
-        bumperPlate(
-          {
-            at: { x: side * offset, y: hook.height, z: barZ },
-            axis: "x",
-            direction: side,
-            ring: index === 0 ? GYM_FINISH.accentOrange : GYM_FINISH.accentRed,
-          },
-          detail,
-        ),
-      );
-    });
   }
 }
 
@@ -391,21 +289,14 @@ function addShower(batches: GymBatches): void {
 }
 
 /**
- * The equipment that is only looked at, and the dressing of the platform and the beach: the
- * parallel bars, the rings frame, the squat rack, the power rack and the cable crossover, the free
- * weights, the conditioning gear and the mirror, the lifeguard tower and the shower. The low tier
- * keeps the `essential` ones, with the thinner detail.
+ * The equipment that is only looked at, built from parts (the baked machines are `addMachines`):
+ * the rings frame, the lifeguard tower and the shower. The low tier keeps the `essential` ones,
+ * with the thinner detail.
  */
 export function addShow(batches: GymBatches, foliageScale: number): void {
   const detail = gymDetail(foliageScale);
-  if (isBuilt(PARALLEL_BARS.essential, foliageScale)) {
-    addParallelBars(itemSink(batches, PARALLEL_BARS.item), detail);
-  }
   if (isBuilt(RINGS_FRAME.essential, foliageScale)) {
     addRingsFrame(itemSink(batches, RINGS_FRAME.item), detail);
-  }
-  if (isBuilt(SQUAT_RACK.essential, foliageScale)) {
-    addSquatRack(itemSink(batches, SQUAT_RACK.item), detail);
   }
   if (isBuilt(LIFEGUARD_TOWER.essential, foliageScale)) addLifeguardTower(batches);
   if (isBuilt(SHOWER_POST.essential, foliageScale)) addShower(batches);

@@ -1,8 +1,8 @@
-import { MathUtils, type BufferGeometry } from "three";
+import type { BufferGeometry } from "three";
 
 import {
   CHALK_BUCKET,
-  DUMBBELL_RACK,
+  HEX_DUMBBELL,
   GYM_FINISH,
   KETTLEBELLS,
   MEDICINE_BALLS,
@@ -23,17 +23,17 @@ const SIDES = [-1, 1] as const;
 const HEX_CIRCUMRADIUS_PER_FLAT = 1 / (2 * Math.cos(Math.PI / HEX_SIDES));
 
 /**
- * One hex rubber dumbbell lying along z at (`x`, `y`): a chrome handle with a band of dark knurl
+ * One hex rubber dumbbell (a station's pair, from 16D) lying along z at (`x`, `y`): a chrome handle with a band of dark knurl
  * and a hexagonal head at each end (a flat on the bottom), a steel face on each head. `mark` paints
  * a band of colour on the heads (the weight marker).
  */
-function dumbbellParts(
+export function dumbbellParts(
   at: { x: number; y: number },
   head: { size: number; length: number },
   mark: string | undefined,
   detail: GymDetail,
 ): { rubber: BufferGeometry[]; metal: BufferGeometry[] } {
-  const d = DUMBBELL_RACK.dumbbell;
+  const d = HEX_DUMBBELL;
   const half = d.handle.length * HALF;
   const knurlHalf = half * d.handle.knurlShare;
   const radius = head.size * HEX_CIRCUMRADIUS_PER_FLAT;
@@ -72,92 +72,6 @@ function dumbbellParts(
     );
   }
   return { rubber, metal };
-}
-
-/**
- * The dumbbell rack: a frame with two shelves, ten hex dumbbells on each (five pairs of the same
- * weight twice), graded in size from the lightest to the heaviest.
- */
-export function addDumbbellRack(sink: ItemSink, detail: GymDetail): void {
-  const { width, depth, shelves, shelfThickness, postSize, dumbbell, frameColor } = DUMBBELL_RACK;
-  const { lip, foot } = DUMBBELL_RACK.detail;
-  const top = Math.max(...shelves) + dumbbell.head.sizeTo + DUMBBELL_RACK.overDumbbellsM;
-  for (const sx of SIDES) {
-    for (const sz of SIDES) {
-      sink.paint(
-        paintedBox(
-          { x: postSize, y: top, z: postSize },
-          {
-            x: sx * (width * HALF - postSize * HALF),
-            y: top * HALF,
-            z: sz * (depth * HALF - postSize * HALF),
-          },
-          frameColor,
-          ["ny"],
-        ),
-      );
-    }
-  }
-  // Feet under the posts' ends keep the rack off the floor, a crossbar braces the back.
-  for (const sz of SIDES) {
-    sink.paint(
-      paintedBox(
-        { x: width + foot.overhangM * 2, y: foot.heightM, z: foot.depthM },
-        { x: 0, y: foot.heightM * HALF, z: sz * (depth * HALF - foot.depthM * HALF) },
-        frameColor,
-      ),
-    );
-  }
-  sink.paint(
-    paintedBox(
-      { x: width, y: lip.heightM, z: postSize },
-      { x: 0, y: top - lip.heightM * HALF, z: -(depth * HALF - postSize * HALF) },
-      frameColor,
-    ),
-  );
-  const { head } = dumbbell;
-  const count = dumbbell.perShelf;
-  const sizeAt = (i: number) => MathUtils.lerp(head.sizeFrom, head.sizeTo, i / (count - 1));
-  const lengthAt = (i: number) => MathUtils.lerp(head.lengthFrom, head.lengthTo, i / (count - 1));
-  const occupied =
-    Array.from({ length: count }, (_, i) => sizeAt(i)).reduce((a, b) => a + b, 0) +
-    dumbbell.gapM * (count - 1);
-  shelves.forEach((shelfY) => {
-    sink.paint(
-      paintedBox({ x: width, y: shelfThickness, z: depth }, { x: 0, y: shelfY, z: 0 }, frameColor),
-    );
-    // A raised lip along the front edge so the dumbbells stay on the shelf.
-    sink.paint(
-      paintedBox(
-        { x: width, y: lip.heightM, z: lip.thicknessM },
-        {
-          x: 0,
-          y: shelfY + (shelfThickness + lip.heightM) * HALF,
-          z: depth * HALF - lip.thicknessM * HALF,
-        },
-        DUMBBELL_RACK.detail.lipColor,
-      ),
-    );
-    let x = -occupied * HALF;
-    for (let i = 0; i < count; i += 1) {
-      const size = sizeAt(i);
-      x += size * HALF;
-      const markIndex = Math.floor((i + 1) / dumbbell.markEvery) - 1;
-      const mark =
-        (i + 1) % dumbbell.markEvery === 0
-          ? dumbbell.markColors[markIndex % dumbbell.markColors.length]
-          : undefined;
-      const parts = dumbbellParts(
-        { x, y: shelfY + (shelfThickness + size) * HALF },
-        { size, length: lengthAt(i) },
-        mark,
-        detail,
-      );
-      for (const part of parts.rubber) sink.paint(part);
-      for (const part of parts.metal) sink.metal(part);
-      x += size * HALF + dumbbell.gapM;
-    }
-  });
 }
 
 /**

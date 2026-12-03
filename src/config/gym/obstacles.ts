@@ -3,20 +3,10 @@ import { degToRad } from "@/lib/geometry";
 import { CLUTTER } from "../props";
 import type { CircleObstacle, RectObstacle } from "../world";
 import { GYM_BENCHES, GYM_PALMS, LIFEGUARD_TOWER, SHOWER_POST } from "./decor";
-import {
-  BENCH_PRESS,
-  DUMBBELL_RACK,
-  GYM_SOLIDS,
-  PARALLEL_BARS,
-  PULLUP,
-  RINGS_FRAME,
-  SITUP,
-  SQUAT_RACK,
-} from "./equipment";
+import { GYM_SOLIDS, PULLUP, RINGS_FRAME, SITUP } from "./equipment";
 import { PULLUP_BAR } from "./fit";
 import {
   BATTLE_ROPE,
-  CABLE_STATION,
   CHALK_BUCKET,
   GYM_MIRROR,
   HEAVY_BAG,
@@ -29,13 +19,16 @@ import {
   type GearRound,
   type GearSolid,
 } from "./gear";
+import { GYM_AWNING, awningPosts } from "./hall";
 import { GYM_PLATFORM, GYM_RAIL_RUNS } from "./layout";
+import { GYM_MACHINES, machineFootprint } from "./machines";
 import { itemPoint, type ParkItem } from "../park/equipment";
 
 /**
  * The gym's solid parts for the navigation grid (stage 12D), derived from the same data the
  * builders use: the rail round the platform (but not its openings), the posts of the pull-up bar,
- * the two benches with their rack and roller, the show equipment, the lifeguard tower, the shower,
+ * the sit-up bench, the machines (stage 16: each one's baked bounds, turned and scaled, `machines.ts`),
+ * the awning's posts, the show equipment, the lifeguard tower, the shower,
  * the benches on the sand and the palms. The platform, the paths and the pier corridor stay open.
  */
 
@@ -113,14 +106,15 @@ export function gymObstacles(): GymObstacle[] {
   return [
     ...rails,
     ...pullupPosts,
-    benchSolid("gym:bench-press", BENCH_PRESS.item, BENCH_PRESS.pad, BENCH_PRESS.solidHalfDepth),
     benchSolid("gym:sit-up", SITUP.item, SITUP.pad, SITUP.solidHalfDepth),
-    itemRect("gym:parallel-bars", PARALLEL_BARS.item, GYM_SOLIDS.parallelBars),
     ...ringsPosts,
-    itemRect("gym:squat-rack", SQUAT_RACK.item, GYM_SOLIDS.squatRack),
-    itemRect("gym:dumbbell-rack", DUMBBELL_RACK.item, DUMBBELL_RACK.solid),
+    ...GYM_MACHINES.map((machine) =>
+      itemRect(`gym:${machine.id}`, machine.item, machineFootprint(machine)),
+    ),
+    ...awningPosts().map((post) =>
+      circle(`gym:awning-post:${post.id}`, post.x, post.z, GYM_AWNING.solid.radius),
+    ),
     gearRect("gym:power-rack", POWER_RACK.item, POWER_RACK.solid),
-    gearRect("gym:cable", CABLE_STATION.item, CABLE_STATION.solid),
     itemCircle("gym:plate-tree", PLATE_TREE.item, PLATE_TREE.solid),
     gearRect("gym:kettlebells", KETTLEBELLS.item, KETTLEBELLS.solid),
     itemCircle("gym:bag-post", HEAVY_BAG.item, HEAVY_BAG.solids.post),

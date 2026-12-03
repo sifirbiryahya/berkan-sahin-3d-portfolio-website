@@ -38,6 +38,25 @@ function lineStrips(box: GroundBox, inset: number, width: number): GroundBox[] {
 
 const UP_NORMAL = [0, 1, 0] as const;
 
+/** The tiles of a rubber floor (the platform's, the hall's). */
+interface RubberTiles {
+  gapM: number;
+  underlayDropM: number;
+  seed: number;
+  gapColor: string;
+  shades: readonly string[];
+  zones: readonly { box: GroundBox; shades: readonly string[] }[];
+}
+
+/** A rubber floor: its box, height, base colour, tiles and the painted line round its inside. */
+export interface RubberFloor {
+  box: GroundBox;
+  lift: number;
+  color: string;
+  tiles: RubberTiles;
+  line: typeof GYM_PLATFORM.line;
+}
+
 /**
  * The rubber tiles as one geometry: square tiles of `edge` metres over `box` at height `y`, thin
  * gaps between them, each tile one of the `shades` (a fixed pattern from the seed). The last row and
@@ -47,7 +66,8 @@ function tileSheet(
   box: GroundBox,
   y: number,
   edge: number,
-  tiles: typeof GYM_PLATFORM.tiles,
+  tiles: RubberTiles,
+  floorColor: string,
 ): BufferGeometry {
   const random = mulberry32(tiles.seed);
   const positions: number[] = [];
@@ -64,7 +84,7 @@ function tileSheet(
       const middle = { x: x + (x1 - x0) * HALF + half, z: z + (z1 - z0) * HALF + half };
       const zone = tiles.zones.find((candidate) => boxContains(candidate.box, middle));
       const shades = zone?.shades ?? tiles.shades;
-      tint.set(shades[Math.floor(random() * shades.length)] ?? GYM_PLATFORM.color);
+      tint.set(shades[Math.floor(random() * shades.length)] ?? floorColor);
       // Two triangles facing up: (a, d, c) and (a, c, b), like `flatQuad`.
       for (const [px, pz] of [
         [x0, z0],
@@ -84,16 +104,22 @@ function tileSheet(
 }
 
 /**
- * The rubber platform: a dark base under square tiles with thin gaps and slightly different
- * shades, and a painted line round its inside. The tile edge is per tier (bigger on the low one).
+ * A rubber floor (the platform, the machine hall): a dark base under square tiles with thin gaps
+ * and slightly different shades, and a painted line round its inside. The tile edge is per tier
+ * (bigger on the low one).
  */
-export function addPlatform(batches: GymBatches, detail: GymDetail): void {
-  const { box, lift, line, tiles } = GYM_PLATFORM;
+export function addRubberFloor(batches: GymBatches, detail: GymDetail, floor: RubberFloor): void {
+  const { box, lift, line, tiles } = floor;
   batches.flat.add(flatQuad(box, lift - tiles.underlayDropM, tiles.gapColor));
-  batches.flat.add(tileSheet(box, lift, detail.tileM, tiles));
+  batches.flat.add(tileSheet(box, lift, detail.tileM, tiles, floor.color));
   for (const strip of lineStrips(box, line.inset, line.width)) {
     batches.flat.add(flatQuad(strip, line.lift, line.color));
   }
+}
+
+/** The platform's rubber floor. */
+export function addPlatform(batches: GymBatches, detail: GymDetail): void {
+  addRubberFloor(batches, detail, GYM_PLATFORM);
 }
 
 /** Posts of one run: equal bays, none farther apart than the configured spacing. */

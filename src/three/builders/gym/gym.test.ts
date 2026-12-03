@@ -3,11 +3,18 @@ import { describe, expect, it } from "vitest";
 
 import { DISTRICTS, boxContains, gatePose, mainGate, type GroundBox } from "@/config/districts";
 import { DISTRICT_SHELL } from "@/config/districts/shell";
+import { GYM_BUDGET } from "@/config/districts/gym";
 import {
+  GYM_AWNING,
   GYM_BOUNDS,
+  GYM_CAMERA_LANE,
   GYM_EDGE_MARGIN_M,
   GYM_GATE_SIGN,
+  GYM_HALL,
   GYM_LOW_TRIANGLES,
+  GYM_MACHINES,
+  GYM_MODEL_BOUNDS,
+  GYM_MODEL_IDS,
   GYM_NAMES,
   GYM_PALMS,
   GYM_PATHS,
@@ -15,10 +22,14 @@ import {
   GYM_PLATFORM,
   GYM_STATIONS,
   PALM,
+  awningPosts,
   gymObstacles,
+  machineFootprint,
   type GymObstacle,
 } from "@/config/gym";
+import { NAV } from "@/config/navigation";
 import { DISTRICT_MODELS, DISTRICT_MODEL_IDS, MODEL_BODY_PART } from "@/config/models";
+import { itemPoint } from "@/config/park/equipment";
 import { SEATING } from "@/config/squareLife";
 import { SPAWN_POINT } from "@/config/world";
 import { degToRad } from "@/lib/geometry";
@@ -41,6 +52,8 @@ const grid = getWorldGrid();
 const mats = createFlatMaterialSet();
 // The real baked models (public/models), as the browser loads them.
 const models = await loadModelSetFromDisk(DISTRICT_MODEL_IDS);
+// The low tier loads the `.low.glb` bakes.
+const lowModels = await loadModelSetFromDisk(DISTRICT_MODEL_IDS, "low");
 const gym = DISTRICTS.gym;
 
 const HALF = 1 / 2;
@@ -99,7 +112,21 @@ function overlaps(a: GroundBox, b: GroundBox, shrink = 0): boolean {
 const isRail = (obstacle: GymObstacle) => obstacle.id.startsWith("gym:rail:");
 const SHAPES = gymObstacles().map((obstacle) => ({ obstacle, box: boxOf(obstacle) }));
 const PLATFORM_ITEMS =
-  /^gym:(pullup|bench-press|sit-up|parallel|rings|squat|dumbbell|power-rack|cable|plate-tree|kettlebells|bag|plyo|rope|tyre|medicine|chalk|mirror)/;
+  /^gym:(pullup|bench-press|sit-up|rings|squat-rack|dumbbell-rack|power-rack|power-tower|cable|plate-tree|kettlebells|bag|plyo|rope|tyre|medicine|chalk|mirror)/;
+/** The machine hall's solids (stage 16C): its machines and decor, and the awning's posts. */
+const HALL_IDS = new Set([
+  ...GYM_MACHINES.filter((machine) => machine.zone === "hall").map(
+    (machine) => `gym:${machine.id}`,
+  ),
+  ...awningPosts().map((post) => `gym:awning-post:${post.id}`),
+]);
+/**
+ * A machine's front is reached this far in front of its footprint (item frame +z): the body's
+ * half width, its skin and a grid cell.
+ */
+const FRONT_CLEARANCE_M = NAV.agent.radiusM + NAV.agent.skinM + NAV.cellSizeM;
+/** The baked bounds in `GYM_MODEL_BOUNDS` match the files to this (model metres). */
+const BOUNDS_TOLERANCE_M = 0.01;
 /** The decor equipment of stage 15E' (each one has an obstacle). */
 const GEAR_OBSTACLES = [
   "gym:power-rack",
@@ -168,19 +195,46 @@ describe("the gym's layout", () => {
     expect(clashes).toEqual([]);
   });
 
-  it("stands the equipment on the platform and the dressing on the sand", () => {
+  it("stands the equipment on the platform, the machines in the hall and the dressing on the sand", () => {
     const platform = GYM_PLATFORM.box;
+    const hall = GYM_HALL.box;
+    const inside = (box: GroundBox, outer: GroundBox, id: string) => {
+      expect(box.minX, id).toBeGreaterThanOrEqual(outer.minX);
+      expect(box.maxX, id).toBeLessThanOrEqual(outer.maxX);
+      expect(box.minZ, id).toBeGreaterThanOrEqual(outer.minZ);
+      expect(box.maxZ, id).toBeLessThanOrEqual(outer.maxZ);
+    };
     for (const { obstacle, box } of SHAPES) {
       if (isRail(obstacle)) continue;
       if (PLATFORM_ITEMS.test(obstacle.id)) {
-        expect(box.minX, obstacle.id).toBeGreaterThanOrEqual(platform.minX);
-        expect(box.maxX, obstacle.id).toBeLessThanOrEqual(platform.maxX);
-        expect(box.minZ, obstacle.id).toBeGreaterThanOrEqual(platform.minZ);
-        expect(box.maxZ, obstacle.id).toBeLessThanOrEqual(platform.maxZ);
+        inside(box, platform, obstacle.id);
+      } else if (HALL_IDS.has(obstacle.id)) {
+        inside(box, hall, obstacle.id);
       } else {
         expect(overlaps(box, platform), obstacle.id).toBe(false);
+        expect(overlaps(box, hall), obstacle.id).toBe(false);
       }
     }
+  });
+
+  it("lays the machine hall inside the district, apart from the platform and south of the arrival", () => {
+    const hall = GYM_HALL.box;
+    expect(boxContains(GYM_BOUNDS, { x: hall.minX, z: hall.minZ })).toBe(true);
+    expect(boxContains(GYM_BOUNDS, { x: hall.maxX, z: hall.maxZ })).toBe(true);
+    expect(overlaps(hall, GYM_PLATFORM.box)).toBe(false);
+    expect(hall.minZ).toBeGreaterThan(gym.arrival.z);
+    expect(GYM_AWNING.westX).toBeGreaterThanOrEqual(hall.minX);
+    expect(GYM_AWNING.toZ).toBeLessThanOrEqual(hall.maxZ);
+  });
+
+  it("keeps the camera's lane behind the arrival free of palms and awning posts", () => {
+    const inLane = (x: number, z: number) =>
+      z > gym.arrival.z && Math.abs(x - gym.arrival.x) < GYM_CAMERA_LANE.halfWidthM;
+    for (const palm of GYM_PALMS) expect(inLane(palm.x, palm.z), palm.id).toBe(false);
+    for (const post of awningPosts()) expect(inLane(post.x, post.z), post.id).toBe(false);
+    expect(GYM_AWNING.eastX + GYM_AWNING.roof.overhangM).toBeLessThan(
+      gym.arrival.x - GYM_CAMERA_LANE.halfWidthM,
+    );
   });
 
   it("keeps the corridor to the pier gate free of every solid", () => {
@@ -249,6 +303,19 @@ describe("the gym on the navigation grid", () => {
     }
   });
 
+  it("reaches the front of every machine, on the platform and in the hall, from the arrival", () => {
+    for (const machine of GYM_MACHINES) {
+      const footprint = machineFootprint(machine);
+      const front = itemPoint(machine.item, {
+        x: footprint.offsetX,
+        z: footprint.offsetZ + footprint.depth * HALF + FRONT_CLEARANCE_M,
+      });
+      const point = { x: front.x, z: front.z };
+      expect(isWalkable(grid, point), machine.id).toBe(true);
+      expect(planRoute(grid, gym.arrival, point)?.exact, machine.id).toBe(true);
+    }
+  });
+
   it("brings the character within arrival distance of the approach of the gym's benches", () => {
     const seats = life.seats.filter((seat) => seat.id.startsWith("gym-bench:"));
     expect(seats.length).toBeGreaterThanOrEqual(2);
@@ -264,7 +331,8 @@ describe("the gym on the navigation grid", () => {
 });
 
 describe("the gym's obstacles and what is drawn (stage 15E')", () => {
-  const group = createGym(mats);
+  // With the baked machines (a stand-in box has only its corners, on the footprint's very edge).
+  const group = createGym(mats, 1, models);
   const world = group.children.filter((child): child is Mesh => child instanceof Mesh);
 
   /** The highest vertex of the gym's merged meshes inside a footprint (the barbell moves, it is left out). */
@@ -349,15 +417,18 @@ describe("the gym's build cost", () => {
   const medium = countStats(createGym(mats, 1));
   const low = countStats(createGym(mats, LOW_TIER_SCALE));
 
-  it("stays within the district's budget, shell included, on every tier", () => {
-    for (const [tier, stats] of [
-      ["full", full],
-      ["medium", medium],
-      ["low", low],
+  it("stays within the gym's budget, shell included, on every tier", () => {
+    for (const [tier, stats, cap] of [
+      ["full", full, GYM_BUDGET.triangles.high],
+      ["medium", medium, GYM_BUDGET.triangles.medium],
+      ["low", low, GYM_BUDGET.triangles.low],
     ] as const) {
-      expect(stats.meshes + SHELL_CALLS, tier).toBeLessThanOrEqual(gym.budget.drawCalls);
-      expect(stats.triangles, tier).toBeLessThanOrEqual(gym.budget.triangles);
+      expect(stats.meshes + SHELL_CALLS, tier).toBeLessThanOrEqual(GYM_BUDGET.drawCalls);
+      expect(stats.triangles, tier).toBeLessThanOrEqual(cap);
     }
+    expect(gym.budget.drawCalls).toBe(GYM_BUDGET.drawCalls);
+    expect(gym.budget.triangles).toBe(GYM_BUDGET.triangles.medium);
+    expect(GYM_LOW_TRIANGLES).toBe(GYM_BUDGET.triangles.low);
   });
 
   it("is six merged meshes (flat, timber, metal, mirror, foliage, glass) and the barbell's two", () => {
@@ -517,7 +588,7 @@ describe("the gym's gate sign (stage 15E)", () => {
   });
 });
 
-describe("the gym with its baked models (stage 15E)", () => {
+describe("the gym with its baked models (stage 15E, 16C)", () => {
   const full = createGym(mats, 1, models);
   const stats = countStats(full);
   const meshNames = (group: ReturnType<typeof createGym>): string[] => {
@@ -535,15 +606,34 @@ describe("the gym with its baked models (stage 15E)", () => {
     }
   });
 
-  it("stays within the district's draw-call and triangle budget on every tier, shell included", () => {
-    for (const scale of [1, LOW_TIER_SCALE]) {
-      const built = countStats(createGym(mats, scale, models));
-      expect(built.meshes + SHELL_CALLS, `scale ${scale}`).toBeLessThanOrEqual(
-        gym.budget.drawCalls,
-      );
-      expect(built.triangles, `scale ${scale}`).toBeLessThanOrEqual(gym.budget.triangles);
+  it("stays within the gym's draw-call and triangle budget on every tier, shell included", () => {
+    for (const [tier, scale, set, cap] of [
+      ["medium and high", 1, models, GYM_BUDGET.triangles.medium],
+      ["low", LOW_TIER_SCALE, lowModels, GYM_BUDGET.triangles.low],
+    ] as const) {
+      const built = countStats(createGym(mats, scale, set));
+      expect(built.meshes + SHELL_CALLS, tier).toBeLessThanOrEqual(GYM_BUDGET.drawCalls);
+      expect(built.triangles, tier).toBeLessThanOrEqual(cap);
     }
     expect(stats.triangles).toBeGreaterThan(0);
+  });
+
+  it("has every machine model, with the bounds the layout was planned with", () => {
+    for (const id of GYM_MODEL_IDS) {
+      expect(models.has(id), id).toBe(true);
+      const box = models.boundsOf(id);
+      const { min, max } = GYM_MODEL_BOUNDS[id];
+      expect(Math.abs(box.min.x - min[0]), id).toBeLessThanOrEqual(BOUNDS_TOLERANCE_M);
+      expect(Math.abs(box.min.y - min[1]), id).toBeLessThanOrEqual(BOUNDS_TOLERANCE_M);
+      expect(Math.abs(box.min.z - min[2]), id).toBeLessThanOrEqual(BOUNDS_TOLERANCE_M);
+      expect(Math.abs(box.max.x - max[0]), id).toBeLessThanOrEqual(BOUNDS_TOLERANCE_M);
+      expect(Math.abs(box.max.y - max[1]), id).toBeLessThanOrEqual(BOUNDS_TOLERANCE_M);
+      expect(Math.abs(box.max.z - max[2]), id).toBeLessThanOrEqual(BOUNDS_TOLERANCE_M);
+    }
+  });
+
+  it("puts the machines in the merged meshes on the low tier too, with the same names", () => {
+    expect(meshNames(createGym(mats, LOW_TIER_SCALE, lowModels))).toEqual(meshNames(full));
   });
 
   it("has both palm models, each a trunk and a crown the manifest puts on the foliage mesh", () => {

@@ -6,7 +6,8 @@ import { GYM_COLORS } from "./layout";
 /**
  * The gym's equipment (stage 12D, docs/adr/0019), raw numbers: the three stations the character
  * uses (a pull-up bar, a bench press with its rack and barbell, a decline bench for sit-ups) and
- * the four it only looks at (parallel bars, a rings frame, a squat rack, a dumbbell rack). Metres,
+ * the rings frame it only looks at (stage 16 swapped the parallel bars, the squat rack and the
+ * dumbbell rack for baked models: `machines.ts`). Metres,
  * degrees. Every item stands at a place in world coordinates and is turned by its own yaw
  * (`itemPoint` of the park turns a point of the item's own frame into world coordinates). The
  * heights that depend on the drawn character (the bar, the bench) are derived in `fit.ts`.
@@ -103,24 +104,6 @@ export const SITUP = {
 /** The decline in radians, where the builders and the fit need it. */
 export const SITUP_DECLINE_RAD = degToRad(SITUP.declineDeg);
 
-/** Parallel bars (for show): two rails on four posts. */
-export const PARALLEL_BARS = {
-  item: { at: { x: 4.2, z: 58.4 }, yawDeg: 0 } satisfies ParkItem,
-  length: 2.4,
-  height: 1.3,
-  /** The rails stand this far either side of the middle. */
-  halfSpread: 0.3,
-  railSize: 0.07,
-  postSize: 0.09,
-  footSize: 0.09,
-  footLength: 0.9,
-  color: GYM_COLORS.brick,
-  railColor: GYM_COLORS.steel,
-  /** The end posts stand this far in from the rails' ends. */
-  postInset: 0.15,
-  essential: true,
-} as const;
-
 /** The rings frame (for show): two posts, a beam and two rings on straps. */
 export const RINGS_FRAME = {
   item: { at: { x: 8.4, z: 60.3 }, yawDeg: 0 } satisfies ParkItem,
@@ -137,69 +120,22 @@ export const RINGS_FRAME = {
   essential: false,
 } as const;
 
-/** The squat rack (for show): two uprights, a top beam, hooks and safety arms, a barbell in the hooks. */
-export const SQUAT_RACK = {
-  item: { at: { x: 16.7, z: 58.2 }, yawDeg: 0 } satisfies ParkItem,
-  halfWidth: 0.9,
-  height: 2.5,
-  size: 0.12,
-  /** The uprights have a foot each running along z. */
-  foot: { length: 1.4, size: 0.1 },
-  hook: { height: 1.55, length: 0.16 },
-  safety: { height: 0.75, length: 0.7 },
-  frameColor: GYM_COLORS.black,
-  /** The plates on the bar (their centres' distance from the middle), outside the uprights. */
-  plateOffsets: [1.0, 1.055] as readonly number[],
-  essential: true,
-} as const;
-
 /**
- * The dumbbell rack: two shelves on a frame, ten pairs of hex rubber dumbbells on each (a pair is
- * a left and a right one, so a shelf holds ten dumbbells side by side, their handles pointing at the
- * visitor). They grow with the weight: a hex head's width and length go from the `from` to the `to`
- * value along the row, the handle is chrome with a band of dark knurl.
+ * A hex rubber dumbbell (the free dumbbells of the stations, stage 16D): a chrome handle with a band
+ * of dark knurl and a hexagonal head at each end, growing with the weight from the `from` to the
+ * `to` size, a chrome end cap on each head.
  */
-export const DUMBBELL_RACK = {
-  item: { at: { x: 18.85, z: 58.2 }, yawDeg: 0 } satisfies ParkItem,
-  width: 1.8,
-  depth: 0.62,
-  /** The shelves' heights and thickness, the frame's post size. */
-  shelves: [0.42, 0.9],
-  shelfThickness: 0.05,
-  /** The frame's posts reach this far over the top dumbbells. */
-  overDumbbellsM: 0.12,
-  postSize: 0.07,
-  dumbbell: {
-    perShelf: 10,
-    /** The handle: its length and radius, and the dark knurl round its middle (a share of its half length). */
-    handle: { length: 0.3, radius: 0.0175, knurlShare: 0.7, knurlColor: GYM_COLORS.gunmetal },
-    /** Across the flats of a hex head, and its length along the handle, from the lightest to the heaviest. */
-    head: { sizeFrom: 0.1, sizeTo: 0.15, lengthFrom: 0.07, lengthTo: 0.1 },
-    /** The gap between neighbours (the head's width aside), a chrome end cap and a chamfer. */
-    gapM: 0.03,
-    cap: { share: 0.55, lengthM: 0.012 },
-    /** Every fifth pair has a band of colour round its heads (a weight marker). */
-    markEvery: 5,
-    markColors: [GYM_COLORS.safety, GYM_COLORS.brick] as readonly string[],
-  },
-  /** A lip on each shelf, feet and a back brace. */
-  detail: {
-    lip: { heightM: 0.07, thicknessM: 0.03 },
-    lipColor: GYM_COLORS.gunmetal,
-    foot: { heightM: 0.05, depthM: 0.09, overhangM: 0.04 },
-  },
-  frameColor: GYM_COLORS.black,
-  /** Footprint as a navigation obstacle. */
-  solid: { width: 1.9, depth: 0.7 },
-  essential: true,
+export const HEX_DUMBBELL = {
+  handle: { length: 0.3, radius: 0.0175, knurlShare: 0.7, knurlColor: GYM_COLORS.gunmetal },
+  head: { sizeFrom: 0.1, sizeTo: 0.15, lengthFrom: 0.07, lengthTo: 0.1 },
+  cap: { share: 0.55, lengthM: 0.012 },
+  markColors: [GYM_COLORS.safety, GYM_COLORS.brick] as readonly string[],
 } as const;
 
 /** Solid footprints (navigation obstacles) of the equipment and the decor. */
 export const GYM_SOLIDS = {
   pullupPost: { radius: 0.22 },
-  parallelBars: { width: PARALLEL_BARS.length + 0.3, depth: PARALLEL_BARS.halfSpread * 2 + 0.5 },
   ringsPost: { radius: 0.25 },
-  squatRack: { width: SQUAT_RACK.halfWidth * 2 + 0.4, depth: 1.5 },
   lifeguardTower: { width: 2.2, depth: 2.2 },
   showerPost: { radius: 0.3 },
   palm: { radius: 0.3 },

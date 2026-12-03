@@ -2,6 +2,7 @@ import type { Group, Material, Matrix4, BufferGeometry } from "three";
 
 import { MeshBatch, type ShadowFlags } from "@/three/geometry/batch";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
+import type { ModelMaterial } from "@/config/models";
 import type { ParkItem } from "@/config/park/equipment";
 import { instanceMatrix } from "@/three/geometry/instantiate";
 
@@ -35,6 +36,23 @@ export function createGymBatches(): GymBatches {
     foliage: new MeshBatch(),
     glass: new MeshBatch(),
   };
+}
+
+/**
+ * The gym batch a model of the given material joins (its body, or the palm's crown): the gym has a
+ * mesh for each of these.
+ */
+export function batchOfMaterial(batches: GymBatches, material: ModelMaterial): MeshBatch {
+  switch (material) {
+    case "foliage":
+      return batches.foliage;
+    case "flat":
+      return batches.flat;
+    case "timber":
+      return batches.timber;
+    default:
+      throw new Error(`The gym has no mesh for the "${material}" material`);
+  }
 }
 
 const SOLID: ShadowFlags = { cast: true, receive: true };

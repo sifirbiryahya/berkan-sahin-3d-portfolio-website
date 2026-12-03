@@ -1,3 +1,4 @@
+import { GYM_BUDGET } from "../districts/gym";
 import { PALETTE } from "../palette";
 import { GYM_COLORS } from "./layout";
 
@@ -66,10 +67,11 @@ export function gymDetail(foliageScale: number): GymDetail {
 }
 
 /**
- * The gym's triangle cap on the low tier (the other tiers keep to the district budget,
- * `DISTRICT_BUDGET`): the reduced detail builds the same objects with fewer sides. A unit test holds it.
+ * The gym's triangle cap on the low tier (the other tiers keep to `GYM_BUDGET.triangles.medium`):
+ * the reduced detail builds the same objects with fewer sides, the machines load their `.low.glb`
+ * files and the spare decor machines are left out. A unit test holds it.
  */
-export const GYM_LOW_TRIANGLES = 16_000;
+export const GYM_LOW_TRIANGLES = GYM_BUDGET.triangles.low;
 
 /** Finishes: the paint, steel and rubber the parts are made of. */
 export const GYM_FINISH = {

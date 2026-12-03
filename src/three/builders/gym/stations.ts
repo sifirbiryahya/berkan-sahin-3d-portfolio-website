@@ -2,39 +2,32 @@ import { Matrix4, type BufferGeometry } from "three";
 
 import {
   BARBELL,
-  BENCH_PAD_TOP_M,
   BENCH_PRESS,
   GYM_FINISH,
-  HOOK_DETAIL,
-  OLYMPIC_BAR,
+  GYM_MODEL_BOUNDS,
+  GYM_PLATE_MODEL,
   PAD_DETAIL,
+  PLATE,
   PULLUP,
   PULLUP_BAR,
   PULLUP_DETAIL,
   SITUP,
   SITUP_DECLINE_RAD,
-  benchBarLocal,
   situpSurfaceY,
   type GymDetail,
 } from "@/config/gym";
+import { degToRad } from "@/lib/geometry";
 
 import { instanceMatrix } from "@/three/geometry/instantiate";
 import { placementMatrix } from "@/three/geometry/shapes";
+import type { ModelSet } from "@/three/models/modelSet";
 
 import { bar as squareBar } from "../playground/parts";
 import type { GymBatches, ItemSink } from "./batches";
 import { itemSink } from "./batches";
 import { paintedBox, revolve } from "./kit";
-import {
-  addHoleRow,
-  addJHook,
-  addPost,
-  addSafetyArm,
-  bumperPlate,
-  collar,
-  olympicBar,
-  paddedSlab,
-} from "./parts";
+import { METAL_PART } from "./machines";
+import { addPost, bumperPlate, collar, olympicBar, paddedSlab } from "./parts";
 
 const HALF = 1 / 2;
 const SIDES = [-1, 1] as const;
@@ -217,95 +210,6 @@ export function addPullup(batches: GymBatches, detail: GymDetail): void {
   }
 }
 
-/** The bench press: a padded flat bench on two supports, and the rack the barbell rests in. */
-export function addBenchPress(batches: GymBatches, detail: GymDetail): void {
-  const sink = itemSink(batches, BENCH_PRESS.item);
-  const { pad, support, rack, frameColor, padColor } = BENCH_PRESS;
-  const length = pad.to - pad.from;
-  const padBottom = BENCH_PAD_TOP_M - pad.thickness;
-  const middle = (pad.from + pad.to) * HALF;
-  const board = PAD_DETAIL.boardThicknessM;
-  const slab = placementMatrix({ position: { x: 0, y: padBottom, z: middle } });
-  for (const part of paddedSlab(pad.width, length, pad.thickness, padColor, detail)) {
-    sink.paint(part.applyMatrix4(slab));
-  }
-  sink.paint(
-    paintedBox(
-      { x: pad.width * PAD_DETAIL.boardWidthShare, y: board, z: length - PAD_DETAIL.bevelM * 2 },
-      { x: 0, y: padBottom - board * HALF, z: middle },
-      PAD_DETAIL.boardColor,
-    ),
-  );
-  addSupports(sink, support, () => padBottom - board, frameColor, detail);
-
-  // The rack stands behind the bar (towards the head); the hooks reach forward under it.
-  const bar = benchBarLocal(0);
-  const low = benchBarLocal(1);
-  const barRadius = OLYMPIC_BAR.shaftRadiusM;
-  const uprightZ = bar.z - rack.behindBarM;
-  const faceZ = uprightZ + rack.size * HALF;
-  const height = bar.y + rack.overBarM;
-  for (const side of SIDES) {
-    const x = side * rack.halfWidth;
-    sink.paint(
-      paintedBox(
-        { x: rack.footSize, y: rack.footSize, z: rack.footLength },
-        { x, y: rack.footSize * HALF, z: uprightZ },
-        frameColor,
-      ),
-    );
-    if (detail.small) {
-      for (const dir of SIDES) {
-        addFootCap(
-          sink,
-          { size: rack.footSize, height: rack.footSize },
-          { x, z: uprightZ + dir * rack.footLength * HALF },
-          "z",
-          dir,
-        );
-      }
-    }
-    addPost(
-      sink,
-      {
-        x,
-        z: uprightZ,
-        size: rack.size,
-        height: height - rack.footSize,
-        bottom: rack.footSize,
-        color: frameColor,
-      },
-      detail,
-    );
-    addHoleRow(sink, { x, faceZ, bottom: rack.footSize }, height - rack.footSize, detail);
-    addJHook(sink, {
-      x,
-      faceZ,
-      barY: bar.y,
-      barZ: bar.z,
-      barRadius,
-      width: rack.size * HOOK_DETAIL.widthShare,
-    });
-    addSafetyArm(
-      sink,
-      {
-        x,
-        y: low.y - barRadius - rack.safetyBelowM,
-        fromZ: faceZ,
-        toZ: faceZ + rack.safetyLengthM,
-      },
-      detail,
-    );
-  }
-  sink.paint(
-    paintedBox(
-      { x: rack.halfWidth * 2, y: rack.size, z: rack.size },
-      { x: 0, y: height - rack.size * HALF, z: uprightZ },
-      frameColor,
-    ),
-  );
-}
-
 /**
  * The decline sit-up bench: a padded slab sloping up towards the feet on two supports of different
  * height, and a padded roller over the feet held by a post at each side.
@@ -373,13 +277,53 @@ export function addSitup(batches: GymBatches, detail: GymDetail): void {
   }
 }
 
+/** The plate model lies in the x-y plane (its hole along z): a quarter turn puts the hole on the bar (x). */
+const PLATE_TURN_DEG = 90;
+
 /**
- * The barbell: the chrome bar with its knurl, two bumper plates and a collar each side, centred on
- * its own origin (the pivot puts it where the hands are) and turned like the bench press's item,
- * so it lies across the bench. The plates and the collar rings are black rubber and paint (the
- * flat mesh), the bar and the clamps chrome (the metal mesh).
+ * One plate of the barbell from the baked `gym-plate-45` model (stage 16C): its parts (the plate,
+ * any steel hub) turned to face along the bar, scaled to the bar's plate size (`PLATE.radiusM`, so
+ * it matches the procedural bar) and centred on the bar at `offset` along x. Undefined when the
+ * model did not load.
  */
-export function barbellParts(detail: GymDetail): {
+function modelPlate(
+  models: ModelSet | undefined,
+  offset: number,
+): { flat: BufferGeometry[]; metal: BufferGeometry[] } | undefined {
+  if (!models?.has(GYM_PLATE_MODEL)) return undefined;
+  const { min, max } = GYM_MODEL_BOUNDS[GYM_PLATE_MODEL];
+  const size = (PLATE.radiusM * 2) / (max[1] - min[1]);
+  const matrix = new Matrix4()
+    .makeTranslation(offset, 0, 0)
+    .multiply(new Matrix4().makeRotationY(degToRad(PLATE_TURN_DEG)))
+    .multiply(new Matrix4().makeScale(size, size, size))
+    .multiply(
+      new Matrix4().makeTranslation(
+        -(min[0] + max[0]) * HALF,
+        -(min[1] + max[1]) * HALF,
+        -(min[2] + max[2]) * HALF,
+      ),
+    );
+  const flat: BufferGeometry[] = [];
+  const metal: BufferGeometry[] = [];
+  for (const part of models.partsOf(GYM_PLATE_MODEL)) {
+    const geometry = models.geometryOf(GYM_PLATE_MODEL, part).clone().applyMatrix4(matrix);
+    (part === METAL_PART ? metal : flat).push(geometry);
+  }
+  return { flat, metal };
+}
+
+/**
+ * The barbell: the chrome bar with its knurl, two plates and a collar each side, centred on its own
+ * origin (the pivot puts it where the hands are) and turned like the bench press's item, so it
+ * lies across the bench. The plates are the baked 45 lb plate model when it loaded (procedural
+ * bumper plates otherwise); the plates and the collar rings join the flat mesh, the bar and the
+ * clamps the metal mesh.
+ */
+export function barbellParts(
+  detail: GymDetail,
+  models?: ModelSet,
+): {
   flat: BufferGeometry[];
   metal: BufferGeometry[];
 } {
@@ -388,6 +332,12 @@ export function barbellParts(detail: GymDetail): {
   const metal: BufferGeometry[] = [olympicBar(origin, detail)];
   for (const side of SIDES) {
     BARBELL.plateOffsets.forEach((offset, index) => {
+      const plate = modelPlate(models, side * offset);
+      if (plate) {
+        flat.push(...plate.flat);
+        metal.push(...plate.metal);
+        return;
+      }
       flat.push(
         bumperPlate(
           {

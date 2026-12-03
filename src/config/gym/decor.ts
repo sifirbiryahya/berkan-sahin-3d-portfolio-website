@@ -46,8 +46,15 @@ export interface GymPalm extends GymPlaced {
 }
 
 /**
- * Ten palms on the sand and the lawn edge. None south of the arrival's middle: the camera looks
- * north from behind the arrival point and a trunk there would hide the character.
+ * The camera's lane behind the arrival point (stage 16C): south of the arrival, within this many
+ * metres of its x, no palm or awning post stands (the camera follows from the south and above; a
+ * trunk or post there would hide the character). A unit test holds it.
+ */
+export const GYM_CAMERA_LANE = { halfWidthM: 4 } as const;
+
+/**
+ * Ten palms on the sand and the lawn edge. None in the camera's lane (`GYM_CAMERA_LANE`): the
+ * camera looks north from behind the arrival point and a trunk there would hide the character.
  */
 export const GYM_PALMS: readonly GymPalm[] = [
   { id: "ne-1", x: 21.5, z: 52.6, yawDeg: 20, scale: 1.05, seed: 11, essential: true },

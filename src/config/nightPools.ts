@@ -5,6 +5,7 @@ import type { GroundBox } from "./districts/types";
 import { FIRE_PIT, GARDEN_DECK } from "./garden/camp";
 import { GYM_GATE_SIGN } from "./gym/decor";
 import { gymFloodlightSpots } from "./gym/floodlights";
+import { GYM_HALL, awningBulbs } from "./gym/hall";
 import { GYM_PLATFORM } from "./gym/layout";
 import { CAROUSEL } from "./lunapark/carousel";
 import {
@@ -130,6 +131,8 @@ export const NIGHT_POOLS = {
     gate: { radiusX: 5.5, radiusZ: 3.4, strength: 0.34, frontM: 3.4 },
     /** The floodlights' pools are clipped to the platform's rubber. */
     clip: GYM_PLATFORM.box,
+    /** Under each bulb of the machine hall's awning (stage 16C), clipped to the hall's rubber. */
+    hall: { radius: 4, strength: 0.4, clip: GYM_HALL.box },
   },
 } as const;
 
@@ -231,10 +234,11 @@ export function lunaparkPoolSpots(foliageScale = 1): PoolSpot[] {
 
 /**
  * The gym's pools: one for each floodlight, thrown from the post's corner towards the middle of
- * the platform (clipped to the rubber), and one in front of the gate sign's board.
+ * the platform (clipped to the rubber), one in front of the gate sign's board and one under each
+ * bulb of the machine hall's awning (clipped to the hall's rubber).
  */
 export function gymPoolSpots(): PoolSpot[] {
-  const { lift, flood, gate, clip } = NIGHT_POOLS.gym;
+  const { lift, flood, gate, clip, hall } = NIGHT_POOLS.gym;
   const y = GROUND_Y + lift;
   const middle = {
     x: (GYM_PLATFORM.box.minX + GYM_PLATFORM.box.maxX) / 2,
@@ -257,6 +261,9 @@ export function gymPoolSpots(): PoolSpot[] {
     strength: gate.strength,
     clip: GYM_DISTRICT.bounds,
   });
+  for (const bulb of awningBulbs()) {
+    spots.push(round(bulb, y, hall.radius, hall.strength, hall.clip));
+  }
   return spots;
 }
 

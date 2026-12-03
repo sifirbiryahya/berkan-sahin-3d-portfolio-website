@@ -1687,14 +1687,30 @@
       "centerXZ": true,
       "groundY": true,
       "material": "flat",
-      "maxTriangles": 3000,
-      "lowTriangles": 1200,
       "parts": [
         {
           "name": "metal",
           "materials": ["Material.002", "Material.004"]
         }
       ],
+      "drop": {
+        "boxes": [
+          {
+            "min": [0.1, 0.4, 0.496],
+            "max": [0.8, 1.2, 0.8]
+          },
+          {
+            "min": [0.1, 0.4, -0.8],
+            "max": [0.8, 1.2, -0.496]
+          },
+          {
+            "min": [0.38, 0.88, -0.4],
+            "max": [0.5, 0.95, 0.4]
+          }
+        ]
+      },
+      "maxTriangles": 3000,
+      "lowTriangles": 1200,
       "recolor": {
         "Material": "#4a5058",
         "Material.002": "#4a5058",
@@ -1944,6 +1960,22 @@
       "centerXZ": true,
       "groundY": true,
       "material": "flat",
+      "drop": {
+        "boxes": [
+          {
+            "min": [-0.9, 1.2, -0.15],
+            "max": [-0.625, 1.7, 0.3]
+          },
+          {
+            "min": [0.632, 1.2, -0.15],
+            "max": [0.9, 1.7, 0.3]
+          },
+          {
+            "min": [-0.45, 1.4, 0.05],
+            "max": [0.45, 1.5, 0.13]
+          }
+        ]
+      },
       "maxTriangles": 5000,
       "lowTriangles": 2000,
       "quantize": true,
@@ -2079,6 +2111,15 @@
       "groundY": true,
       "material": "flat",
       "keepNodes": ["Armpit_3"],
+      "parts": [
+        {
+          "name": "bar",
+          "box": {
+            "min": [0.3, 1.7, -0.65],
+            "max": [0.5, 1.93, 0.65]
+          }
+        }
+      ],
       "maxTriangles": 2500,
       "lowTriangles": 1000,
       "remap": [

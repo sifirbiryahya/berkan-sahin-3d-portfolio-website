@@ -1,5 +1,6 @@
 import { z } from "@/lib/zod";
 
+import { GYM_MODEL_IDS } from "./gym/machines";
 import { atlasGroup } from "./modelAtlas";
 import manifestJson from "./models.manifest.json";
 import type { QualityTier } from "./quality";
@@ -306,7 +307,8 @@ export const DISTRICT_MODELS = {
   bin: "bin",
   lantern: LANTERN_MODEL,
   pier: { boat: "boat-speed", chest: "pier-chest", barrel: "barrel", crate: "crate" },
-  gym: { palms: ["palm-tall", "palm-bend"] },
+  /** The gym: the palms, and the Sketchfab machines and the 45 lb plate (stage 16, docs/adr/0023). */
+  gym: { palms: ["palm-tall", "palm-bend"], machines: GYM_MODEL_IDS },
   lunapark: {
     entrance: "lunapark-entrance",
     booth: "lunapark-booth",
@@ -381,6 +383,7 @@ export const DISTRICT_MODEL_IDS: readonly string[] = [
   DISTRICT_MODELS.lantern,
   ...Object.values(DISTRICT_MODELS.pier),
   ...DISTRICT_MODELS.gym.palms,
+  ...DISTRICT_MODELS.gym.machines,
   ...Object.values(DISTRICT_MODELS.lunapark),
   DISTRICT_MODELS.garden.firePit,
   DISTRICT_MODELS.garden.bench,

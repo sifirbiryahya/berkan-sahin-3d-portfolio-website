@@ -3,9 +3,7 @@ import { Group, type Mesh } from "three";
 import {
   BATTLE_ROPE,
   BENCH_BAR_REST,
-  CABLE_STATION,
   CHALK_BUCKET,
-  DUMBBELL_RACK,
   GYM_MIRROR,
   GYM_NAMES,
   GYM_PALMS,
@@ -20,27 +18,27 @@ import {
   gymDetail,
   type GymDetail,
 } from "@/config/gym";
-import { DISTRICT_MODELS, MODEL_BODY_PART, type ModelMaterial } from "@/config/models";
+import { DISTRICT_MODELS, MODEL_BODY_PART } from "@/config/models";
 
 import { instanceMatrix } from "@/three/geometry/instantiate";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
-import type { MeshBatch } from "@/three/geometry/batch";
 import type { ModelSet } from "@/three/models/modelSet";
 import { TRUNK_PART } from "@/three/models/modelParts";
 
 import type { DistrictContent } from "../districtContent";
 import { movingMesh } from "../park/batches";
 import { isBuilt } from "../park/decor";
-import { createGymBatches, itemSink, mergeSteps, type GymBatches } from "./batches";
-import { addCableStation } from "./cable";
-import { addBattleRope, addHeavyBag, addPlyoBoxes, addTractorTyre } from "./conditioning";
 import {
-  addChalkBucket,
-  addDumbbellRack,
-  addKettlebells,
-  addMedicineBalls,
-  addPlateTree,
-} from "./freeWeights";
+  batchOfMaterial,
+  createGymBatches,
+  itemSink,
+  mergeSteps,
+  type GymBatches,
+} from "./batches";
+import { addBattleRope, addHeavyBag, addPlyoBoxes, addTractorTyre } from "./conditioning";
+import { addChalkBucket, addKettlebells, addMedicineBalls, addPlateTree } from "./freeWeights";
+import { addHall } from "./hall";
+import { addMachines } from "./machines";
 import { addMirror } from "./mirror";
 import { addPowerRack } from "./powerRack";
 import { addPaths, addPlatform, addRail } from "./ground";
@@ -48,19 +46,7 @@ import { palmParts } from "./palm";
 import { addFloodlights } from "./floodlights";
 import { createLightPools } from "../parts/lightPools";
 import { addBenches, addGateSign, addShow } from "./show";
-import { addBenchPress, addPullup, addSitup, barbellParts } from "./stations";
-
-/** The gym batch a model of the given material (its crown) joins: the gym has a mesh for each of these. */
-function batchOfMaterial(batches: GymBatches, material: ModelMaterial): MeshBatch {
-  switch (material) {
-    case "foliage":
-      return batches.foliage;
-    case "flat":
-      return batches.flat;
-    default:
-      throw new Error(`The gym has no mesh for the "${material}" material`);
-  }
-}
+import { addPullup, addSitup, barbellParts } from "./stations";
 
 /**
  * The palms on the sand; the low tier keeps only the essential ones. With the baked Nature Kit
@@ -90,34 +76,31 @@ function addPalms(batches: GymBatches, foliageScale: number, models?: ModelSet):
 
 /**
  * The barbell of the bench press, on a named pivot at its rack (the exercise carries it by name):
- * two meshes, the rubber plates (flat material) and the chrome bar (metal), both moving with it.
+ * two meshes, the plates (flat material; the baked plate model when `models` has it) and the
+ * chrome bar (metal), both moving with it.
  */
-function createBarbell(mats: MaterialSet, detail: GymDetail): Group {
+function createBarbell(mats: MaterialSet, detail: GymDetail, models?: ModelSet): Group {
   const pivot = new Group();
   pivot.name = GYM_NAMES.barbell;
   pivot.position.set(BENCH_BAR_REST.x, BENCH_BAR_REST.y, BENCH_BAR_REST.z);
-  const parts = barbellParts(detail);
+  const parts = barbellParts(detail, models);
   const plates: Mesh = movingMesh(`${pivot.name}:mesh`, parts.flat, mats);
   const bar: Mesh = movingMesh(`${pivot.name}:metal`, parts.metal, mats, mats.metal);
   pivot.add(plates, bar);
   return pivot;
 }
 
-/** The racks and machines along the north side: the power rack and the cable crossover. */
+/** The racks along the north side: the power rack and the mirror (the baked machines are `addMachines`). */
 function addRackZone(batches: GymBatches, foliageScale: number): void {
   const detail = gymDetail(foliageScale);
   if (isBuilt(POWER_RACK.essential, foliageScale)) addPowerRack(batches, detail);
-  if (isBuilt(CABLE_STATION.essential, foliageScale)) addCableStation(batches, detail);
   if (isBuilt(GYM_MIRROR.essential, foliageScale)) addMirror(batches);
 }
 
-/** The free weights: the dumbbell rack, the plate tree, the kettlebells, the medicine balls, the chalk. */
+/** The free weights: the plate tree, the kettlebells, the medicine balls, the chalk. */
 function addFreeWeights(batches: GymBatches, foliageScale: number): void {
   const detail = gymDetail(foliageScale);
   const lift = GYM_PLATFORM.lift;
-  if (isBuilt(DUMBBELL_RACK.essential, foliageScale)) {
-    addDumbbellRack(itemSink(batches, DUMBBELL_RACK.item, lift), detail);
-  }
   if (isBuilt(PLATE_TREE.essential, foliageScale)) {
     addPlateTree(itemSink(batches, PLATE_TREE.item, lift), detail);
   }
@@ -142,11 +125,13 @@ function addConditioning(batches: GymBatches, foliageScale: number): void {
 }
 
 /**
- * The gym's build in small steps (docs/adr/0019, 12D): the platform and the paths, the rail, the
- * three stations (pull-up, bench press, sit-up), the show equipment and the beach dressing, the
- * benches, the palms, the barbell, and the merging into meshes. The moving barbell is a mesh of
+ * The gym's build in small steps (docs/adr/0019, 12D; stage 16): the platform and the paths, the
+ * rail, the procedural stations (pull-up, sit-up), the show equipment and the beach dressing, the
+ * baked machines on the platform (the bench press's bench, the racks) and in the machine hall with
+ * its floor and awning, the benches, the palms, the barbell, and the merging into meshes. The
+ * machines join the gym's material meshes (no draw call each). The moving barbell is a mesh of
  * its own on a named pivot (`GYM_NAMES.barbell`). `foliageScale` below 1 (the low tier) leaves out the
- * palms and the dressing that are not essential; the stations and the benches are always built
+ * palms, the spare machines and the dressing that are not essential; the stations and the benches are always built
  * whole. Everything is in world coordinates, so the group stays at the origin. A step only adds
  * parts to the gym's batches (or makes a mesh); `finish` returns the group the last steps filled.
  */
@@ -167,10 +152,7 @@ export function createGymBuild(
       },
       () => addRail(batches),
       () => addPullup(batches, detail),
-      () => {
-        addBenchPress(batches, detail);
-        addSitup(batches, detail);
-      },
+      () => addSitup(batches, detail),
       () => {
         addShow(batches, foliageScale);
         addGateSign(batches);
@@ -178,10 +160,13 @@ export function createGymBuild(
       },
       () => addRackZone(batches, foliageScale),
       () => addFreeWeights(batches, foliageScale),
+      () => addMachines(batches, "platform", foliageScale, models),
+      () => addHall(batches, detail),
+      () => addMachines(batches, "hall", foliageScale, models),
       () => addConditioning(batches, foliageScale),
       () => addBenches(batches, models),
       () => addPalms(batches, foliageScale, models),
-      () => group.add(createBarbell(mats, detail)),
+      () => group.add(createBarbell(mats, detail, models)),
       ...mergeSteps(batches, mats, group),
       () => {
         const pools = createLightPools("gym", mats, foliageScale);
