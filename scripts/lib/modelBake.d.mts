@@ -16,18 +16,43 @@ export interface BakedPart {
   indices: number[];
 }
 
+export interface Box {
+  min: readonly [number, number, number];
+  max: readonly [number, number, number];
+}
+
 export interface PartSpec {
   name: string;
   nodes?: string[];
   materials?: string[];
   colors?: string[];
   colorTolerance?: number;
+  box?: Box;
+}
+
+export interface DropSpec {
+  materials?: string[];
+  nodes?: string[];
+  boxes?: Box[];
+}
+
+export interface BakeStats {
+  skippedPrimitives?: number;
+  droppedTriangles?: number;
+  sourceTriangles?: number;
 }
 
 export interface Remap {
   from: string;
   to: string;
   tolerance: number;
+  mode?: "multiply" | "shade";
+}
+
+export interface ImageSource {
+  index: number;
+  uri?: string;
+  bytes?: Uint8Array;
 }
 
 export interface BakeOptions {
@@ -43,9 +68,21 @@ export interface BakeOptions {
   remap: readonly Remap[];
   recolor: Readonly<Record<string, string>>;
   parts: readonly PartSpec[];
+  drop?: DropSpec | undefined;
+  keepNodes?: readonly string[] | undefined;
+  autoGlass?: boolean | undefined;
+  stats?: BakeStats | undefined;
+  minDoubledArea?: number | undefined;
 }
 
 export const BODY_PART: string;
+export const GLASS_PART: string;
+export const GLASS_MAX_ALPHA: number;
+export const INVISIBLE_ALPHA: number;
+export const ZERO_AREA: number;
+export const WRAP_REPEAT: number;
+export const WRAP_CLAMP: number;
+export const WRAP_MIRROR: number;
 export const COLOR_MATCH_TOLERANCE: number;
 export function colorMatcher(
   partSpecs: readonly PartSpec[],
@@ -56,7 +93,24 @@ export function partByColor(
 ): string | undefined;
 export function srgbToLinear(value: number): number;
 export function hexToLinear(hex: string): [number, number, number];
-export function sampleTexture(image: RawImage, u: number, v: number): [number, number, number];
+export function sampleTexture(
+  image: RawImage,
+  u: number,
+  v: number,
+  wrapS?: number,
+  wrapT?: number,
+): [number, number, number];
+export function sampleAlpha(
+  image: RawImage,
+  u: number,
+  v: number,
+  wrapS?: number,
+  wrapT?: number,
+): number;
+export function textureTransformOf(
+  reference: unknown,
+): ((u: number, v: number) => [number, number]) | null;
+export function insideBox(box: Box, x: number, y: number, z: number): boolean;
 export function readGlb(bytes: Uint8Array): { json: Record<string, unknown>; bin: Uint8Array };
 
 export function readAccessor(
@@ -69,9 +123,16 @@ export function applyRemaps(
 ): [number, number, number];
 export function bakeGlb(options: BakeOptions): BakedPart[];
 export function triangleCount(parts: readonly BakedPart[]): number;
-export function writeGlb(parts: readonly BakedPart[]): Buffer;
+export function writeGlb(parts: readonly BakedPart[], options?: { quantize?: boolean }): Buffer;
+export function quantizeVec3(data: readonly number[], signed: boolean): Int8Array | Uint8Array;
+export function compactPart(part: BakedPart): BakedPart;
 export function readBakedGlb(bytes: Uint8Array): BakedPart[];
 export function imageUrisOf(bytes: Uint8Array): string[];
+export function imageSourcesOf(bytes: Uint8Array): ImageSource[];
+export function glbCredits(
+  bytes: Uint8Array,
+): { title: string; author: string; license: string; source: string } | null;
+export function splitAuthor(author: string): { name: string; url: string | null };
 export function boundsOf(parts: readonly BakedPart[]): {
   min: [number, number, number];
   max: [number, number, number];
@@ -83,4 +144,15 @@ export function placementMatrix(
   offset?: readonly [number, number, number],
 ): number[];
 export function assertTriangleCap(parts: readonly BakedPart[], maxTriangles: number): void;
-export function withoutDegenerateTriangles(part: BakedPart): number[];
+export function withoutDegenerateTriangles(part: BakedPart, minDoubledArea?: number): number[];
+export function collectPrimitives(
+  doc: { json: Record<string, unknown> },
+  partSpecs: readonly PartSpec[],
+  filter?: {
+    keepNodes?: readonly string[];
+    dropNodes?: readonly string[];
+    dropMaterials?: readonly string[];
+    skipNonTriangles?: boolean;
+    stats?: BakeStats;
+  },
+): { part: string; node: string; materialName?: string }[];

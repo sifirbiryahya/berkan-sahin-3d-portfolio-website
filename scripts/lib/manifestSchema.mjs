@@ -15,6 +15,7 @@ export const MODEL_SOURCE_PATTERN =
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const vector3 = z.tuple([z.number(), z.number(), z.number()]);
+const box = z.object({ min: vector3, max: vector3 });
 
 const part = z.object({
   name: z.string().min(1),
@@ -22,6 +23,7 @@ const part = z.object({
   materials: z.array(z.string().min(1)).optional(),
   colors: z.array(hexColor).optional(),
   colorTolerance: z.number().positive().optional(),
+  box: box.optional(),
 });
 
 const entry = z.object({
@@ -36,13 +38,30 @@ const entry = z.object({
   gain: z.number().positive(),
   tint: hexColor.optional(),
   remap: z
-    .array(z.object({ from: hexColor, to: hexColor, tolerance: z.number().positive() }))
+    .array(
+      z.object({
+        from: hexColor,
+        to: hexColor,
+        tolerance: z.number().positive(),
+        mode: z.enum(["multiply", "shade"]).optional(),
+      }),
+    )
     .default([]),
   recolor: z.record(z.string(), hexColor).default({}),
   parts: z.array(part).default([]),
   material: z.string().optional(),
   maxTriangles: z.number().int().positive(),
   lowTriangles: z.number().int().positive().optional(),
+  drop: z
+    .object({
+      materials: z.array(z.string().min(1)).optional(),
+      nodes: z.array(z.string().min(1)).optional(),
+      boxes: z.array(box).optional(),
+    })
+    .optional(),
+  keepNodes: z.array(z.string().min(1)).optional(),
+  autoGlass: z.boolean().default(false),
+  quantize: z.boolean().default(false),
   atlas: z
     .object({
       group: z.string().regex(MODEL_PACK_PATTERN),

@@ -19,6 +19,14 @@ export interface ManifestEntry {
   material?: string;
   maxTriangles: number;
   lowTriangles?: number;
+  drop?: {
+    materials?: string[];
+    nodes?: string[];
+    boxes?: { min: [number, number, number]; max: [number, number, number] }[];
+  };
+  keepNodes?: string[];
+  autoGlass: boolean;
+  quantize: boolean;
   atlas?: { group: string; tile?: number };
   licence: string;
 }

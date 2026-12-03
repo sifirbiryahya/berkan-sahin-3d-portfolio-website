@@ -19,10 +19,41 @@ export function vertexCount(geometry: BufferGeometry): number {
   return geometry.getAttribute("position").count;
 }
 
+/** The component getters of an attribute (they turn normalised integers back into -1..1 or 0..1). */
+const COMPONENT_GETTERS = ["getX", "getY", "getZ", "getW"] as const;
+
+/**
+ * Turn every attribute that is not a plain float array into one: normalised integers (the
+ * quantized normals and colours of a baked model, docs/adr/0023) become their float values, and
+ * interleaved or strided attributes become packed ones. Merging needs every part in the same form.
+ */
+export function floatAttributes(geometry: BufferGeometry): BufferGeometry {
+  for (const name of Object.keys(geometry.attributes)) {
+    const attribute = geometry.getAttribute(name);
+    if (
+      attribute instanceof BufferAttribute &&
+      attribute.array instanceof Float32Array &&
+      !attribute.normalized
+    ) {
+      continue;
+    }
+    const { count, itemSize } = attribute;
+    const data = new Float32Array(count * itemSize);
+    for (let i = 0; i < count; i += 1) {
+      for (let c = 0; c < itemSize; c += 1) {
+        const getter = COMPONENT_GETTERS[c];
+        data[i * itemSize + c] = getter ? attribute[getter](i) : 0;
+      }
+    }
+    geometry.setAttribute(name, new BufferAttribute(data, itemSize));
+  }
+  return geometry;
+}
+
 /**
  * Make a geometry mergeable: non-indexed (flat faces, one triangle = three vertices), only the
- * position/normal/uv/color attributes, normals computed when missing, uv zero when missing.
- * Replaces an indexed input (the input is disposed).
+ * position/normal/uv/color attributes as plain floats (quantized ones are converted), normals
+ * computed when missing, uv zero when missing. Replaces an indexed input (the input is disposed).
  */
 export function prepare(source: BufferGeometry): BufferGeometry {
   let geometry = source;
@@ -33,6 +64,7 @@ export function prepare(source: BufferGeometry): BufferGeometry {
   for (const name of Object.keys(geometry.attributes)) {
     if (!KEPT.has(name)) geometry.deleteAttribute(name);
   }
+  floatAttributes(geometry);
   if (!geometry.hasAttribute("normal")) geometry.computeVertexNormals();
   if (!geometry.hasAttribute("uv")) {
     geometry.setAttribute(

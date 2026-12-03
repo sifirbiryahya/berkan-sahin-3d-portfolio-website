@@ -38,6 +38,12 @@ export const MODEL_SOURCE_PATTERN =
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 const hexColor = z.string().regex(HEX_COLOR);
 const vector3 = z.tuple([z.number(), z.number(), z.number()]);
+/** A box in the coordinates of the baked file (after scale, yaw, centring, grounding and offset). */
+const boxSchema = z
+  .object({ min: vector3, max: vector3 })
+  .refine((box) => box.min.every((value, axis) => value < (box.max[axis] ?? value)), {
+    message: "a box needs min below max on every axis",
+  });
 
 const partSchema = z
   .object({
@@ -47,17 +53,28 @@ const partSchema = z
     /** Palette colours (colormap kits): a triangle whose palette texel is one of them belongs to the part. */
     colors: z.array(hexColor).optional(),
     colorTolerance: z.number().positive().optional(),
+    /** A triangle whose centroid lies inside the box belongs to the part (after the node and material rules). */
+    box: boxSchema.optional(),
   })
   .refine(
     (part) =>
-      (part.nodes?.length ?? 0) + (part.materials?.length ?? 0) + (part.colors?.length ?? 0) > 0,
-    { message: "a part needs source nodes, materials or palette colours" },
+      (part.nodes?.length ?? 0) +
+        (part.materials?.length ?? 0) +
+        (part.colors?.length ?? 0) +
+        (part.box ? 1 : 0) >
+      0,
+    { message: "a part needs source nodes, materials, palette colours or a box" },
   );
 
 const remapSchema = z.object({
   from: hexColor,
   to: hexColor,
   tolerance: z.number().positive(),
+  /**
+   * "multiply" (default): the texel times to / from per channel. "shade": `to` times the texel's
+   * luminance over `from`'s (for a saturated `from` with a channel near zero).
+   */
+  mode: z.enum(["multiply", "shade"]).optional(),
 });
 
 const baseEntrySchema = z.object({
@@ -83,8 +100,22 @@ const baseEntrySchema = z.object({
   /** The shared vertex-colour material the geometry merges into; atlas models have none (they use the atlas material). */
   material: z.enum(MODEL_MATERIALS).optional(),
   maxTriangles: z.number().int().positive(),
-  /** Triangle cap of the `low` tier's variant (`<id>.low.glb`, atlas models only). */
+  /** Triangle cap of the `low` tier's variant (`<id>.low.glb`), simplified from the source. */
   lowTriangles: z.number().int().positive().optional(),
+  /** Source triangles thrown away (a scene floor, a stray plane): by material, node or box. */
+  drop: z
+    .object({
+      materials: z.array(z.string().min(1)).optional(),
+      nodes: z.array(z.string().min(1)).optional(),
+      boxes: z.array(boxSchema).optional(),
+    })
+    .optional(),
+  /** Bake only these source nodes and everything below them (one file holding several models). */
+  keepNodes: z.array(z.string().min(1)).min(1).optional(),
+  /** Triangles of see-through materials (blended, transmissive) go to the `glass` part. */
+  autoGlass: z.boolean().default(false),
+  /** Normals and colours as normalised bytes (KHR_mesh_quantization): about half the file size. */
+  quantize: z.boolean().default(false),
   /**
    * A textured model whose pictures are packed into the atlas of a group (docs/adr/0022). It keeps
    * its UVs; `tile` is its tile's edge in pixels of the group's reference atlas (a multiple of the
@@ -101,19 +132,21 @@ const baseEntrySchema = z.object({
 
 const entrySchema = baseEntrySchema.superRefine((entry, context) => {
   const issue = (message: string) => context.addIssue({ code: "custom", message });
+  if (entry.lowTriangles !== undefined && entry.lowTriangles > entry.maxTriangles) {
+    issue("lowTriangles is above maxTriangles");
+  }
   if (!entry.atlas) {
     if (!entry.material) issue("a model without an atlas needs a material");
-    if (entry.lowTriangles !== undefined) issue("lowTriangles needs an atlas");
     return;
+  }
+  if (entry.drop || entry.keepNodes || entry.autoGlass || entry.quantize) {
+    issue("an atlas model has no drop, keepNodes, autoGlass or quantize");
   }
   if (entry.material) issue("an atlas model has no vertex-colour material");
   if (entry.parts.length > 0 || entry.remap.length > 0 || entry.tint !== undefined) {
     issue("an atlas model keeps its textures: no parts, remap or tint");
   }
   if (Object.keys(entry.recolor).length > 0) issue("an atlas model has no recolor");
-  if (entry.lowTriangles !== undefined && entry.lowTriangles > entry.maxTriangles) {
-    issue("lowTriangles is above maxTriangles");
-  }
   const group = atlasGroup(entry.atlas.group);
   if (!group) {
     issue(`unknown atlas group "${entry.atlas.group}"`);
@@ -127,7 +160,18 @@ const manifestSchema = z.object({
     .pick({ scale: true, yawDeg: true, centerXZ: true, groundY: true, offset: true, gain: true })
     .strict(),
   licences: z.record(z.string(), z.object({ name: z.string(), url: z.string().url() })),
-  packs: z.record(z.string(), z.object({ title: z.string(), url: z.string().url() })),
+  packs: z.record(
+    z.string(),
+    z.object({
+      title: z.string(),
+      url: z.string().url(),
+      /**
+       * The pack's sources are not in git (too big; docs/adr/0023): they are downloaded again from
+       * the links in public/models/LICENSES.md before a bake.
+       */
+      localSources: z.boolean().optional(),
+    }),
+  ),
   models: z.array(z.unknown()),
 });
 
@@ -153,9 +197,18 @@ function parseManifest(): readonly ModelEntry[] {
 
 export const MODEL_MANIFEST: readonly ModelEntry[] = parseManifest();
 
+/** The packs of the manifest (title, link, whether the sources live outside git). */
+export const MODEL_PACKS = manifestSchema.parse(manifestJson).packs;
+
+/** Does a model have a lighter `low` tier file? Its file then depends on the quality tier. */
+export function hasLowVariant(id: string): boolean {
+  const entry = modelEntry(id);
+  return entry?.atlas !== undefined || entry?.lowTriangles !== undefined;
+}
+
 /**
- * Public URL of the baked file of a model. An atlas model that has a `lowTriangles` variant gives
- * the lighter file (`<id>.low.glb`) for the `low` tier.
+ * Public URL of the baked file of a model. A model that has a `lowTriangles` variant (atlas or
+ * vertex colour) gives the lighter file (`<id>.low.glb`) for the `low` tier.
  */
 export function modelUrl(
   entry: Pick<ModelEntry, "pack" | "id" | "lowTriangles">,
@@ -169,6 +222,25 @@ export function modelUrl(
 export function modelEntry(id: string): ModelEntry | undefined {
   return MODEL_MANIFEST.find((entry) => entry.id === id);
 }
+
+const MEGABYTE = 1024 * 1024;
+
+/**
+ * How many bytes the baked vertex-colour models may take on the server, per pack (a test sums the
+ * files). The Kenney packs share the stage 15 target (docs/plans/stage-15-visual-quality.md); a pack
+ * with a `low` tier variant has one target for its desktop files and one for its `.low.glb` files.
+ */
+export const MODEL_BYTES_TARGET: {
+  readonly shared: number;
+  readonly packs: Readonly<Record<string, { readonly full: number; readonly low: number }>>;
+} = {
+  /** Every pack without a row of its own (the Kenney kits) together. */
+  shared: 1.5 * MEGABYTE,
+  packs: {
+    /** The Sketchfab gym machines (docs/adr/0023): `<id>.glb` and `<id>.low.glb`. */
+    "sketchfab-gym": { full: 3 * MEGABYTE, low: 1.2 * MEGABYTE },
+  },
+};
 
 /** Name of the part that holds everything not listed as a separate part (same as the bake script). */
 export const MODEL_BODY_PART = "body";

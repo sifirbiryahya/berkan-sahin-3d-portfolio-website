@@ -6,7 +6,12 @@
  *   - every vertex gets its colour from the pack's palette texture (or the material colour), in
  *     linear space, times the manifest's gain / tint / recolour;
  *   - UVs, tangents, materials and textures are dropped: the file keeps POSITION, NORMAL, COLOR_0
- *     and indices, with named parts as named nodes.
+ *     and indices, with named parts as named nodes;
+ *   - a model above its triangle cap is welded and simplified (scripts/lib/modelSimplify.mjs), and a
+ *     `lowTriangles` row also gets a `<id>.low.glb` for the low tier (docs/adr/0023);
+ *   - a source that carries its credits in `asset.extras` (Sketchfab, CC BY 4.0) must have a
+ *     LICENSES.md row naming its author and source link; the credits are written to
+ *     src/content/modelCredits.json for the site's "3D model kaynakları" page.
  *
  * Entries with an `atlas` (textured Poly Haven models, docs/adr/0022) take a second path: their UVs
  * are kept, their pictures are packed into one atlas set per group (public/models/atlas/) and the
@@ -23,6 +28,7 @@
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+import { format, resolveConfig } from "prettier";
 import sharp from "sharp";
 
 import { bakeAtlasGroups, resolveInside } from "./lib/atlasRun.mjs";
@@ -31,10 +37,14 @@ import {
   assertTriangleCap,
   bakeGlb,
   boundsOf,
-  imageUrisOf,
+  glbCredits,
+  imageSourcesOf,
+  splitAuthor,
   triangleCount,
   writeGlb,
+  ZERO_AREA,
 } from "./lib/modelBake.mjs";
+import { simplifyBakedParts } from "./lib/modelSimplify.mjs";
 
 const ROOT = process.cwd();
 const MANIFEST = path.join(ROOT, "src", "config", "models.manifest.json");
@@ -43,21 +53,45 @@ const SOURCE_DIR = path.join(ROOT, "assets", "models");
 const OUT_DIR = path.join(ROOT, "public", "models");
 const LICENSES = path.join(OUT_DIR, "LICENSES.md");
 const BOUNDS_FILE = path.join(ROOT, "src", "config", "modelBounds.json");
+const CREDITS_FILE = path.join(ROOT, "src", "content", "modelCredits.json");
+/**
+ * Embedded pictures (Sketchfab's photo textures) are read at most this many pixels wide or high: the
+ * bake samples one colour per vertex, so a smaller picture is a cheap low-pass filter (fabric weave
+ * and brushed-metal noise average out instead of speckling the vertices). External pictures (Kenney's
+ * colormaps, one texel per colour) are read at full size.
+ */
+const EMBEDDED_IMAGE_MAX = 256;
 const KB = 1024;
 const METRE_DIGITS = 2;
 
-/** @param {string} file @returns {Promise<{ width: number, height: number, channels: number, data: Uint8Array }>} */
-async function decodeImage(file) {
-  const { data, info } = await sharp(file)
-    .ensureAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
+/**
+ * @param {string | Uint8Array} input a file, or the bytes of an embedded picture (made smaller)
+ * @returns {Promise<{ width: number, height: number, channels: number, data: Uint8Array }>}
+ */
+async function decodeImage(input) {
+  const image =
+    typeof input === "string"
+      ? sharp(input)
+      : sharp(Buffer.from(input)).resize(EMBEDDED_IMAGE_MAX, EMBEDDED_IMAGE_MAX, {
+          fit: "inside",
+          withoutEnlargement: true,
+        });
+  const { data, info } = await image.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   return { width: info.width, height: info.height, channels: info.channels, data };
+}
+
+/** The bounds of baked parts as text, in metres: "min x,y,z .. max x,y,z". */
+function boundsText(parts) {
+  const { min, max } = boundsOf(parts);
+  const point = (values) => values.map((value) => value.toFixed(METRE_DIGITS)).join(",");
+  return `${point(min)} .. ${point(max)}`;
 }
 
 // Validated before any of its fields is used in a path (the rows come back with the defaults filled in).
 const manifest = parseModelsManifest(JSON.parse(await readFile(MANIFEST, "utf8")));
 const licenses = await readFile(LICENSES, "utf8");
+/** The credits of the sources that carry them, by source link, in manifest order. */
+const credits = new Map();
 const failures = [];
 const rows = [];
 const written = new Set();
@@ -79,11 +113,16 @@ for (const entry of manifest.models) {
     const sourceFile = path.join(SOURCE_DIR, entry.pack, entry.source);
     const glb = await readFile(sourceFile);
     const images = new Map();
-    for (const uri of imageUrisOf(glb)) {
+    for (const source of imageSourcesOf(glb)) {
       // The glTF names its pictures: they must stay inside the model's folder.
-      images.set(uri, await decodeImage(resolveInside(path.dirname(sourceFile), uri)));
+      const input =
+        source.uri === undefined
+          ? (source.bytes ?? new Uint8Array(0))
+          : resolveInside(path.dirname(sourceFile), source.uri);
+      images.set(source.index, await decodeImage(input));
     }
-    const parts = bakeGlb({
+    const stats = {};
+    const bakeOptions = {
       glb,
       scale: entry.scale,
       yawDeg: entry.yawDeg,
@@ -95,22 +134,65 @@ for (const entry of manifest.models) {
       remap: entry.remap ?? [],
       recolor: entry.recolor ?? {},
       parts: entry.parts ?? [],
-      loadImage: (uri) => {
-        const image = images.get(uri ?? "");
-        if (!image) throw new Error(`image "${uri}" was not decoded`);
+      drop: entry.drop,
+      keepNodes: entry.keepNodes,
+      autoGlass: entry.autoGlass,
+      stats,
+      loadImage: (uri, index) => {
+        const image = images.get(index);
+        if (!image) throw new Error(`image ${index} (${uri ?? "embedded"}) was not decoded`);
         return image;
       },
-    });
-    assertTriangleCap(parts, entry.maxTriangles);
-    const triangles = triangleCount(parts);
-    if (!licenses.includes(`${entry.pack}/${entry.id}.glb`)) {
-      throw new Error("no row in public/models/LICENSES.md (CLAUDE.md rule 14)");
+    };
+    let baked = bakeGlb(bakeOptions);
+    if (triangleCount(baked) > entry.maxTriangles || entry.lowTriangles !== undefined) {
+      // It will be simplified: keep the real sliver triangles, or they leave cracks (ZERO_AREA).
+      baked = bakeGlb({ ...bakeOptions, minDoubledArea: ZERO_AREA });
     }
-    const bytes = writeGlb(parts);
+    const parts = await simplifyBakedParts(baked, entry.maxTriangles);
+    assertTriangleCap(parts, entry.maxTriangles);
+    const low =
+      entry.lowTriangles === undefined ? null : await simplifyBakedParts(baked, entry.lowTriangles);
+    if (low) assertTriangleCap(low, entry.lowTriangles);
+    const triangles = triangleCount(parts);
+    const row = licenses.split("\n").find((line) => line.includes(`${entry.pack}/${entry.id}.glb`));
+    if (!row) throw new Error("no row in public/models/LICENSES.md (CLAUDE.md rule 14)");
+    const credit = glbCredits(glb);
+    if (credit) {
+      // A CC BY model must be credited: its row names the author and the source the file names.
+      if (!row.includes(credit.author)) {
+        throw new Error(`the LICENSES.md row does not name the author "${credit.author}"`);
+      }
+      if (!row.includes(credit.source)) {
+        throw new Error(`the LICENSES.md row does not link the source ${credit.source}`);
+      }
+      const known = credits.get(credit.source);
+      if (known) known.ids.push(entry.id);
+      else {
+        const author = splitAuthor(credit.author);
+        credits.set(credit.source, {
+          title: credit.title,
+          author: author.name,
+          authorUrl: author.url,
+          source: credit.source,
+          license: credit.license,
+          ids: [entry.id],
+        });
+      }
+    }
+    const bytes = writeGlb(parts, { quantize: entry.quantize });
     await mkdir(path.dirname(outFile), { recursive: true });
     await writeFile(outFile, bytes);
     written.add(outFile);
     totalBytes += bytes.length;
+    let lowBytes = null;
+    if (low) {
+      lowBytes = writeGlb(low, { quantize: entry.quantize });
+      const lowFile = path.join(OUT_DIR, entry.pack, `${entry.id}.low.glb`);
+      await writeFile(lowFile, lowBytes);
+      written.add(lowFile);
+      totalBytes += lowBytes.length;
+    }
     const { min, max } = boundsOf(parts);
     const size = max.map((value, axis) => (value - (min[axis] ?? 0)).toFixed(METRE_DIGITS));
     rows.push({
@@ -118,6 +200,14 @@ for (const entry of manifest.models) {
       triangles,
       kb: (bytes.length / KB).toFixed(1),
       size: size.join(" x "),
+      simplified: parts !== baked && triangleCount(baked) > entry.maxTriangles,
+      source: stats.sourceTriangles,
+      low: low ? triangleCount(low) : null,
+      lowKb: lowBytes ? (lowBytes.length / KB).toFixed(1) : null,
+      parts: parts.map((part) => part.name).join(","),
+      bounds: boundsText(parts),
+      skipped: stats.skippedPrimitives,
+      dropped: stats.droppedTriangles,
     });
   } catch (error) {
     failures.push(`${entry.id}: ${error instanceof Error ? error.message : String(error)}`);
@@ -151,6 +241,14 @@ if (atlasEntries.length > 0) {
   failures.push(...atlasResult.failures);
 }
 
+// The credits the site shows (src/content/modelCredits.ts validates them; a test compares LICENSES.md).
+if (failures.length === 0) {
+  // Formatted by Prettier (a dev dependency), so `format:check` and the commit hook leave it alone.
+  const json = JSON.stringify([...credits.values()], null, 2);
+  const options = (await resolveConfig(CREDITS_FILE)) ?? {};
+  await writeFile(CREDITS_FILE, await format(json, { ...options, filepath: CREDITS_FILE }));
+}
+
 // Files of models that are no longer in the manifest do not stay behind.
 for (const pack of await readdir(OUT_DIR, { withFileTypes: true })) {
   if (!pack.isDirectory()) continue;
@@ -167,6 +265,21 @@ const pad = (value, width) => String(value).padEnd(width);
 process.stdout.write(`${pad("id", 28)}${pad("triangles", 11)}${pad("KB", 8)}size (m)\n`);
 for (const row of rows) {
   process.stdout.write(`${pad(row.id, 28)}${pad(row.triangles, 11)}${pad(row.kb, 8)}${row.size}\n`);
+}
+// The simplified models: what came in, what went out, and where they stand (to set their scale).
+const simplified = rows.filter((row) => row.simplified || row.low !== null);
+if (simplified.length > 0) {
+  process.stdout.write(
+    `\n${pad("simplified model", 28)}${pad("source", 9)}${pad("full/low", 12)}${pad("KB full/low", 14)}` +
+      `${pad("parts", 18)}${pad("skipped/dropped", 17)}bounds (m)\n`,
+  );
+  for (const row of simplified) {
+    process.stdout.write(
+      `${pad(row.id, 28)}${pad(row.source, 9)}${pad(`${row.triangles}/${row.low ?? "-"}`, 12)}` +
+        `${pad(`${row.kb}/${row.lowKb ?? "-"}`, 14)}${pad(row.parts, 18)}` +
+        `${pad(`${row.skipped}/${row.dropped}`, 17)}${row.bounds}\n`,
+    );
+  }
 }
 if (atlasResult) {
   process.stdout.write(

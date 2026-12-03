@@ -39,6 +39,12 @@ const NORMALIZERS = {
 
 /** Triangles whose doubled area (the cross product's length) is below this are dropped: they draw nothing. */
 const DEGENERATE_AREA = 1e-6;
+/**
+ * The degenerate limit of a model that is simplified afterwards: only triangles of no area at all
+ * go. Dense CAD models have many real sub-millimetre triangles; cutting them out would leave
+ * cracks that the simplifier must keep as borders.
+ */
+export const ZERO_AREA = 1e-14;
 
 /** Name of the node that holds everything not listed as a separate part. */
 export const BODY_PART = "body";
@@ -80,12 +86,25 @@ export function hexToLinear(hex) {
  * @property {string} from "#rrggbb" in the source palette
  * @property {string} to "#rrggbb" it becomes
  * @property {number} tolerance how far (linear rgb distance) a texel may be from `from` and still follow it
+ * @property {"multiply" | "shade"} [mode] how the texel becomes `to` (default "multiply", see `applyRemaps`)
  */
+
+/** Rec. 709 luminance weights (linear rgb). */
+const LUMINANCE = [0.2126, 0.7152, 0.0722];
+/** @param {readonly number[]} rgb linear */
+function luminance(rgb) {
+  return LUMINANCE.reduce((sum, weight, c) => sum + weight * (rgb[c] ?? 0), 0);
+}
 
 /**
  * Recolour a sampled (linear) texel: when it is within a remap's tolerance of its `from` colour it
  * is multiplied by to / from per channel, so the shades around `from` keep their relative
  * differences around `to`. The first matching remap wins.
+ *
+ * Mode "shade" gives `to` times the texel's luminance over `from`'s instead: the hue is `to`'s
+ * whatever the texel's, only the light and dark of the picture stay. Use it when `from` has a
+ * channel near zero (a saturated red or ochre), where the per-channel ratio blows a texel's small
+ * noise in that channel up into another hue.
  * @param {[number, number, number]} texel @param {readonly Remap[]} remaps
  * @returns {[number, number, number]}
  */
@@ -96,6 +115,10 @@ export function applyRemaps(texel, remaps) {
     const distance = Math.hypot(texel[0] - from[0], texel[1] - from[1], texel[2] - from[2]);
     if (distance > remap.tolerance) continue;
     const to = hexToLinear(remap.to);
+    if (remap.mode === "shade") {
+      const shade = luminance(texel) / Math.max(luminance(from), MIN_CHANNEL);
+      return [0, 1, 2].map((c) => (to[c] ?? 0) * shade);
+    }
     return [0, 1, 2].map(
       (c) => (texel[c] ?? 0) * ((to[c] ?? 0) / Math.max(from[c] ?? 0, MIN_CHANNEL)),
     );
@@ -103,23 +126,78 @@ export function applyRemaps(texel, remaps) {
   return texel;
 }
 
-/** Wrap a texture coordinate with the "repeat" rule of glTF (also for negative values). */
-function wrap(value) {
+/** glTF sampler wrap modes (WebGL enums). */
+export const WRAP_REPEAT = 10497;
+export const WRAP_CLAMP = 33071;
+export const WRAP_MIRROR = 33648;
+
+/**
+ * Wrap a texture coordinate by a glTF sampler mode: repeat (the default; also for negative values),
+ * clamp to the edge, or mirrored repeat.
+ * @param {number} value @param {number} [mode]
+ */
+function wrap(value, mode = WRAP_REPEAT) {
+  if (mode === WRAP_CLAMP) return Math.min(1, Math.max(0, value));
+  if (mode === WRAP_MIRROR) {
+    const period = value - 2 * Math.floor(value / 2);
+    return period <= 1 ? period : 2 - period;
+  }
   return value - Math.floor(value);
+}
+
+/** Offset of the nearest texel of (u, v) in the image data. */
+function texelOffset(image, u, v, wrapS, wrapT) {
+  const x = Math.min(image.width - 1, Math.floor(wrap(u, wrapS) * image.width));
+  const y = Math.min(image.height - 1, Math.floor(wrap(v, wrapT) * image.height));
+  return (y * image.width + x) * image.channels;
 }
 
 /**
  * The colour of a texel under nearest sampling, as LINEAR rgb. glTF puts v = 0 on the first image
- * row, so there is no flip.
+ * row, so there is no flip. Coordinates outside 0..1 wrap by the sampler's modes (repeat by default).
  * @param {RawImage} image @param {number} u @param {number} v
+ * @param {number} [wrapS] @param {number} [wrapT]
  * @returns {[number, number, number]}
  */
-export function sampleTexture(image, u, v) {
-  const x = Math.min(image.width - 1, Math.floor(wrap(u) * image.width));
-  const y = Math.min(image.height - 1, Math.floor(wrap(v) * image.height));
-  const at = (y * image.width + x) * image.channels;
+export function sampleTexture(image, u, v, wrapS = WRAP_REPEAT, wrapT = WRAP_REPEAT) {
+  const at = texelOffset(image, u, v, wrapS, wrapT);
   const channel = (offset) => srgbToLinear((image.data[at + offset] ?? 0) / BYTE_MAX);
   return [channel(0), channel(1), channel(2)];
+}
+
+/** Number of channels of an image with an alpha channel (RGBA). */
+const RGBA_CHANNELS = 4;
+const ALPHA_CHANNEL = 3;
+
+/**
+ * The alpha (0..1, not gamma encoded) of the nearest texel; 1 for an image without alpha.
+ * @param {RawImage} image @param {number} u @param {number} v
+ * @param {number} [wrapS] @param {number} [wrapT]
+ */
+export function sampleAlpha(image, u, v, wrapS = WRAP_REPEAT, wrapT = WRAP_REPEAT) {
+  if (image.channels < RGBA_CHANNELS) return 1;
+  return (
+    (image.data[texelOffset(image, u, v, wrapS, wrapT) + ALPHA_CHANNEL] ?? BYTE_MAX) / BYTE_MAX
+  );
+}
+
+/**
+ * The UV transform of a texture reference (`KHR_texture_transform`: offset, rotation, scale), or
+ * null when it has none. As the extension defines it, uv' = translation * rotation * scale * uv,
+ * the rotation matrix's columns being (cos, sin) and (-sin, cos) as in the extension's GLSL:
+ *   u' = cos * sx * u - sin * sy * v + ox,   v' = sin * sx * u + cos * sy * v + oy.
+ * @param {any} reference a glTF textureInfo
+ * @returns {((u: number, v: number) => [number, number]) | null}
+ */
+export function textureTransformOf(reference) {
+  const transform = reference?.extensions?.KHR_texture_transform;
+  if (!transform) return null;
+  const [ox = 0, oy = 0] = transform.offset ?? [0, 0];
+  const [sx = 1, sy = 1] = transform.scale ?? [1, 1];
+  const rotation = transform.rotation ?? 0;
+  const cos = Math.cos(rotation);
+  const sin = Math.sin(rotation);
+  return (u, v) => [cos * sx * u - sin * sy * v + ox, sin * sx * u + cos * sy * v + oy];
 }
 
 /**
@@ -318,6 +396,13 @@ export function determinant3(m) {
  */
 
 /**
+ * @typedef {object} Box an axis-aligned box in the baked model's space (after scale, yaw, centring,
+ *   grounding and offset: the coordinates of the baked file)
+ * @property {[number, number, number]} min
+ * @property {[number, number, number]} max
+ */
+
+/**
  * @typedef {object} PartSpec a piece of a model kept as its own node
  * @property {string} name the node's name in the baked file
  * @property {string[]} [nodes] source nodes (with everything below them) that belong to it
@@ -325,10 +410,33 @@ export function determinant3(m) {
  * @property {string[]} [colors] "#rrggbb" palette colours: a triangle whose first vertex samples one of them belongs to it
  *   (for colormap kits, where one material holds every colour, e.g. a lamp's glass)
  * @property {number} [colorTolerance] how far (linear rgb distance) a texel may be from a listed colour, default `COLOR_MATCH_TOLERANCE`
+ * @property {Box} [box] a triangle whose centroid lies inside this box belongs to it (to cut a moving
+ *   piece out of a mesh that is one piece in the source)
+ */
+
+/**
+ * @typedef {object} DropSpec source triangles that are thrown away
+ * @property {string[]} [materials] every triangle of these materials
+ * @property {string[]} [nodes] every triangle of these nodes and everything below them
+ * @property {Box[]} [boxes] every triangle whose centroid lies inside one of these boxes
+ */
+
+/**
+ * @typedef {object} BakeStats what a bake left out (filled in by `bakeGlb` when given)
+ * @property {number} skippedPrimitives primitives that are not triangles (lines, points)
+ * @property {number} droppedTriangles triangles thrown away by `drop` or because they are invisible
+ * @property {number} sourceTriangles triangles of the source primitives that were read
  */
 
 /** Default distance (linear rgb) at which a palette texel counts as one of a part's `colors`. */
 export const COLOR_MATCH_TOLERANCE = 0.02;
+
+/** Name of the part that collects the triangles of see-through materials (`autoGlass`). */
+export const GLASS_PART = "glass";
+/** A blended triangle whose alpha (factor times texture, the mean of its corners) is below this is glass. */
+export const GLASS_MAX_ALPHA = 0.9;
+/** A blended triangle whose alpha is below this draws nothing in the source and is dropped. */
+export const INVISIBLE_ALPHA = 0.02;
 
 /**
  * A matcher for the colour parts of a model: each listed colour is converted from hex to linear rgb
@@ -369,63 +477,110 @@ export function partByColor(partSpecs, texel) {
   return colorMatcher(partSpecs)(texel);
 }
 
+/** Is the point (x, y, z) inside the box (edges included)? @param {Box} box */
+export function insideBox(box, x, y, z) {
+  return (
+    x >= box.min[0] &&
+    x <= box.max[0] &&
+    y >= box.min[1] &&
+    y <= box.max[1] &&
+    z >= box.min[2] &&
+    z <= box.max[2]
+  );
+}
+
+/**
+ * @typedef {object} CollectFilter which primitives `collectPrimitives` gives back
+ * @property {readonly string[]} [keepNodes] only these nodes and everything below them (all when absent)
+ * @property {readonly string[]} [dropNodes] not these nodes nor anything below them
+ * @property {readonly string[]} [dropMaterials] not the primitives of these materials
+ * @property {boolean} [skipNonTriangles] skip lines and points (counted in `stats`) instead of failing
+ * @property {BakeStats} [stats]
+ */
+
 /**
  * Walk the scene graph and collect every triangle primitive with the world matrix of its node and
  * the part it belongs to: the part whose `nodes` hold the node or an ancestor, else the part whose
- * `materials` hold its material, else `BODY_PART`.
+ * `materials` hold its material, else `BODY_PART`. The filter keeps a subtree (`keepNodes`) or
+ * leaves nodes and materials out (`dropNodes`, `dropMaterials`); a name in it that the file does not
+ * have is an error (a typo would otherwise bake the wrong thing).
  * @param {{ json: any }} doc
  * @param {readonly PartSpec[]} partSpecs
+ * @param {CollectFilter} [filter]
  */
-export function collectPrimitives(doc, partSpecs) {
+export function collectPrimitives(doc, partSpecs, filter = {}) {
   const { json } = doc;
   const sceneIndex = json.scene ?? 0;
   const roots = json.scenes?.[sceneIndex]?.nodes ?? [];
   const found = [];
+  const keep = filter.keepNodes ?? [];
+  const dropNodes = filter.dropNodes ?? [];
+  const dropMaterials = filter.dropMaterials ?? [];
+  const nodeNames = new Set((json.nodes ?? []).map((node) => node.name));
+  const materialNames = new Set((json.materials ?? []).map((material) => material.name));
+  for (const name of [...keep, ...dropNodes]) {
+    if (!nodeNames.has(name)) throw new Error(`No node called "${name}"`);
+  }
+  for (const name of dropMaterials) {
+    if (!materialNames.has(name)) throw new Error(`drop: no material called "${name}"`);
+  }
   const byNode = (nodeName) => partSpecs.find((spec) => spec.nodes?.includes(nodeName))?.name;
   const byMaterial = (materialName) =>
     partSpecs.find((spec) => spec.materials?.includes(materialName))?.name;
-  const visit = (nodeIndex, parentMatrix, part) => {
+  const visit = (nodeIndex, parentMatrix, part, kept) => {
     const node = json.nodes[nodeIndex];
+    if (dropNodes.includes(node.name)) return;
     const matrix = multiply(parentMatrix, nodeMatrix(node));
     const here = byNode(node.name) ?? part;
-    if (node.mesh !== undefined) {
+    const inside = kept || keep.includes(node.name);
+    if (node.mesh !== undefined && inside) {
       for (const primitive of json.meshes[node.mesh].primitives) {
         if ((primitive.mode ?? MODE_TRIANGLES) !== MODE_TRIANGLES) {
-          throw new Error(`Node "${node.name}": only triangle primitives are supported`);
+          if (!filter.skipNonTriangles) {
+            throw new Error(`Node "${node.name}": only triangle primitives are supported`);
+          }
+          if (filter.stats) filter.stats.skippedPrimitives += 1;
+          continue;
         }
         const materialName =
           primitive.material === undefined ? undefined : json.materials?.[primitive.material]?.name;
+        if (materialName !== undefined && dropMaterials.includes(materialName)) continue;
         const owner =
           here !== BODY_PART ? here : ((materialName && byMaterial(materialName)) ?? BODY_PART);
         found.push({ primitive, matrix, part: owner, node: node.name, materialName });
       }
     }
-    for (const child of node.children ?? []) visit(child, matrix, here);
+    for (const child of node.children ?? []) visit(child, matrix, here, inside);
   };
-  for (const root of roots) visit(root, IDENTITY, BODY_PART);
+  for (const root of roots) visit(root, IDENTITY, BODY_PART, keep.length === 0);
   return found;
 }
 
 /**
- * The linear base colour factor and the texture lookup of a material.
+ * The linear base colour factor, the alpha and the texture lookup of a material.
  * @param {any} json @param {number | undefined} materialIndex
  */
 function materialColor(json, materialIndex) {
   const material = materialIndex === undefined ? undefined : json.materials?.[materialIndex];
   const pbr = material?.pbrMetallicRoughness ?? {};
   const factor = pbr.baseColorFactor ?? [1, 1, 1, 1];
+  const transmission = material?.extensions?.KHR_materials_transmission;
   return {
     factor: [factor[0] ?? 1, factor[1] ?? 1, factor[2] ?? 1],
+    alpha: factor[3] ?? 1,
     texture: pbr.baseColorTexture,
+    blend: material?.alphaMode === "BLEND",
+    transmissive: transmission !== undefined && (transmission.transmissionFactor ?? 0) > 0,
   };
 }
 
 /**
  * The indices of a part without its degenerate triangles (zero area: two corners at one point, or
  * all three on a line). Kenney's kits have a few; after the transforms they are only noise.
- * @param {BakedPart} part @returns {number[]}
+ * @param {BakedPart} part @param {number} [minDoubledArea] the limit (default `DEGENERATE_AREA`)
+ * @returns {number[]}
  */
-export function withoutDegenerateTriangles(part) {
+export function withoutDegenerateTriangles(part, minDoubledArea = DEGENERATE_AREA) {
   const kept = [];
   const at = (index, axis) => part.positions[index * 3 + axis] ?? 0;
   for (let i = 0; i + 2 < part.indices.length; i += 3) {
@@ -437,14 +592,44 @@ export function withoutDegenerateTriangles(part) {
       (u[2] ?? 0) * (v[0] ?? 0) - (u[0] ?? 0) * (v[2] ?? 0),
       (u[0] ?? 0) * (v[1] ?? 0) - (u[1] ?? 0) * (v[0] ?? 0),
     );
-    if (area >= DEGENERATE_AREA) kept.push(a, b, c);
+    if (area >= minDoubledArea) kept.push(a, b, c);
   }
   return kept;
+}
+
+/** The source positions of a primitive moved by `world` (three numbers per vertex). */
+function transformPositions(position, world) {
+  const out = new Float64Array(position.count * 3);
+  for (let i = 0; i < position.count; i += 1) {
+    const x = position.array[i * 3] ?? 0;
+    const y = position.array[i * 3 + 1] ?? 0;
+    const z = position.array[i * 3 + 2] ?? 0;
+    out[i * 3] = (world[0] ?? 0) * x + (world[4] ?? 0) * y + (world[8] ?? 0) * z + (world[12] ?? 0);
+    out[i * 3 + 1] =
+      (world[1] ?? 0) * x + (world[5] ?? 0) * y + (world[9] ?? 0) * z + (world[13] ?? 0);
+    out[i * 3 + 2] =
+      (world[2] ?? 0) * x + (world[6] ?? 0) * y + (world[10] ?? 0) * z + (world[14] ?? 0);
+  }
+  return out;
 }
 
 /**
  * Bake a GLB into parts that hold world-space (model-space after the placement) positions,
  * normals, linear vertex colours and indices.
+ *
+ * Where a triangle goes, first rule that applies wins:
+ *   1. `drop` (nodes, materials, boxes): thrown away;
+ *   2. a part whose `nodes` hold its node or an ancestor;
+ *   3. a part whose `materials` hold its material;
+ *   4. a part whose `box` holds its centroid (in the order of `parts`);
+ *   5. a part whose `colors` hold the texel of its first corner;
+ *   6. with `autoGlass`: the `glass` part when its material is transmissive, or blended with an
+ *      alpha (factor times texture, the mean of the corners) below `GLASS_MAX_ALPHA` (a blended
+ *      triangle below `INVISIBLE_ALPHA` draws nothing and is dropped);
+ *   7. the body.
+ * Boxes (`drop.boxes`, `PartSpec.box`) are in the coordinates of the baked file: the centring and
+ * grounding are measured on every triangle that rules 1's nodes and materials keep, before any box
+ * is applied, and are not measured again after a box drops triangles.
  *
  * @param {object} options
  * @param {Uint8Array} options.glb the source file
@@ -457,13 +642,22 @@ export function withoutDegenerateTriangles(part) {
  * @param {number} options.gain colour multiplier (1 = unchanged)
  * @param {string | undefined} options.tint "#rrggbb" multiplied into every colour
  * @param {readonly Remap[]} options.remap palette colours swapped for others (colormap kits)
- * @param {Readonly<Record<string, string>>} options.recolor material name -> "#rrggbb" that replaces its colour
+ * @param {Readonly<Record<string, string>>} options.recolor material name -> "#rrggbb" that replaces its colour (and its texture)
  * @param {readonly PartSpec[]} options.parts pieces kept as separate nodes
- * @returns {BakedPart[]} the body first, then the parts in the order given
+ * @param {DropSpec} [options.drop] triangles thrown away
+ * @param {readonly string[]} [options.keepNodes] bake only these nodes and everything below them
+ * @param {boolean} [options.autoGlass] see-through triangles go to the `glass` part (default off)
+ * @param {BakeStats} [options.stats] filled in with what was left out
+ * @param {number} [options.minDoubledArea] triangles below this doubled area are dropped (default `DEGENERATE_AREA`)
+ * @returns {BakedPart[]} the body first, then the parts in the order given (then `glass`)
  */
 export function bakeGlb(options) {
   const doc = readGlb(options.glb);
   const { json } = doc;
+  const stats = options.stats ?? {};
+  stats.skippedPrimitives = 0;
+  stats.droppedTriangles = 0;
+  stats.sourceTriangles = 0;
   const tint = options.tint ? hexToLinear(options.tint) : [1, 1, 1];
   const turn = placementMatrix(options.scale, options.yawDeg);
   const names = [BODY_PART, ...options.parts.map((spec) => spec.name)];
@@ -471,58 +665,127 @@ export function bakeGlb(options) {
   const parts = new Map(
     names.map((name) => [name, { name, positions: [], normals: [], colors: [], indices: [] }]),
   );
+  const partNamed = (name) => {
+    let part = parts.get(name);
+    if (!part) {
+      part = { name, positions: [], normals: [], colors: [], indices: [] };
+      parts.set(name, part);
+    }
+    return part;
+  };
   const images = new Map();
   const materialsSeen = new Set();
   const colorSpecs = options.parts.filter((spec) => (spec.colors?.length ?? 0) > 0);
   const colorPartOf = colorMatcher(colorSpecs);
+  const boxSpecs = options.parts.filter((spec) => spec.box !== undefined);
+  const dropBoxes = options.drop?.boxes ?? [];
+  const usesBoxes = boxSpecs.length > 0 || dropBoxes.length > 0;
+  const autoGlass = options.autoGlass === true;
 
-  for (const { primitive, matrix, part, node, materialName } of collectPrimitives(
-    doc,
-    options.parts,
-  )) {
-    const target = parts.get(part);
-    if (!target) throw new Error(`No part "${part}"`);
-    const world = multiply(turn, matrix);
+  const primitives = collectPrimitives(doc, options.parts, {
+    keepNodes: options.keepNodes,
+    dropNodes: options.drop?.nodes,
+    dropMaterials: options.drop?.materials,
+    skipNonTriangles: true,
+    stats,
+  });
+  if (primitives.length === 0) throw new Error("No triangles to bake");
+  const prepared = primitives.map((found) => ({
+    ...found,
+    world: multiply(turn, found.matrix),
+    position: readAccessor(doc, found.primitive.attributes.POSITION),
+  }));
+  for (const entry of prepared) entry.positions = transformPositions(entry.position, entry.world);
+
+  /** The placement shift (centring, grounding, offset) of a set of points. */
+  const shiftOf = (min, max) => [
+    (options.centerXZ ? -(min[0] + max[0]) / 2 : 0) + options.offset[0],
+    (options.groundY ? -min[1] : 0) + options.offset[1],
+    (options.centerXZ ? -(min[2] + max[2]) / 2 : 0) + options.offset[2],
+  ];
+  // Boxes need the final coordinates before any triangle is placed: measured on every kept vertex.
+  let boxShift = null;
+  if (usesBoxes) {
+    const min = [Infinity, Infinity, Infinity];
+    const max = [-Infinity, -Infinity, -Infinity];
+    // Only the vertices a triangle uses: meshes may share one big vertex buffer.
+    for (const { primitive, positions } of prepared) {
+      const used =
+        primitive.indices !== undefined
+          ? readAccessor(doc, primitive.indices).array
+          : Uint32Array.from({ length: positions.length / 3 }, (_, i) => i);
+      for (const index of used) {
+        for (let c = 0; c < 3; c += 1) {
+          min[c] = Math.min(min[c], positions[index * 3 + c]);
+          max[c] = Math.max(max[c], positions[index * 3 + c]);
+        }
+      }
+    }
+    boxShift = shiftOf(min, max);
+  }
+
+  for (const { primitive, part, node, materialName, world, position, positions } of prepared) {
     const normalMat = normalMatrix(world);
     const flip = determinant3(world) < 0;
-    const position = readAccessor(doc, primitive.attributes.POSITION);
     if (primitive.attributes.NORMAL === undefined) {
       throw new Error(`Node "${node}" has no normals`);
     }
     const normal = readAccessor(doc, primitive.attributes.NORMAL);
+    const vertexColor =
+      primitive.attributes.COLOR_0 === undefined
+        ? null
+        : readAccessor(doc, primitive.attributes.COLOR_0);
     const base = materialColor(json, primitive.material);
     if (materialName) materialsSeen.add(materialName);
     const replacement = materialName ? options.recolor[materialName] : undefined;
-    if (replacement) base.factor = hexToLinear(replacement);
-    const uvIndex = base.texture?.texCoord ?? 0;
+    if (replacement) {
+      // A recoloured material is one flat colour: its texture goes too (logos, prints, patterns).
+      base.factor = hexToLinear(replacement);
+    }
+    const texture = replacement ? undefined : base.texture;
+    const transform = textureTransformOf(texture);
+    const uvIndex = texture?.extensions?.KHR_texture_transform?.texCoord ?? texture?.texCoord ?? 0;
     const uvAttribute = primitive.attributes[`TEXCOORD_${uvIndex}`];
-    const uv = base.texture && uvAttribute !== undefined ? readAccessor(doc, uvAttribute) : null;
+    const uv = texture && uvAttribute !== undefined ? readAccessor(doc, uvAttribute) : null;
     let image = null;
-    if (base.texture) {
-      const textureIndex = base.texture.index;
+    let wrapS = WRAP_REPEAT;
+    let wrapT = WRAP_REPEAT;
+    if (texture) {
+      const textureIndex = texture.index;
+      const textureDef = json.textures[textureIndex];
       if (!images.has(textureIndex)) {
-        const source = json.textures[textureIndex].source;
+        const source = textureDef.source;
         images.set(textureIndex, options.loadImage(json.images[source].uri ?? null, source));
       }
       image = images.get(textureIndex);
+      const sampler =
+        textureDef.sampler === undefined ? undefined : json.samplers?.[textureDef.sampler];
+      wrapS = sampler?.wrapS ?? WRAP_REPEAT;
+      wrapT = sampler?.wrapT ?? WRAP_REPEAT;
     }
+    /** The texture coordinate of source vertex `i`, after the texture transform. */
+    const uvOf = (i) => {
+      const u = uv?.array[i * 2] ?? 0;
+      const v = uv?.array[i * 2 + 1] ?? 0;
+      return transform ? transform(u, v) : [u, v];
+    };
 
     /** The palette texel of a source vertex (linear), before the remaps; white without a texture. */
-    const rawTexel = (i) =>
-      image && uv
-        ? sampleTexture(image, uv.array[i * 2] ?? 0, uv.array[i * 2 + 1] ?? 0)
-        : [1, 1, 1];
+    const rawTexel = (i) => {
+      if (!image || !uv) return [1, 1, 1];
+      const [u, v] = uvOf(i);
+      return sampleTexture(image, u, v, wrapS, wrapT);
+    };
+    /** The alpha of a source vertex: the factor times the texture's alpha. */
+    const alphaOf = (i) => {
+      if (!image || !uv) return base.alpha;
+      const [u, v] = uvOf(i);
+      return base.alpha * sampleAlpha(image, u, v, wrapS, wrapT);
+    };
 
     /** Appends source vertex `i` (transformed, with its final colour) to `into`. */
     const pushVertex = (into, i) => {
-      const x = position.array[i * 3] ?? 0;
-      const y = position.array[i * 3 + 1] ?? 0;
-      const z = position.array[i * 3 + 2] ?? 0;
-      into.positions.push(
-        (world[0] ?? 0) * x + (world[4] ?? 0) * y + (world[8] ?? 0) * z + (world[12] ?? 0),
-        (world[1] ?? 0) * x + (world[5] ?? 0) * y + (world[9] ?? 0) * z + (world[13] ?? 0),
-        (world[2] ?? 0) * x + (world[6] ?? 0) * y + (world[10] ?? 0) * z + (world[14] ?? 0),
-      );
+      into.positions.push(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]);
       const nx = normal.array[i * 3] ?? 0;
       const ny = normal.array[i * 3 + 1] ?? 0;
       const nz = normal.array[i * 3 + 2] ?? 0;
@@ -534,8 +797,14 @@ export function bakeGlb(options) {
       into.normals.push((sign * tx) / length, (sign * ty) / length, (sign * tz) / length);
       const texel = image && uv ? applyRemaps(rawTexel(i), options.remap) : [1, 1, 1];
       for (let c = 0; c < 3; c += 1) {
+        // COLOR_0 multiplies the base colour (glTF), linear like it.
+        const vertex =
+          vertexColor === null ? 1 : (vertexColor.array[i * vertexColor.size + c] ?? 1);
         into.colors.push(
-          Math.max(0, (texel[c] ?? 1) * (base.factor[c] ?? 1) * (tint[c] ?? 1) * options.gain),
+          Math.max(
+            0,
+            (texel[c] ?? 1) * (base.factor[c] ?? 1) * (tint[c] ?? 1) * options.gain * vertex,
+          ),
         );
       }
     };
@@ -544,10 +813,18 @@ export function bakeGlb(options) {
       primitive.indices !== undefined
         ? readAccessor(doc, primitive.indices).array
         : Uint32Array.from({ length: position.count }, (_, i) => i);
+    stats.sourceTriangles += Math.floor(indices.length / 3);
 
-    if (part === BODY_PART && colorSpecs.length > 0) {
-      // Colour parts: each triangle goes where its first vertex's palette colour says. Vertices are
-      // copied into every part that uses them.
+    // Rules 4 to 6 only apply to triangles no node or material rule has claimed.
+    const unclaimed = part === BODY_PART;
+    const glassWhole = autoGlass && unclaimed && base.transmissive;
+    const glassByAlpha = autoGlass && unclaimed && !glassWhole && base.blend;
+    const perTriangle =
+      dropBoxes.length > 0 ||
+      (unclaimed && (colorSpecs.length > 0 || boxSpecs.length > 0 || glassByAlpha));
+
+    if (perTriangle) {
+      // Each triangle goes where the rules say. Vertices are copied into every part that uses them.
       const copies = new Map();
       const copyOf = (into, i) => {
         let map = copies.get(into);
@@ -560,17 +837,51 @@ export function bakeGlb(options) {
         }
         return at;
       };
+      const centroid = (a, b, c) =>
+        [0, 1, 2].map(
+          (axis) =>
+            (positions[a * 3 + axis] + positions[b * 3 + axis] + positions[c * 3 + axis]) / 3 +
+            (boxShift?.[axis] ?? 0),
+        );
       for (let i = 0; i + 2 < indices.length; i += 3) {
-        const owner = parts.get(colorPartOf(rawTexel(indices[i] ?? 0)) ?? BODY_PART);
-        const a = copyOf(owner, indices[i] ?? 0);
-        const b = copyOf(owner, indices[i + 1] ?? 0);
-        const c = copyOf(owner, indices[i + 2] ?? 0);
+        const ia = indices[i] ?? 0;
+        const ib = indices[i + 1] ?? 0;
+        const ic = indices[i + 2] ?? 0;
+        let ownerName = part;
+        if (usesBoxes) {
+          const [x, y, z] = centroid(ia, ib, ic);
+          if (dropBoxes.some((box) => insideBox(box, x, y, z))) {
+            stats.droppedTriangles += 1;
+            continue;
+          }
+          if (unclaimed) {
+            const boxed = boxSpecs.find((spec) => spec.box && insideBox(spec.box, x, y, z));
+            if (boxed) ownerName = boxed.name;
+          }
+        }
+        if (unclaimed && ownerName === BODY_PART) {
+          ownerName = colorPartOf(rawTexel(ia)) ?? BODY_PART;
+        }
+        if (ownerName === BODY_PART && glassWhole) ownerName = GLASS_PART;
+        if (ownerName === BODY_PART && glassByAlpha) {
+          const alpha = (alphaOf(ia) + alphaOf(ib) + alphaOf(ic)) / 3;
+          if (alpha < INVISIBLE_ALPHA) {
+            stats.droppedTriangles += 1;
+            continue;
+          }
+          if (alpha < GLASS_MAX_ALPHA) ownerName = GLASS_PART;
+        }
+        const owner = partNamed(ownerName);
+        const a = copyOf(owner, ia);
+        const b = copyOf(owner, ib);
+        const c = copyOf(owner, ic);
         if (flip) owner.indices.push(a, c, b);
         else owner.indices.push(a, b, c);
       }
       continue;
     }
 
+    const target = partNamed(glassWhole ? GLASS_PART : part);
     const first = target.positions.length / 3;
     for (let i = 0; i < position.count; i += 1) pushVertex(target, i);
     for (let i = 0; i + 2 < indices.length; i += 3) {
@@ -582,7 +893,9 @@ export function bakeGlb(options) {
     }
   }
 
-  for (const part of parts.values()) part.indices = withoutDegenerateTriangles(part);
+  for (const part of parts.values()) {
+    part.indices = withoutDegenerateTriangles(part, options.minDoubledArea);
+  }
   const baked = [...parts.values()].filter((part) => part.indices.length > 0);
   for (const { name } of options.parts) {
     if (!baked.some((part) => part.name === name)) {
@@ -594,18 +907,46 @@ export function bakeGlb(options) {
       throw new Error(`recolor: no material called "${material}" (${hex})`);
     }
   }
-  const { min, max } = boundsOf(baked);
-  const shift = [
-    (options.centerXZ ? -(min[0] + max[0]) / 2 : 0) + options.offset[0],
-    (options.groundY ? -min[1] : 0) + options.offset[1],
-    (options.centerXZ ? -(min[2] + max[2]) / 2 : 0) + options.offset[2],
-  ];
-  for (const part of baked) {
+  if (baked.length === 0) throw new Error("No triangles left to bake");
+  // A bake that leaves triangles out (boxes, drop, keepNodes) keeps only the vertices still used, so
+  // the bounds (and the centring) are those of what is drawn. The other bakes keep their old bytes.
+  const leavesOut = usesBoxes || options.drop !== undefined || options.keepNodes !== undefined;
+  const out = leavesOut ? baked.map(compactPart) : baked;
+  let shift = boxShift;
+  if (!shift) {
+    const { min, max } = boundsOf(out);
+    shift = shiftOf(min, max);
+  }
+  for (const part of out) {
     for (let i = 0; i < part.positions.length; i += 3) {
       for (let c = 0; c < 3; c += 1) part.positions[i + c] += shift[c];
     }
   }
-  return baked;
+  return out;
+}
+
+/**
+ * A part without the vertices no triangle uses (after triangles moved to other parts or were
+ * dropped), in the order the triangles first use them.
+ * @param {BakedPart} part @returns {BakedPart}
+ */
+export function compactPart(part) {
+  const remap = new Map();
+  const out = { name: part.name, positions: [], normals: [], colors: [], indices: [] };
+  for (const index of part.indices) {
+    let at = remap.get(index);
+    if (at === undefined) {
+      at = remap.size;
+      remap.set(index, at);
+      for (let c = 0; c < 3; c += 1) {
+        out.positions.push(part.positions[index * 3 + c]);
+        out.normals.push(part.normals[index * 3 + c]);
+        out.colors.push(part.colors[index * 3 + c]);
+      }
+    }
+    out.indices.push(at);
+  }
+  return out;
 }
 
 /** Number of triangles of the baked parts. */
@@ -617,24 +958,57 @@ export function padTo(length) {
   return (ALIGN - (length % ALIGN)) % ALIGN;
 }
 
+/** Stride of a quantized vertex attribute: three bytes and one of padding (glTF aligns elements to 4 bytes). */
+const QUANTIZED_STRIDE = 4;
+const SIGNED_BYTE_MAX = 127;
+/** The extension that lets NORMAL be a normalised byte (three's GLTFLoader reads it). */
+const MESH_QUANTIZATION = "KHR_mesh_quantization";
+
+/**
+ * Three components per vertex packed into bytes with a padding byte: signed (-1..1 -> -127..127) or
+ * unsigned (0..1 -> 0..255), rounded, clamped.
+ * @param {readonly number[]} data @param {boolean} signed @returns {Int8Array | Uint8Array}
+ */
+export function quantizeVec3(data, signed) {
+  const count = data.length / 3;
+  const out = signed
+    ? new Int8Array(count * QUANTIZED_STRIDE)
+    : new Uint8Array(count * QUANTIZED_STRIDE);
+  for (let i = 0; i < count; i += 1) {
+    for (let c = 0; c < 3; c += 1) {
+      const value = data[i * 3 + c] ?? 0;
+      out[i * QUANTIZED_STRIDE + c] = signed
+        ? Math.round(Math.min(1, Math.max(-1, value)) * SIGNED_BYTE_MAX)
+        : Math.round(Math.min(1, Math.max(0, value)) * BYTE_MAX);
+    }
+  }
+  return out;
+}
+
 /**
  * Write baked parts as a GLB: one node and one mesh per part (named after it), each mesh one
  * primitive with POSITION, NORMAL, COLOR_0 (float, linear) and indices. No materials, textures or
  * UVs. The same input always gives the same bytes.
- * @param {readonly BakedPart[]} parts @returns {Buffer}
+ *
+ * With `quantize`, NORMAL is a normalised signed byte and COLOR_0 a normalised unsigned byte (each
+ * three bytes and a padding byte per vertex, `byteStride` 4), which needs `KHR_mesh_quantization`
+ * for the normals; the file is about half the size. Colours above 1 are clamped.
+ * @param {readonly BakedPart[]} parts @param {{ quantize?: boolean }} [options] @returns {Buffer}
  */
-export function writeGlb(parts) {
+export function writeGlb(parts, options = {}) {
+  const quantize = options.quantize === true;
   const chunks = [];
   let byteLength = 0;
   const bufferViews = [];
   const accessors = [];
-  const push = (typed, target) => {
+  const push = (typed, target, byteStride) => {
     const bytes = Buffer.from(typed.buffer, typed.byteOffset, typed.byteLength);
     const padding = padTo(bytes.byteLength);
     bufferViews.push({
       buffer: 0,
       byteOffset: byteLength,
       byteLength: bytes.byteLength,
+      ...(byteStride === undefined ? {} : { byteStride }),
       target,
     });
     chunks.push(bytes, Buffer.alloc(padding));
@@ -666,8 +1040,22 @@ export function writeGlb(parts) {
       return accessors.length - 1;
     };
     const position = attribute(part.positions, "VEC3", TARGET_ARRAY, true);
-    const normal = attribute(part.normals, "VEC3", TARGET_ARRAY, false);
-    const color = attribute(part.colors, "VEC3", TARGET_ARRAY, false);
+    const packed = (data, signed) => {
+      accessors.push({
+        bufferView: push(quantizeVec3(data, signed), TARGET_ARRAY, QUANTIZED_STRIDE),
+        componentType: signed ? BYTE : UNSIGNED_BYTE,
+        normalized: true,
+        count,
+        type: "VEC3",
+      });
+      return accessors.length - 1;
+    };
+    const normal = quantize
+      ? packed(part.normals, true)
+      : attribute(part.normals, "VEC3", TARGET_ARRAY, false);
+    const color = quantize
+      ? packed(part.colors, false)
+      : attribute(part.colors, "VEC3", TARGET_ARRAY, false);
     const wide = count > MAX_UINT16_VERTICES;
     const indexData = wide ? Uint32Array.from(part.indices) : Uint16Array.from(part.indices);
     const indexView = push(indexData, TARGET_ELEMENT_ARRAY);
@@ -692,6 +1080,9 @@ export function writeGlb(parts) {
 
   const json = {
     asset: { version: "2.0", generator: "scripts/bake-models.mjs" },
+    ...(quantize
+      ? { extensionsUsed: [MESH_QUANTIZATION], extensionsRequired: [MESH_QUANTIZATION] }
+      : {}),
     scene: 0,
     scenes: [{ nodes: nodes.map((_, index) => index) }],
     nodes,
@@ -748,17 +1139,74 @@ export function readBakedGlb(bytes) {
 }
 
 /**
+ * @typedef {object} ImageSource one picture of a GLB, as the caller must decode it
+ * @property {number} index the image index in the glTF
+ * @property {string} [uri] an external file (relative to the GLB)
+ * @property {Uint8Array} [bytes] the encoded picture embedded in the GLB (a buffer view)
+ */
+
+/**
+ * The pictures a GLB holds or refers to: external files (relative URIs) and pictures embedded in
+ * its binary chunk (`bufferView` images, as Sketchfab exports them). A `data:` URI is refused.
+ * @param {Uint8Array} bytes @returns {ImageSource[]}
+ */
+export function imageSourcesOf(bytes) {
+  const { json, bin } = readGlb(bytes);
+  return (json.images ?? []).map((image, index) => {
+    if (image.bufferView !== undefined) {
+      const view = json.bufferViews?.[image.bufferView];
+      const start = view?.byteOffset ?? 0;
+      const end = start + (view?.byteLength ?? 0);
+      if (!view || end > bin.byteLength) {
+        throw new Error(`Image ${index} names a missing or too long buffer view`);
+      }
+      return { index, bytes: bin.subarray(start, end) };
+    }
+    if (typeof image.uri !== "string" || image.uri.startsWith("data:")) {
+      throw new Error("Only external image files and embedded (buffer view) images are supported");
+    }
+    return { index, uri: image.uri };
+  });
+}
+
+/**
  * The external image files a GLB refers to (relative URIs), so the caller can decode them first.
+ * Embedded pictures are not listed (see `imageSourcesOf`).
  * @param {Uint8Array} bytes @returns {string[]}
  */
 export function imageUrisOf(bytes) {
-  const { json } = readGlb(bytes);
-  return (json.images ?? []).map((image) => {
-    if (typeof image.uri !== "string" || image.uri.startsWith("data:")) {
-      throw new Error("Only external image files are supported");
-    }
-    return image.uri;
-  });
+  return imageSourcesOf(bytes).flatMap((source) => (source.uri === undefined ? [] : [source.uri]));
+}
+
+/**
+ * The credits a GLB carries in `asset.extras` (Sketchfab writes title, author, license and source
+ * there), or null when it has none.
+ * @param {Uint8Array} bytes
+ * @returns {{ title: string, author: string, license: string, source: string } | null}
+ */
+export function glbCredits(bytes) {
+  const extras = readGlb(bytes).json.asset?.extras;
+  if (!extras || typeof extras !== "object") return null;
+  const text = (key) => (typeof extras[key] === "string" ? extras[key] : "");
+  const credits = {
+    title: text("title"),
+    author: text("author"),
+    license: text("license"),
+    source: text("source"),
+  };
+  return credits.author && credits.source ? credits : null;
+}
+
+/**
+ * Split a Sketchfab author string, "Name (https://sketchfab.com/user)", into the name and the
+ * profile link (null when there is none).
+ * @param {string} author @returns {{ name: string, url: string | null }}
+ */
+export function splitAuthor(author) {
+  const match = /^(.*?)\s*\((https:\/\/[^)\s]+)\)\s*$/.exec(author);
+  return match
+    ? { name: (match[1] ?? "").trim(), url: match[2] ?? null }
+    : { name: author.trim(), url: null };
 }
 
 /** The axis-aligned bounds of baked parts: { min: [x,y,z], max: [x,y,z] }. */

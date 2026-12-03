@@ -33,6 +33,42 @@ describe("ModelSet over the baked files", () => {
     expect(models.has("no-such-model")).toBe(false);
   });
 
+  it("turns quantized normals and colours (docs/adr/0023) into plain floats", () => {
+    const quantized = MODEL_MANIFEST.filter((entry) => entry.quantize);
+    expect(quantized.length).toBeGreaterThan(0);
+    for (const entry of quantized) {
+      const geometry = models.geometryOf(entry.id);
+      for (const name of ["normal", "color"]) {
+        const attribute = geometry.getAttribute(name) as BufferAttribute;
+        expect(attribute.array, `${entry.id} ${name}`).toBeInstanceOf(Float32Array);
+        expect(attribute.normalized, `${entry.id} ${name}`).toBe(false);
+        expect(attribute.itemSize).toBe(3);
+      }
+      const normal = geometry.getAttribute("normal");
+      for (let i = 0; i < normal.count; i += 97) {
+        const length = Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i));
+        expect(length, entry.id).toBeGreaterThan(0.97);
+        expect(length, entry.id).toBeLessThan(1.03);
+      }
+      const color = geometry.getAttribute("color");
+      for (let i = 0; i < color.count; i += 97) {
+        expect(color.getX(i)).toBeGreaterThanOrEqual(0);
+        expect(color.getX(i)).toBeLessThanOrEqual(1);
+      }
+      // It merges with a geometry of plain float attributes (the material meshes).
+      const plain = paint(
+        prepare(
+          new BufferGeometry().setAttribute(
+            "position",
+            new Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3),
+          ),
+        ),
+        "#ffffff",
+      );
+      expect(() => mergeOrThrow([geometry, plain], entry.id)).not.toThrow();
+    }
+  });
+
   it("hands out geometry that follows the rule of `prepare` (merges into the material meshes)", () => {
     for (const entry of MODEL_MANIFEST) {
       const geometry = models.geometryOf(entry.id);

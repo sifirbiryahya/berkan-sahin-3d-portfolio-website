@@ -1,4 +1,4 @@
-import { modelEntry } from "@/config/models";
+import { hasLowVariant } from "@/config/models";
 import { DEFAULT_QUALITY, type QualityTier } from "@/config/quality";
 
 import { loadModels } from "./loadModels";
@@ -15,18 +15,19 @@ const loads = new Map<string, TrackedPromise<ModelSet>>();
 const holders = new Map<ModelSet, number>();
 
 /**
- * The cache key of a load: the ids, and the quality tier when an atlas model is among them (its
- * file and pictures depend on the tier; the square's vertex-colour models do not).
+ * The cache key of a load: the ids, and the quality tier when a model among them has a `low`
+ * variant (an atlas model's file and pictures, or a simplified vertex-colour model's file, depend on
+ * the tier; the square's vertex-colour models do not).
  */
 function keyOf(ids: readonly string[], tier: QualityTier): string {
-  const tiered = ids.some((id) => modelEntry(id)?.atlas !== undefined);
+  const tiered = ids.some(hasLowVariant);
   return `${tiered ? `${tier}:` : ""}${[...ids].sort().join("|")}`;
 }
 
 /**
  * The loaded models for a list of ids: one load per distinct list, shared by every caller (the
- * square is rebuilt for another quality tier and must not download its models again; only atlas
- * models, whose files depend on the `tier`, load once per tier). Never rejects: models that fail
+ * square is rebuilt for another quality tier and must not download its models again; only models
+ * with a `low` variant, whose files depend on the `tier`, load once per tier). Never rejects: models that fail
  * are missing from the set.
  */
 export function loadModelSet(

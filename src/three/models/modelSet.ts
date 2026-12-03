@@ -2,7 +2,7 @@ import { Box3, Mesh, type BufferGeometry, type MeshStandardMaterial, type Object
 
 import { MODEL_BODY_PART, modelEntry, type ModelMaterial } from "@/config/models";
 
-import { paint, prepare } from "../geometry/attributes";
+import { floatAttributes, paint, prepare } from "../geometry/attributes";
 import { mergeOrThrow } from "../geometry/merge";
 
 import { createAtlasMaterial } from "./atlasMaterial";
@@ -58,7 +58,8 @@ export function modelFromScene(scene: Object3D): ModelSource {
   const parts = new Map<string, BufferGeometry>();
   scene.traverse((object) => {
     if (!(object instanceof Mesh)) return;
-    const geometry = object.geometry.clone().applyMatrix4(object.matrixWorld);
+    // Quantized normals and colours (docs/adr/0023) become floats before the transform touches them.
+    const geometry = floatAttributes(object.geometry.clone()).applyMatrix4(object.matrixWorld);
     // The geometry the loader made is no longer needed once it is copied.
     object.geometry.dispose();
     parts.set(object.name, geometry);
