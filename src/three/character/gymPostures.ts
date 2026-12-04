@@ -95,7 +95,7 @@ function applySquat(params: PoseParams, out: Pose, t: number): void {
   swing(out.shinL, out.shinR, shin, t);
   out.torso.x = mix(out.torso.x, rad(mixRep(p.torsoDeg, rep)), t);
   out.head.x = mix(out.head.x, rad(mixRep(p.headDeg, rep)), t);
-  arms(out, p.upperArmDeg, 0, p.armOutDeg, t);
+  arms(out, p.upperArmDeg, p.forearmDeg, p.armOutDeg, t);
   forearmsUp(out, p.forearmUpDeg, t);
   out.hipsOffset.z = mix(out.hipsOffset.z, -legForward(thigh, shin), t);
 }

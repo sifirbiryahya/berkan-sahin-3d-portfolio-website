@@ -1,16 +1,17 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+import { STATION_IDS, stationById } from "@/config/gym";
 import { ACTIVITY_TEXT, STAND_UP_TEXT } from "@/config/usables";
 
 import { SCENE_TIMEOUT_MS, WALK_TIMEOUT_MS, bar, openSquare, scene } from "./helpers";
 import { AXE_TAGS, seedSettings } from "./settingsHelpers";
 
 /**
- * The open-air gym (stage 12D, docs/adr/0019): its three stations can be used with the mouse (a click
- * walks the character there; it hangs from the bar, lies on the bench or the sit-up bench and repeats
- * the exercise until it stands up) and from the keyboard ("Aletler" in the bar, then "Kalk" or
- * Escape). Under reduced motion the character takes the station but does not repeat. The click points
+ * The gym (stage 12D, docs/adr/0019; the real gym of stage 16): its stations can be used with the
+ * mouse (a click walks the character there; it hangs from the bar, lies on a bench, stands under the
+ * squat bar, sits at a machine or runs on the treadmill and repeats the exercise until it stands up)
+ * and from the keyboard ("Aletler" in the bar, then "Kalk" or Escape). Under reduced motion the character takes the station but does not repeat. The click points
  * come from the scene probe (`life.usableScreen`).
  */
 
@@ -70,18 +71,41 @@ async function clickUsable(page: Page, id: string, isMobile: boolean): Promise<v
   else await page.mouse.click(at.x, at.y);
 }
 
-/** Opens "Aletler" from the keyboard and chooses a thing of the list by its place in it. */
-async function chooseFromList(page: Page, id: string, index: number): Promise<void> {
+/**
+ * Opens "Aletler" from the keyboard and moves down the list to a thing by its `data-usable` (its
+ * place is read from the list, so a new entry does not break the test).
+ */
+async function chooseFromList(page: Page, id: string): Promise<void> {
   const toggle = toolsButton(page);
   await expect(toggle).toBeVisible();
   await toggle.focus();
   await page.keyboard.press("Enter");
-  await expect(page.locator('[data-usable="pull-up"]')).toBeFocused();
+  const items = page.locator("[data-usable]");
+  await expect(items.first()).toBeFocused();
+  const ids = await items.evaluateAll((nodes) =>
+    nodes.map((node) => node.getAttribute("data-usable")),
+  );
+  const index = ids.indexOf(id);
+  expect(index, id).toBeGreaterThanOrEqual(0);
   for (let step = 0; step < index; step += 1) await page.keyboard.press("ArrowDown");
   await expect(page.locator(`[data-usable="${id}"]`)).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(toggle).toBeFocused();
 }
+
+/** What the status says when a station is taken (the station's own words). */
+function startTextOf(stationId: string): string {
+  const station = stationById(stationId);
+  if (!station) throw new Error(`no station ${stationId}`);
+  return station.startText;
+}
+
+/** The real gym's stations tried with a click (stage 16E): free weights, a machine, the cardio. */
+const CLICKED_STATIONS = [
+  { id: STATION_IDS.squat, posture: "squat" },
+  { id: STATION_IDS.latPulldown, posture: "latPulldown" },
+  { id: STATION_IDS.treadmill, posture: "treadmill" },
+] as const;
 
 test.describe("the gym", () => {
   test.setTimeout(SCENE_TIMEOUT_MS + WALK_TIMEOUT_MS * 3);
@@ -129,10 +153,37 @@ test.describe("the gym", () => {
       .toBeGreaterThan(0);
   });
 
+  for (const { id, posture } of CLICKED_STATIONS) {
+    test(`a click on the ${id} station: the character takes it, repeats and stands up with Kalk`, async ({
+      page,
+      isMobile,
+    }) => {
+      await seedSettings(page, { hints: false });
+      await openGym(page);
+      await clickUsable(page, id, isMobile);
+      await expect
+        .poll(() => scene(page, (probe) => probe.life.activity), { timeout: WALK_TIMEOUT_MS })
+        .toBe("exercising");
+      expect(await scene(page, (probe) => probe.life.station)).toBe(id);
+      expect(await scene(page, (probe) => probe.life.posture)).toBe(posture);
+      await expect(page.getByTestId("activity-status")).toHaveText(startTextOf(id));
+      // The repetitions (the treadmill's strides) count up by themselves.
+      await expect
+        .poll(() => scene(page, (probe) => probe.life.reps), { timeout: WALK_TIMEOUT_MS })
+        .toBeGreaterThan(1);
+
+      await expect(standUpButton(page)).toBeVisible();
+      await standUpButton(page).click();
+      await expect.poll(() => scene(page, (probe) => probe.life.activity)).toBe("none");
+      expect(await scene(page, (probe) => probe.life.posture)).toBe("stand");
+      await expect(page.getByTestId("activity-status")).toHaveText(STAND_UP_TEXT);
+    });
+  }
+
   test("the keyboard: Aletler, Bench press, then Escape", async ({ page }) => {
     await seedSettings(page, { hints: false, motion: "reduce" });
     await openGym(page);
-    await chooseFromList(page, "bench-press", 1);
+    await chooseFromList(page, "bench-press");
     await expect
       .poll(() => scene(page, (probe) => probe.life.activity), { timeout: WALK_TIMEOUT_MS })
       .toBe("exercising");
@@ -150,7 +201,7 @@ test.describe("the gym", () => {
   }) => {
     await seedSettings(page, { hints: false, motion: "reduce" });
     await openGym(page);
-    await chooseFromList(page, "gym-bench", 3);
+    await chooseFromList(page, "gym-bench");
     await expect
       .poll(() => scene(page, (probe) => probe.life.activity), { timeout: WALK_TIMEOUT_MS })
       .toBe("seated");
@@ -166,7 +217,7 @@ test.describe("the gym", () => {
   }) => {
     await seedSettings(page, { hints: false, motion: "reduce" });
     await openGym(page);
-    await chooseFromList(page, "pull-up", 0);
+    await chooseFromList(page, "pull-up");
     await expect
       .poll(() => scene(page, (probe) => probe.life.activity), { timeout: WALK_TIMEOUT_MS })
       .toBe("exercising");

@@ -120,6 +120,20 @@ describe("what the character is exercising on (docs/adr/0019, 12D)", () => {
     ["pull-up", "Barfiks", "Barfikse asılındı."],
     ["bench-press", "Bench press", "Bench press sehpasına yatıldı."],
     ["sit-up", "Mekik", "Mekik sehpasına yatıldı."],
+    // The real gym (stage 16E).
+    ["squat", "Squat", "Squat sehpasına geçildi."],
+    ["shoulder-press", "Omuz press", "Omuz press için sehpaya oturuldu."],
+    ["lateral-raise", "Yana açış", "Dambıllar alındı: yana açış."],
+    ["dumbbell-curl", "Dambıl curl", "Dambıllar alındı: curl."],
+    ["ez-curl", "EZ bar curl", "EZ bar alındı."],
+    ["pec-deck", "Pec deck", "Pec deck makinesine oturuldu."],
+    ["lat-pulldown", "Lat pulldown", "Lat pulldown makinesine oturuldu."],
+    ["seated-row", "Oturarak çekiş", "Kürek çekiş makinesine oturuldu."],
+    ["leg-press", "Leg press", "Leg press makinesine oturuldu."],
+    ["leg-extension", "Bacak uzatma", "Bacak uzatma makinesine oturuldu."],
+    ["leg-curl", "Bacak bükme", "Bacak bükme makinesine oturuldu."],
+    ["treadmill", "Koşu bandı", "Koşu bandına çıkıldı."],
+    ["bike", "Kondisyon bisikleti", "Bisiklete binildi."],
   ] as const)("names the %s station and says what is said when it is taken", (id, label, text) => {
     const { sim, life } = goTo({ kind: "station", stationId: id });
     expect(sim.activity.kind).toBe("exercising");

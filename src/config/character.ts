@@ -279,12 +279,14 @@ export const CHARACTER = {
         torsoDeg: { rest: 4, peak: 34 },
         headDeg: { rest: 0, peak: -22 },
         /**
-         * The upper arms back and level, the forearms turned up and in: the hands hold the bar
-         * on the upper back, behind the neck (fitted on the skeleton, `life/exercise/hands.ts`).
+         * A back squat's grip: the elbows down and back, the forearms folded up and in, so the hands
+         * hold the bar just outside the shoulders (0.86 m apart before the 1.3 scale) on the upper
+         * back, behind the collar (fitted on the skeleton, `life/exercise/hands.ts`).
          */
-        upperArmDeg: 95,
-        armOutDeg: 10,
-        forearmUpDeg: 110,
+        upperArmDeg: 52,
+        armOutDeg: 4,
+        forearmDeg: -36,
+        forearmUpDeg: 154,
       },
       shoulderPress: {
         upperArmDeg: { rest: -62, peak: -168 },
@@ -327,8 +329,12 @@ export const CHARACTER = {
          */
         grip: { halfWidthM: 0.5, forwardM: 0.34, heightM: { rest: 0.44, peak: 0.04 } },
         torsoDeg: -10,
-        thighDeg: -88,
-        shinDeg: 80,
+        /**
+         * The thighs slope down under the knee pad and the shins stand upright, so the feet rest
+         * flat on the floor below the seat.
+         */
+        thighDeg: -67,
+        shinDeg: 67,
         thighSpreadDeg: 8,
       },
       seatedRow: {
