@@ -18,3 +18,10 @@ One line per meaningful step: part | done | next | known red tests.
 - 16D measured (real models, shell included): 21 draw calls on every tier (budget 30); triangles medium/high 91,401 / 100,000, low 34,140 / 40,000. Lint, typecheck, full vitest green. STOP: 16D done, 16E not started.
 - 16E: GYM_USABLES (16 stations in the order free weights, machines, cardio, then the sand bench; labels from the stations), 13 new lucide icons, e2e/gym.spec.ts chooseFromList by data-usable + squat/lat pulldown/treadmill click tests (not run). Squat grip refitted (0.86 m life-size, elbows down and back, bar behind the collar); lat pulldown thighs slope under the pad, shins upright, soles on the floor.
 - 16E | verified 2026-12-04: lint, typecheck and full vitest green (249 files, 3420 tests); e2e not run yet. | next: 16F measurement and screenshots, 16G | none known
+- 16F | 2026-12-04: Next 16.4.6 + audit fix committed (eba0456); build green. measure-scene-budget --gpu --viewpoints --time night --runs 1:
+  - desktop: gym 95 calls / 219k triangles on medium, 95 / 221k on high (ok); spawn 96 calls.
+  - phone (--phone, quality=low): gym **126 calls (OVER 120)** / 154k; lunapark 102 calls / **177k triangles (OVER 160k; stage 15 measured 147k)**; spawn 101 / 147k.
+  - next (fix plan):
+    1. Gym, low tier: draw the 12 moving-part meshes only while their station is in use, and bake their rest copies into the merged metal batch. This saves about 12 calls on every tier. Alternatively, merge the parts of each station into one mesh on low.
+    2. Lunapark view on the phone: find what adds the 30k triangles. It is probably the hall, which sits next to the lunapark. Fix with a lower `lowTriangles` for the hall machines or by skipping more hall decor on low. Re-measure.
+    3. Then the visual screenshots for the owner, e2e (gym, districts, smoke, quality, then the full suite), auditors, report and the PLAN.md row.
