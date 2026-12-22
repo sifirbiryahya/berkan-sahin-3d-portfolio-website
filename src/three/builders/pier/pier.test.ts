@@ -38,7 +38,8 @@ import { createWalkablePier } from "./createPierBuild";
 
 const mats = createFlatMaterialSet();
 // The real baked models (public/models), as the browser loads them.
-const models = await loadModelSetFromDisk(DISTRICT_MODEL_IDS);
+// The boat is not in the districts' list: `BoatDriver` draws it from the square's set.
+const models = await loadModelSetFromDisk([...DISTRICT_MODEL_IDS, DISTRICT_MODELS.pier.boat]);
 const grid = getWorldGrid();
 const pier = DISTRICTS.pier;
 const gym = DISTRICTS.gym;
