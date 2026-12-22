@@ -24,11 +24,19 @@ const subjectField = () => screen.getByLabelText(/Konu/);
 const messageField = () => screen.getByLabelText(/Mesajınız/);
 const submitButton = () => screen.getByRole("button", { name: /Gönder/ });
 
-async function fillValidForm(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(nameField(), "Ayşe Yılmaz");
-  await user.type(emailField(), "ayse@example.com");
+type User = ReturnType<typeof userEvent.setup>;
+
+/** Pasted, not typed: one event per field instead of one per letter, which is slow on a busy machine. */
+async function fillField(user: User, field: HTMLElement, value: string) {
+  await user.click(field);
+  await user.paste(value);
+}
+
+async function fillValidForm(user: User) {
+  await fillField(user, nameField(), "Ayşe Yılmaz");
+  await fillField(user, emailField(), "ayse@example.com");
   await user.selectOptions(subjectField(), "proje-teklifi");
-  await user.type(messageField(), "Merhaba, bir proje için görüşelim.");
+  await fillField(user, messageField(), "Merhaba, bir proje için görüşelim.");
 }
 
 function jsonResponse(body: unknown, status = 200) {
