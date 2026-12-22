@@ -30,7 +30,7 @@ const OPTION_CLASS =
  * cover them while it is open. The scroll padding keeps a focused entry clear of the fade.
  */
 const LIST_PANEL_CLASS =
-  "absolute right-0 bottom-full mb-2 max-h-[calc(100svh-16rem)] max-w-[calc(100vw-1.5rem)] min-w-52 scroll-pb-10 overflow-y-auto p-1.5 [@media(max-height:30rem)]:max-h-[calc(100svh-11rem)]";
+  "absolute right-0 bottom-full mb-2 max-h-[calc(100svh-16rem)] max-w-[calc(100vw-1.5rem)] min-w-52 scroll-pb-10 overflow-y-auto p-1.5 [scrollbar-color:var(--color-border-strong)_transparent] [scrollbar-width:thin] [@media(max-height:30rem)]:max-h-[calc(100svh-11rem)]";
 
 /** The attribute that marks the menu's button (the stand-up button hands the focus to it). */
 export const ACTIVITY_MENU_ATTRIBUTE = "data-activity-menu";
