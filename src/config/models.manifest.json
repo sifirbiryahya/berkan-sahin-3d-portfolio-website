@@ -1793,7 +1793,7 @@
       "remap": [
         {
           "from": "#aa0000",
-          "to": "#8e2b22",
+          "to": "#2b2f33",
           "tolerance": 0.2,
           "mode": "shade"
         },
@@ -1880,7 +1880,11 @@
       ],
       "quantize": true,
       "autoGlass": true,
-      "licence": "cc-by-4.0"
+      "licence": "cc-by-4.0",
+      "recolor": {
+        "Brown_leather": "#2b2f33",
+        "leather_red_02": "#2b2f33"
+      }
     },
     {
       "id": "gym-leg-press",
@@ -1955,6 +1959,18 @@
       "maxTriangles": 4500,
       "lowTriangles": 1800,
       "remap": [
+        {
+          "from": "#d8703f",
+          "to": "#2b2f33",
+          "tolerance": 0.4,
+          "mode": "shade"
+        },
+        {
+          "from": "#7a3a20",
+          "to": "#2b2f33",
+          "tolerance": 0.16,
+          "mode": "shade"
+        },
         {
           "from": "#e0e0e0",
           "to": "#3a3f45",
@@ -2215,7 +2231,7 @@
       ],
       "recolor": {
         "RAL_5010": "#1f2f4a",
-        "0040_Peru": "#6b4226"
+        "0040_Peru": "#2b2f33"
       },
       "drop": {
         "materials": ["0131_Silver"]
@@ -2300,7 +2316,7 @@
       "remap": [
         {
           "from": "#ffcb00",
-          "to": "#6b4226",
+          "to": "#2b2f33",
           "tolerance": 0.3,
           "mode": "shade"
         }
@@ -2323,7 +2339,7 @@
       "remap": [
         {
           "from": "#ffcb00",
-          "to": "#6b4226",
+          "to": "#2b2f33",
           "tolerance": 0.3,
           "mode": "shade"
         }
@@ -2346,7 +2362,7 @@
       "remap": [
         {
           "from": "#ffcb00",
-          "to": "#6b4226",
+          "to": "#2b2f33",
           "tolerance": 0.3,
           "mode": "shade"
         }
