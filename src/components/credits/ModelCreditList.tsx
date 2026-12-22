@@ -26,8 +26,14 @@ export function ModelCreditList({ credits }: { credits: readonly ModelCredit[] }
     <ul aria-label={modelCreditsPage.listLabel} className="divide-y divide-border">
       {credits.map((credit) => (
         <li key={credit.source} className="py-3 text-foreground">
-          <ExternalLink href={credit.source}>{credit.title}</ExternalLink>
-          <span className="text-foreground-muted"> · {modelCreditsPage.byLabel}: </span>
+          {/* On a phone the title has a line of its own, so the next one does not start with a dot. */}
+          <span className="block sm:inline">
+            <ExternalLink href={credit.source}>{credit.title}</ExternalLink>
+          </span>
+          <span className="text-foreground-muted">
+            <span className="hidden sm:inline"> · </span>
+            {modelCreditsPage.byLabel}:{" "}
+          </span>
           {credit.authorUrl ? (
             <ExternalLink href={credit.authorUrl}>{credit.author}</ExternalLink>
           ) : (
