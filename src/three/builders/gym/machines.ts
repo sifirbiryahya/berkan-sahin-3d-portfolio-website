@@ -12,7 +12,7 @@ import {
   type GymMachine,
   type GymModelId,
 } from "@/config/gym";
-import { MODEL_BODY_PART, MODEL_GLASS_PART } from "@/config/models";
+import { MODEL_BODY_PART } from "@/config/models";
 import { degToRad } from "@/lib/geometry";
 
 import type { MeshBatch } from "@/three/geometry/batch";
@@ -45,12 +45,11 @@ export function machineMatrix(machine: GymMachine, lift: number, target = new Ma
 
 /**
  * The gym mesh a part of a baked model joins: the body the mesh of the manifest's material, the
- * `metal` part the chrome mesh, the `glass` part the glowing one; any other part (a piece cut out
- * by a box) stands with the body.
+ * `metal` part the chrome mesh; any other part (a piece cut out by a box, or a see-through cover)
+ * stands with the body. A cover must not join the gym's glass mesh: that one glows at night.
  */
 function batchOfPart(batches: GymBatches, models: ModelSet, id: string, part: string): MeshBatch {
   if (part === METAL_PART) return batches.metal;
-  if (part === MODEL_GLASS_PART) return batches.glass;
   if (part === MODEL_BODY_PART) return batchOfMaterial(batches, models.materialOf(id));
   return batches.flat;
 }

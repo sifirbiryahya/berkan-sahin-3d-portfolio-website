@@ -1877,6 +1877,10 @@
       "material": "flat",
       "maxTriangles": 4500,
       "lowTriangles": 1800,
+      "remap": [
+        { "from": "#e0e0e0", "to": "#3a3f45", "tolerance": 0.7, "mode": "shade" },
+        { "from": "#808080", "to": "#2b2f33", "tolerance": 0.2, "mode": "shade" }
+      ],
       "quantize": true,
       "autoGlass": true,
       "licence": "cc-by-4.0"
@@ -1898,7 +1902,8 @@
         }
       ],
       "recolor": {
-        "Hrom": "#4a5058"
+        "Hrom": "#4a5058",
+        "Glass": "#2b2f33"
       },
       "quantize": true,
       "autoGlass": true,
@@ -2104,7 +2109,10 @@
         }
       ],
       "recolor": {
-        "frame": "#2f4a35"
+        "frame": "#4a5058",
+        "20kg_plate": "#1c1f22",
+        "10kg_plate": "#2b2f33",
+        "5kg_plate": "#2b2f33"
       },
       "quantize": true,
       "autoGlass": true,

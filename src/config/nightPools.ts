@@ -4,7 +4,7 @@ import { PARK_DISTRICT } from "./districts/park";
 import type { GroundBox } from "./districts/types";
 import { FIRE_PIT, GARDEN_DECK } from "./garden/camp";
 import { GYM_GATE_SIGN } from "./gym/decor";
-import { gymFloodlightSpots } from "./gym/floodlights";
+import { gymFloodlightSpots, hallFloodlightSpots, type GymFloodlightSpot } from "./gym/floodlights";
 import { GYM_HALL, awningBulbs } from "./gym/hall";
 import { GYM_PLATFORM } from "./gym/layout";
 import { CAROUSEL } from "./lunapark/carousel";
@@ -133,6 +133,8 @@ export const NIGHT_POOLS = {
     clip: GYM_PLATFORM.box,
     /** Under each bulb of the machine hall's awning (stage 16C), clipped to the hall's rubber. */
     hall: { radius: 4, strength: 0.4, clip: GYM_HALL.box },
+    /** The hall's floodlights: thrown further, over the open rows of machines (stage 16G). */
+    hallFlood: { radius: 7.5, strength: 0.42, throwM: 7, clip: GYM_HALL.box },
   },
 } as const;
 
@@ -232,26 +234,35 @@ export function lunaparkPoolSpots(foliageScale = 1): PoolSpot[] {
   return spots;
 }
 
-/**
- * The gym's pools: one for each floodlight, thrown from the post's corner towards the middle of
- * the platform (clipped to the rubber), one in front of the gate sign's board and one under each
- * bulb of the machine hall's awning (clipped to the hall's rubber).
- */
-export function gymPoolSpots(): PoolSpot[] {
-  const { lift, flood, gate, clip, hall } = NIGHT_POOLS.gym;
-  const y = GROUND_Y + lift;
+/** One pool for each mast, thrown from its corner towards the middle of the floor it lights. */
+function floodPools(
+  posts: readonly GymFloodlightSpot[],
+  y: number,
+  flood: { radius: number; strength: number; throwM: number; clip: GroundBox },
+): PoolSpot[] {
   const middle = {
-    x: (GYM_PLATFORM.box.minX + GYM_PLATFORM.box.maxX) / 2,
-    z: (GYM_PLATFORM.box.minZ + GYM_PLATFORM.box.maxZ) / 2,
+    x: (flood.clip.minX + flood.clip.maxX) / 2,
+    z: (flood.clip.minZ + flood.clip.maxZ) / 2,
   };
-  const spots = gymFloodlightSpots().map((post) => {
+  return posts.map((post) => {
     const dx = middle.x - post.x;
     const dz = middle.z - post.z;
     const distance = Math.hypot(dx, dz) || 1;
     const throwM = Math.min(flood.throwM, distance);
     const at = { x: post.x + (dx / distance) * throwM, z: post.z + (dz / distance) * throwM };
-    return round(at, y, flood.radius, flood.strength, clip);
+    return round(at, y, flood.radius, flood.strength, flood.clip);
   });
+}
+
+/**
+ * The gym's pools: one for each floodlight of the platform (clipped to the rubber), one in front of
+ * the gate sign's board, one under each bulb of the machine hall's awning and one for each
+ * floodlight of the hall (clipped to the hall's rubber).
+ */
+export function gymPoolSpots(): PoolSpot[] {
+  const { lift, flood, gate, clip, hall, hallFlood } = NIGHT_POOLS.gym;
+  const y = GROUND_Y + lift;
+  const spots = floodPools(gymFloodlightSpots(), y, { ...flood, clip });
   spots.push({
     x: GYM_GATE_SIGN.x,
     y,
@@ -264,6 +275,7 @@ export function gymPoolSpots(): PoolSpot[] {
   for (const bulb of awningBulbs()) {
     spots.push(round(bulb, y, hall.radius, hall.strength, hall.clip));
   }
+  spots.push(...floodPools(hallFloodlightSpots(), y, hallFlood));
   return spots;
 }
 

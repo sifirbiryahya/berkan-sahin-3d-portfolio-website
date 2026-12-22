@@ -19,6 +19,7 @@ import {
   type GearRound,
   type GearSolid,
 } from "./gear";
+import { GYM_FLOODLIGHTS, hallFloodlightSpots } from "./floodlights";
 import { GYM_AWNING, awningPosts } from "./hall";
 import { GYM_PLATFORM, GYM_RAIL_RUNS } from "./layout";
 import { GYM_MACHINES, machineFootprint } from "./machines";
@@ -29,7 +30,7 @@ import { itemPoint, type ParkItem } from "../park/equipment";
  * The gym's solid parts for the navigation grid (stage 12D), derived from the same data the
  * builders use: the rail round the platform (but not its openings), the posts of the pull-up bar,
  * the sit-up bench, the machines (stage 16: each one's baked bounds, turned and scaled, `machines.ts`),
- * the awning's posts, the show equipment, the lifeguard tower, the shower,
+ * the awning's posts, the hall's floodlight masts, the show equipment, the lifeguard tower, the shower,
  * the benches on the sand and the palms. The platform, the paths and the pier corridor stay open.
  */
 
@@ -125,6 +126,9 @@ export function gymObstacles(): GymObstacle[] {
     }),
     ...awningPosts().map((post) =>
       circle(`gym:awning-post:${post.id}`, post.x, post.z, GYM_AWNING.solid.radius),
+    ),
+    ...hallFloodlightSpots().map((mast) =>
+      circle(`gym:floodlight:${mast.id}`, mast.x, mast.z, GYM_FLOODLIGHTS.solid.radius),
     ),
     gearRect("gym:power-rack", POWER_RACK.item, POWER_RACK.solid),
     itemCircle("gym:plate-tree", PLATE_TREE.item, PLATE_TREE.solid),

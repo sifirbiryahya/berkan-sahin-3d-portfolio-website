@@ -26,6 +26,7 @@ import {
   HEX_DUMBBELL,
   PALM,
   awningPosts,
+  hallFloodlightSpots,
   gymDetail,
   gymMachine,
   gymObstacles,
@@ -131,6 +132,7 @@ const HALL_IDS = new Set([
     (machine) => `gym:${machine.id}`,
   ),
   ...awningPosts().map((post) => `gym:awning-post:${post.id}`),
+  ...hallFloodlightSpots().map((mast) => `gym:floodlight:${mast.id}`),
   ...gymObstacles()
     .filter((obstacle) => obstacle.id.startsWith("gym:free-"))
     .map((obstacle) => obstacle.id),

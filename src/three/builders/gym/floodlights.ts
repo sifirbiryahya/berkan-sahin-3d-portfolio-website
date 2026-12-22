@@ -1,4 +1,9 @@
-import { GYM_FLOODLIGHTS, GYM_PLATFORM, gymFloodlightSpots } from "@/config/gym";
+import {
+  GYM_FLOODLIGHTS,
+  GYM_PLATFORM,
+  gymFloodlightSpots,
+  hallFloodlightSpots,
+} from "@/config/gym";
 
 import { block } from "../parts/style";
 import type { GymBatches } from "./batches";
@@ -6,15 +11,15 @@ import type { GymBatches } from "./batches";
 const HALF = 1 / 2;
 
 /**
- * The four floodlight masts at the corners of the platform (stage 15F): a pole on the rail's corner
- * post, a dark housing on top and a glowing lens under the housing (the glass batch, so it shines
+ * The floodlight masts at the corners of the platform (stage 15F, on the rail's corner posts) and of
+ * the machine hall (stage 16G): a pole, a dark housing on top and a glowing lens under the housing (the glass batch, so it shines
  * at night). Their pools of light on the floor are drawn by the gym's `light-pools` mesh.
  */
 export function addFloodlights(batches: GymBatches): void {
   const { poleSizeM, poleHeightM, poleColor, housing, lens } = GYM_FLOODLIGHTS;
   const base = GYM_PLATFORM.lift;
   const topY = base + poleHeightM;
-  for (const spot of gymFloodlightSpots()) {
+  for (const spot of [...gymFloodlightSpots(), ...hallFloodlightSpots()]) {
     batches.flat.add(
       block({
         size: { x: poleSizeM, y: poleHeightM, z: poleSizeM },

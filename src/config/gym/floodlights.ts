@@ -1,4 +1,5 @@
 import { PALETTE } from "../palette";
+import { GYM_HALL } from "./hall";
 import { GYM_COLORS, GYM_PLATFORM } from "./layout";
 
 /**
@@ -17,6 +18,10 @@ export const GYM_FLOODLIGHTS = {
   lens: { widthM: 0.6, heightM: 0.06, depthM: 0.3, color: PALETTE.warmWhite },
   /** Built on every quality tier: they are the gym's light at night. */
   essential: true,
+  /** The navigation footprint of a mast of the machine hall (no rail stands under those). */
+  solid: { radius: 0.2 },
+  /** The hall's masts stand this far in from the corners of its rubber. */
+  hallInsetM: 0.25,
 } as const;
 
 export interface GymFloodlightSpot {
@@ -33,5 +38,21 @@ export function gymFloodlightSpots(): GymFloodlightSpot[] {
     { id: "ne", x: maxX, z: minZ },
     { id: "sw", x: minX, z: maxZ },
     { id: "se", x: maxX, z: maxZ },
+  ];
+}
+
+/**
+ * The masts of the machine hall (stage 16G): on the corners of its rubber that the awning's bulbs do
+ * not light (the north-west one is under the awning).
+ */
+export function hallFloodlightSpots(): GymFloodlightSpot[] {
+  const { box } = GYM_HALL;
+  const inset = GYM_FLOODLIGHTS.hallInsetM;
+  const east = box.maxX - inset;
+  const south = box.maxZ - inset;
+  return [
+    { id: "hall-ne", x: east, z: box.minZ + inset },
+    { id: "hall-sw", x: box.minX + inset, z: south },
+    { id: "hall-se", x: east, z: south },
   ];
 }

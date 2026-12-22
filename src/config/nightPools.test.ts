@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { DISTRICTS, boxContains, type GroundBox } from "./districts";
-import { GYM_FLOODLIGHTS, gymFloodlightSpots } from "./gym/floodlights";
+import { GYM_FLOODLIGHTS, gymFloodlightSpots, hallFloodlightSpots } from "./gym/floodlights";
 import { GYM_HALL, awningBulbs } from "./gym/hall";
 import { GYM_PLATFORM } from "./gym/layout";
 import { CAROUSEL } from "./lunapark/carousel";
@@ -134,10 +134,10 @@ describe("the gym's light pools", () => {
     expect(GYM_FLOODLIGHTS.essential).toBe(true);
   });
 
-  it("throws one pool from each mast onto the rubber, one in front of the gate sign and one under each awning bulb", () => {
+  it("throws one pool from each mast onto the rubber, one in front of the gate sign, one under each awning bulb and one from each mast of the hall", () => {
     const floods = gymFloodlightSpots().length;
     const bulbs = awningBulbs();
-    expect(spots).toHaveLength(floods + 1 + bulbs.length);
+    expect(spots).toHaveLength(floods + 1 + bulbs.length + hallFloodlightSpots().length);
     for (const spot of spots.slice(0, floods)) {
       expect(middleInside(spot, GYM_PLATFORM.box)).toBe(true);
       expect(spot.clip).toEqual(GYM_PLATFORM.box);
