@@ -4,6 +4,7 @@ import { PIER_BOAT } from "@/config/pier/names";
 import {
   RIDE_BUTTON_TEXT,
   RIDE_TEXT,
+  ALL_USABLES,
   SEAT_TEXT,
   STATION_STILL_NOTE,
   VEHICLE_TEXT,
@@ -73,6 +74,12 @@ function activeId(sim: PlayerSim): string | null {
   return null;
 }
 
+/** The language mark of a thing's name, from its entry in the "Aletler" list (only English names have one). */
+function labelLangOf(id: string): Pick<ActiveUse, "labelLang"> {
+  const labelLang = ALL_USABLES.find((usable) => usable.id === id)?.labelLang;
+  return labelLang ? { labelLang } : {};
+}
+
 /** What the character is using (a seat, an apparatus, a station of the gym), with the words about it. */
 export function describeActivity(sim: PlayerSim, life: SquareLife): ActiveUse | null {
   const { activity } = sim;
@@ -89,6 +96,7 @@ export function describeActivity(sim: PlayerSim, life: SquareLife): ActiveUse | 
     return {
       id,
       label,
+      ...labelLangOf(id),
       startText: activity.still ? `${startText} ${STATION_STILL_NOTE}` : startText,
     };
   }
@@ -125,7 +133,8 @@ export function describeActivity(sim: PlayerSim, life: SquareLife): ActiveUse | 
   if (activity.kind === "using") {
     const apparatus = life.apparatus.get(activity.apparatusId)?.apparatus;
     if (!apparatus) return null;
-    return { id: apparatus.id, label: apparatus.label, startText: apparatus.text.started };
+    const { id, label, text } = apparatus;
+    return { id, label, ...labelLangOf(id), startText: text.started };
   }
   return null;
 }

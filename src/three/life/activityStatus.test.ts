@@ -136,15 +136,17 @@ describe("what the character is exercising on (docs/adr/0019, 12D)", () => {
     ["bike", "Kondisyon bisikleti", "Bisiklete binildi."],
   ] as const)("names the %s station and says what is said when it is taken", (id, label, text) => {
     const { sim, life } = goTo({ kind: "station", stationId: id });
+    // English names carry their language (WCAG 3.1.2).
+    const english = ["bench-press", "squat", "pec-deck", "lat-pulldown", "leg-press"].includes(id);
+    const name = { id, label, ...(english ? { labelLang: "en" } : {}) };
     if (sim.activity.kind !== "exercising") throw new Error("not exercising");
     // Taken under reduced motion: that nothing is repeated is said too.
-    expect(describeActivity(sim, life)).toEqual({
-      id,
-      label,
+    expect(describeActivity(sim, life)).toStrictEqual({
+      ...name,
       startText: `${text} ${STATION_STILL_NOTE}`,
     });
     sim.activity.still = false;
-    expect(describeActivity(sim, life)).toEqual({ id, label, startText: text });
+    expect(describeActivity(sim, life)).toStrictEqual({ ...name, startText: text });
   });
 
   it("tells the bar the district and the station once, in the gym", () => {

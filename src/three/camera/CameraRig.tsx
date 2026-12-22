@@ -13,7 +13,15 @@ import { getProbe, publishFraming, publishZoom, type SceneProbe } from "../core/
 import type { PlayerSim } from "../character/playerSim";
 import { useReducedMotion } from "../core/useReducedMotion";
 import { DOLLY_GOALS, type TransitionState } from "../transition/state";
-import { closeUpScale, setCloseUpBlend, stepCloseUpBlend, wantsCloseUp } from "./closeUp";
+import {
+  closeUpCap,
+  closeUpLookNearerM,
+  closeUpScale,
+  createCloseUp,
+  setCloseUp,
+  stepCloseUp,
+  stepLookNearer,
+} from "./closeUp";
 import { fitScaleForAspect } from "./framing";
 import { setReferenceEye } from "./referenceEye";
 import {
@@ -56,9 +64,9 @@ const DRIVE_BOUNDS: WalkBounds = {
  * The orbit distance is the zoom times the fit scale of the screen (`framing.ts`): a tall phone
  * screen sees little sideways, so the camera backs off until all four houses are in the picture.
  * The aspect is smoothed too, so turning a phone between portrait and landscape glides. While the
- * character drives or is on the pier that scale is capped (`CAMERA.closeUp`, `closeUp.ts`), so the
- * boat is not a speck on a phone; the cap is blended in and out, and the districts' visibility
- * limits read the same scale.
+ * character drives, is on the pier or works out at a station that scale is capped
+ * (`CAMERA.closeUp`, `closeUp.ts`), so neither the boat nor an exercise is a speck on a phone; the
+ * cap is blended in and out, and the districts' visibility limits read the same scale.
  *
  * Driving a vehicle (the boat, stage 12E) the point it follows may lie anywhere on the sea
  * (`DRIVE_BOUNDS`) and the camera backs off by `CAMERA.vehicle.extraDistanceM`, eased (at once
@@ -87,8 +95,8 @@ export function CameraRig({
   const lift = useRef(0);
   /** How many degrees lower (or higher) than the zoom's elevation the camera is (a ride may ask for its own). */
   const elevationShift = useRef(0);
-  /** How far the closer camera of a narrow screen is blended in: 0 = the screen's fit scale, 1 = capped. */
-  const closeUp = useRef(0);
+  /** The closer camera of a narrow screen: how far it is blended in and the cap it goes to. */
+  const [closeUp] = useState(createCloseUp);
   const aspect = useRef(CAMERA.referenceAspect);
   const followX = useRef(sim.follower.x);
   const followZ = useRef(sim.follower.z);
@@ -101,7 +109,7 @@ export function CameraRig({
     probe.current = getProbe();
     return () => {
       probe.current = null;
-      setCloseUpBlend(0);
+      setCloseUp(createCloseUp());
     };
   }, []);
 
@@ -170,11 +178,12 @@ export function CameraRig({
     focus.x = followX.current;
     focus.y = lift.current;
     focus.z = followZ.current;
-    const closeUpKind = activity.kind === "riding" && !riding ? "none" : activity.kind;
-    const wanted = wantsCloseUp(closeUpKind, districtAt(sim.follower)?.id ?? null);
-    closeUp.current = stepCloseUpBlend(closeUp.current, wanted, dt, snap);
-    setCloseUpBlend(closeUp.current);
-    const fitScale = closeUpScale(fitScaleForAspect(aspect.current), closeUp.current);
+    const cap = closeUpCap(activity, districtAt(sim.follower)?.id ?? null);
+    stepCloseUp(closeUp, cap, dt, snap);
+    stepLookNearer(closeUp, activity.kind === "exercising", dt, snap);
+    setCloseUp(closeUp);
+    const screenFit = fitScaleForAspect(aspect.current);
+    const fitScale = closeUpScale(screenFit, closeUp);
     writeRigPose(
       focus,
       zoom.current + extra.current,
@@ -183,6 +192,7 @@ export function CameraRig({
       fitScale,
       elevationShift.current,
     );
+    pose.lookAt.z += closeUpLookNearerM(screenFit, closeUp);
     setReferenceEye(focus, pose.position, fitScale);
     // The door transition: swing in towards the door of the house being entered or left.
     if (transition.dolly > 0 && transition.houseId !== null) {

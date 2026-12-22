@@ -133,3 +133,31 @@ describe("the floating group and the open district list", () => {
     expect(group()).not.toHaveClass("max-lg:invisible");
   });
 });
+
+describe("the name of the thing in use", () => {
+  const name = () => document.querySelector("[data-activity-name]");
+
+  it("stands above the button, in its language, outside the live region and the button's name", () => {
+    render(<ActivityStatus />);
+    act(() => useSceneStore.getState().setStatus("ready"));
+    const press = {
+      id: "bench-press",
+      label: "Bench press",
+      labelLang: "en",
+      startText: "Bench press sehpasına yatıldı.",
+    } as const;
+    act(() => useActivityStore.getState().setActive(press));
+    expect(name()).toHaveTextContent("Bench press");
+    expect(name()).toHaveAttribute("lang", "en");
+    expect(name()?.closest("[aria-live]")).toBeNull();
+    expect(screen.getByRole("button", { name: /^Kalk/ })).not.toHaveTextContent("Bench press");
+    expect(screen.getByTestId("activity-status")).toHaveTextContent(press.startText);
+
+    act(() => useActivityStore.getState().setActive(seesaw));
+    expect(name()).toHaveTextContent(seesaw.label);
+    expect(name()).not.toHaveAttribute("lang");
+
+    act(() => useActivityStore.getState().setActive(null));
+    expect(name()).toBeNull();
+  });
+});

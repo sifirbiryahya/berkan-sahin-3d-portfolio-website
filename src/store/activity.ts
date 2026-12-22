@@ -15,6 +15,8 @@ export interface ActiveUse {
   id: string;
   /** Turkish name of the thing ("Tahterevalli"). */
   label: string;
+  /** Set when the name is English ("Bench press"), so it is read as such (WCAG 3.1.2). */
+  labelLang?: "en";
   /** Said when it is taken ("Tahterevalliye binildi."). */
   startText: string;
   /** Said when it ends, instead of "Kalkıldı." (the boat: "Tekneden inildi."). */

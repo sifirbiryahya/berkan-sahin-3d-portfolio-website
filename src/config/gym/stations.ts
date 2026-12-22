@@ -137,6 +137,8 @@ export interface Station {
   moving: readonly MovingPart[];
   /** What is said when the station is taken. */
   startText: string;
+  /** The closer camera's cap at this station, instead of `CAMERA.closeUp.stationMaxFitScale`. */
+  closeUpFitScale?: number;
 }
 
 /**

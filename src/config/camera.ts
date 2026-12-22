@@ -73,13 +73,36 @@ export const CAMERA = {
   },
   /**
    * A closer camera on a narrow screen (stage 12F), while the character drives, rides or is on the
-   * pier: the fit scale (4.66 on a 390 x 844 phone, which makes a boat 30 to 40 px wide; about 60 px with the cap) is capped at
-   * `maxFitScale`, so the thing the visitor steers stays in view. Wide screens (scale below the cap)
+   * pier or works out at a gym station: the fit scale (4.66 on a 390 x 844 phone, which makes a boat
+   * 30 to 40 px wide; about 60 px with the cap) is capped at `maxFitScale`, so the thing the visitor
+   * steers stays in view. Wide screens (scale below the cap)
    * are untouched. The cap is blended in and out at `smoothing` (per second); under reduced motion
    * it applies at once. The visibility limits of the districts and of the square's detail read the
    * same capped scale (`closeUp.ts`).
    */
-  closeUp: { maxFitScale: 2.2, smoothing: 3 },
+  closeUp: {
+    maxFitScale: 2.2,
+    /**
+     * The closer cap while the character works out at a gym station (stage 17B), so the movement
+     * can be made out on a phone: the body is about 115 px tall on a 390 x 844 screen (20 px without
+     * the cap). A station may ask for its own (`Station.closeUpFitScale`).
+     */
+    stationMaxFitScale: 0.85,
+    /**
+     * At a station a narrow screen's camera looks this much nearer (metres on the ground, towards
+     * itself), so the body stands in the middle of the screen: lower down, the "Aletler" and "Kalk"
+     * buttons covered the legs, which are the movement on the leg machines.
+     */
+    stationLookNearerM: 5,
+    /**
+     * The caps are for narrow screens only: up to a fit scale of `from` (a laptop is near 1) they do
+     * nothing, from `to` on they hold in full, in between they come in evenly (a tablet).
+     */
+    narrow: { from: 1.3, to: 2.2 },
+    smoothing: 3,
+    /** Below this blend the cap is not in force: the next one applies at once, unseen. */
+    settledBlend: 0.001,
+  },
   /** Metres of zoom per mouse-wheel notch. */
   wheelZoomStep: 2,
   /** Wheel movement that counts as one notch: a mouse notch is 100 px; a trackpad sends many small ones. */

@@ -50,7 +50,8 @@ function standUp(): void {
  * The status of the character's activity (docs/adr/0019, 12C): a polite live region that says what
  * it does (WCAG 4.1.3), and, while it sits, uses an apparatus or drives the boat, a "Kalk" button
  * ("İn" for the boat, also out at sea) above the bar that ends it (Escape does the same, unless
- * something else used the key first).
+ * something else used the key first). The name of the thing in use is written above the button; it
+ * is plain text, outside the live region and the button's name, so it is not announced twice.
  */
 export function ActivityStatus() {
   const ready = useSceneStore((state) => state.status === "ready");
@@ -116,9 +117,17 @@ export function ActivityStatus() {
           <GlassPanel
             {...{ [STAND_UP_ATTRIBUTE]: "" }}
             padding="none"
-            className="p-1"
+            className="flex flex-col p-1"
             ref={standUpPanel}
           >
+            {/* A long name is cut off instead of widening the group off a narrow screen. */}
+            <p
+              data-activity-name
+              lang={active?.labelLang}
+              className="max-w-36 self-center truncate px-2 pt-0.5 pb-1 text-xs font-semibold text-foreground-muted"
+            >
+              {active?.label}
+            </p>
             <Button
               ref={standUpButton}
               variant="secondary"
