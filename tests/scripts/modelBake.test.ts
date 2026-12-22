@@ -701,6 +701,32 @@ describe("box parts, drop and keepNodes", () => {
     ).toThrow(/no material called "nope"/);
   });
 
+  it("gives a whole connected piece to the part that names its middle, whatever its material", () => {
+    // The right triangle spans (10, 0, 0)..(11, 1, 0) and is of the "pad" material.
+    const parts = bakeGlb(
+      sketchfabOptions(twoNodeGlb(), {
+        parts: [
+          { name: "lever", pieces: [[10.5, 0.5, 0]] },
+          { name: "pads", materials: ["pad"], box: { min: [-1, -1, -1], max: [2, 2, 1] } },
+        ],
+      }),
+    );
+    expect(parts.map((part) => [part.name, triangleCount([part])])).toEqual([
+      ["lever", 1],
+      ["pads", 1],
+    ]);
+    expect(parts[0]?.positions.slice(0, 3)).toEqual([10, 0, 0]);
+    const stats: BakeStats = {};
+    const dropped = bakeGlb(
+      sketchfabOptions(twoNodeGlb(), { drop: { pieces: [[10.5, 0.5, 0]] }, stats }),
+    );
+    expect(triangleCount(dropped)).toBe(1);
+    expect(stats.droppedTriangles).toBe(1);
+    expect(() =>
+      bakeGlb(sketchfabOptions(twoNodeGlb(), { drop: { pieces: [[4, 4, 4]] } })),
+    ).toThrow(/No connected piece is centred on \(4, 4, 4\)/);
+  });
+
   it("bakes only the kept nodes and their subtrees", () => {
     const parts = bakeGlb(sketchfabOptions(twoNodeGlb(), { keepNodes: ["right"] }));
     expect(triangleCount(parts)).toBe(1);

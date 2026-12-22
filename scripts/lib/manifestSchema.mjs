@@ -24,6 +24,7 @@ const part = z.object({
   colors: z.array(hexColor).optional(),
   colorTolerance: z.number().positive().optional(),
   box: box.optional(),
+  pieces: z.array(vector3).optional(),
 });
 
 const entry = z.object({
@@ -57,6 +58,7 @@ const entry = z.object({
       materials: z.array(z.string().min(1)).optional(),
       nodes: z.array(z.string().min(1)).optional(),
       boxes: z.array(box).optional(),
+      pieces: z.array(vector3).optional(),
     })
     .optional(),
   keepNodes: z.array(z.string().min(1)).optional(),

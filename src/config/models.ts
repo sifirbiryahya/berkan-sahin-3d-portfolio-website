@@ -56,15 +56,21 @@ const partSchema = z
     colorTolerance: z.number().positive().optional(),
     /** A triangle whose centroid lies inside the box belongs to the part (after the node and material rules). */
     box: boxSchema.optional(),
+    /**
+     * Whole connected pieces of the model (a machine's moving lever with its roller and bolts), each
+     * named by the middle of its bounds in the baked file's coordinates; wins over the other rules.
+     */
+    pieces: z.array(vector3).optional(),
   })
   .refine(
     (part) =>
       (part.nodes?.length ?? 0) +
         (part.materials?.length ?? 0) +
         (part.colors?.length ?? 0) +
+        (part.pieces?.length ?? 0) +
         (part.box ? 1 : 0) >
       0,
-    { message: "a part needs source nodes, materials, palette colours or a box" },
+    { message: "a part needs source nodes, materials, palette colours, pieces or a box" },
   );
 
 const remapSchema = z.object({
@@ -109,6 +115,7 @@ const baseEntrySchema = z.object({
       materials: z.array(z.string().min(1)).optional(),
       nodes: z.array(z.string().min(1)).optional(),
       boxes: z.array(boxSchema).optional(),
+      pieces: z.array(vector3).optional(),
     })
     .optional(),
   /** Bake only these source nodes and everything below them (one file holding several models). */

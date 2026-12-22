@@ -412,6 +412,9 @@ export function determinant3(m) {
  * @property {number} [colorTolerance] how far (linear rgb distance) a texel may be from a listed colour, default `COLOR_MATCH_TOLERANCE`
  * @property {Box} [box] a triangle whose centroid lies inside this box belongs to it (to cut a moving
  *   piece out of a mesh that is one piece in the source)
+ * @property {[number, number, number][]} [pieces] whole connected pieces of the model (a lever, a
+ *   roller, a bolt), each named by the middle of its bounds in the baked file's coordinates (within
+ *   `PIECE_TOLERANCE_M`). Wins over every other rule: a moving lever keeps its chrome bolts.
  */
 
 /**
@@ -419,6 +422,7 @@ export function determinant3(m) {
  * @property {string[]} [materials] every triangle of these materials
  * @property {string[]} [nodes] every triangle of these nodes and everything below them
  * @property {Box[]} [boxes] every triangle whose centroid lies inside one of these boxes
+ * @property {[number, number, number][]} [pieces] whole connected pieces, as `PartSpec.pieces`
  */
 
 /**
@@ -613,12 +617,90 @@ function transformPositions(position, world) {
   return out;
 }
 
+/** How far (metres, per axis) the middle of a connected piece may be from the point that names it. */
+export const PIECE_TOLERANCE_M = 0.004;
+/** Vertices this close (metres) are one point when the connected pieces are found. */
+const PIECE_WELD_M = 5e-4;
+/** The owner of the pieces that are thrown away. */
+const DROPPED = Symbol("dropped");
+
+/**
+ * Finds the connected pieces of a model (triangles that share a point, whatever mesh or material
+ * they come from) and who claims them: a lookup from an entry of `prepared` and one of its vertices to
+ * the claiming part's name, `DROPPED`, or undefined.
+ * @param {{ positions: Float64Array, indices: ArrayLike<number> }[]} prepared
+ * @param {readonly number[]} shift the placement shift (the points are in the baked file's coordinates)
+ * @param {readonly { owner: string | symbol, points: readonly (readonly [number, number, number])[] }[]} claims
+ * @returns {(entry: number, vertex: number) => string | symbol | undefined}
+ */
+function claimPieces(prepared, shift, claims) {
+  const points = new Map();
+  const welded = prepared.map(({ positions }) => {
+    const ids = new Int32Array(positions.length / 3);
+    for (let i = 0; i < ids.length; i += 1) {
+      const key = [0, 1, 2].map((c) => Math.round(positions[i * 3 + c] / PIECE_WELD_M)).join(",");
+      let id = points.get(key);
+      if (id === undefined) points.set(key, (id = points.size));
+      ids[i] = id;
+    }
+    return ids;
+  });
+  const parent = Int32Array.from({ length: points.size }, (_, i) => i);
+  const find = (start) => {
+    let at = start;
+    while (parent[at] !== at) at = parent[at] = parent[parent[at]];
+    return at;
+  };
+  prepared.forEach(({ indices }, entry) => {
+    const ids = welded[entry];
+    for (let i = 0; i + 2 < indices.length; i += 3) {
+      parent[find(ids[indices[i]])] = find(ids[indices[i + 1]]);
+      parent[find(ids[indices[i + 1]])] = find(ids[indices[i + 2]]);
+    }
+  });
+  const bounds = new Map();
+  prepared.forEach(({ positions, indices }, entry) => {
+    for (const vertex of indices) {
+      const root = find(welded[entry][vertex]);
+      let box = bounds.get(root);
+      if (!box) {
+        bounds.set(
+          root,
+          (box = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] }),
+        );
+      }
+      for (let c = 0; c < 3; c += 1) {
+        const value = positions[vertex * 3 + c] + shift[c];
+        box.min[c] = Math.min(box.min[c], value);
+        box.max[c] = Math.max(box.max[c], value);
+      }
+    }
+  });
+  const owners = new Map();
+  for (const { owner, points: named } of claims) {
+    for (const point of named) {
+      let found = false;
+      for (const [root, { min, max }] of bounds) {
+        const near = point.every(
+          (value, c) => Math.abs((min[c] + max[c]) / 2 - value) <= PIECE_TOLERANCE_M,
+        );
+        if (!near) continue;
+        found = true;
+        owners.set(root, owner);
+      }
+      if (!found) throw new Error(`No connected piece is centred on (${point.join(", ")})`);
+    }
+  }
+  return (entry, vertex) => owners.get(find(welded[entry][vertex]));
+}
+
 /**
  * Bake a GLB into parts that hold world-space (model-space after the placement) positions,
  * normals, linear vertex colours and indices.
  *
  * Where a triangle goes, first rule that applies wins:
- *   1. `drop` (nodes, materials, boxes): thrown away;
+ *   1. `drop` (nodes, materials, pieces, boxes): thrown away;
+ *   1b. a part whose `pieces` name the connected piece it belongs to;
  *   2. a part whose `nodes` hold its node or an ancestor;
  *   3. a part whose `materials` hold its material;
  *   4. a part whose `box` holds its centroid (in the order of `parts`);
@@ -627,7 +709,7 @@ function transformPositions(position, world) {
  *      alpha (factor times texture, the mean of the corners) below `GLASS_MAX_ALPHA` (a blended
  *      triangle below `INVISIBLE_ALPHA` draws nothing and is dropped);
  *   7. the body.
- * Boxes (`drop.boxes`, `PartSpec.box`) are in the coordinates of the baked file: the centring and
+ * Boxes and pieces (`drop.boxes`, `PartSpec.box`, `pieces`) are in the coordinates of the baked file: the centring and
  * grounding are measured on every triangle that rules 1's nodes and materials keep, before any box
  * is applied, and are not measured again after a box drops triangles.
  *
@@ -679,7 +761,11 @@ export function bakeGlb(options) {
   const colorPartOf = colorMatcher(colorSpecs);
   const boxSpecs = options.parts.filter((spec) => spec.box !== undefined);
   const dropBoxes = options.drop?.boxes ?? [];
-  const usesBoxes = boxSpecs.length > 0 || dropBoxes.length > 0;
+  const pieceClaims = [
+    ...options.parts.map((spec) => ({ owner: spec.name, points: spec.pieces ?? [] })),
+    { owner: DROPPED, points: options.drop?.pieces ?? [] },
+  ].filter(({ points }) => points.length > 0);
+  const usesBoxes = boxSpecs.length > 0 || dropBoxes.length > 0 || pieceClaims.length > 0;
   const autoGlass = options.autoGlass === true;
 
   const primitives = collectPrimitives(doc, options.parts, {
@@ -723,8 +809,25 @@ export function bakeGlb(options) {
     }
     boxShift = shiftOf(min, max);
   }
+  const pieceOwner =
+    pieceClaims.length === 0
+      ? null
+      : claimPieces(
+          prepared.map(({ primitive, positions }) => ({
+            positions,
+            indices:
+              primitive.indices !== undefined
+                ? readAccessor(doc, primitive.indices).array
+                : Uint32Array.from({ length: positions.length / 3 }, (_, i) => i),
+          })),
+          boxShift,
+          pieceClaims,
+        );
 
-  for (const { primitive, part, node, materialName, world, position, positions } of prepared) {
+  for (const [
+    entryIndex,
+    { primitive, part, node, materialName, world, position, positions },
+  ] of prepared.entries()) {
     const normalMat = normalMatrix(world);
     const flip = determinant3(world) < 0;
     if (primitive.attributes.NORMAL === undefined) {
@@ -821,6 +924,7 @@ export function bakeGlb(options) {
     const glassByAlpha = autoGlass && unclaimed && !glassWhole && base.blend;
     const perTriangle =
       dropBoxes.length > 0 ||
+      pieceOwner !== null ||
       (unclaimed && (colorSpecs.length > 0 || boxSpecs.length > 0 || glassByAlpha));
 
     if (perTriangle) {
@@ -848,6 +952,18 @@ export function bakeGlb(options) {
         const ib = indices[i + 1] ?? 0;
         const ic = indices[i + 2] ?? 0;
         let ownerName = part;
+        const claimed = pieceOwner?.(entryIndex, ia);
+        if (claimed === DROPPED) {
+          stats.droppedTriangles += 1;
+          continue;
+        }
+        if (typeof claimed === "string") {
+          const owner = partNamed(claimed);
+          const corners = [copyOf(owner, ia), copyOf(owner, ib), copyOf(owner, ic)];
+          if (flip) owner.indices.push(corners[0], corners[2], corners[1]);
+          else owner.indices.push(...corners);
+          continue;
+        }
         if (usesBoxes) {
           const [x, y, z] = centroid(ia, ib, ic);
           if (dropBoxes.some((box) => insideBox(box, x, y, z))) {

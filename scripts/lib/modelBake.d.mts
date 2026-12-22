@@ -28,12 +28,14 @@ export interface PartSpec {
   colors?: string[];
   colorTolerance?: number;
   box?: Box;
+  pieces?: [number, number, number][];
 }
 
 export interface DropSpec {
   materials?: string[];
   nodes?: string[];
   boxes?: Box[];
+  pieces?: [number, number, number][];
 }
 
 export interface BakeStats {
