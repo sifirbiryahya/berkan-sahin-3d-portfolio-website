@@ -11,7 +11,7 @@ Plan: `docs/plans/stage-16-gym.md` (onay 2026-12-03). Kararlar: ADR-0023 (Sketch
 | 16A   | Model hattı büyük Sketchfab dosyalarını okur, sadeleştirir, parçalara ayırır ve sıkıştırır. Yeni bağımlılık yok.                    |
 | 16B   | 19 kaynaktan 21 model (yaklaşık 3 milyon üçgenden model başına en çok 6 bine). Atıf sayfası `/kaynaklar`, Ayarlar panelinden bağlı. |
 | 16C   | Gym güneye uzadı: tenteli makine salonu. Platformdaki bench, squat rack, dambıl rafı ve kablo istasyonu gerçek modellerle değişti.  |
-| 16D   | İstasyonlar veriyle tanımlanır; 13 yeni hareket. Barlar, dambıllar, EZ bar ve lat pulldown barı karakterle birlikte hareket eder.   |
+| 16D   | İstasyonlar veriyle tanımlanır; 13 yeni hareket. Barlar, dambıllar ve makinelerin kolları karakterle birlikte hareket eder.         |
 | 16E   | "Aletler" menüsünde 16 istasyon: serbest ağırlık, makineler, kardiyo.                                                               |
 | 16F   | Görsel kontrol: dolu dambıl rafları ve dambıl alanı, açık renk salon zemini. Telefon bütçesi düzeltildi.                            |
 
@@ -23,15 +23,34 @@ Next.js 16.4.4, bilinen açık yüzünden derlenmiyordu; sahibin onayıyla 16.4.
 | -------- | ------------------------------------ | ---------------------------------------- |
 | spawn    | 101 / 151 bin                        | 96 / 133 bin                             |
 | lunapark | 82 / 140 bin                         | 103 / 238 bin                            |
-| gym      | 108 / 131 bin                        | 95 / 226 bin                             |
+| gym      | 116 / 131 bin                        | 106 / 225 bin                            |
 
 Düzeltmeden önce telefonda gym 126 çağrı, lunapark 177 bin üçgendi. Telefonun meydandaki üçgen payı dar: sınırın %94'ü.
 
-Gym'in kendisi: 21 çizim çağrısı (sınır 30).
+Gym'in kendisi: 29 çizim çağrısı (sınır 30).
+
+## Hareketlerin düzeltilmesi (sahibin incelemesi, 2026-12-22)
+
+Sahibi hareketlerin yarım kaldığını söyledi; 16 istasyonun hepsi yeniden incelendi.
+
+| İstasyon       | Sorun                                | Şimdi                                                                   |
+| -------------- | ------------------------------------ | ----------------------------------------------------------------------- |
+| Bench press    | Bar yarı yolda dönüyordu             | Bar göğse iner, kollar yukarıda düzelir                                 |
+| Pec deck       | Makine duruyordu, boşluk çekiliyordu | İki kol menteşesinde kapanır, ön kollar minderin arkasında              |
+| Leg press      | İtilen bir şey yoktu                 | Ağırlıklı kızak ray üzerinde gider gelir, tabanlar plakada              |
+| Bacak uzatma   | Bacak silindirin içinden geçiyordu   | Silindir baldırla birlikte kalkar                                       |
+| Bacak bükme    | Karakter ters oturuyordu             | Doğru yöne oturur, silindiri baldırıyla aşağı çeker                     |
+| Oturarak çekiş | Makine duruyordu                     | Plakalı kollar tutamaçla göğse gelir                                    |
+| Bisiklet       | Pedallar duruyordu                   | Pedallar ayaklarla döner, yavaş başlar ve yavaş durur                   |
+| Lat pulldown   | Bar havada asılıydı                  | Bar makaraya kabloyla bağlı, kablo uzayıp kısalır                       |
+| Bütün aletler  | Harekete bir anda geçiliyordu        | Yürür, oturur, tutar, tekrar eder; bitince bırakır, kalkar ve uzaklaşır |
+
+Denetim (`three-specialist`, `code-reviewer`): kritik sayılan tek bulgu, iniş sırasında "Hareketi azalt" açılınca karakterin alete geri dönmesiydi. Düzeltildi ve testi yazıldı; eski tıklamanın iptal edilememesi de öyle.
 
 ## Doğrulama
 
-- `npm run lint`, `typecheck`, `format:check`, `build` temiz. Vitest: 250 dosya, 3 445 test geçti. `npm audit`: 0 açık.
+- Hareketlerin düzeltilmesinden sonra tam e2e (GPU, 3 worker): 736 geçti, 48 atlandı, 0 başarısız. Aşağıdaki e2e satırı ondan önceki koşulardır.
+- `npm run lint`, `typecheck`, `format:check`, `build` temiz. Vitest: 250 dosya, 3 478 test geçti. `npm audit`: 0 açık.
 - Tam e2e (GPU, 3 worker): denetim düzeltmelerinden önce 736 geçti, 48 atlandı, 0 başarısız. Düzeltmelerden sonra 734 geçti, 48 atlandı, 2 başarısız: aynı gym testi (masaüstü ve mobil) durum metninin eski halini bekliyordu. Test güncellendi ve gym testleri yeniden koşuldu: 19 geçti, 1 atlandı, 0 başarısız.
 - `npm run models:bake` yeniden koşuldu: çıktı birebir aynı.
 - 16 istasyonun hepsi kullanımdayken üç açıdan fotoğraflandı: eller, oturma ve ayaklar yerinde.
@@ -49,7 +68,7 @@ Yeni modellerin hepsi CC BY 4.0; atıflar `public/models/LICENSES.md`'de ve site
 
 ## Bilinen sınırlar
 
-1. Pec deck, oturarak çekiş, leg press, bacak uzatma ve bacak bükme makinelerinde yalnız karakter hareket eder, makine sabit durur.
+1. Makinelerin ağırlık blokları (plaka kuleleri), koşu bandının kayışı ve bisikletin gidonu hareket etmez; her biri ek çizim çağrısı ister ve telefonda 4 çağrı pay kaldı.
 2. Modellerin dokuları atıldı; makineler düz renklidir. Karşılığında marka logoları yok ve çizim çağrısı artmıyor.
 3. Ücretsiz omuz makinesi bulunamadı; omuz press dik sehpada dambılla yapılır.
 4. Eğik bench, Roman chair, Power Tower, kablo istasyonu, dolaplar ve su sebili dekordur.

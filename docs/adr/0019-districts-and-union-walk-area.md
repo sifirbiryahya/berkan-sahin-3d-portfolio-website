@@ -658,3 +658,13 @@ Denetim üretim derlemesinde, GPU'lu tarayıcıda ve `?quality=medium` ile yapı
 - **Karar:** meydanın küçük eşyası, hayvanları, gece ışıkları ve bölgelerin ince ayrıntısı artık 16:9 ekranın kamerasının duracağı noktadan ölçülür (`src/three/camera/referenceEye.ts`), sınırlar ölçeklenmez. Telefon, masaüstünün gizlediğini gizler.
 - **Değişmeyen:** bölgelerin kendisi ve meydanın büyük eşyası (`SQUARE_DETAIL.far`: çeşme, ağaç ev, çitler) gerçek kameradan ve ölçekli sınırla ölçülür. Telefonun geniş görüntüsünde bunlar hâlâ seçilir.
 - **Sonuç (gece, telefon):** gym 108 çağrı, lunapark 140 bin üçgen.
+
+## Ek: aşama 16, alete çıkış, hareket ve iniş (2026-12-22)
+
+İlk halinde karakter `sitDownS` boyunca kayarak alete geçiyor, "Kalk" deyince de bir anda ayağa dönüyordu. Bu ek 12D'deki o akışın yerine geçer.
+
+- **Aşamalar** (`life/exercise/stage.ts`): yürü → otur (ya da üstüne bas) → yerleş → ağırlığı tut → tekrar et. Tek saat ilerler; inişte önce süren tekrar tamamlanır, sonra aynı yol geriye oynar. Süreler `GYM_TRANSITION` içindedir. İstasyonun girişi (`StationEntry`) nerede durulacağını, hangi yandan oturulacağını ve ağırlığa nasıl uzanılacağını söyler.
+- **Temas** (`config/gym/linkage.ts`): makinenin kolu kendi menteşesinde döner. El, taban ve baldırın yeri aynı ölçülerden hesaplanır; pozlar iki kemikli ters kinematikle oraya uzanır. Testler teması 3 cm içinde tutar (pedalda 6 cm).
+- **İnerken gelen komut:** yeni bir tıklama ya da alet seçimi bekler ve karakter ayağa kalkınca yapılır. Son komut geçerlidir; yürüme tuşu ya da "Kalk" bekleyeni siler. Bölge ve ev bağlantıları beklemez, karakteri hemen alır.
+- **Hareketi azalt:** çıkış ve iniş oynatılmaz. İniş sırasında açılırsa karakter hemen iner ve bekleyen komut yapılır.
+- "Kalktı" duyurusu iniş başlarken bir kez söylenir.
