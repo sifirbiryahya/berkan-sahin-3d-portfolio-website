@@ -149,12 +149,29 @@ window.renderNodes = async (url) => {
 window.ready = true;
 </script></body></html>`;
 
-/** Serve the page and the repository's files (GET only; nothing outside the repository). */
+/** The only folders the preview server reads from: never the root (.env, .git) or anything else. */
+const SERVED = [
+  "public/models",
+  "assets/models",
+  "node_modules/three/build",
+  "node_modules/three/examples/jsm",
+];
+
+/** May this repository-relative path be served? In a served folder, with no dot-file on the way. */
+function isServed(relative) {
+  const segments = relative.split(path.sep);
+  if (segments.some((segment) => segment.startsWith("."))) return false;
+  return SERVED.some((folder) => segments.join("/").startsWith(`${folder}/`));
+}
+
+/** Serve the page, the models and three.js (GET only; `SERVED`), to this script's browser only. */
 function serve() {
   const server = createServer(async (request, response) => {
     try {
       const url = new URL(request.url ?? "/", "http://localhost");
       if (request.method !== "GET") throw new Error("method");
+      // Another host name that resolves here (DNS rebinding) gets nothing.
+      if (request.headers.host !== `127.0.0.1:${server.address().port}`) throw new Error("host");
       if (url.pathname === PAGE_PATH) {
         response.writeHead(200, { "content-type": MIME[".html"] });
         response.end(PAGE);
@@ -162,7 +179,7 @@ function serve() {
       }
       const file = path.resolve(ROOT, `.${decodeURIComponent(url.pathname)}`);
       const relative = path.relative(ROOT, file);
-      if (relative.startsWith("..") || path.isAbsolute(relative)) throw new Error("outside");
+      if (path.isAbsolute(relative) || !isServed(relative)) throw new Error("not served");
       if (!(await stat(file)).isFile()) throw new Error("not a file");
       response.writeHead(200, {
         "content-type": MIME[path.extname(file)] ?? "application/octet-stream",
@@ -212,7 +229,14 @@ const browser = await chromium.launch({
 try {
   const page = await browser.newPage({ viewport: { width: size, height: size } });
   page.on("pageerror", (error) => process.stderr.write(`page error: ${error.message}\n`));
-  await page.goto(`http://127.0.0.1:${port}${PAGE_PATH}`);
+  // A downloaded GLB may name outside files: the page only ever talks to this server.
+  const origin = `http://127.0.0.1:${port}`;
+  await page.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    const local = url.origin === origin || url.protocol === "blob:" || url.protocol === "data:";
+    return local ? route.continue() : route.abort();
+  });
+  await page.goto(`${origin}${PAGE_PATH}`);
   await page.waitForFunction(() => window.ready === true);
 
   for (const id of ids) {

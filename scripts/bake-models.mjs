@@ -54,6 +54,8 @@ const OUT_DIR = path.join(ROOT, "public", "models");
 const LICENSES = path.join(OUT_DIR, "LICENSES.md");
 const BOUNDS_FILE = path.join(ROOT, "src", "config", "modelBounds.json");
 const CREDITS_FILE = path.join(ROOT, "src", "content", "modelCredits.json");
+/** The licence every credited source must carry (its `asset.extras.license` starts with it). */
+const CREDITED_LICENCE = "CC-BY-4.0";
 /**
  * Embedded pictures (Sketchfab's photo textures) are read at most this many pixels wide or high: the
  * bake samples one colour per vertex, so a smaller picture is a cheap low-pass filter (fabric weave
@@ -162,6 +164,10 @@ for (const entry of manifest.models) {
       // A CC BY model must be credited: its row names the author and the source the file names.
       if (!row.includes(credit.author)) {
         throw new Error(`the LICENSES.md row does not name the author "${credit.author}"`);
+      }
+      if (!credit.title) throw new Error("the source names no title to credit");
+      if (!credit.license.startsWith(CREDITED_LICENCE)) {
+        throw new Error(`the source's licence is "${credit.license}", not ${CREDITED_LICENCE}`);
       }
       if (!row.includes(credit.source)) {
         throw new Error(`the LICENSES.md row does not link the source ${credit.source}`);

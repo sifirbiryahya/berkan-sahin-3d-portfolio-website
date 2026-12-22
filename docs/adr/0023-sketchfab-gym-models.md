@@ -33,3 +33,7 @@ The atlas path (ADR-0022) needs one material and UVs in 0..1; 7 of the 19 qualif
 - Fine texture detail and the brand logos are gone; colours follow the owner's palette by manifest `recolor`/`remap` rows, which need care for every new model (the preview tool shows the result).
 - Re-baking needs the 315 MB of sources from Sketchfab; without them the gym rows fail and nothing is overwritten.
 - A new CC BY model needs a manifest row, a LICENSES.md row with its author and link, and a re-bake (which updates the credits page).
+
+## Ek: dambıl rafı (2026-12-22)
+
+`weight_room_set_2` kaynağında dambıllar rafın üstünde değil, yerde duruyor. Bake sırasında atılırlar (`drop.boxes`); yalnız rafın iskeleti kalır. Her rafın üç tablasına 18 altıgen dambıl kodla dizilir (`GYM_MACHINE_DETAIL.dumbbellRack`). Salon zemini açık gridir, çünkü siyah ve lacivert makineler platformun koyu kauçuğunda seçilmiyordu.

@@ -651,3 +651,10 @@ Denetim üretim derlemesinde, GPU'lu tarayıcıda ve `?quality=medium` ile yapı
   - `rideMotion.test.ts`, `rideSeats.test.ts` ve `squareLife.test.ts` içinde `riding` bloğu (ADR-0020 eki).
   - Eski testler güncellendi: `districts.test.ts`, `navigation.test.ts`, `worldGrid.test.ts`, `shadowFrame.test.ts` (artık kapalı bölge kalmadı; test yapay bir kapalı bölgeyle yazıldı).
 - **E2E:** `e2e/lunapark.spec.ts`, masaüstü ve telefonda yeşil. Tam takım bir kez çalıştı (GPU, 2 worker): 676 geçti, 46 atlandı, kalan yok.
+
+## Ek: aşama 16, telefonda küçük eşyanın gizlenmesi (2026-12-22)
+
+- **Sorun:** dar ekranda kamera karakterden çok daha uzakta döner (390×844'te ölçek 4,66, yaklaşık 110 m). Gizleme sınırları bu ölçekle çarpılıyordu, bu yüzden telefon uzak bölgelerden bile meydanın bütün saksı ve çiçeklerini çiziyordu. Gym 126 çağrı, lunapark 177 bin üçgen: ikisi de `low` sınırının üstünde.
+- **Karar:** meydanın küçük eşyası, hayvanları, gece ışıkları ve bölgelerin ince ayrıntısı artık 16:9 ekranın kamerasının duracağı noktadan ölçülür (`src/three/camera/referenceEye.ts`), sınırlar ölçeklenmez. Telefon, masaüstünün gizlediğini gizler.
+- **Değişmeyen:** bölgelerin kendisi ve meydanın büyük eşyası (`SQUARE_DETAIL.far`: çeşme, ağaç ev, çitler) gerçek kameradan ve ölçekli sınırla ölçülür. Telefonun geniş görüntüsünde bunlar hâlâ seçilir.
+- **Sonuç (gece, telefon):** gym 108 çağrı, lunapark 140 bin üçgen.
