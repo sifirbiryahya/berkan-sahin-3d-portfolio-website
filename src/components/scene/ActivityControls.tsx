@@ -27,10 +27,12 @@ const OPTION_CLASS =
 /**
  * The list's panel: it scrolls when it does not fit, and ends below the sound and settings buttons.
  * On a very low window (a phone on its side, a large zoom) there is no room for both: there it may
- * cover them while it is open. The scroll padding keeps a focused entry clear of the fade.
+ * cover them while it is open, but never leave the screen. The name above "Kalk" makes the group the
+ * list hangs from taller (`--activity-name-height`, set by the group). The scroll padding
+ * keeps a focused entry clear of the fade (which a very low window has no room for).
  */
 const LIST_PANEL_CLASS =
-  "absolute right-0 bottom-full mb-2 max-h-[calc(100svh-16rem)] max-w-[calc(100vw-1.5rem)] min-w-52 scroll-pb-10 overflow-y-auto p-1.5 [scrollbar-color:var(--color-border-strong)_transparent] [scrollbar-width:thin] [@media(max-height:30rem)]:max-h-[calc(100svh-11rem)]";
+  "absolute right-0 bottom-full mb-2 max-h-[calc(100svh-16rem-var(--activity-name-height,0rem))] max-w-[calc(100vw-1.5rem)] min-w-52 scroll-pb-10 overflow-y-auto p-1.5 [scrollbar-color:var(--color-border-strong)_transparent] [scrollbar-width:thin] [@media(max-height:30rem)]:scroll-pb-1.5 [@media(max-height:30rem)]:max-h-[calc(100svh-11rem-var(--activity-name-height,0rem))]";
 
 /** The attribute that marks the menu's button (the stand-up button hands the focus to it). */
 export const ACTIVITY_MENU_ATTRIBUTE = "data-activity-menu";
@@ -207,7 +209,7 @@ export function ActivityMenu() {
           <div
             aria-hidden
             data-more-below
-            className="pointer-events-none sticky -bottom-1.5 -mt-10 flex h-10 items-end justify-center bg-linear-to-t from-background to-transparent"
+            className="pointer-events-none sticky -bottom-1.5 -mt-10 flex h-10 items-end justify-center bg-linear-to-t from-background to-transparent [@media(max-height:30rem)]:hidden"
           >
             <ChevronDown className="size-5 text-secondary" />
           </div>

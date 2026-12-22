@@ -108,7 +108,7 @@ export function ActivityStatus() {
       <div
         data-activity-group
         className={[
-          "pointer-events-none fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(7rem,calc(var(--safe-bottom)+6.5rem))] z-(--z-raised) flex items-end gap-2 *:pointer-events-auto sm:right-[max(1rem,var(--safe-right))]",
+          "pointer-events-none fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(7rem,calc(var(--safe-bottom)+6.5rem))] z-(--z-raised) flex items-end gap-2 *:pointer-events-auto has-data-activity-name:[--activity-name-height:1.5rem] sm:right-[max(1rem,var(--safe-right))]",
           districtListOpen ? "max-lg:invisible" : "",
         ].join(" ")}
       >
@@ -117,14 +117,16 @@ export function ActivityStatus() {
           <GlassPanel
             {...{ [STAND_UP_ATTRIBUTE]: "" }}
             padding="none"
-            className="flex flex-col p-1"
+            // Wide enough for the longest name, so "Aletler" does not move from one thing to the
+            // next; a share of the screen at most, so enlarged text does not widen it further.
+            className="flex min-w-[min(8.5rem,35vw)] flex-col p-1"
             ref={standUpPanel}
           >
             {/* A long name is cut off instead of widening the group off a narrow screen. */}
             <p
               data-activity-name
               lang={active?.labelLang}
-              className="max-w-36 self-center truncate px-2 pt-0.5 pb-1 text-xs font-semibold text-foreground-muted"
+              className="max-w-40 self-center truncate px-2 pt-0.5 pb-1 text-xs font-semibold text-foreground-muted"
             >
               {active?.label}
             </p>

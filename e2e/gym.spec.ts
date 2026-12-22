@@ -184,6 +184,49 @@ test.describe("the gym on a phone", () => {
   });
 });
 
+/** Screens the "Aletler" list must fit: a phone, the same one on its side, a tablet, a page at 400% zoom. */
+const LIST_SCREENS = [
+  { width: 390, height: 844 },
+  { width: 844, height: 390 },
+  { width: 768, height: 1024 },
+  { width: 320, height: 256 },
+] as const;
+/** Lower than this the list may cover the corner buttons while it is open (there is no other room). */
+const LOW_SCREEN_PX = 480;
+
+test.describe("the gym's list while a station is in use", () => {
+  test.setTimeout(SCENE_TIMEOUT_MS + WALK_TIMEOUT_MS * 2);
+
+  test("stays on the screen and clear of the corner buttons", async ({ page, isMobile }) => {
+    test.skip(isMobile, "the sizes are set here: one project is enough");
+    await seedSettings(page, { motion: "reduce" });
+    await openGym(page);
+    await chooseFromList(page, STATION_IDS.benchPress);
+    await expect(page.locator("[data-activity-name]")).toBeVisible();
+    for (const screen of LIST_SCREENS) {
+      await page.setViewportSize(screen);
+      await toolsButton(page).click();
+      const list = page.getByRole("list", { name: ACTIVITY_TEXT.listLabel });
+      await expect(list).toBeVisible();
+      const top = await list.evaluate((node) => {
+        const panel = node.parentElement;
+        if (!panel) throw new Error("the list has no panel");
+        return panel.getBoundingClientRect().top;
+      });
+      expect(top, `${screen.width}x${screen.height}`).toBeGreaterThanOrEqual(0);
+      if (screen.height > LOW_SCREEN_PX) {
+        const settings = await page.getByRole("button", { name: "Ayarlar" }).boundingBox();
+        if (!settings) throw new Error("no settings button");
+        expect(top, `${screen.width}x${screen.height}`).toBeGreaterThanOrEqual(
+          settings.y + settings.height,
+        );
+      }
+      await toolsButton(page).click();
+      await expect(list).toBeHidden();
+    }
+  });
+});
+
 test.describe("the gym", () => {
   test.setTimeout(SCENE_TIMEOUT_MS + WALK_TIMEOUT_MS * 3);
 
