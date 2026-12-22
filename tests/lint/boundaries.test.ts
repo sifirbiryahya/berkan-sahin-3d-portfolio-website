@@ -1,7 +1,7 @@
 import path from "node:path";
 
 import { ESLint } from "eslint";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 /**
  * Verifies the module boundary rules from eslint/boundaries.mjs against the real project config.
@@ -9,20 +9,18 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
  */
 
 const ROOT = process.cwd();
-const SETUP_TIMEOUT_MS = 60_000;
 /**
- * Every case lints text with the whole project config; the first one pays ESLint's cold start (the
- * Next.js and TypeScript presets, the type-aware parser), which stretches to 30-40 s when the
- * whole suite runs in parallel and exceeds the global 30 s timeout. Raised for this file only.
+ * The first lint loads the whole project config (the Next.js and TypeScript presets: thousands of
+ * small files). On a cold disk with the full suite beside it that took more than 90 s, so it happens
+ * once in the setup with a wide limit of its own; the cases after it take milliseconds.
  */
-const LINT_TEST_TIMEOUT_MS = 90_000;
-
-vi.setConfig({ testTimeout: LINT_TEST_TIMEOUT_MS });
+const SETUP_TIMEOUT_MS = 300_000;
 
 let eslint: ESLint;
 
-beforeAll(() => {
+beforeAll(async () => {
   eslint = new ESLint({ cwd: ROOT });
+  await eslint.lintText("export {};\n", { filePath: path.join(ROOT, "src/lib/example.ts") });
 }, SETUP_TIMEOUT_MS);
 
 async function errorRulesFor(filePath: string, code: string): Promise<string[]> {
