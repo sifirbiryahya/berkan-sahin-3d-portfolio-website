@@ -85,7 +85,7 @@ export const CAMERA = {
     /**
      * The closer cap while the character works out at a gym station (stage 17B), so the movement
      * can be made out on a phone: the body is about 115 px tall on a 390 x 844 screen (20 px without
-     * the cap). A station may ask for its own (`Station.closeUpFitScale`).
+     * the cap).
      */
     stationMaxFitScale: 0.85,
     /**

@@ -34,8 +34,8 @@ function activity(kind: string, extra: object = {}): PlayerSim["activity"] {
   return { kind, ...extra } as unknown as PlayerSim["activity"];
 }
 
-function exercising(phase: string, closeUpFitScale?: number): PlayerSim["activity"] {
-  return activity("exercising", { phase, getting: { station: { closeUpFitScale } } });
+function exercising(phase: string): PlayerSim["activity"] {
+  return activity("exercising", { phase });
 }
 
 /** Runs the camera for `frames` frames; returns the phone's largest change of scale in one frame. */
@@ -54,7 +54,9 @@ describe("closeUpCap", () => {
   it("is the common cap while driving, riding and on the pier, and none elsewhere", () => {
     expect(closeUpCap(activity("driving"), null)).toBe(CAP);
     expect(closeUpCap(activity("driving"), "park")).toBe(CAP);
-    expect(closeUpCap(activity("riding", { phase: "riding" }), "lunapark")).toBe(CAP);
+    for (const phase of ["boarding", "running", "stopping"]) {
+      expect(closeUpCap(activity("riding", { phase }), "lunapark"), phase).toBe(CAP);
+    }
     expect(closeUpCap(activity("riding", { phase: "waiting" }), "lunapark")).toBeNull();
     expect(closeUpCap(activity("none"), "pier")).toBe(CAP);
     expect(closeUpCap(activity("seated"), "pier")).toBe(CAP);
@@ -68,7 +70,6 @@ describe("closeUpCap", () => {
     expect(closeUpCap(exercising("taking"), "gym")).toBe(STATION_CAP);
     expect(closeUpCap(exercising("repeating"), "gym")).toBe(STATION_CAP);
     expect(closeUpCap(exercising("leaving"), "gym")).toBe(STATION_CAP);
-    expect(closeUpCap(exercising("repeating", 2), "gym")).toBe(2);
   });
 });
 

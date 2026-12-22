@@ -29,7 +29,7 @@ export function closeUpCap(
   districtId: DistrictId | null,
 ): number | null {
   if (activity.kind === "exercising") {
-    return activity.getting.station.closeUpFitScale ?? CAMERA.closeUp.stationMaxFitScale;
+    return CAMERA.closeUp.stationMaxFitScale;
   }
   const waiting = activity.kind === "riding" && activity.phase === "waiting";
   if (!waiting && CLOSE_UP_ACTIVITIES.includes(activity.kind)) return CAMERA.closeUp.maxFitScale;
