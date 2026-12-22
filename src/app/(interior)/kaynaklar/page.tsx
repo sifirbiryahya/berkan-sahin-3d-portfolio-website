@@ -1,4 +1,4 @@
-import { ModelCreditList } from "@/components/credits/ModelCreditList";
+import { ExternalLink, ModelCreditList } from "@/components/credits/ModelCreditList";
 import { InteriorPage } from "@/components/interior/InteriorPage";
 import { FocusAfterSettingsLink } from "@/components/settings/FocusAfterSettingsLink";
 import { GlassPanel } from "@/components/ui/GlassPanel";
@@ -25,6 +25,12 @@ export default function ModelCreditsPage() {
             {modelCreditsPage.heading}
           </h1>
           <p className="mt-2 max-w-prose text-foreground">{modelCreditsPage.intro}</p>
+          <p className="mt-2 text-foreground">
+            {modelCreditsPage.licenceIntro}{" "}
+            <ExternalLink href={modelCreditsPage.licence.url}>
+              {modelCreditsPage.licence.label}
+            </ExternalLink>
+          </p>
         </header>
 
         <div className="mt-6">

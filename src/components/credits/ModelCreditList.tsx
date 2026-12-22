@@ -1,24 +1,14 @@
 import type { ReactNode } from "react";
 
-import { cx } from "@/lib/cx";
-
 import { modelCreditsPage, type ModelCredit } from "@/content/modelCredits";
 
 const LINK_CLASS =
   "inline-block py-1 font-medium text-link underline underline-offset-4 hover:text-foreground focus-visible:rounded-sm";
 
 /** An outside link: a new tab, no opener and no referrer, announced for screen readers. */
-function ExternalLink({
-  href,
-  className,
-  children,
-}: {
-  href: string;
-  className?: string;
-  children: ReactNode;
-}) {
+export function ExternalLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={cx(LINK_CLASS, className)}>
+    <a href={href} target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
       {children}
       <span className="sr-only"> {modelCreditsPage.newTab}</span>
     </a>
@@ -27,8 +17,9 @@ function ExternalLink({
 
 /**
  * The credits of the CC BY models (docs/adr/0023): for each source its title (linked to its page),
- * its author (linked to the profile), the licence (linked to its text) and the note that it was
- * changed.
+ * its author (linked to the profile), the licence by name and the note that it was changed. The link
+ * to the licence text stands once, above the list: the same link in every row would be one more Tab
+ * stop per model.
  */
 export function ModelCreditList({ credits }: { credits: readonly ModelCredit[] }) {
   return (
@@ -43,9 +34,7 @@ export function ModelCreditList({ credits }: { credits: readonly ModelCredit[] }
             credit.author
           )}
           <span className="text-foreground-muted"> · </span>
-          <ExternalLink href={modelCreditsPage.licence.url} className="whitespace-nowrap">
-            {modelCreditsPage.licence.label}
-          </ExternalLink>
+          <span className="whitespace-nowrap">{modelCreditsPage.licence.label}</span>
           <span className="text-foreground-muted"> · {modelCreditsPage.modifiedNote}</span>
         </li>
       ))}

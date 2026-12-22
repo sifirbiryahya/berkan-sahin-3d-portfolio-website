@@ -23,7 +23,7 @@ describe("the 3D model credits page", () => {
     expect(within(list).getAllByRole("listitem")).toHaveLength(MODEL_CREDITS.length);
   });
 
-  it("links title, author and licence of each model, in a new tab without opener or referrer", () => {
+  it("links title and author of each model and names its licence, in a new tab without opener or referrer", () => {
     render(<ModelCreditsPage />);
 
     const items = within(
@@ -37,13 +37,23 @@ describe("the 3D model credits page", () => {
         .getAllByRole("link")
         .map((link) => link.getAttribute("href"));
       expect(hrefs).toContain(credit.source);
-      expect(hrefs).toContain(modelCreditsPage.licence.url);
+      expect(item).toHaveTextContent(modelCreditsPage.licence.label);
       if (credit.authorUrl) expect(hrefs).toContain(credit.authorUrl);
       for (const link of within(item).getAllByRole("link")) {
         expect(link).toHaveAttribute("rel", "noopener noreferrer");
         expect(link).toHaveAttribute("target", "_blank");
       }
     });
+  });
+
+  it("links the licence text once, for the whole list", () => {
+    render(<ModelCreditsPage />);
+
+    const licences = screen
+      .getAllByRole("link")
+      .filter((link) => link.getAttribute("href") === modelCreditsPage.licence.url);
+    expect(licences).toHaveLength(1);
+    expect(licences[0]).toHaveAttribute("rel", "noopener noreferrer");
   });
 
   it("focuses its content when opened from the settings panel, and only then", () => {
