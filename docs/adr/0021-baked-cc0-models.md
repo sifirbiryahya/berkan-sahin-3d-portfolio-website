@@ -34,4 +34,8 @@ Kurallar:
 - Her kurulum seti gelir gelmez tutar ve iptalden iki görev sonra bırakır. Böylece onun yerine geçen kurulum aynı seti önce tutar, model boşuna silinip yeniden inmez.
 - İndirme, meydanı gösteren görevin içinde başlamaz: elliden fazla isteği başlatmak yükleme ekranının kalkmasını geciktiriyordu.
 
-Meydandan önce inen model verisi (ağdaki boyut): telefonda 852 KB yerine 101 KB, masaüstünde 1.537 KB yerine 101 KB. Bölgeler meydandan yaklaşık 3 saniye sonra hazırdır.
+Meydandan önce inen model verisi (ağdaki boyut): telefonda 852 KB yerine 101 KB, masaüstünde 1.537 KB yerine 101 KB. Bölgeler hızlı bağlantıda meydandan yaklaşık 3 saniye sonra hazırdır; telefonda 4 Mbit/sn'de 3,8 saniye, 1,6 Mbit/sn'de 5,2 saniye. Bu yüzden bölgeler ayrı ayrı yüklenmez, tek liste yeter.
+
+Takılan indirme: hiç bitmeyen bir istek bütün bölgeleri ziyaret boyunca boş bırakırdı. `loadModels` art arda dört kontrolde (`MODEL_STALL`, 5 saniyede bir) hiç veri gelmezse eldekilerle biter, eksik modeller prosedürel çizilir. Kontroller sayıldığı için uykudan uyanan bir telefon ya da yavaş ama akan bir bağlantı takılmış sayılmaz.
+
+Bilinen sınır: kalite elle değiştirilince bölgeler yeni katmanın modelleri inene kadar görünmez (eskiden eski dünya bu sırada ekranda kalırdı).

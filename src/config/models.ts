@@ -382,6 +382,12 @@ export const DISTRICT_MODELS = {
   },
 } as const;
 
+/**
+ * When a load counts as stuck: this many checks in a row, this far apart, in which not one byte of
+ * its models arrived. What is still missing is then drawn procedurally.
+ */
+export const MODEL_STALL = { checkEveryMs: 5000, checks: 4 } as const;
+
 /** The atlas groups the districts draw with (their pictures stay in memory with the scene, so each one is kept small). */
 export const DISTRICT_ATLAS_GROUPS: readonly string[] = [
   DISTRICT_MODELS.garden.atlasGroup,
@@ -394,7 +400,10 @@ export const DISTRICT_MODEL_IDS: readonly string[] = [
   DISTRICT_MODELS.bench,
   DISTRICT_MODELS.bin,
   DISTRICT_MODELS.lantern,
-  ...Object.values(DISTRICT_MODELS.pier),
+  // Not the pier's boat: `BoatDriver` draws it, from the square's set.
+  DISTRICT_MODELS.pier.chest,
+  DISTRICT_MODELS.pier.barrel,
+  DISTRICT_MODELS.pier.crate,
   ...DISTRICT_MODELS.gym.palms,
   ...DISTRICT_MODELS.gym.machines,
   ...Object.values(DISTRICT_MODELS.lunapark),
