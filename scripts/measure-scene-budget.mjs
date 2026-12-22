@@ -1,6 +1,6 @@
 /**
  * Cold-load budget of the 3D square (stage 8): how many bytes the scene costs on the wire (chunk,
- * textures), how long its setup blocks the main thread (long tasks, total blocking time), how long
+ * textures; split at "ready", because the districts' models follow the square), how long its setup blocks the main thread (long tasks, total blocking time), how long
  * until it is ready, the renderer counters (draw calls, triangles, geometries, textures) and the
  * frame rate. Starts `next start` itself, so run it after `npm run build`. Plain Node (Windows and
  * macOS).
@@ -175,6 +175,12 @@ async function sharedScripts(browser) {
   return scripts;
 }
 
+/** A texture or a baked model (not the page's code). */
+function isAsset(url) {
+  const { pathname } = new URL(url);
+  return pathname.startsWith("/textures/") || pathname.startsWith("/models/");
+}
+
 /** One cold load of "/" in a fresh context; resolves with everything measured. */
 async function coldLoad(browser, shared) {
   const context = await browser.newContext({ ...VIEWPORT });
@@ -207,6 +213,9 @@ async function coldLoad(browser, shared) {
     timeout: SCENE_TIMEOUT_MS,
   });
   const readyMs = await page.evaluate(() => performance.now());
+  // What has arrived by now is what the visitor waited for; the districts' models follow (stage 17A).
+  const filesAtReady = [...requests.values()].filter(({ url, bytes }) => bytes > 0 && isAsset(url));
+  const assetBytesAtReady = filesAtReady.reduce((sum, { bytes }) => sum + bytes, 0);
 
   const tasks = await page.evaluate(() => window.__longTasks);
   const totalBlockingMs = tasks
@@ -255,8 +264,7 @@ async function coldLoad(browser, shared) {
   let otherBytes = 0;
   for (const { url, bytes } of requests.values()) {
     const { pathname } = new URL(url);
-    if (pathname.startsWith("/textures/")) textureBytes += bytes;
-    else if (pathname.startsWith("/models/")) textureBytes += bytes;
+    if (isAsset(url)) textureBytes += bytes;
     else if (!pathname.endsWith(".js") || shared.has(pathname.split("/").pop() ?? ""))
       otherBytes += bytes;
     else if (postfxFiles.has(pathname.split("/").pop() ?? "")) postfxBytes += bytes;
@@ -273,6 +281,7 @@ async function coldLoad(browser, shared) {
     sceneChunkBytes,
     postfxBytes,
     textureBytes,
+    assetBytesAtReady,
     otherBytes,
     ...probe,
   };
@@ -373,11 +382,12 @@ const out = [
   line(["---", "---"]),
   line(["scene chunks (transferred)", kb(pick("sceneChunkBytes"))]),
   line(["post-processing chunk (transferred)", kb(pick("postfxBytes"))]),
-  line(["textures (transferred)", kb(pick("textureBytes"))]),
+  line(["textures and models before ready (transferred)", kb(pick("assetBytesAtReady"))]),
+  line(["textures and models, ready + 5 s (transferred)", kb(pick("textureBytes"))]),
   line(["page shell: HTML, CSS, shared JS (transferred)", kb(pick("otherBytes"))]),
   line(["tier / post-processing at the end", `${first?.quality ?? "?"} / ${first?.postfx ?? "?"}`]),
   line([
-    "initial 3D payload",
+    "3D payload, ready + 5 s",
     `${kb(payload)} (target <= ${PAYLOAD_TARGET_BYTES / MB} MB: ${payload <= PAYLOAD_TARGET_BYTES ? "ok" : "OVER"})`,
   ]),
   line(["time to scene ready", ms(pick("readyMs"))]),
