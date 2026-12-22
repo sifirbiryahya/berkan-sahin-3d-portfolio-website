@@ -69,17 +69,21 @@ function walkAndCheck(from: GroundPoint, click: GroundPoint, yaw: number, hz: nu
   const limit =
     (legLength(route.waypoints) / CHARACTER.motion.maxSpeedMps) * TIME_FACTOR + TIME_MARGIN_S;
 
+  // Clear of every obstacle by the body's radius, and inside the walkable region (the exact click
+  // point may stick out of the area by less than one cell) at every step; checked once at the end.
+  let closest = Infinity;
+  let stepsOutside = 0;
   let time = 0;
   while (state.moving) {
     stepFollower(state, dt);
     time += dt;
-    // Clear of every obstacle by the body's radius, and inside the walkable region (the exact
-    // click point may stick out of the area by less than one cell).
-    expect(distanceToNearest(state, NAV_OBSTACLES)).toBeGreaterThanOrEqual(NAV.agent.radiusM);
-    expect(nearWalkArea(state)).toBe(true);
+    closest = Math.min(closest, distanceToNearest(state, NAV_OBSTACLES));
+    if (!nearWalkArea(state)) stepsOutside += 1;
     if (time > limit)
       throw new Error(`stuck: ${time.toFixed(1)} s for ${legLength(route.waypoints).toFixed(1)} m`);
   }
+  expect(closest).toBeGreaterThanOrEqual(NAV.agent.radiusM);
+  expect(stepsOutside).toBe(0);
   expect(state.x).toBeCloseTo(route.target.x, 9);
   expect(state.z).toBeCloseTo(route.target.z, 9);
   expect(state.speed).toBe(0);
@@ -139,15 +143,18 @@ describe("walking the real square", () => {
       if (second === null) throw new Error("no second route");
       startPath(state, second.waypoints);
       let previous = there;
+      let longestStep = 0;
+      let closest = Infinity;
       while (state.moving) {
         stepFollower(state, dt);
-        // No jump: never more than one step at the top (running) speed.
-        expect(Math.hypot(state.x - previous.x, state.z - previous.z)).toBeLessThanOrEqual(
-          CHARACTER.motion.run.speedMps * dt + TOLERANCE_M,
-        );
-        expect(distanceToNearest(state, NAV_OBSTACLES)).toBeGreaterThanOrEqual(NAV.agent.radiusM);
+        const step = Math.hypot(state.x - previous.x, state.z - previous.z);
+        longestStep = Math.max(longestStep, step);
+        closest = Math.min(closest, distanceToNearest(state, NAV_OBSTACLES));
         previous = { x: state.x, z: state.z };
       }
+      // No jump: never more than one step at the top (running) speed.
+      expect(longestStep).toBeLessThanOrEqual(CHARACTER.motion.run.speedMps * dt + TOLERANCE_M);
+      expect(closest).toBeGreaterThanOrEqual(NAV.agent.radiusM);
       expect(state.x).toBeCloseTo(second.target.x, 9);
     }
   });

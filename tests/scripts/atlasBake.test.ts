@@ -437,11 +437,11 @@ describe("bakeAtlasGroups over the room models", () => {
           if (!placement) throw new Error("no placement");
           const rect = innerRect(placement, group.tile, group.padding);
           for (const part of [full, low]) {
-            part.uvs.forEach((value, i) => {
-              const origin = i % 2 === 0 ? rect.x : rect.y;
-              expect(value * reference).toBeGreaterThanOrEqual(origin - 1e-3);
-              expect(value * reference).toBeLessThanOrEqual(origin + rect.size + 1e-3);
+            const outside = part.uvs.filter((value, i) => {
+              const inTile = value * reference - (i % 2 === 0 ? rect.x : rect.y);
+              return !(inTile >= -1e-3 && inTile <= rect.size + 1e-3);
             });
+            expect(outside, entry.id).toEqual([]);
           }
         }
       }

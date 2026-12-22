@@ -7,7 +7,7 @@ import { createFlatMaterialSet } from "@/three/materials/createMaterialSet";
 
 import { createClouds } from "./createClouds";
 import { countStats } from "./stats";
-import { positionHash } from "./testing";
+import { nonFiniteCount, positionHash } from "./testing";
 
 const mats = createFlatMaterialSet();
 const SUN_ANGLE = 50;
@@ -54,10 +54,8 @@ describe("createClouds", () => {
     const color = mesh.geometry.getAttribute("color");
     let low = 0;
     let high = 0;
+    expect(nonFiniteCount(color.array)).toBe(0);
     for (let i = 0; i < color.count; i += 1) {
-      for (const channel of [color.getX(i), color.getY(i), color.getZ(i)]) {
-        expect(Number.isFinite(channel)).toBe(true);
-      }
       if (position.getY(i) < position.getY(low)) low = i;
       if (position.getY(i) > position.getY(high)) high = i;
     }

@@ -13,6 +13,18 @@ export function meshesOf(root: Object3D): Mesh[] {
   return meshes;
 }
 
+/**
+ * How many values are NaN or infinite. Vertex data has hundreds of thousands of values: count them
+ * and check the count once, an `expect` per value takes most of a minute on a busy machine.
+ */
+export function nonFiniteCount(values: ArrayLike<number>): number {
+  let count = 0;
+  for (let i = 0; i < values.length; i += 1) {
+    if (!Number.isFinite(values[i])) count += 1;
+  }
+  return count;
+}
+
 /** A cheap fingerprint of all vertex positions (same seed -> same hash). */
 export function positionHash(root: Object3D): string {
   let sum = 0;

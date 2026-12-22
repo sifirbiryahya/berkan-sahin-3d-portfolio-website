@@ -15,7 +15,7 @@ import {
   type RidgeShape,
 } from "./mountainShape";
 import { countStats } from "./stats";
-import { meshesOf, positionHash } from "./testing";
+import { meshesOf, nonFiniteCount, positionHash } from "./testing";
 
 const mats = createFlatMaterialSet();
 const MOUNTAIN_TRIANGLE_CAP = 20000;
@@ -155,23 +155,25 @@ describe("createMountains", () => {
     const position = mesh.geometry.getAttribute("position");
     const highest = Math.max(...MOUNTAINS.ridges.map((ridge) => ridge.maxHeight));
     const nearest = Math.min(...MOUNTAINS.ridges.map((ridge) => ridge.radius));
+    let minY = Infinity;
+    let maxY = -Infinity;
+    let minRadius = Infinity;
     for (let i = 0; i < position.count; i += 1) {
-      expect(position.getY(i)).toBeGreaterThanOrEqual(MOUNTAINS.bottom - 1e-6);
-      expect(position.getY(i)).toBeLessThanOrEqual(highest * (1 + MOUNTAINS.crag.vertical) + 1e-6);
-      expect(Math.hypot(position.getX(i), position.getZ(i))).toBeGreaterThan(
-        nearest - MOUNTAINS.crag.radial - MOUNTAINS.crag.tangential,
-      );
+      minY = Math.min(minY, position.getY(i));
+      maxY = Math.max(maxY, position.getY(i));
+      minRadius = Math.min(minRadius, Math.hypot(position.getX(i), position.getZ(i)));
     }
+    expect(minY).toBeGreaterThanOrEqual(MOUNTAINS.bottom - 1e-6);
+    expect(maxY).toBeLessThanOrEqual(highest * (1 + MOUNTAINS.crag.vertical) + 1e-6);
+    expect(minRadius).toBeGreaterThan(nearest - MOUNTAINS.crag.radial - MOUNTAINS.crag.tangential);
   });
 
   it("paints snow caps and hazy rock: bright peaks, bluish layers, finite colours", () => {
     const mesh = meshesOf(group)[0] as Mesh;
     const color = mesh.geometry.getAttribute("color");
     let brightest = 0;
+    expect(nonFiniteCount(color.array)).toBe(0);
     for (let i = 0; i < color.count; i += 1) {
-      for (const channel of [color.getX(i), color.getY(i), color.getZ(i)]) {
-        expect(Number.isFinite(channel)).toBe(true);
-      }
       brightest = Math.max(brightest, Math.min(color.getX(i), color.getY(i), color.getZ(i)));
     }
     // Snow: all three channels are high on some vertex (rock and haze are never that white).

@@ -11,7 +11,7 @@ import { ROOM_ATLAS_MESH_PREFIX, createRoom } from "./createRoom";
 import { ROOM_ANCHORS } from "./parts/room/kit";
 import { windowPlantSpots } from "./parts/room/window";
 import { countStats } from "./stats";
-import { meshesOf, positionHash } from "./testing";
+import { meshesOf, nonFiniteCount, positionHash } from "./testing";
 
 const mats = createFlatMaterialSet();
 /** The furniture of every room (the real baked files; stand-in pictures), as the offline render has it. */
@@ -60,9 +60,8 @@ describe.each(ROOM_IDS)("room %s", (id) => {
       const position = mesh.geometry.getAttribute("position");
       const normal = mesh.geometry.getAttribute("normal");
       for (const attribute of PART_ATTRIBUTES) {
-        for (const value of mesh.geometry.getAttribute(attribute).array) {
-          expect(Number.isFinite(value)).toBe(true);
-        }
+        const { array } = mesh.geometry.getAttribute(attribute);
+        expect(nonFiniteCount(array), `${mesh.name} ${attribute}`).toBe(0);
       }
       let wrong = 0;
       let triangles = 0;

@@ -32,7 +32,7 @@ import { createGarden } from "./garden/createGarden";
 import { createPark } from "./park/createPark";
 import { createTreehouse } from "./treehouse/createTreehouse";
 import { countStats } from "./stats";
-import { meshesOf, positionHash } from "./testing";
+import { meshesOf, nonFiniteCount, positionHash } from "./testing";
 
 const mats: MaterialSet = createFlatMaterialSet();
 
@@ -248,15 +248,15 @@ describe("builder contract", () => {
           const geometry = mesh.geometry;
           const count = geometry.getAttribute("position").count;
           for (const attribute of PART_ATTRIBUTES) {
-            const array = geometry.getAttribute(attribute).array;
-            for (let i = 0; i < array.length; i += 1) {
-              expect(Number.isFinite(array[i])).toBe(true);
-            }
+            const { array } = geometry.getAttribute(attribute);
+            expect(nonFiniteCount(array), `${mesh.name} ${attribute}`).toBe(0);
           }
           if (geometry.index) {
+            let highest = -1;
             for (let i = 0; i < geometry.index.count; i += 1) {
-              expect(geometry.index.getX(i)).toBeLessThan(count);
+              highest = Math.max(highest, geometry.index.getX(i));
             }
+            expect(highest, mesh.name).toBeLessThan(count);
           }
           expect(count % 3).toBe(0);
         }
