@@ -51,13 +51,6 @@ export const BACK_DEPTH_MODEL_M = 0.165;
  */
 export const SEAT_HIP_LIFT_M = 0.03;
 
-/** The ankle above the sole (the foot joint's height), model space. */
-export const ANKLE_MODEL_M = ((): number => {
-  const ankle = ADVENTURER_JOINTS.find((joint) => joint.name === "footL");
-  if (!ankle) throw new Error("The adventurer has no joint footL");
-  return ankle.at.y;
-})();
-
 /**
  * Where a hand holds, model space, for an arm raised by `upperArmDeg` and bent by `forearmDeg` more
  * (the same angles the pose uses, the arm not spread sideways): `y` up the body from the root, `z`

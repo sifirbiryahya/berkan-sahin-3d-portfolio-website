@@ -6,7 +6,8 @@ import { BENCH_PRESS } from "./equipment";
 
 /**
  * The gym's Sketchfab machines (stage 16, docs/adr/0023) and where they stand. A baked model is
- * centred on x/z, stands on y = 0, is in real metres and faces its own way (`facing` in the model's
+ * centred on x/z (the dumbbell rack keeps the centre it had with the dumbbells the bake drops: its
+ * `anchor` makes up for it), stands on y = 0, is in real metres and faces its own way (`facing` in the model's
  * frame). The gym draws it `GYM_MODEL_SCALE` times larger: the character is drawn 1.3 times life
  * size (`CHARACTER.scale`), and every procedural piece of the gym is fitted to it, so a real-size
  * machine is scaled the same way (a seat or a bar then sits where the drawn body reaches).
@@ -397,12 +398,6 @@ export function machineFootprint(machine: GymMachine): MachineFootprint {
     offsetX: (minX + maxX) / 2,
     offsetZ: (minZ + maxZ) / 2,
   };
-}
-
-/** The drawn height of a machine's model. */
-export function machineHeight(machine: GymMachine): number {
-  const { min, max } = GYM_MODEL_BOUNDS[machine.model];
-  return (max[1] - min[1]) * GYM_MODEL_SCALE;
 }
 
 /**

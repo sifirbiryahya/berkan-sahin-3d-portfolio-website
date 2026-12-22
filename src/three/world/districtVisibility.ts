@@ -30,8 +30,8 @@ export function districtVisible(
 
 /**
  * `view` for a screen whose camera orbits `fitScale` times as far out as the reference one
- * (`CAMERA.fit`: 2 to 5 times on a narrow phone), written into `out`: every limit grows with it, as
- * a district looks equally small from that camera at that scaled distance. Without it a zoomed-out
+ * (`CAMERA.fit`: 2 to 5 times on a narrow phone), written into `out`: the district's own limits
+ * grow with it, as it looks equally small from that camera at that scaled distance. Without it a zoomed-out
  * phone camera (up to `CAMERA.distance.max` times the scale, 186 m) hid the whole garden while the
  * player stood in it. A 16:9 screen has the scale 1 and keeps `view`. The fine detail's limit does
  * not grow: it is measured from the reference camera instead (`referenceEye`). No allocation.

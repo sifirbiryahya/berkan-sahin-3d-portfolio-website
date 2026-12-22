@@ -34,6 +34,7 @@ import type { AdventurerRig } from "../../character/rig";
 import { stepFollower } from "../../movement/follower";
 import { createSquareLife, standUp, stepActivity, visit, type SquareLife } from "../squareLife";
 import { createDummy, hands } from "./dummy";
+import { stationHands } from "./hands";
 import { moveStationParts, partRest } from "./parts";
 import { POSTURE_OF_STATION } from "./place";
 import { exerciseRep } from "./rep";
@@ -465,6 +466,36 @@ describe("taking and leaving a station (docs/adr/0019, 12D)", () => {
     visit(sim, life, { kind: "station", stationId: STATION_IDS.situp }, getWorldGrid(), false);
     expect(sim.activity).toMatchObject({ kind: "heading" });
     expect(sim.mount).toBeNull();
+  });
+
+  it("goes on when its own station is chosen again", () => {
+    const { sim, life } = arriveAt(STATION_IDS.squat);
+    for (let t = 0; t < 1; t += DT) stepActivity(sim, life, DT, false);
+    const { activity } = sim;
+    const again = { kind: "station", stationId: STATION_IDS.squat } as const;
+    expect(visit(sim, life, again, getWorldGrid(), false)).toBe(true);
+    expect(sim.activity).toBe(activity);
+    expect(sim.mount).not.toBeNull();
+  });
+
+  it("starts from the first repetition when reduced motion is turned off", () => {
+    const { sim, life, target } = arriveAt(STATION_IDS.squat, true);
+    for (let t = 0; t < target.repPeriodS * 1.5; t += DT) stepActivity(sim, life, DT, true);
+    stepActivity(sim, life, DT, false);
+    if (sim.activity.kind !== "exercising") throw new Error("not exercising");
+    expect(sim.activity.rep.amount).toBeLessThan(0.05);
+    expect(sim.activity.rep.count).toBe(0);
+  });
+
+  it("puts the hands of one station in the same place whatever station was measured before", () => {
+    const measure = () => {
+      const [left, right] = [new Vector3(), new Vector3()];
+      stationHands(station(STATION_IDS.benchPress), 0, left, right);
+      return [left, right];
+    };
+    const before = measure();
+    stationHands(station(STATION_IDS.squat), 1, new Vector3(), new Vector3());
+    expect(measure()).toEqual(before);
   });
 
   it("starts the walk to another tool from where it stood, not from inside the bench", () => {

@@ -19,7 +19,8 @@ export const DISTRICT_SHELL = {
   /**
    * The districts are hidden beyond this distance from the camera (and shown again inside it less
    * the hysteresis), on top of three's own frustum culling. Their fine detail (the garden's petals
-   * and leaves, dots from that far) is hidden beyond `detailBeyondM` already: from the gym and the
+   * and leaves, dots from that far) is hidden beyond `detailBeyondM` already, measured from where a
+   * 16:9 screen's camera would stand (`referenceEye`): from the gym and the
    * park the garden lies 80–95 m away, and its flowers alone (37k triangles) pushed the view seen
    * from the gym over the scene budget (docs/adr/0019, 12D).
    */

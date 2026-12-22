@@ -1,6 +1,6 @@
 import { Quaternion, Vector3, type Object3D } from "three";
 
-import { itemPointInto, mixRep, type MovingPart, type Station } from "@/config/gym";
+import { itemPointInto, type MovingPart, type Station } from "@/config/gym";
 import { SEATING } from "@/config/squareLife";
 import { degToRad, type Vec3 } from "@/lib/geometry";
 import { clamp01 } from "@/store/sequence";
@@ -18,16 +18,7 @@ const left = new Vector3();
 const right = new Vector3();
 const restPoint: Vec3 = { x: 0, y: 0, z: 0 };
 const target = new Vector3();
-const axis = new Vector3();
 const IDENTITY = new Quaternion();
-
-/** A direction of the item's frame (x, y or z) in the world. */
-function itemAxis(station: Station, name: "x" | "y" | "z", out: Vector3): Vector3 {
-  const yaw = degToRad(station.item.yawDeg);
-  if (name === "y") return out.set(0, 1, 0);
-  if (name === "x") return out.set(Math.cos(yaw), 0, -Math.sin(yaw));
-  return out.set(Math.sin(yaw), 0, Math.cos(yaw));
-}
 
 /** An offset of the item's frame turned into the world, added to `out`. */
 function addItemOffset(station: Station, offset: Vec3, share: number, out: Vector3): void {
@@ -80,7 +71,7 @@ export function moveStationParts(
           .multiplyScalar(1 / 2);
       pivot.position.lerp(target, settled ? 1 : settle);
       pivot.quaternion.copy(IDENTITY);
-    } else if (motion.kind === "translate") {
+    } else {
       const { offset } = motion;
       if (settled) {
         addItemOffset(station, offset.rest, 1 - amount, pivot.position);
@@ -89,9 +80,6 @@ export function moveStationParts(
         addItemOffset(station, offset.rest, settle, pivot.position);
       }
       pivot.quaternion.copy(IDENTITY);
-    } else {
-      const angle = settled ? mixRep(motion.deg, amount) : motion.deg.rest * settle;
-      pivot.quaternion.setFromAxisAngle(itemAxis(station, motion.axis, axis), degToRad(angle));
     }
   }
 }

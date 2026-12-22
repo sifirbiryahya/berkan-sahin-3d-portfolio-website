@@ -386,6 +386,15 @@ function goalOf(sim: PlayerSim, life: SquareLife, target: SquareTarget): GroundP
   );
 }
 
+/** Is the target the gym station the character already exercises on? */
+export function isExercisingAt(sim: PlayerSim, target: SquareTarget): boolean {
+  return (
+    target.kind === "station" &&
+    sim.activity.kind === "exercising" &&
+    sim.activity.stationId === target.stationId
+  );
+}
+
 /**
  * A click on a seat, an apparatus or an animal: ends what the character was doing, walks it to the
  * place in front of the seat (or at the start of the apparatus, or beside the animal, which sits
@@ -398,6 +407,8 @@ export function visit(
   grid: NavGrid,
   reducedMotion: boolean,
 ): boolean {
+  // Already on this station: the click changes nothing (it would step off and take it again).
+  if (isExercisingAt(sim, target)) return true;
   endActivity(sim, life, reducedMotion);
   const goal = goalOf(sim, life, target);
   if (goal === null || !moveOrPlace(sim, grid, goal, reducedMotion)) return false;
@@ -965,6 +976,9 @@ function stepExercise(
     endActivity(sim, life, reducedMotion);
     return;
   }
+  // Reduced motion: settled at once, and the clock waits (turned off again, the exercise starts from
+  // the first repetition instead of jumping into the middle of one).
+  if (reducedMotion) activity.elapsedS = SEATING.sitDownS;
   exerciseRep(activity.elapsedS - SEATING.sitDownS, station, reducedMotion, activity.rep);
   placeOnStation(sim, station, activity.rep.amount, activity.from, activity.elapsedS);
   moveStationParts(station, life.pivots, activity.rep.amount, activity.elapsedS);

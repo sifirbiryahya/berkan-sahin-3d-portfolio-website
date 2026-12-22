@@ -4,8 +4,8 @@ import type { ParkItem } from "../park/equipment";
 import { GYM_COLORS } from "./layout";
 
 /**
- * The gym's equipment (stage 12D, docs/adr/0019), raw numbers: the three stations the character
- * uses (a pull-up bar, a bench press with its rack and barbell, a decline bench for sit-ups) and
+ * The gym's equipment (stage 12D, docs/adr/0019), raw numbers: the first stations the character
+ * used (a pull-up bar, a bench press with its rack and barbell, a decline bench for sit-ups) and
  * the rings frame it only looks at (stage 16 swapped the parallel bars, the squat rack and the
  * dumbbell rack for baked models: `machines.ts`). Metres,
  * degrees. Every item stands at a place in world coordinates and is turned by its own yaw
@@ -105,8 +105,9 @@ export const RINGS_FRAME = {
 export const HEX_DUMBBELL = {
   handle: { length: 0.3, radius: 0.0175, knurlShare: 0.7, knurlColor: GYM_COLORS.gunmetal },
   head: { sizeFrom: 0.1, sizeTo: 0.15, lengthFrom: 0.07, lengthTo: 0.1 },
-  cap: { share: 0.55, lengthM: 0.012 },
-  markColors: [GYM_COLORS.safety, GYM_COLORS.brick] as readonly string[],
+  cap: { share: 0.55 },
+  /** The band on the free dumbbells' heads (the racks' have one per tray). */
+  markColor: GYM_COLORS.safety,
 } as const;
 
 /**

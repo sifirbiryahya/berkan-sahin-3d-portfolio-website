@@ -48,7 +48,7 @@ export const GYM_USABLES: readonly Usable[] = [
   stationUsable(STATION_IDS.legExtension, "karakter bacaklarını öne uzatır", 0.9),
   stationUsable(STATION_IDS.legCurl, "karakter bacaklarını geriye büker", 0.9),
   // Cardio
-  stationUsable(STATION_IDS.treadmill, "karakter koşar", 1.2),
+  stationUsable(STATION_IDS.treadmill, "karakter bantta yürür", 1.2),
   stationUsable(STATION_IDS.bike, "karakter pedal çevirir", 1.1),
   // The sand
   {

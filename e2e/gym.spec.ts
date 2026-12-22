@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+import { budgetDrawCalls, budgetTriangles } from "@/config/budget";
+import { DISTRICT_LIST } from "@/config/districts";
 import { STATION_IDS, stationById } from "@/config/gym";
 import { ACTIVITY_TEXT, STAND_UP_TEXT } from "@/config/usables";
 
@@ -106,6 +108,33 @@ const CLICKED_STATIONS = [
   { id: STATION_IDS.latPulldown, posture: "latPulldown" },
   { id: STATION_IDS.treadmill, posture: "treadmill" },
 ] as const;
+
+/** The probe samples the renderer's counters every 30 frames: after this many they are fresh. */
+const FRESH_COUNTER_FRAMES = 60;
+
+test.describe("the gym on a phone", () => {
+  test("keeps the scene seen from the gym within the phone's budget", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "the low tier's budget: phones");
+    await openGym(page);
+    await expect
+      .poll(() => scene(page, (probe) => probe.districtsBuilt), { timeout: SCENE_TIMEOUT_MS })
+      .toBe(DISTRICT_LIST.length);
+    const from = await scene(page, (probe) => probe.frames);
+    await expect
+      .poll(() => scene(page, (probe) => probe.frames), { timeout: SCENE_TIMEOUT_MS })
+      .toBeGreaterThan(from + FRESH_COUNTER_FRAMES);
+    // The square's small props are hidden from here (`referenceEye`): drawn, they broke this budget.
+    expect(await scene(page, (probe) => probe.render.calls)).toBeLessThanOrEqual(
+      budgetDrawCalls("low"),
+    );
+    expect(await scene(page, (probe) => probe.render.triangles)).toBeLessThanOrEqual(
+      budgetTriangles("low"),
+    );
+  });
+});
 
 test.describe("the gym", () => {
   test.setTimeout(SCENE_TIMEOUT_MS + WALK_TIMEOUT_MS * 3);

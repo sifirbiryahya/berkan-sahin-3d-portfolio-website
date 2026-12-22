@@ -192,3 +192,15 @@ describe("the real gym's postures (stage 16D)", () => {
     expect(top.torso.x).toBeCloseTo(degToRad(POSTURES.latPulldown.torsoDeg), DIGITS);
   });
 });
+
+describe("one pose reused from frame to frame (the character's, the hands')", () => {
+  it.each(ALL_GYM)("%s leaves nothing behind once it has faded out", (posture) => {
+    const reused = createPose();
+    for (const postureBlend of [0.5, 1, 1, 0.5]) {
+      poseAt(params({ posture, postureBlend, exerciseRep: 1 }), reused);
+    }
+    poseAt(params({ posture, postureBlend: 0 }), reused);
+    expect(reused).toEqual(poseAt(params({ posture, postureBlend: 0 })));
+    expect(poseAt(params(), reused)).toEqual(poseAt(params()));
+  });
+});

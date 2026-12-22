@@ -157,7 +157,7 @@ export function addMachine(
 /**
  * The machines of one zone (the platform's swapped pieces, or the hall's machines and decor). The
  * low tier leaves out the decor that is not `essential` (the spares, the incline press, the Roman
- * chair, the water cooler); every station is built.
+ * chair, the water cooler, one of the dumbbell racks); every station is built.
  */
 export function addMachines(
   batches: GymBatches,

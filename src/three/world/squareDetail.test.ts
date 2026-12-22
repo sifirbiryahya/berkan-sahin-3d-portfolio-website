@@ -11,6 +11,7 @@ import { buildWorld } from "@/three/builders/buildWorld";
 import { createFlatMaterialSet } from "@/three/materials/createMaterialSet";
 
 import { referenceEye, setReferenceEye } from "../camera/referenceEye";
+import { writeRigPose } from "../camera/rigMath";
 import { detailVisible } from "./detailVisibility";
 import {
   createSquareDetail,
@@ -108,6 +109,7 @@ describe("the square's props in the built world", () => {
   });
 
   it("shows them from cameras as far from the plaza's rim as the camera may orbit", () => {
+    const pose = { position: { x: 0, y: 0, z: 0 }, lookAt: { x: 0, y: 0, z: 0 } };
     for (const fitScale of FIT_SCALES) {
       for (let step = 0; step < RING_STEPS; step += 1) {
         const angle = (step / RING_STEPS) * Math.PI * 2;
@@ -116,8 +118,15 @@ describe("the square's props in the built world", () => {
           x: Math.cos(angle) * PLAZA.radius,
           z: Math.sin(angle) * PLAZA.radius,
         };
-        const back = CAMERA.distance.max * fitScale;
-        setReferenceEye(focus, { x: focus.x, z: focus.z + back }, fitScale);
+        // The pose the rig really writes on such a screen, zoomed all the way out.
+        writeRigPose(
+          { ...focus, y: 0 },
+          CAMERA.distance.max,
+          CAMERA.referenceAspect,
+          pose,
+          fitScale,
+        );
+        setReferenceEye(focus, pose.position, fitScale);
         const eye = referenceEye();
         updateSquareDetail(state, world, eye.x, eye.z);
         expect(

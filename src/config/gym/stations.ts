@@ -12,7 +12,6 @@ import {
   machineLocal,
   seatedHips,
   situpHips,
-  type RepRange,
 } from "./fit";
 import { GYM_PLATFORM } from "./layout";
 import { GYM_MODEL_FIT, gymMachine, machineFootprint } from "./machines";
@@ -63,14 +62,12 @@ export interface StationRoot {
  * How a moving part goes with the exercise, `amount` (0..1) of the way through a repetition:
  * - `hands`: it is held, and follows the hands (`both`: their middle, a bar or a pair of dumbbells
  *   held across; or one hand);
- * - `rotate`: it turns about the item's `axis` through its pivot by `deg`;
  * - `translate`: it moves by `offset` (the item's frame) from where it rests.
  * Before the body has settled it moves from where it rests to its place at the start of a
  * repetition.
  */
 export type PartMotion =
   | { kind: "hands"; hand: "both" | "left" | "right" }
-  | { kind: "rotate"; axis: "x" | "y" | "z"; deg: RepRange }
   | { kind: "translate"; offset: { rest: Vec3; peak: Vec3 } };
 
 export interface MovingPart {

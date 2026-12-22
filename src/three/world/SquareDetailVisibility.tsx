@@ -1,5 +1,5 @@
 import { useFrame } from "@react-three/fiber";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { Group } from "three";
 
 import { FRAME_PRIORITY } from "@/config/scene";
@@ -29,8 +29,11 @@ export interface SquareDetailVisibilityProps {
  * measured from the camera itself with limits that grow with the screen's fit scale. Runs with the districts' visibility each frame. Renders nothing.
  */
 export function SquareDetailVisibility({ world, active }: SquareDetailVisibilityProps) {
-  const [state] = useState(createSquareDetail);
-  const [farState] = useState(createSquareFar);
+  // Made anew for a rebuilt world (a tier change): the state holds the old one's props otherwise.
+  const { state, farState } = useMemo(
+    () => ({ world, state: createSquareDetail(), farState: createSquareFar() }),
+    [world],
+  );
   const [farLimits] = useState(() => ({ beyondM: 0, hysteresisM: 0 }));
 
   useFrame(({ camera, gl, size }) => {
@@ -38,7 +41,7 @@ export function SquareDetailVisibility({ world, active }: SquareDetailVisibility
     const scale = fitScaleInUse(size.width / size.height);
     const { position } = camera;
     const eye = referenceEye();
-    updateSquareDetail(state, world, eye.x, eye.z);
+    const smallShown = updateSquareDetail(state, world, eye.x, eye.z);
     const farShown = updateSquareDetail(
       farState,
       world,
@@ -46,9 +49,10 @@ export function SquareDetailVisibility({ world, active }: SquareDetailVisibility
       position.z,
       squareDetailLimits(scale, farLimits, SQUARE_DETAIL.far),
     );
-    // A large prop that comes back into view may have been left out of the static shadow map (it is
-    // drawn once per region): draw it again, as for a district.
-    if (farShown) gl.shadowMap.needsUpdate = true;
+    // A prop that comes back into view may have been left out of the static shadow map (it is drawn
+    // once per region): draw it again, as for a district. The two layers are measured from different
+    // points, so either may come back last.
+    if (smallShown || farShown) gl.shadowMap.needsUpdate = true;
   }, FRAME_PRIORITY.districts);
 
   return null;

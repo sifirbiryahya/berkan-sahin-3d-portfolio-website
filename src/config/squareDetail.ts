@@ -15,7 +15,8 @@
  *
  * `beyondM - hysteresisM` stays beyond `CAMERA.distance.max` (a unit test pins it, for both
  * layers): the static shadow map is drawn while the player is in the square and the camera is at
- * most that far from it, and these props cast shadows, so they must be drawn then.
+ * most that far from it, and these props cast shadows, so they must be drawn then. The map is also
+ * drawn again whenever a hidden prop comes back into view (`SquareDetailVisibility`).
  */
 export const SQUARE_DETAIL = {
   view: { beyondM: 60, hysteresisM: 10 },

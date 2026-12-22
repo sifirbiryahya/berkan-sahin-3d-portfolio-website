@@ -58,7 +58,7 @@ export const GYM_AWNING = {
   solid: { radius: 0.15 },
 } as const;
 
-/** The posts of the awning, both lines, south to north. */
+/** The posts of the awning, both lines, north to south. */
 export function awningPosts(): { id: string; x: number; z: number }[] {
   const { westX, eastX, fromZ, toZ, posts } = GYM_AWNING;
   const step = (toZ - fromZ) / (posts - 1);

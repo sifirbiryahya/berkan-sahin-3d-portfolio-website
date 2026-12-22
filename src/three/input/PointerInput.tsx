@@ -15,6 +15,7 @@ import { leaveApparatus, moveOrPlace, type PlayerSim } from "../character/player
 import {
   driveBoatTo,
   endActivity,
+  isExercisingAt,
   squareClickVolumes,
   standUp,
   visit,
@@ -156,6 +157,8 @@ export function PointerInput({
         // point and the new walk starts there; the ride stops by itself, empty.
         leaveApparatus(sim);
       }
+      // A click on the station in use: the exercise goes on.
+      if (decided.kind === "visit" && isExercisingAt(sim, decided.target)) return;
       // Off the slide, the bars or a gym station first: the new walk then starts on the ground (at the
       // route's exit, or where it stood before the station), not from a point half way up or inside
       // the equipment (which the end of the activity would move it away from).

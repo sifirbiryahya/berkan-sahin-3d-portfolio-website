@@ -1,4 +1,4 @@
-import { Group, Mesh, Vector3 } from "three";
+import { Box3, Group, Mesh, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 
 import { DISTRICTS, boxContains, gatePose, mainGate, type GroundBox } from "@/config/districts";
@@ -12,17 +12,22 @@ import {
   GYM_GATE_SIGN,
   GYM_HALL,
   GYM_LOW_TRIANGLES,
+  GYM_MACHINE_DETAIL,
   GYM_MACHINES,
   GYM_MODEL_BOUNDS,
   GYM_MODEL_IDS,
+  GYM_MODEL_SCALE,
   GYM_NAMES,
   GYM_PALMS,
   GYM_PATHS,
   GYM_PIER_CORRIDOR,
   GYM_PLATFORM,
   GYM_STATIONS,
+  HEX_DUMBBELL,
   PALM,
   awningPosts,
+  gymDetail,
+  gymMachine,
   gymObstacles,
   machineFootprint,
   type GymObstacle,
@@ -45,7 +50,10 @@ import { createSquareLife } from "../../life/squareLife";
 import { districtBuildStages, createDistrictsGroup, buildDistricts } from "../buildDistricts";
 import { districtGroupName } from "../contract";
 import { countStats, geometryTriangles } from "../stats";
+import { createGymBatches } from "./batches";
 import { createGym } from "./createGym";
+import { dumbbellParts } from "./freeWeights";
+import { addMachine } from "./machines";
 import { palmParts } from "./palm";
 
 const grid = getWorldGrid();
@@ -661,5 +669,31 @@ describe("the gym with its baked models (stage 15E, 16C)", () => {
       expect(models.partsOf(id), id).toEqual(expect.arrayContaining([TRUNK_PART, MODEL_BODY_PART]));
       expect(models.materialOf(id), id).toBe("foliage");
     }
+  });
+});
+
+describe("the dumbbell racks (stage 16F)", () => {
+  const RACK = gymMachine("dumbbell-rack");
+  const PER_RACK =
+    GYM_MACHINE_DETAIL.dumbbellRack.perTray * GYM_MACHINE_DETAIL.dumbbellRack.trays.length;
+
+  it("carry a full row of dumbbells on every tray, inside the rack and over the floor", () => {
+    const detail = gymDetail(1);
+    const batches = createGymBatches();
+    addMachine(batches, RACK, detail);
+    // Without the model the metal batch holds the dumbbells' handles alone.
+    const handles = batches.metal.toMesh("handles", createFlatMaterialSet().metal);
+    const head = { size: HEX_DUMBBELL.head.sizeTo, length: HEX_DUMBBELL.head.lengthTo };
+    const [handle] = dumbbellParts({ x: 0, y: 0 }, head, undefined, detail).metal;
+    if (!handle) throw new Error("a dumbbell has no handle");
+    expect(geometryTriangles(handles.geometry)).toBe(PER_RACK * geometryTriangles(handle));
+
+    const box = new Box3().setFromObject(handles);
+    const { min, max } = GYM_MODEL_BOUNDS[RACK.model];
+    const half = ((max[0] - min[0]) / 2) * GYM_MODEL_SCALE;
+    expect(box.min.x).toBeGreaterThan(RACK.item.at.x - half);
+    expect(box.max.x).toBeLessThan(RACK.item.at.x + half);
+    expect(box.min.y).toBeGreaterThan(GYM_PLATFORM.lift + HEX_DUMBBELL.head.sizeTo / 2);
+    expect(box.max.y).toBeLessThan((max[1] - min[1]) * GYM_MODEL_SCALE + HEX_DUMBBELL.head.sizeTo);
   });
 });

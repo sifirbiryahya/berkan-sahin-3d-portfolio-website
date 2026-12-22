@@ -155,31 +155,6 @@ export function addJHook(
   );
 }
 
-/** A safety arm: a round orange tube along z, from an upright's face forward, with a rubber end. */
-export function addSafetyArm(
-  sink: ItemSink,
-  at: { x: number; y: number; fromZ: number; toZ: number },
-  detail: GymDetail,
-): void {
-  const h = HOOK_DETAIL;
-  const length = Math.abs(at.toZ - at.fromZ);
-  sink.paint(
-    revolve({
-      profile: [
-        { r: 0, y: 0 },
-        { r: h.safetyRadiusM, y: 0 },
-        { r: h.safetyRadiusM, y: length },
-        { r: 0, y: length },
-      ],
-      sides: detail.thinSides,
-      color: h.safetyColor,
-      axis: "z",
-      direction: at.toZ >= at.fromZ ? 1 : -1,
-      at: { x: at.x, y: at.y, z: at.fromZ },
-    }),
-  );
-}
-
 /** The padded parts of a bench (cushion, seam, board), their bottom centre at the origin. */
 export function paddedSlab(
   width: number,

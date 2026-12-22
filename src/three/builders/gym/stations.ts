@@ -307,7 +307,7 @@ function modelPlate(
   const flat: BufferGeometry[] = [];
   const metal: BufferGeometry[] = [];
   for (const part of models.partsOf(GYM_PLATE_MODEL)) {
-    const geometry = models.geometryOf(GYM_PLATE_MODEL, part).clone().applyMatrix4(matrix);
+    const geometry = models.geometryOf(GYM_PLATE_MODEL, part).applyMatrix4(matrix);
     (part === METAL_PART ? metal : flat).push(geometry);
   }
   return { flat, metal };

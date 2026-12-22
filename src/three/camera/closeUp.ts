@@ -9,7 +9,7 @@ import { damp } from "./rigMath";
  * The closer camera of stage 12F (`CAMERA.closeUp`): on a narrow screen the camera orbits at the
  * screen's fit scale (up to 8 times the zoom), which makes a boat only 30 to 40 px wide. While the
  * character drives, rides or is on the pier the scale is capped, blended in and out so the camera
- * glides. The districts' and the square detail's visibility limits grow with the scale in use, so
+ * glides. The visibility limits of the districts and of the square's large props grow with the scale in use, so
  * they read the capped one too (`fitScaleInUse`): a closer camera hides far things sooner.
  */
 

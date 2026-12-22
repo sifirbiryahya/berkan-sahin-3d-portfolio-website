@@ -51,9 +51,10 @@ function holdStill(out: Pose, t: number): void {
   out.torso.y = mix(out.torso.y, 0, t);
   out.torso.z = mix(out.torso.z, 0, t);
   out.hipsOffset.x = mix(out.hipsOffset.x, 0, t);
-  for (const joint of [out.upperArmL, out.upperArmR, out.forearmL, out.forearmR]) {
-    joint.y = mix(joint.y, 0, t);
-  }
+  out.upperArmL.y = mix(out.upperArmL.y, 0, t);
+  out.upperArmR.y = mix(out.upperArmR.y, 0, t);
+  out.forearmL.y = mix(out.forearmL.y, 0, t);
+  out.forearmR.y = mix(out.forearmR.y, 0, t);
   out.forearmL.z = mix(out.forearmL.z, 0, t);
   out.forearmR.z = mix(out.forearmR.z, 0, t);
 }

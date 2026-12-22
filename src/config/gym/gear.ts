@@ -11,7 +11,7 @@ import { GYM_FINISH } from "./detail";
  * item faces +z (south, towards the arrival camera) at yaw 0. The zones: free weights and the rack
  * zone along the north side, conditioning (tyre, rope, boxes, balls) and the kettlebells on the
  * south side, the heavy bag in the south-east corner (stage 16 moved it there from the north-east,
- * which became the free-weight stations' room). Every piece keeps clear of the three stations'
+ * which became the free-weight stations' room). Every piece keeps clear of the platform's stations'
  * approaches and of the lane from the gate to the south opening.
  */
 
@@ -44,7 +44,6 @@ export const LIFTING_PLATFORM = {
   stripColor: GYM_FINISH.rubber,
 } as const;
 
-/** The power rack: four uprights, a top frame, a pull-up bar, J-hooks, spotter arms and plate pegs. */
 /**
  * Work lights (bulbs on the glass batch, they shine at night): a row along the mirror's top edge,
  * one under the power rack's top front rail.
@@ -56,6 +55,7 @@ export const GYM_LIGHTS = {
   rack: { count: 4, dropM: 0.06, frontM: 0.05 },
 } as const;
 
+/** The power rack: four uprights, a top frame, a pull-up bar, J-hooks, spotter arms and plate pegs. */
 export const POWER_RACK = {
   item: { at: { x: 8.2, z: 56.7 }, yawDeg: 0 } satisfies ParkItem,
   halfWidth: 0.85,

@@ -242,11 +242,30 @@ export function closeDoorPush(progress: number): number {
   return Math.sin(Math.PI * clamp01((progress - raiseUntil) / (releaseFrom - raiseUntil)));
 }
 
+/** Every part of a pose (the joints and the hips' offset), listed once so a reset allocates nothing. */
+const POSE_PARTS = Object.keys(createPose()) as (keyof Pose)[];
+
+/**
+ * Puts every angle back to 0. The frame loop reuses one pose, and the postures turn axes that
+ * standing and walking never write (a forearm's z in a squat): without this they would keep the
+ * last posture's angle for good.
+ */
+function resetPose(out: Pose): void {
+  for (let index = 0; index < POSE_PARTS.length; index += 1) {
+    const part = POSE_PARTS[index];
+    if (!part) continue;
+    out[part].x = 0;
+    out[part].y = 0;
+    out[part].z = 0;
+  }
+}
+
 /**
  * Writes the pose for `params` into `out` (a fresh pose when none is given) and returns it. With an
  * `out` it allocates nothing, so the frame loop can call it every frame.
  */
 export function poseAt(params: PoseParams, out: Pose = createPose()): Pose {
+  resetPose(out);
   const w = clamp01(params.walkBlend);
   const calm = params.reducedMotion;
   const pace = clamp01(params.speedMps / MAX_SPEED_MPS);

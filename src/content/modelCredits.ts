@@ -39,7 +39,6 @@ export const modelCreditsPage = {
     "Spor salonundaki aletlerin 3D modelleri Sketchfab'den, CC BY 4.0 lisansıyla alındı. Hepsi bu site için değiştirildi: sadeleştirildi, dokuları köşe renklerine çevrildi ve renkleri sitenin paletine boyandı.",
   listLabel: "Modeller",
   byLabel: "Yazar",
-  sourceLabel: "Sketchfab sayfası",
   licence: { label: "CC BY 4.0", url: "https://creativecommons.org/licenses/by/4.0/" },
   modifiedNote: "değiştirildi",
   newTab: "(yeni sekmede açılır)",

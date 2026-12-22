@@ -43,7 +43,7 @@ function dumbbell(detail: GymDetail): BufferGeometry[] {
   const parts = dumbbellParts(
     { x: 0, y: 0 },
     { size: HEX_DUMBBELL.head.sizeTo, length: HEX_DUMBBELL.head.lengthTo },
-    HEX_DUMBBELL.markColors[0],
+    HEX_DUMBBELL.markColor,
     detail,
   );
   return [...parts.rubber, ...parts.metal];
@@ -124,7 +124,7 @@ function latBarParts(
   if (models?.has(machine.model) && models.partsOf(machine.model).includes(LAT_BAR_PART)) {
     const matrix = machineMatrix(machine, GYM_PLATFORM.lift);
     matrix.premultiply(new Matrix4().makeTranslation(-pivot.x, -pivot.y, -pivot.z));
-    return [models.geometryOf(machine.model, LAT_BAR_PART).clone().applyMatrix4(matrix)];
+    return [models.geometryOf(machine.model, LAT_BAR_PART).applyMatrix4(matrix)];
   }
   const half = EZ_BAR.sleeve.toM;
   return turned(
