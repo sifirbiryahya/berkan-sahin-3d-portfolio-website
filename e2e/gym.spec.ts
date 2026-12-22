@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { budgetDrawCalls, budgetTriangles } from "@/config/budget";
 import { DISTRICT_LIST } from "@/config/districts";
 import { STATION_IDS, stationById } from "@/config/gym";
-import { ACTIVITY_TEXT, STAND_UP_TEXT } from "@/config/usables";
+import { ACTIVITY_TEXT, STAND_UP_TEXT, STATION_STILL_NOTE } from "@/config/usables";
 
 import { SCENE_TIMEOUT_MS, WALK_TIMEOUT_MS, bar, openSquare, scene } from "./helpers";
 import { AXE_TAGS, seedSettings } from "./settingsHelpers";
@@ -218,7 +218,9 @@ test.describe("the gym", () => {
       .toBe("exercising");
     expect(await scene(page, (probe) => probe.life.station)).toBe("bench-press");
     expect(await scene(page, (probe) => probe.life.posture)).toBe("benchPress");
-    await expect(page.getByTestId("activity-status")).toHaveText("Bench press sehpasına yatıldı.");
+    await expect(page.getByTestId("activity-status")).toHaveText(
+      `Bench press sehpasına yatıldı. ${STATION_STILL_NOTE}`,
+    );
 
     await page.keyboard.press("Escape");
     await expect.poll(() => scene(page, (probe) => probe.life.activity)).toBe("none");

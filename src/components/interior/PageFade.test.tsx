@@ -1,8 +1,14 @@
 import { render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("motion/react", async () => await import("motion/react"));
 
+/** The first load of motion/react is slow on a busy machine: it must not count as a test's time. */
+const FIRST_LOAD_TIMEOUT_MS = 30_000;
+
+beforeAll(async () => {
+  await load();
+}, FIRST_LOAD_TIMEOUT_MS);
 beforeEach(() => {
   vi.resetModules();
 });
