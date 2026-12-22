@@ -287,7 +287,7 @@ export const CLUTTER_MODELS = { bench: "bench", barrel: "barrel", crate: "crate"
 
 /**
  * The models the town square is built from: they load together with the textures (before the
- * world is built). The districts' models load with their own build (stage 15E).
+ * world is built). The districts' models load once the square is on the screen (stage 17A).
  */
 export const SQUARE_MODEL_IDS: readonly string[] = [
   SQUARE_MODELS.bench,
@@ -306,7 +306,7 @@ export const SQUARE_MODEL_IDS: readonly string[] = [
 
 /**
  * The models of the districts (stage 15E, docs/adr/0021) by the object they stand in for. They load
- * with the world, so the districts can use them when they are built after the square.
+ * after the square is on the screen, just before the districts are built (stage 17A).
  */
 export const DISTRICT_MODELS = {
   /** Shared by the districts: a bench, a litter bin and the lamp post of the square. */
@@ -340,6 +340,12 @@ export const DISTRICT_MODELS = {
       trowel: "garden-trowel",
     },
     bucket: "garden-bucket",
+    /** The garden's conifers are the square's trees, so the district list must name them too. */
+    conifers: {
+      pine: SQUARE_MODELS.tree.pine,
+      cypress: SQUARE_MODELS.tree.cypress,
+      slender: SQUARE_MODELS.farTree.pine,
+    },
   },
   /**
    * The fun fair's textured Poly Haven props (stage 15E', docs/adr/0022), in the atlas group
@@ -376,7 +382,7 @@ export const DISTRICT_MODELS = {
   },
 } as const;
 
-/** The atlas groups the districts draw with (their pictures load with the world, so each one is kept small). */
+/** The atlas groups the districts draw with (their pictures stay in memory with the scene, so each one is kept small). */
 export const DISTRICT_ATLAS_GROUPS: readonly string[] = [
   DISTRICT_MODELS.garden.atlasGroup,
   DISTRICT_MODELS.park.atlasGroup,
@@ -397,6 +403,7 @@ export const DISTRICT_MODEL_IDS: readonly string[] = [
   ...DISTRICT_MODELS.garden.planters,
   ...Object.values(DISTRICT_MODELS.garden.tools),
   DISTRICT_MODELS.garden.bucket,
+  ...Object.values(DISTRICT_MODELS.garden.conifers),
   DISTRICT_MODELS.park.bench,
   ...DISTRICT_MODELS.park.crates,
   DISTRICT_MODELS.park.drum,
@@ -407,7 +414,10 @@ export const DISTRICT_MODEL_IDS: readonly string[] = [
   ...Object.values(DISTRICT_MODELS.lunaparkCoaster),
 ];
 
-/** All the models the world loads: the square's and the districts' (without repeats). */
+/**
+ * The models loaded before the square is shown: the square's own and the motor boat, which
+ * `BoatDriver` builds at mount (without it the boat would be the procedural one for good).
+ */
 export const WORLD_MODEL_IDS: readonly string[] = [
-  ...new Set([...SQUARE_MODEL_IDS, ...DISTRICT_MODEL_IDS]),
+  ...new Set([...SQUARE_MODEL_IDS, DISTRICT_MODELS.pier.boat]),
 ];

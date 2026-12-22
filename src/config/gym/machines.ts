@@ -53,7 +53,7 @@ export const GYM_MODEL_BOUNDS = {
 
 export type GymModelId = keyof typeof GYM_MODEL_BOUNDS;
 
-/** Every gym model id (they load with the world, `DISTRICT_MODELS.gym`). */
+/** Every gym model id (they load with the districts' models, `DISTRICT_MODELS.gym`). */
 export const GYM_MODEL_IDS = Object.keys(GYM_MODEL_BOUNDS) as readonly GymModelId[];
 
 /** The 45 lb plate: the barbells' plates are drawn from it (`config/gym/equipment` `BARBELL`). */

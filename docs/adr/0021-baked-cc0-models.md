@@ -20,3 +20,18 @@ ADR-0011 Karar 1, sahnedeki her nesnenin kodla üretilmesine ve model hattının
 - Meydanın ağaçları 3-5 bin yerine 50-200 üçgendir; kazanılan üçgen orman sıklığına harcandı.
 - Modellerin toplamı yaklaşık 460 KB (gzip ile yaklaşık 75 KB), hedef 1,5 MB.
 - Renk uyumu bakım gerektirir: yeni bir model eklenince manifestte `recolor` / `remap` ayarlanır.
+
+## Ek: bölge modelleri meydandan sonra yüklenir (Aşama 17A, 2026-12-23)
+
+Karar 3'teki "meydan modelleri dokularla birlikte yüklenir" kuralı bölgelere de uygulanıyordu: gym, lunapark, park, bahçe ve iskelenin modelleri de meydan görünmeden iniyordu. Artık iki liste var:
+
+- `WORLD_MODEL_IDS`: meydanın modelleri ve tekne (`BoatDriver` tekneyi açılışta kurar). Yükleme yüzdesine yalnız bunlar girer.
+- `DISTRICT_MODEL_IDS`: bölgelerin çizdiği her model. `Districts` sahne hazır olduktan sonraki görevde ister (`loadDistrictModels`, `startDistrictLoad`); mevcut 2,5 saniyelik bekleme aynı anda sayılır, ikisi de bitince boş bir anda kurulum başlar.
+
+Kurallar:
+
+- Bir bölge meydanın bir modelini çiziyorsa (bahçenin kozalaklıları, bank, fener) model **iki listede de** olmalıdır. Listede olmayan model sessizce prosedürel haline döner; `builders/modelLists.test.ts` her kalite katmanında bunu yakalar.
+- Her kurulum seti gelir gelmez tutar ve iptalden iki görev sonra bırakır. Böylece onun yerine geçen kurulum aynı seti önce tutar, model boşuna silinip yeniden inmez.
+- İndirme, meydanı gösteren görevin içinde başlamaz: elliden fazla isteği başlatmak yükleme ekranının kalkmasını geciktiriyordu.
+
+Meydandan önce inen model verisi (ağdaki boyut): telefonda 852 KB yerine 101 KB, masaüstünde 1.537 KB yerine 101 KB. Bölgeler meydandan yaklaşık 3 saniye sonra hazırdır.

@@ -1,4 +1,4 @@
-import { SQUARE_MODELS } from "../models";
+import { DISTRICT_MODELS } from "../models";
 import type { GroundBox } from "../districts/types";
 
 /**
@@ -9,12 +9,8 @@ import type { GroundBox } from "../districts/types";
  * south path in front of the arrival camera, nor on a path, in a bed or on the water (tests).
  */
 
-/** The conifer models by kind (ids of the manifest; they load with the square). */
-export const CONIFER_MODELS = {
-  pine: SQUARE_MODELS.tree.pine,
-  cypress: SQUARE_MODELS.tree.cypress,
-  slender: SQUARE_MODELS.farTree.pine,
-} as const;
+/** The conifer models by kind (ids of the manifest; the square's trees, listed with the district models too). */
+export const CONIFER_MODELS = DISTRICT_MODELS.garden.conifers;
 
 export type ConiferKind = keyof typeof CONIFER_MODELS;
 

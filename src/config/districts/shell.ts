@@ -26,8 +26,9 @@ export const DISTRICT_SHELL = {
    */
   view: { hideBeyondM: 140, hysteresisM: 10, detailBeyondM: 75 },
   /**
-   * The build starts this long after the scene is ready (out of the first interactions), then
-   * waits for an idle moment, but not longer than `buildIdleTimeoutMs`.
+   * The build starts this long after the scene is ready at the earliest (out of the first
+   * interactions; the models download meanwhile), then waits for an idle moment, but not longer
+   * than `buildIdleTimeoutMs`.
    */
   buildDelayMs: 2500,
   buildIdleTimeoutMs: 3000,

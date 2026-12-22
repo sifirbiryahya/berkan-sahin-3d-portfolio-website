@@ -32,6 +32,35 @@ async function expectInDistrict(page: Page, id: DistrictId): Promise<void> {
 test.describe("the districts", () => {
   test.setTimeout(SCENE_TIMEOUT_MS + WALK_TIMEOUT_MS * 2);
 
+  test("the districts' models are not asked for until the square is ready", async ({ page }) => {
+    await seedSettings(page, { hints: false });
+    // The moment of "ready" and every request are timed inside the page, on one clock: seen from
+    // the test, a request made right after "ready" could look as if it came before.
+    await page.addInitScript(() => {
+      performance.setResourceTimingBufferSize(2000);
+      const observer = new MutationObserver(() => {
+        if (!document.querySelector('[data-scene-status="ready"]')) return;
+        (window as unknown as { __readyAt: number }).__readyAt = performance.now();
+        observer.disconnect();
+      });
+      observer.observe(document, { subtree: true, childList: true, attributes: true });
+    });
+    await openSquare(page);
+    await waitForDistricts(page);
+    const { readyAt, requests } = await page.evaluate(() => ({
+      readyAt: (window as unknown as { __readyAt?: number }).__readyAt,
+      requests: performance
+        .getEntriesByType("resource")
+        .map(({ name, startTime }) => ({ path: new URL(name).pathname, startTime })),
+    }));
+    if (readyAt === undefined) throw new Error("the scene was never seen ready");
+    const late = requests.filter(({ path }) =>
+      /^\/models\/(sketchfab-gym\/|coaster-kit\/coaster-|atlas\/(garden|park|lunapark))/.test(path),
+    );
+    expect(late.length).toBeGreaterThan(0);
+    expect(late.filter(({ startTime }) => startTime < readyAt)).toEqual([]);
+  });
+
   test("the list in the bar walks the character into each open district", async ({ page }) => {
     // Placed, not walked, under reduced motion: the long walks would only slow the test down.
     await seedSettings(page, { hints: false, motion: "reduce" });

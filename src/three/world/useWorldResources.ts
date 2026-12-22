@@ -26,7 +26,7 @@ const NO_MODELS = emptyModelSet();
 export interface WorldResources {
   world: Group;
   materials: MaterialSet;
-  /** The baked models the world was built with (the districts and the boat draw from them too). */
+  /** The baked models the world was built with (the boat draws from them too). */
   models: ModelSet;
 }
 

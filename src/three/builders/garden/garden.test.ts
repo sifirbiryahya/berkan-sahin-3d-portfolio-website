@@ -5,7 +5,7 @@ import { benchModelStretchX } from "@/config/benchModel";
 import { budgetDrawCalls, budgetTriangles } from "@/config/budget";
 import { DISTRICTS, mainGate, type GroundBox } from "@/config/districts";
 import { FLOWER_SPECIES_IDS, type FlowerSpeciesId } from "@/config/flowers";
-import { DISTRICT_MODELS, WORLD_MODEL_IDS } from "@/config/models";
+import { DISTRICT_MODEL_IDS, DISTRICT_MODELS } from "@/config/models";
 import { modelSize } from "@/config/roomModels";
 import {
   BIRD_BATH,
@@ -57,8 +57,8 @@ import { createGarden, createGardenBuild } from "./createGarden";
 const grid = getWorldGrid();
 const mats = createFlatMaterialSet();
 // The real baked models (public/models), as the browser loads them, for each tier's files.
-const models = await loadModelSetFromDisk(WORLD_MODEL_IDS);
-const lowModels = await loadModelSetFromDisk(WORLD_MODEL_IDS, "low");
+const models = await loadModelSetFromDisk(DISTRICT_MODEL_IDS);
+const lowModels = await loadModelSetFromDisk(DISTRICT_MODEL_IDS, "low");
 
 /** Resolution of the overlap check (metres). */
 const CELL_M = 0.2;

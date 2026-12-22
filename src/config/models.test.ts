@@ -12,7 +12,9 @@ import {
   MODEL_BYTES_TARGET,
   MODEL_MANIFEST,
   MODEL_PACKS,
+  DISTRICT_MODELS,
   SQUARE_MODEL_IDS,
+  WORLD_MODEL_IDS,
   modelEntry,
   modelUrl,
   type ModelEntry,
@@ -205,5 +207,18 @@ describe("MODEL_MANIFEST", () => {
     expect(modelUrl(bench ?? { pack: "x", id: "y" }, "low")).toBe(
       "/models/sketchfab-gym/gym-weight-bench.low.glb",
     );
+  });
+});
+
+describe("the models loaded before the square is shown (stage 17A)", () => {
+  // The square's bench is from the Coaster Kit too, so the coaster is named by its track pieces.
+  it("are the square's and the motor boat: no gym, coaster track or textured model", () => {
+    expect(WORLD_MODEL_IDS).toEqual([...SQUARE_MODEL_IDS, DISTRICT_MODELS.pier.boat]);
+    const track: readonly string[] = Object.values(DISTRICT_MODELS.lunaparkCoaster);
+    const late = WORLD_MODEL_IDS.filter((id) => {
+      const entry = modelEntry(id);
+      return !entry || entry.atlas || entry.pack === "sketchfab-gym" || track.includes(id);
+    });
+    expect(late).toEqual([]);
   });
 });

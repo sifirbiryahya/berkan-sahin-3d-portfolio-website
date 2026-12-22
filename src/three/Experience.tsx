@@ -133,7 +133,7 @@ export function Experience({ tier, view }: ExperienceProps) {
         <Districts
           world={world}
           materials={materials}
-          models={models}
+          buildTier={buildTier}
           state={districts}
           foliageScale={QUALITY[buildTier].foliageScale}
         />

@@ -4,6 +4,7 @@ import type { Group } from "three";
 
 import { DISTRICT_SHELL } from "@/config/districts";
 import { DISTRICT_ATLAS_GROUPS } from "@/config/models";
+import type { QualityTier } from "@/config/quality";
 import { FRAME_PRIORITY } from "@/config/scene";
 import { useSceneStore } from "@/store/scene";
 
@@ -13,7 +14,9 @@ import { getProbe } from "../core/probe";
 import { whenIdle } from "../core/whenIdle";
 import { disposeObject3D } from "../geometry/dispose";
 import { allMaterials, type MaterialSet } from "../materials/createMaterialSet";
+import { holdModelSet, releaseModelSet } from "../models/modelCache";
 import type { ModelSet } from "../models/modelSet";
+import { startDistrictLoad } from "./districtLoad";
 import { clearDistricts, recordDistrict, type DistrictState } from "./districtState";
 import { fitScaleInUse } from "../camera/closeUp";
 import { referenceEye } from "../camera/referenceEye";
@@ -23,6 +26,7 @@ import {
   type DistrictDetailView,
 } from "./districtVisibility";
 import { runStagedBuild } from "./stagedBuild";
+import { loadDistrictModels } from "./worldModels";
 
 /** The fine detail is measured from the reference camera: a phone hides what a desktop hides. */
 const DETAIL_VIEW: DistrictDetailView = {
@@ -35,25 +39,27 @@ export interface DistrictsProps {
   /** The built square: the districts are added to it (so lookups by name find them too). */
   world: Group;
   materials: MaterialSet;
-  /** The baked models the districts draw from (a missing one is drawn procedurally). */
-  models: ModelSet;
+  /** The tier the world was built for: the districts' models are loaded for it. */
+  buildTier: QualityTier;
   state: DistrictState;
   /** Share of the optional vegetation to build: the tier the world was built for (`QUALITY[tier].foliageScale`). */
   foliageScale: number;
 }
 
 /**
- * The districts of the expanding world (docs/adr/0019), built after the square is on the screen:
- * once the scene is ready and the browser idle, in small stages (`runStagedBuild`), so neither the
- * cold load nor its blocking time grows. Each finished district is added to the world, recorded in
- * `state` and the static shadow is drawn again. A rebuilt world (a tier change) or an unmount
- * aborts the build and frees what was built (not the shared materials; geometry that a district
- * only collected in memory, before its last stage, was never on the graphics card).
+ * The districts of the expanding world (docs/adr/0019), built after the square is on the screen.
+ * Once the scene is ready their models are downloaded (stage 17A, so the square does not wait for
+ * them; `startDistrictLoad`), and they are built at an idle moment in small stages
+ * (`runStagedBuild`), so neither the cold load nor its blocking time grows. Each finished district is
+ * added to the world, recorded in `state` and the static shadow is drawn again. A rebuilt world (a
+ * tier change) or an unmount aborts the build, frees what was built (not the shared materials;
+ * geometry that a district only collected in memory, before its last stage, was never on the
+ * graphics card) and then lets go of the models. A model that did not load is drawn procedurally.
  *
  * Every frame each district is hidden when the camera is far from it (`districtVisible`); three
  * culls what lies outside the view on top of that.
  */
-export function Districts({ world, materials, models, state, foliageScale }: DistrictsProps) {
+export function Districts({ world, materials, buildTier, state, foliageScale }: DistrictsProps) {
   const gl = useThree((three) => three.gl);
   const scene = useThree((three) => three.scene);
   const camera = useThree((three) => three.camera);
@@ -66,49 +72,56 @@ export function Districts({ world, materials, models, state, foliageScale }: Dis
     const container = createDistrictsGroup();
     world.add(container);
     const controller = new AbortController();
-    let cancelIdle: () => void = () => undefined;
-    const delay = window.setTimeout(() => {
-      cancelIdle = whenIdle(() => {
-        // The stages are made here, so nothing keeps them (and what they collect) once the build is over.
-        const stages = districtBuildStages(
-          materials,
-          (district, group) => {
-            recordDistrict(state, district.id, group);
-            getProbe().districtsBuilt = state.groups.size;
-            gl.shadowMap.needsUpdate = true;
-          },
-          undefined,
-          { foliageScale, models },
-        );
-        runStagedBuild(container, stages, { signal: controller.signal })
-          // The districts' shaders (the atlas models, the night light pools: those are hidden by
-          // day, so they were never drawn yet) are compiled now, not by the first frame that shows
-          // them (the first dusk, the first walk into a district).
-          .then(() =>
-            controller.signal.aborted ? undefined : precompileAsync(gl, container, camera, scene),
-          )
-          .catch((error: unknown) => {
-            // A district that cannot be built leaves the square as it is; say why in the console.
-            console.error("[districts] The district build failed.", error);
-          });
-      }, DISTRICT_SHELL.buildIdleTimeoutMs);
-    }, DISTRICT_SHELL.buildDelayMs);
+    let models: ModelSet | null = null;
+    const build = (loaded: ModelSet) => {
+      models = loaded;
+      // The stages are made here, so nothing keeps them (and what they collect) once the build is over.
+      const stages = districtBuildStages(
+        materials,
+        (district, group) => {
+          recordDistrict(state, district.id, group);
+          getProbe().districtsBuilt = state.groups.size;
+          gl.shadowMap.needsUpdate = true;
+        },
+        undefined,
+        { foliageScale, models: loaded },
+      );
+      runStagedBuild(container, stages, { signal: controller.signal })
+        // The districts' shaders (the atlas models, the night light pools: those are hidden by
+        // day, so they were never drawn yet) are compiled now, not by the first frame that shows
+        // them (the first dusk, the first walk into a district).
+        .then(() =>
+          controller.signal.aborted ? undefined : precompileAsync(gl, container, camera, scene),
+        )
+        .catch((error: unknown) => {
+          // A district that cannot be built leaves the square as it is; say why in the console.
+          console.error("[districts] The district build failed.", error);
+        });
+    };
+    const cancelLoad = startDistrictLoad({
+      load: () => loadDistrictModels(buildTier),
+      hold: holdModelSet,
+      release: releaseModelSet,
+      delayMs: DISTRICT_SHELL.buildDelayMs,
+      whenIdle: (task) => whenIdle(task, DISTRICT_SHELL.buildIdleTimeoutMs),
+      onReady: build,
+    });
     return () => {
-      window.clearTimeout(delay);
-      cancelIdle();
       controller.abort();
       world.remove(container);
       // The atlas materials of the districts' models belong to the model set (it frees them).
       const atlasMaterials = DISTRICT_ATLAS_GROUPS.flatMap((group) => {
-        const material = models.existingAtlasMaterial(group);
+        const material = models?.existingAtlasMaterial(group);
         return material ? [material] : [];
       });
       disposeObject3D(container, new Set([...allMaterials(materials), ...atlasMaterials]));
+      // After the geometry: the last holder's release frees the models.
+      cancelLoad();
       clearDistricts(state);
       getProbe().districtsBuilt = 0;
       gl.shadowMap.needsUpdate = true;
     };
-  }, [ready, world, materials, models, state, gl, scene, camera, foliageScale]);
+  }, [ready, world, materials, buildTier, state, gl, scene, camera, foliageScale]);
 
   useFrame(({ camera, gl: renderer, size }) => {
     // A district that comes back into view was left out of the static shadow map: draw it again.
