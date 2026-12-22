@@ -10,6 +10,7 @@ import { SQUARE_DETAIL_FLAG, SQUARE_FAR_FLAG } from "@/three/builders/contract";
 import { buildWorld } from "@/three/builders/buildWorld";
 import { createFlatMaterialSet } from "@/three/materials/createMaterialSet";
 
+import { referenceEye, setReferenceEye } from "../camera/referenceEye";
 import { detailVisible } from "./detailVisibility";
 import {
   createSquareDetail,
@@ -99,22 +100,26 @@ describe("the square's props in the built world", () => {
     expect(SQUARE_DETAIL.far.beyondM).toBeGreaterThan(SQUARE_DETAIL.view.beyondM);
   });
 
-  it("hides them from the camera at the gym (a 16:9 screen)", () => {
+  it("hides them from the camera at the gym", () => {
     const { arrival } = DISTRICTS.gym;
     // The camera orbits behind the character (south of the arrival, as it looks north) at the default distance.
-    const limits = squareDetailLimits(1, { beyondM: 0, hysteresisM: 0 });
-    updateSquareDetail(state, world, arrival.x, arrival.z + CAMERA.distance.default, limits);
+    updateSquareDetail(state, world, arrival.x, arrival.z + CAMERA.distance.default);
     expect(props.map((child) => child.visible)).toEqual(props.map(() => false));
   });
 
   it("shows them from cameras as far from the plaza's rim as the camera may orbit", () => {
     for (const fitScale of FIT_SCALES) {
-      const limits = squareDetailLimits(fitScale, { beyondM: 0, hysteresisM: 0 });
-      const reach = PLAZA.radius + CAMERA.distance.max * fitScale;
       for (let step = 0; step < RING_STEPS; step += 1) {
         const angle = (step / RING_STEPS) * Math.PI * 2;
         for (const child of props) child.visible = false;
-        updateSquareDetail(state, world, Math.cos(angle) * reach, Math.sin(angle) * reach, limits);
+        const focus = {
+          x: Math.cos(angle) * PLAZA.radius,
+          z: Math.sin(angle) * PLAZA.radius,
+        };
+        const back = CAMERA.distance.max * fitScale;
+        setReferenceEye(focus, { x: focus.x, z: focus.z + back }, fitScale);
+        const eye = referenceEye();
+        updateSquareDetail(state, world, eye.x, eye.z);
         expect(
           props.map((child) => child.visible),
           `fit scale ${fitScale}, angle step ${step}`,
@@ -171,21 +176,17 @@ describe("squareLifeVisible (cats, dogs and pigeons)", () => {
   const edge = PLAZA.radius;
 
   it("is shown from cameras near the plaza and hidden from the far districts", () => {
-    expect(squareLifeVisible(0, edge + CAMERA.distance.max, true, 1)).toBe(true);
-    expect(squareLifeVisible(0, edge + beyondM - 1, true, 1)).toBe(true);
-    expect(squareLifeVisible(0, edge + beyondM + 1, true, 1)).toBe(false);
+    expect(squareLifeVisible(0, edge + CAMERA.distance.max, true)).toBe(true);
+    expect(squareLifeVisible(0, edge + beyondM - 1, true)).toBe(true);
+    expect(squareLifeVisible(0, edge + beyondM + 1, true)).toBe(false);
     expect(
-      squareLifeVisible(DISTRICTS.lunapark.arrival.x, DISTRICTS.lunapark.arrival.z, true, 1),
+      squareLifeVisible(DISTRICTS.lunapark.arrival.x, DISTRICTS.lunapark.arrival.z, true),
     ).toBe(false);
   });
 
   it("comes back only once the hysteresis closer", () => {
-    expect(squareLifeVisible(0, edge + beyondM - 1, false, 1)).toBe(false);
-    expect(squareLifeVisible(0, edge + beyondM - hysteresisM - 1, false, 1)).toBe(true);
-  });
-
-  it("grows with the screen's fit scale", () => {
-    expect(squareLifeVisible(0, edge + beyondM + 1, true, 2)).toBe(true);
+    expect(squareLifeVisible(0, edge + beyondM - 1, false)).toBe(false);
+    expect(squareLifeVisible(0, edge + beyondM - hysteresisM - 1, false)).toBe(true);
   });
 
   it("stays drawn whenever the camera is within the zoom limit of the plaza", () => {

@@ -6,6 +6,7 @@ import { FRAME_PRIORITY } from "@/config/scene";
 import { SQUARE_DETAIL } from "@/config/squareDetail";
 
 import { fitScaleInUse } from "../camera/closeUp";
+import { referenceEye } from "../camera/referenceEye";
 import {
   createSquareDetail,
   createSquareFar,
@@ -22,13 +23,13 @@ export interface SquareDetailVisibilityProps {
 
 /**
  * Hides the square's small props (lanterns, planters, benches, wells, flower bushes) when the
- * camera is far from the square, as the far districts' detail is (`updateSquareDetail`); the limits
- * grow with the screen's fit scale. The large props (fountain, treehouse, bushes, fences) go in a
- * second, further layer (`SQUARE_DETAIL.far`). Runs with the districts' visibility each frame. Renders nothing.
+ * visitor is far from the square, as the far districts' detail is (`updateSquareDetail`), measured
+ * from the reference camera (`referenceEye`: a phone hides what a desktop hides). The large props
+ * (fountain, treehouse, bushes, fences) go in a second, further layer (`SQUARE_DETAIL.far`),
+ * measured from the camera itself with limits that grow with the screen's fit scale. Runs with the districts' visibility each frame. Renders nothing.
  */
 export function SquareDetailVisibility({ world, active }: SquareDetailVisibilityProps) {
   const [state] = useState(createSquareDetail);
-  const [limits] = useState(() => ({ beyondM: 0, hysteresisM: 0 }));
   const [farState] = useState(createSquareFar);
   const [farLimits] = useState(() => ({ beyondM: 0, hysteresisM: 0 }));
 
@@ -36,7 +37,8 @@ export function SquareDetailVisibility({ world, active }: SquareDetailVisibility
     if (!active) return;
     const scale = fitScaleInUse(size.width / size.height);
     const { position } = camera;
-    updateSquareDetail(state, world, position.x, position.z, squareDetailLimits(scale, limits));
+    const eye = referenceEye();
+    updateSquareDetail(state, world, eye.x, eye.z);
     const farShown = updateSquareDetail(
       farState,
       world,

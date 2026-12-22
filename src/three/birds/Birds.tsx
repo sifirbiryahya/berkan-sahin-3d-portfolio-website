@@ -18,7 +18,7 @@ import type { QualityTier } from "@/config/quality";
 import { FRAME_PRIORITY, MAX_FRAME_DT_S } from "@/config/scene";
 
 import type { PlayerSim } from "../character/playerSim";
-import { fitScaleInUse } from "../camera/closeUp";
+import { referenceEye } from "../camera/referenceEye";
 import { useReducedMotion } from "../core/useReducedMotion";
 import { birdGeometry } from "../builders/birds/birdGeometry";
 import { squareLifeVisible } from "../world/squareDetail";
@@ -217,14 +217,10 @@ export function Birds({ tier, sim, day, active }: BirdsProps) {
     };
   }, [flocks]);
 
-  useFrame(({ camera, size }, delta) => {
+  useFrame((_, delta) => {
     if (!active) return;
-    pigeonsNear.current = squareLifeVisible(
-      camera.position.x,
-      camera.position.z,
-      pigeonsNear.current,
-      fitScaleInUse(size.width / size.height),
-    );
+    const eye = referenceEye();
+    pigeonsNear.current = squareLifeVisible(eye.x, eye.z, pigeonsNear.current);
     const dt = Math.min(delta, MAX_FRAME_DT_S);
     if (!reducedMotion) time.current += dt;
     stepBirds(flocks, dt, time.current, sim, reducedMotion, day.live.night, pigeonsNear.current);

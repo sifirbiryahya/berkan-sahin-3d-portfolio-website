@@ -16,8 +16,20 @@ import { allMaterials, type MaterialSet } from "../materials/createMaterialSet";
 import type { ModelSet } from "../models/modelSet";
 import { clearDistricts, recordDistrict, type DistrictState } from "./districtState";
 import { fitScaleInUse } from "../camera/closeUp";
-import { districtViewFor, updateDistrictVisibility } from "./districtVisibility";
+import { referenceEye } from "../camera/referenceEye";
+import {
+  districtViewFor,
+  updateDistrictVisibility,
+  type DistrictDetailView,
+} from "./districtVisibility";
 import { runStagedBuild } from "./stagedBuild";
+
+/** The fine detail is measured from the reference camera: a phone hides what a desktop hides. */
+const DETAIL_VIEW: DistrictDetailView = {
+  eye: referenceEye(),
+  beyondM: DISTRICT_SHELL.view.detailBeyondM,
+  hysteresisM: DISTRICT_SHELL.view.hysteresisM,
+};
 
 export interface DistrictsProps {
   /** The built square: the districts are added to it (so lookups by name find them too). */
@@ -106,6 +118,7 @@ export function Districts({ world, materials, models, state, foliageScale }: Dis
       camera.position.x,
       camera.position.z,
       districtViewFor(fitScale, view, DISTRICT_SHELL.view),
+      DETAIL_VIEW,
     );
     if (shown) renderer.shadowMap.needsUpdate = true;
   }, FRAME_PRIORITY.districts);

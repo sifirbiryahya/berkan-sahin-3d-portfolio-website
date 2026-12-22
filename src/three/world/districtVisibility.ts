@@ -33,16 +33,16 @@ export function districtVisible(
  * (`CAMERA.fit`: 2 to 5 times on a narrow phone), written into `out`: every limit grows with it, as
  * a district looks equally small from that camera at that scaled distance. Without it a zoomed-out
  * phone camera (up to `CAMERA.distance.max` times the scale, 186 m) hid the whole garden while the
- * player stood in it. A 16:9 screen has the scale 1 and keeps `view`. No allocation.
+ * player stood in it. A 16:9 screen has the scale 1 and keeps `view`. The fine detail's limit does
+ * not grow: it is measured from the reference camera instead (`referenceEye`). No allocation.
  */
 export function districtViewFor(
   fitScale: number,
-  out: DistrictView,
-  view: DistrictView,
-): DistrictView {
+  out: Omit<DistrictView, "detailBeyondM">,
+  view: Omit<DistrictView, "detailBeyondM">,
+): Omit<DistrictView, "detailBeyondM"> {
   out.hideBeyondM = view.hideBeyondM * fitScale;
   out.hysteresisM = view.hysteresisM * fitScale;
-  out.detailBeyondM = view.detailBeyondM * fitScale;
   return out;
 }
 
@@ -62,9 +62,16 @@ function detailOf(group: Group): Object3D[] {
   return detail;
 }
 
+/** Where the districts' fine detail is measured from, and how far it is drawn. */
+export interface DistrictDetailView {
+  eye: Readonly<{ x: number; z: number }>;
+  beyondM: number;
+  hysteresisM: number;
+}
+
 /**
  * Shows or hides every built district for a camera at (x, z), and its fine detail (flagged with
- * `DISTRICT_DETAIL_FLAG`) from nearer (`detailBeyondM`, the same hysteresis). Returns true when a
+ * `DISTRICT_DETAIL_FLAG`) from nearer, measured from `detail.eye` (the reference camera). Returns true when a
  * district came back into view: the static shadow map was drawn without it and must be drawn again
  * (the detail casts no shadow, so it never asks for that). No allocation once the detail is found.
  */
@@ -72,7 +79,8 @@ export function updateDistrictVisibility(
   groups: ReadonlyMap<DistrictId, Group>,
   x: number,
   z: number,
-  view: DistrictView,
+  view: Omit<DistrictView, "detailBeyondM">,
+  detail: DistrictDetailView,
 ): boolean {
   let shown = false;
   for (const district of DISTRICT_LIST) {
@@ -81,14 +89,14 @@ export function updateDistrictVisibility(
     const visible = districtVisible(district.bounds, x, z, group.visible, view);
     if (visible && !group.visible) shown = true;
     group.visible = visible;
-    for (const detail of detailOf(group)) {
-      detail.visible = detailVisible(
+    for (const object of detailOf(group)) {
+      object.visible = detailVisible(
         district.bounds,
-        x,
-        z,
-        detail.visible,
-        view.detailBeyondM,
-        view.hysteresisM,
+        detail.eye.x,
+        detail.eye.z,
+        object.visible,
+        detail.beyondM,
+        detail.hysteresisM,
       );
     }
   }

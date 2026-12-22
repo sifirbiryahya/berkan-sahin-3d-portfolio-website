@@ -7,6 +7,13 @@ import { districtViewFor, districtVisible } from "./districtVisibility";
 const BOX = { minX: 0, maxX: 10, minZ: 0, maxZ: 10 };
 const VIEW = { hideBeyondM: 100, hysteresisM: 10, detailBeyondM: 50 };
 
+/** The fine detail's limits seen from the reference camera at (x, z). */
+const detailAt = (x: number, z: number) => ({
+  eye: { x, z },
+  beyondM: VIEW.detailBeyondM,
+  hysteresisM: VIEW.hysteresisM,
+});
+
 describe("district visibility (docs/adr/0019)", () => {
   it("measures the distance to the box's edge, 0 inside", () => {
     expect(distanceToBox(BOX, 5, 5)).toBe(0);
@@ -23,13 +30,12 @@ describe("district visibility (docs/adr/0019)", () => {
 
 describe("districtViewFor", () => {
   it("grows every limit with the screen's fit scale", () => {
-    const view = { hideBeyondM: 140, hysteresisM: 10, detailBeyondM: 75 };
-    const out = { hideBeyondM: 0, hysteresisM: 0, detailBeyondM: 0 };
+    const view = { hideBeyondM: 140, hysteresisM: 10 };
+    const out = { hideBeyondM: 0, hysteresisM: 0 };
     expect(districtViewFor(1, out, view)).toEqual(view);
     expect(districtViewFor(4, out, view)).toEqual({
       hideBeyondM: 560,
       hysteresisM: 40,
-      detailBeyondM: 300,
     });
   });
 });
@@ -42,11 +48,13 @@ describe("updateDistrictVisibility", () => {
     const park = new Group();
     const groups = new Map([["park" as const, park]]);
     const { minX, minZ } = DISTRICTS.park.bounds;
-    expect(updateDistrictVisibility(groups, minX, minZ - 500, VIEW)).toBe(false);
+    expect(
+      updateDistrictVisibility(groups, minX, minZ - 500, VIEW, detailAt(minX, minZ - 500)),
+    ).toBe(false);
     expect(park.visible).toBe(false);
-    expect(updateDistrictVisibility(groups, minX, minZ, VIEW)).toBe(true);
+    expect(updateDistrictVisibility(groups, minX, minZ, VIEW, detailAt(minX, minZ))).toBe(true);
     expect(park.visible).toBe(true);
-    expect(updateDistrictVisibility(groups, minX, minZ, VIEW)).toBe(false);
+    expect(updateDistrictVisibility(groups, minX, minZ, VIEW, detailAt(minX, minZ))).toBe(false);
   });
 
   it("hides a district's fine detail from nearer than the district, without a shadow redraw", async () => {
@@ -62,12 +70,20 @@ describe("updateDistrictVisibility", () => {
     const groups = new Map([["garden" as const, garden]]);
     const { minX, minZ } = DISTRICTS.garden.bounds;
     // Between the two limits: the district is drawn, its flowers are not.
-    expect(updateDistrictVisibility(groups, minX - 70, minZ, VIEW)).toBe(false);
+    expect(updateDistrictVisibility(groups, minX - 70, minZ, VIEW, detailAt(minX - 70, minZ))).toBe(
+      false,
+    );
     expect(garden.visible).toBe(true);
     expect(petals.visible).toBe(false);
     expect(paths.visible).toBe(true);
+    // A phone's camera is as far away, but the reference camera is near: the flowers are drawn.
+    updateDistrictVisibility(groups, minX - 70, minZ, VIEW, detailAt(minX - 10, minZ));
+    expect(petals.visible).toBe(true);
+    updateDistrictVisibility(groups, minX - 70, minZ, VIEW, detailAt(minX - 70, minZ));
     // Back near: the flowers again, and no shadow redraw asked for them.
-    expect(updateDistrictVisibility(groups, minX - 30, minZ, VIEW)).toBe(false);
+    expect(updateDistrictVisibility(groups, minX - 30, minZ, VIEW, detailAt(minX - 30, minZ))).toBe(
+      false,
+    );
     expect(petals.visible).toBe(true);
   });
 });

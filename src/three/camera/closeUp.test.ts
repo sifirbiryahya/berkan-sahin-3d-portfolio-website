@@ -4,7 +4,7 @@ import { CAMERA } from "@/config/camera";
 import { DISTRICT_SHELL } from "@/config/districts";
 import { SQUARE_DETAIL } from "@/config/squareDetail";
 
-import { districtViewFor, type DistrictView } from "../world/districtVisibility";
+import { districtViewFor } from "../world/districtVisibility";
 import { squareDetailLimits } from "../world/squareDetail";
 import {
   closeUpScale,
@@ -77,14 +77,14 @@ describe("the visibility limits use the capped scale", () => {
     const scale = fitScaleInUse(PHONE_ASPECT);
     expect(scale).toBe(CAP);
 
-    const out: DistrictView = { hideBeyondM: 0, hysteresisM: 0, detailBeyondM: 0 };
+    const out = { hideBeyondM: 0, hysteresisM: 0 };
     districtViewFor(scale, out, DISTRICT_SHELL.view);
     expect(out.hideBeyondM).toBeCloseTo(DISTRICT_SHELL.view.hideBeyondM * CAP);
     expect(out.hideBeyondM).toBeLessThan(DISTRICT_SHELL.view.hideBeyondM * uncapped);
 
     const limits = { beyondM: 0, hysteresisM: 0 };
     squareDetailLimits(scale, limits);
-    expect(limits.beyondM).toBeCloseTo(SQUARE_DETAIL.view.beyondM * CAP);
+    expect(limits.beyondM).toBeCloseTo(SQUARE_DETAIL.far.beyondM * CAP);
   });
 
   it("changes nothing on a wide screen", () => {

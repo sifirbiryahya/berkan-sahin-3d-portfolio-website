@@ -25,7 +25,7 @@ export interface SquareDetailState {
 }
 
 /**
- * `SQUARE_DETAIL.view` for a screen whose camera orbits `fitScale` times as far out as the
+ * `view` (the large props' `SQUARE_DETAIL.far`) for a screen whose camera orbits `fitScale` times as far out as the
  * reference one (`CAMERA.fit`: a narrow phone screen needs 2 to 5 times the distance to fit the
  * houses), written into `out`. The props look equally small from that camera at that scaled
  * distance, and the shadow rule (camera within `CAMERA.distance.max` of the square) scales the
@@ -34,7 +34,7 @@ export interface SquareDetailState {
 export function squareDetailLimits(
   fitScale: number,
   out: { beyondM: number; hysteresisM: number },
-  view: SquareDetailView = SQUARE_DETAIL.view,
+  view: SquareDetailView = SQUARE_DETAIL.far,
 ): SquareDetailView {
   out.beyondM = view.beyondM * fitScale;
   out.hysteresisM = view.hysteresisM * fitScale;
@@ -111,20 +111,16 @@ const PLAZA_BOX: GroundBox = {
   maxZ: PLAZA.center.z + PLAZA.radius,
 };
 
-const lifeLimits = { beyondM: 0, hysteresisM: 0 };
-
 /**
- * Whether the square's living things (cats, dogs, pigeons) are drawn and stepped, seen from a
- * camera at (x, z): hidden beyond `SQUARE_DETAIL.life` from the plaza (scaled by the screen's fit
- * scale), shown again once the hysteresis closer. No allocation.
+ * Whether the square's living things (cats, dogs, pigeons) are drawn and stepped, seen from the
+ * reference camera at (x, z) (`referenceEye`): hidden beyond `SQUARE_DETAIL.life` from the plaza,
+ * shown again once the hysteresis closer. No allocation.
  */
 export function squareLifeVisible(
   x: number,
   z: number,
   wasVisible: boolean,
-  fitScale: number,
   view: SquareDetailView = SQUARE_DETAIL.life,
 ): boolean {
-  const { beyondM, hysteresisM } = squareDetailLimits(fitScale, lifeLimits, view);
-  return detailVisible(PLAZA_BOX, x, z, wasVisible, beyondM, hysteresisM);
+  return detailVisible(PLAZA_BOX, x, z, wasVisible, view.beyondM, view.hysteresisM);
 }

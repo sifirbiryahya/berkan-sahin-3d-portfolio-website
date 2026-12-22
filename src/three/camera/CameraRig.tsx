@@ -15,6 +15,7 @@ import { useReducedMotion } from "../core/useReducedMotion";
 import { DOLLY_GOALS, type TransitionState } from "../transition/state";
 import { closeUpScale, setCloseUpBlend, stepCloseUpBlend, wantsCloseUp } from "./closeUp";
 import { fitScaleForAspect } from "./framing";
+import { setReferenceEye } from "./referenceEye";
 import {
   applyDolly,
   aspectOrPrevious,
@@ -182,6 +183,7 @@ export function CameraRig({
       fitScale,
       elevationShift.current,
     );
+    setReferenceEye(focus, pose.position, fitScale);
     // The door transition: swing in towards the door of the house being entered or left.
     if (transition.dolly > 0 && transition.houseId !== null) {
       applyDolly(pose, transition.dolly, DOLLY_GOALS[transition.houseId]);

@@ -14,12 +14,12 @@ import type { GroundBox } from "@/config/districts";
 
 import type { QualityTier } from "@/config/quality";
 import { MAX_FRAME_DT_S } from "@/config/scene";
+import { SQUARE_DETAIL } from "@/config/squareDetail";
 import { NIGHT_LIGHTS } from "@/config/timeOfDay";
 
-import { fitScaleInUse } from "../camera/closeUp";
+import { referenceEye } from "../camera/referenceEye";
 import { useReducedMotion } from "../core/useReducedMotion";
 import { detailVisible } from "./detailVisibility";
-import { squareDetailLimits } from "./squareDetail";
 import {
   FIREFLY_FRAGMENT,
   FIREFLY_VERTEX,
@@ -98,15 +98,8 @@ interface NearState {
   swarm: boolean;
 }
 
-function updateNear(
-  resources: NightResources,
-  near: NearState,
-  x: number,
-  z: number,
-  fitScale: number,
-  limits: { beyondM: number; hysteresisM: number },
-): void {
-  const { beyondM, hysteresisM } = squareDetailLimits(fitScale, limits);
+function updateNear(resources: NightResources, near: NearState, x: number, z: number): void {
+  const { beyondM, hysteresisM } = SQUARE_DETAIL.view;
   near.pools = detailVisible(resources.poolsBox, x, z, near.pools, beyondM, hysteresisM);
   near.swarm = detailVisible(resources.swarmBox, x, z, near.swarm, beyondM, hysteresisM);
 }
@@ -150,7 +143,6 @@ export function NightLights({ day, tier, active = true }: NightLightsProps) {
   const resources = useMemo(() => createResources(tier), [tier]);
   const time = useRef(0);
   const near = useRef<NearState>({ pools: true, swarm: true });
-  const limits = useRef({ beyondM: 0, hysteresisM: 0 });
   const reducedMotion = useReducedMotion();
 
   useEffect(() => {
@@ -166,12 +158,11 @@ export function NightLights({ day, tier, active = true }: NightLightsProps) {
     };
   }, [resources]);
 
-  useFrame(({ gl, camera, size }, delta) => {
+  useFrame(({ gl }, delta) => {
     if (!reducedMotion) time.current += Math.min(delta, MAX_FRAME_DT_S);
     if (active) {
-      const scale = fitScaleInUse(size.width / size.height);
-      const { position } = camera;
-      updateNear(resources, near.current, position.x, position.z, scale, limits.current);
+      const eye = referenceEye();
+      updateNear(resources, near.current, eye.x, eye.z);
     }
     applyNight(resources, near.current, day.live.night, time.current, gl.getPixelRatio());
   });

@@ -23,7 +23,7 @@ import { FRAME_PRIORITY, MAX_FRAME_DT_S } from "@/config/scene";
 import { PLAZA } from "@/config/world";
 
 import type { PlayerSim } from "../character/playerSim";
-import { fitScaleInUse } from "../camera/closeUp";
+import { referenceEye } from "../camera/referenceEye";
 import { useReducedMotion } from "../core/useReducedMotion";
 import { animalMesh, createAnimal, disposeAnimal } from "../builders/animals/createAnimal";
 import type { MaterialSet } from "../materials/createMaterialSet";
@@ -201,10 +201,10 @@ export function Animals({ materials, tier, sim, life, active }: AnimalsProps) {
     };
   }, [shadows]);
 
-  useFrame(({ camera, size }, delta) => {
+  useFrame((_, delta) => {
     if (!active) return;
-    const fitScale = fitScaleInUse(size.width / size.height);
-    near.current = squareLifeVisible(camera.position.x, camera.position.z, near.current, fitScale);
+    const eye = referenceEye();
+    near.current = squareLifeVisible(eye.x, eye.z, near.current);
     if (root.current) root.current.visible = near.current;
     // Hidden from the far districts: not drawn and not stepped (their brains rest until the camera is back).
     if (!near.current) return;
