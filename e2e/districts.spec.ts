@@ -3,6 +3,13 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { CHARACTER } from "@/config/character";
 import { DISTRICTS, OPEN_DISTRICTS, type DistrictId } from "@/config/districts";
+import {
+  DISTRICT_ATLAS_GROUPS,
+  DISTRICT_MODEL_IDS,
+  WORLD_MODEL_IDS,
+  modelEntry,
+  modelUrl,
+} from "@/config/models";
 import { SPAWN_POINT } from "@/config/world";
 
 import { SCENE_TIMEOUT_MS, WALK_TIMEOUT_MS, bar, openSquare, scene } from "./helpers";
@@ -54,11 +61,20 @@ test.describe("the districts", () => {
         .map(({ name, startTime }) => ({ path: new URL(name).pathname, startTime })),
     }));
     if (readyAt === undefined) throw new Error("the scene was never seen ready");
-    const late = requests.filter(({ path }) =>
-      /^\/models\/(sketchfab-gym\/|coaster-kit\/coaster-|atlas\/(garden|park|lunapark))/.test(path),
-    );
-    expect(late.length).toBeGreaterThan(0);
-    expect(late.filter(({ startTime }) => startTime < readyAt)).toEqual([]);
+    // Every file only the districts draw (either tier's variant), and their atlas pictures.
+    const files = DISTRICT_MODEL_IDS.filter((id) => !WORLD_MODEL_IDS.includes(id)).map((id) => {
+      const entry = modelEntry(id);
+      if (!entry) throw new Error(`${id} is not in the manifest`);
+      return new Set([modelUrl(entry, "low"), modelUrl(entry, "medium")]);
+    });
+    const early = requests.filter(({ startTime }) => startTime < readyAt);
+    for (const urls of files) {
+      expect(requests.some(({ path }) => urls.has(path))).toBe(true);
+      expect(early.filter(({ path }) => urls.has(path))).toEqual([]);
+    }
+    const atlas = new RegExp(`^/models/atlas/(${DISTRICT_ATLAS_GROUPS.join("|")})-`);
+    expect(requests.some(({ path }) => atlas.test(path))).toBe(true);
+    expect(early.filter(({ path }) => atlas.test(path))).toEqual([]);
   });
 
   test("the list in the bar walks the character into each open district", async ({ page }) => {

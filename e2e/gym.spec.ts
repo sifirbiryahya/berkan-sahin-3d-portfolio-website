@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import { budgetDrawCalls, budgetTriangles } from "@/config/budget";
+import { CAMERA } from "@/config/camera";
 import { DISTRICT_LIST } from "@/config/districts";
 import { STATION_IDS, stationById } from "@/config/gym";
 import { ACTIVITY_TEXT, STAND_UP_TEXT, STATION_STILL_NOTE } from "@/config/usables";
@@ -24,8 +25,8 @@ const standUpButton = (page: Page) =>
   page.getByRole("button", { name: ACTIVITY_TEXT.standUpLabel });
 
 /** Opens the square, waits for the districts and goes to the gym from the bar's list. */
-async function openGym(page: Page): Promise<void> {
-  await openSquare(page);
+async function openGym(page: Page, viewport?: { width: number; height: number }): Promise<void> {
+  await openSquare(page, viewport);
   await expect
     .poll(() => scene(page, (probe) => probe.districtsBuilt), { timeout: SCENE_TIMEOUT_MS })
     .toBeGreaterThan(0);
@@ -119,13 +120,21 @@ const CLICKED_STATIONS = [
 /** The probe samples the renderer's counters every 30 frames: after this many they are fresh. */
 const FRESH_COUNTER_FRAMES = 60;
 
+/** On a phone the body is at least this many times taller at a station than seen from the gate. */
+const CLOSER_AT_LEAST = 3;
+
+/** A phone's screen: without it `openSquare` opens a desktop window, also in the mobile project. */
+const PHONE_SCREEN = { width: 390, height: 844 } as const;
+
 test.describe("the gym on a phone", () => {
+  test.setTimeout(SCENE_TIMEOUT_MS + WALK_TIMEOUT_MS * 2);
+
   test("keeps the scene seen from the gym within the phone's budget", async ({
     page,
     isMobile,
   }) => {
     test.skip(!isMobile, "the low tier's budget: phones");
-    await openGym(page);
+    await openGym(page, PHONE_SCREEN);
     await expect
       .poll(() => scene(page, (probe) => probe.districtsBuilt), { timeout: SCENE_TIMEOUT_MS })
       .toBe(DISTRICT_LIST.length);
@@ -140,6 +149,38 @@ test.describe("the gym on a phone", () => {
     expect(await scene(page, (probe) => probe.render.triangles)).toBeLessThanOrEqual(
       budgetTriangles("low"),
     );
+  });
+
+  test("the camera comes close at a station: in budget, the body and every button clear", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "the closer camera is for narrow screens");
+    await openGym(page, PHONE_SCREEN);
+    const away = await scene(page, (probe) => probe.characterScreen.heightPx);
+    await chooseFromList(page, STATION_IDS.benchPress);
+    await expect
+      .poll(() => scene(page, (probe) => probe.framing.fitScale), { timeout: WALK_TIMEOUT_MS })
+      .toBeCloseTo(CAMERA.closeUp.stationMaxFitScale, 2);
+    const from = await scene(page, (probe) => probe.frames);
+    await expect
+      .poll(() => scene(page, (probe) => probe.frames), { timeout: SCENE_TIMEOUT_MS })
+      .toBeGreaterThan(from + FRESH_COUNTER_FRAMES);
+    const { body, render } = await scene(page, (probe) => ({
+      body: probe.characterScreen,
+      render: probe.render,
+    }));
+    expect(body.heightPx).toBeGreaterThan(away * CLOSER_AT_LEAST);
+    expect(render.calls).toBeLessThanOrEqual(budgetDrawCalls("low"));
+    expect(render.triangles).toBeLessThanOrEqual(budgetTriangles("low"));
+
+    // The name stands above "Kalk"; the group covers neither the body nor the corner buttons.
+    const group = await page.locator("[data-activity-group]").boundingBox();
+    const settings = await page.getByRole("button", { name: "Ayarlar" }).boundingBox();
+    if (!group || !settings) throw new Error("the buttons are not on the screen");
+    await expect(page.locator("[data-activity-name]")).toHaveText("Bench press");
+    expect(body.y).toBeLessThan(group.y);
+    expect(settings.y + settings.height).toBeLessThan(group.y);
   });
 });
 
