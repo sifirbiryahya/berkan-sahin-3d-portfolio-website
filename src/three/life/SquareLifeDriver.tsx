@@ -86,6 +86,9 @@ function screenOf(
   out.y = ((1 - probePoint.y) / 2) * size.height;
 }
 
+/** Reused for every usable in every frame. */
+const usablePoint = { x: 0, z: 0 };
+
 /**
  * Publish the activity and the click points of the first swing seat, of every usable of the park,
  * the gym and the pier (seats, apparatus, stations and the boat) and of the first animal.
@@ -127,7 +130,7 @@ function publishLife(
         ? activity.target.animalId
         : null;
   for (const usable of ALL_USABLES) {
-    const point = targetPoint(life, usable.target);
+    const point = targetPoint(life, usable.target, usablePoint);
     if (!point) continue;
     const screen = (probe.life.usableScreen[usable.id] ??= { x: 0, y: 0, visible: false });
     screenOf(point.x, usable.probeHeightM, point.z, camera, size, screen);

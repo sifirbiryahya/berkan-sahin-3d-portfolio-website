@@ -331,31 +331,44 @@ export function standUp(sim: PlayerSim, life: SquareLife, reducedMotion: boolean
   endActivity(sim, life, reducedMotion);
 }
 
-/** Where a target stands on the ground (the middle of its click volume), or null when it is gone. */
-export function targetPoint(life: SquareLife, target: SquareTarget): GroundPoint | null {
+function writePoint(out: { x: number; z: number }, x: number, z: number): GroundPoint {
+  out.x = x;
+  out.z = z;
+  return out;
+}
+
+/**
+ * Where a target stands on the ground (the middle of its click volume), or null when it is gone.
+ * Writes into `out` when given, so a caller that asks every frame allocates nothing.
+ */
+export function targetPoint(
+  life: SquareLife,
+  target: SquareTarget,
+  out: { x: number; z: number } = { x: 0, z: 0 },
+): GroundPoint | null {
   if (target.kind === "seat") {
     const seat = seatOf(life, target.seatId);
-    return seat ? { x: seat.ground.x, z: seat.ground.z } : null;
+    return seat ? writePoint(out, seat.ground.x, seat.ground.z) : null;
   }
   if (target.kind === "apparatus") {
     const center = life.apparatus.get(target.apparatusId)?.apparatus.click.center;
-    return center ? { x: center.x, z: center.z } : null;
+    return center ? writePoint(out, center.x, center.z) : null;
   }
   if (target.kind === "station") {
     const station = stationOf(life, target.stationId);
-    return station ? { x: station.ground.x, z: station.ground.z } : null;
+    return station ? writePoint(out, station.ground.x, station.ground.z) : null;
   }
   if (target.kind === "vehicle") {
     return target.vehicleId === PIER_BOAT.id
-      ? { x: life.boat.state.x, z: life.boat.state.z }
+      ? writePoint(out, life.boat.state.x, life.boat.state.z)
       : null;
   }
   if (target.kind === "ride") {
     const [volume] = RIDES[target.rideId].click;
-    return volume ? { x: volume.x, z: volume.z } : null;
+    return volume ? writePoint(out, volume.x, volume.z) : null;
   }
   const brain = life.animals.get(target.animalId);
-  return brain ? { x: brain.follower.x, z: brain.follower.z } : null;
+  return brain ? writePoint(out, brain.follower.x, brain.follower.z) : null;
 }
 
 /** Where the character walks for a target (in front of a seat or a station), or null when the target is gone. */
