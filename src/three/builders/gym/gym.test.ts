@@ -116,7 +116,7 @@ function overlaps(a: GroundBox, b: GroundBox, shrink = 0): boolean {
 const isRail = (obstacle: GymObstacle) => obstacle.id.startsWith("gym:rail:");
 const SHAPES = gymObstacles().map((obstacle) => ({ obstacle, box: boxOf(obstacle) }));
 const PLATFORM_ITEMS =
-  /^gym:(pullup|bench-press|sit-up|rings|squat-rack|dumbbell-rack|power-rack|power-tower|cable|plate-tree|kettlebells|bag|plyo|rope|tyre|medicine|chalk|mirror)/;
+  /^gym:(pullup|bench-press|sit-up|rings|squat-rack|dumbbell-rack$|power-rack|power-tower|cable|plate-tree|kettlebells|bag|plyo|rope|tyre|medicine|chalk|mirror)/;
 /** The machine hall's solids (stage 16C): its machines and decor, and the awning's posts. */
 const HALL_IDS = new Set([
   ...GYM_MACHINES.filter((machine) => machine.zone === "hall").map(

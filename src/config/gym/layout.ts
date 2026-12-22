@@ -22,7 +22,10 @@ export const GYM_COLORS = {
   brick: PALETTE.brick,
   safety: PALETTE.safety,
   white: PALETTE.bone,
-  rubber: "#25282b",
+  rubber: "#3b4045",
+  /** The hall's lighter concrete grey: the dark machines stand out on it. */
+  hallFloor: "#6f7376",
+  hallGap: "#4c5053",
   rubberLine: PALETTE.steel,
   cushion: PALETTE.rubberBlack,
   boardwalk: "#b9976a",
@@ -50,7 +53,7 @@ export const GYM_PLATFORM = {
     underlayDropM: 0.004,
     seed: 41,
     gapColor: PALETTE.rubberBlack,
-    shades: [GYM_COLORS.rubber, "#2c3034", "#212428", "#292d31"] as readonly string[],
+    shades: [GYM_COLORS.rubber, "#42474c", "#373c40", "#3f4449"] as readonly string[],
     /**
      * Zones in another rubber (the conditioning area, as on a real floor): tiles whose middle lies
      * in a zone take its shades. Dark brick red, so the zones read apart from the arrival camera.
@@ -59,7 +62,7 @@ export const GYM_PLATFORM = {
       {
         id: "conditioning",
         box: { minX: 2, maxX: 20, minZ: 66, maxZ: 72 } satisfies GroundBox,
-        shades: ["#4a2523", "#512927", "#432220", "#4d2826"] as readonly string[],
+        shades: ["#5c2c28", "#64302c", "#552925", "#602e2a"] as readonly string[],
       },
     ],
   },

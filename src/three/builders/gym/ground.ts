@@ -54,7 +54,7 @@ export interface RubberFloor {
   lift: number;
   color: string;
   tiles: RubberTiles;
-  line: typeof GYM_PLATFORM.line;
+  line: Omit<typeof GYM_PLATFORM.line, "color"> & { color: string };
 }
 
 /**

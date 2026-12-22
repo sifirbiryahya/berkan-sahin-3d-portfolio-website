@@ -30,7 +30,7 @@ export const GYM_MODEL_BOUNDS = {
   "gym-adjustable-bench": { min: [-0.28, 0, -0.675], max: [0.28, 0.854, 0.674] },
   "gym-air-bike": { min: [-0.335, 0.001, -0.846], max: [0.335, 1.3, 0.847] },
   "gym-cable-trainer": { min: [-0.709, 0, -0.604], max: [0.709, 2.1, 0.604] },
-  "gym-dumbbell-rack": { min: [-0.6, 0, -0.41], max: [0.6, 0.733, 0.41] },
+  "gym-dumbbell-rack": { min: [-0.471, 0, 0], max: [0.471, 0.733, 0.41] },
   "gym-incline-press": { min: [-1.003, 0, -0.752], max: [1.002, 1.6, 0.752] },
   "gym-lat-pulldown": { min: [-0.529, 0, -0.599], max: [0.529, 2.2, 0.599] },
   "gym-leg-curl": { min: [-0.482, 0, -0.626], max: [0.48, 1.5, 0.626] },
@@ -90,7 +90,7 @@ const EAST = 90;
 const ORIGIN = { x: 0, z: 0 } as const;
 
 /** The rows of the machine hall (world z of each row's middle) and its columns (world x). */
-const HALL_ROWS = { cables: 81.8, seated: 88.5, back: 95.5 } as const;
+const HALL_ROWS = { cables: 81.8, seated: 88.5, dumbbells: 92.6, back: 95.5 } as const;
 const HALL_COLUMNS = [6, 10, 14, 18] as const;
 /** The lockers stand side by side along the hall's west wall, facing east. */
 const LOCKERS = { count: 5, x: 0.75, fromZ: 80.6, pitchM: 0.62 } as const;
@@ -107,6 +107,24 @@ function column(index: 0 | 1 | 2 | 3): number {
 const BENCH_HIPS_MODEL_X = -0.43;
 /** The squat rack: the lifter stands this far (model z) in front of the rack's middle, under the hooks. */
 const SQUAT_SPOT_MODEL_Z = 0.45;
+
+/** A dumbbell rack: its trays are open towards the model's -z, so half a turn faces them to the item's front. */
+function dumbbellRack(
+  id: string,
+  at: { x: number; z: number },
+  zone: GymMachine["zone"],
+  essential: boolean,
+): GymMachine {
+  return {
+    id,
+    model: "gym-dumbbell-rack",
+    item: { at, yawDeg: SOUTH },
+    turnDeg: 180,
+    anchor: { x: 0, z: GYM_MODEL_BOUNDS["gym-dumbbell-rack"].max[2] / 2 },
+    zone,
+    essential,
+  };
+}
 
 export const GYM_MACHINES: readonly GymMachine[] = [
   // The platform: the swapped pieces.
@@ -129,15 +147,7 @@ export const GYM_MACHINES: readonly GymMachine[] = [
     zone: "platform",
     essential: true,
   },
-  {
-    id: "dumbbell-rack",
-    model: "gym-dumbbell-rack",
-    item: { at: { x: 18.75, z: 58 }, yawDeg: SOUTH },
-    turnDeg: 0,
-    anchor: ORIGIN,
-    zone: "platform",
-    essential: true,
-  },
+  dumbbellRack("dumbbell-rack", { x: 18.75, z: 58 }, "platform", true),
   {
     id: "cable",
     model: "gym-cable-trainer",
@@ -251,6 +261,9 @@ export const GYM_MACHINES: readonly GymMachine[] = [
     zone: "hall",
     essential: false,
   },
+  // The dumbbell area: two full racks behind the free-weight spots, side by side.
+  dumbbellRack("dumbbell-rack-2", { x: 16.4, z: HALL_ROWS.dumbbells }, "hall", true),
+  dumbbellRack("dumbbell-rack-3", { x: 17.75, z: HALL_ROWS.dumbbells }, "hall", false),
   // Along the west wall, under the awning, facing east.
   ...Array.from({ length: LOCKERS.count }, (_, index): GymMachine => ({
     id: `locker-${index + 1}`,
@@ -399,6 +412,21 @@ export function machineHeight(machine: GymMachine): number {
  * dark box of the model's size.
  */
 export const GYM_MACHINE_DETAIL = {
+  /**
+   * The dumbbells on a rack's three trays (the source model's lay on the floor and are dropped in
+   * the bake): `perTray` side by side, growing along the tray and from the top tray down. A tray's
+   * middle is given in model space, over its slope; the dumbbells are drawn metres like the free ones.
+   */
+  dumbbellRack: {
+    perTray: 6,
+    pitchM: 0.172,
+    tiltDeg: 20,
+    trays: [
+      { y: 0.635, z: 0.29, mark: PALETTE.safety },
+      { y: 0.43, z: 0.215, mark: PALETTE.steel },
+      { y: 0.235, z: 0.145, mark: PALETTE.brick },
+    ],
+  },
   locker: {
     doorZ: GYM_MODEL_BOUNDS["gym-locker"].max[2],
     slats: { count: 5, fromY: 1.42, pitchM: 0.05, widthM: 0.26, heightM: 0.014, depthM: 0.008 },

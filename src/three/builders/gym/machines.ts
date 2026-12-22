@@ -6,6 +6,9 @@ import {
   GYM_MODEL_BOUNDS,
   GYM_MODEL_SCALE,
   GYM_PLATFORM,
+  HEX_DUMBBELL,
+  gymDetail,
+  type GymDetail,
   type GymMachine,
   type GymModelId,
 } from "@/config/gym";
@@ -17,6 +20,7 @@ import type { ModelSet } from "@/three/models/modelSet";
 
 import { isBuilt } from "../park/decor";
 import { batchOfMaterial, type GymBatches } from "./batches";
+import { dumbbellParts } from "./freeWeights";
 import { paintedBox } from "./kit";
 
 const HALF = 1 / 2;
@@ -88,12 +92,52 @@ function addLockerDetail(batches: GymBatches, matrix: Matrix4): void {
 }
 
 /**
+ * The dumbbells on a rack's trays (the rack's model is only its frame): a row on each tray, tilted
+ * with it, growing along the row and from the top tray down.
+ */
+function addRackDumbbells(batches: GymBatches, machine: GymMachine, detail: GymDetail): void {
+  const { perTray, pitchM, tiltDeg, trays } = GYM_MACHINE_DETAIL.dumbbellRack;
+  const { sizeFrom, sizeTo, lengthFrom, lengthTo } = HEX_DUMBBELL.head;
+  const rack = machineMatrix(machine, GYM_PLATFORM.lift);
+  const last = perTray * trays.length - 1;
+  trays.forEach((tray, row) => {
+    // The tray's frame: the rack's, moved to the tray, tilted, and back from the model's scale.
+    const matrix = rack
+      .clone()
+      .multiply(new Matrix4().makeTranslation(0, tray.y, tray.z))
+      .multiply(new Matrix4().makeRotationX(-degToRad(tiltDeg)))
+      .multiply(
+        new Matrix4().makeScale(1 / GYM_MODEL_SCALE, 1 / GYM_MODEL_SCALE, 1 / GYM_MODEL_SCALE),
+      );
+    for (let index = 0; index < perTray; index += 1) {
+      const share = (row * perTray + index) / last;
+      const parts = dumbbellParts(
+        { x: (index - (perTray - 1) * HALF) * pitchM, y: 0 },
+        {
+          size: sizeFrom + (sizeTo - sizeFrom) * share,
+          length: lengthFrom + (lengthTo - lengthFrom) * share,
+        },
+        tray.mark,
+        detail,
+      );
+      for (const part of parts.rubber) batches.flat.add(part, matrix);
+      for (const part of parts.metal) batches.metal.add(part, matrix);
+    }
+  });
+}
+
+/**
  * One machine: every part of its baked model in the gym's meshes (no draw call of its own; the
  * parts a station moves are left to `stationParts.ts`), or a
- * stand-in of its size when the model did not load (tests without the files), and the locker's
- * door detail.
+ * stand-in of its size when the model did not load (tests without the files), the locker's door
+ * detail and the dumbbells of a rack.
  */
-export function addMachine(batches: GymBatches, machine: GymMachine, models?: ModelSet): void {
+export function addMachine(
+  batches: GymBatches,
+  machine: GymMachine,
+  detail: GymDetail,
+  models?: ModelSet,
+): void {
   const matrix = machineMatrix(machine, GYM_PLATFORM.lift);
   if (models?.has(machine.model)) {
     for (const part of models.partsOf(machine.model)) {
@@ -107,6 +151,7 @@ export function addMachine(batches: GymBatches, machine: GymMachine, models?: Mo
     batches.flat.add(standIn(machine.model), matrix);
   }
   if (machine.model === "gym-locker") addLockerDetail(batches, matrix);
+  if (machine.model === "gym-dumbbell-rack") addRackDumbbells(batches, machine, detail);
 }
 
 /**
@@ -120,8 +165,9 @@ export function addMachines(
   foliageScale: number,
   models?: ModelSet,
 ): void {
+  const detail = gymDetail(foliageScale);
   for (const machine of GYM_MACHINES) {
     if (machine.zone !== zone || !isBuilt(machine.essential, foliageScale)) continue;
-    addMachine(batches, machine, models);
+    addMachine(batches, machine, detail, models);
   }
 }

@@ -1,6 +1,6 @@
 import type { GroundBox } from "../districts/types";
 import { PALETTE } from "../palette";
-import { GYM_PLATFORM } from "./layout";
+import { GYM_COLORS, GYM_PLATFORM } from "./layout";
 
 /**
  * The machine hall (stage 16C, docs/plans/stage-16-gym.md): a second rubber floor south of the
@@ -13,13 +13,22 @@ import { GYM_PLATFORM } from "./layout";
  * across the hall's north edge would hide the character at the arrival. World coordinates, metres.
  */
 
-/** The hall's rubber floor: the platform's tiles and line, without zones. */
+/**
+ * The hall's rubber floor: the platform's tiles and line, without zones, in a lighter grey (the
+ * machines are black, charcoal and navy: on the platform's dark rubber they disappeared).
+ */
 export const GYM_HALL = {
   box: { minX: 0, maxX: 20, minZ: 78, maxZ: 100 } satisfies GroundBox,
   lift: GYM_PLATFORM.lift,
-  color: GYM_PLATFORM.color,
-  tiles: { ...GYM_PLATFORM.tiles, seed: 57, zones: [] },
-  line: GYM_PLATFORM.line,
+  color: GYM_COLORS.hallFloor,
+  tiles: {
+    ...GYM_PLATFORM.tiles,
+    seed: 57,
+    zones: [],
+    gapColor: GYM_COLORS.hallGap,
+    shades: [GYM_COLORS.hallFloor, "#777b7e", "#686c6f", "#73777a"] as readonly string[],
+  },
+  line: { ...GYM_PLATFORM.line, color: PALETTE.safety },
 } as const;
 
 /** The awning over the west strip of the hall. */

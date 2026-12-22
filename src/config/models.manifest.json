@@ -1756,8 +1756,16 @@
       "centerXZ": true,
       "groundY": true,
       "material": "flat",
-      "maxTriangles": 3000,
-      "lowTriangles": 1200,
+      "maxTriangles": 1200,
+      "lowTriangles": 500,
+      "drop": {
+        "boxes": [
+          {
+            "min": [-0.7, -0.1, -0.5],
+            "max": [0.7, 0.2, -0.1]
+          }
+        ]
+      },
       "remap": [
         {
           "from": "#b0b0b0",
