@@ -29,7 +29,7 @@ import {
 import type { NavGrid } from "../navigation/grid";
 import type { GroundPoint } from "../navigation/shapes";
 import { createApparatusRuntimes, placeOnRoute, type ApparatusRuntime } from "./apparatus/using";
-import { holdStationParts } from "./exercise/parts";
+import { holdStationParts, restingCycle } from "./exercise/parts";
 import { POSTURE_OF_STATION } from "./exercise/place";
 import { placeExercise, stepVisit, type ExercisingActivity } from "./exercise/session";
 import { planGettingOn } from "./exercise/stage";
@@ -539,7 +539,7 @@ function startExercise(
     repS: 0,
     rep: { amount: 0, count: 0 },
     amount: 0,
-    cycle: 0,
+    cycle: reducedMotion ? 0 : restingCycle(station, life.pivots),
     pace: 0,
     yaw: from.yaw,
     walkedM: reducedMotion ? getting.walkM : 0,
@@ -551,7 +551,8 @@ function startExercise(
 
 /**
  * Off a station the way it was taken: the weight goes back, the body stands up and walks to where it
- * came from; then `then` is carried out (a walk asked for by a click; the last one wins). Returns
+ * came from; then `then` is carried out (a walk asked for by a click; the last
+ * command wins, so standing up or a walking key drops it). Returns
  * false when there is nothing to play (not on a station, or reduced motion): the caller ends the
  * activity at once.
  */
@@ -563,7 +564,7 @@ export function leaveStation(
   const { activity } = sim;
   if (activity.kind !== "exercising" || reducedMotion) return false;
   activity.phase = "leaving";
-  if (then) activity.then = then;
+  activity.then = then;
   return true;
 }
 

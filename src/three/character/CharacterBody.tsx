@@ -48,9 +48,12 @@ export function postureOf(sim: PlayerSim): Posture {
   return "stand";
 }
 
-/** Walking up to a station of the gym: the mount moves the body, but it is on its feet. */
-function standsOnGround(sim: PlayerSim): boolean {
-  return sim.activity.kind === "exercising" && sim.activity.stage.kind === "walk";
+/** On its feet although a mount moves it: walking up to a station of the gym, or exercising standing. */
+function standsOnGround({ activity }: PlayerSim): boolean {
+  return (
+    activity.kind === "exercising" &&
+    (activity.stage.kind === "walk" || activity.getting.station.root.family === "standing")
+  );
 }
 
 /** Below this the posture counts as left. */

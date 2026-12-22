@@ -25,8 +25,8 @@ import {
 
 /**
  * The gym's stations (stage 12D, docs/adr/0019; stage 16D made them data): the things the
- * character exercises on. Like a seat, a station is walked to (`approach`), taken on arrival (the
- * body settles onto it over `SEATING.sitDownS`) and left by standing up; unlike a seat, taking it
+ * character exercises on. Like a seat, a station is walked to (`approach`), taken on arrival (step
+ * by step: `StationEntry`, `GYM_TRANSITION`) and left by standing up; unlike a seat, taking it
  * starts repetitions that go on until then. Each station says how the body is held (`root`) and
  * which parts of its equipment move (`moving`). Plain data; the body's place is in `fit.ts`, the
  * poses and the moving parts in `src/three/life/exercise`.
@@ -757,4 +757,10 @@ export const GYM_TRANSITION = {
   stepUpM: 0.9,
   /** The squat's step out from under the hooks: the legs swing this much (degrees). */
   stepOut: { thighDeg: 20, kneeDeg: 26 },
+  /** The walk's last pose goes over into sitting down over this share of it. */
+  sitBlendShare: 0.3,
+  /** A thing taken where it lies closes the last centimetres to the hand over this share of taking it. */
+  closeShare: 0.25,
+  /** The elbows' way while the hands go to a weight that lies still: out and back. */
+  reachElbow: { x: 0.7, y: -0.4, z: -0.6 },
 } as const;

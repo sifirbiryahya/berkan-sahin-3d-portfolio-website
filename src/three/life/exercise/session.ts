@@ -9,7 +9,7 @@ import { turnToward } from "../../movement/steering";
 import { exerciseBody, facingOnTheWay, walkedM } from "./body";
 import { moveStationParts } from "./parts";
 import { exerciseRep } from "./rep";
-import { stageAt } from "./stage";
+import { stageAt, walkPlace, type ExerciseStage } from "./stage";
 
 /**
  * One visit to a station, frame by frame: getting on (`taking`), the repetitions, and getting off
@@ -31,6 +31,8 @@ function stepCycle(activity: ExercisingActivity, dt: number): void {
 /** Advances the clocks of a visit. Returns false once the character is off the station again. */
 function stepClocks(activity: ExercisingActivity, dt: number, reducedMotion: boolean): boolean {
   const { getting, rep } = activity;
+  // Reduced motion turned on while getting off: off at once (what was asked for is carried out).
+  if (reducedMotion && activity.phase === "leaving") return false;
   if (reducedMotion) {
     // Settled at once, and nothing repeats (turned off again, it starts from the first repetition).
     activity.phase = "repeating";
@@ -59,6 +61,14 @@ function stepClocks(activity: ExercisingActivity, dt: number, reducedMotion: boo
   return activity.clockS > 0;
 }
 
+const feet = { x: 0, z: 0, yaw: 0 };
+
+/** How far the body has gone from where its feet stood onto the equipment, 0..1. */
+function onEquipment({ kind, t }: ExerciseStage): number {
+  if (kind === "walk" || kind === "sit") return 0;
+  return kind === "settle" ? MathUtils.smoothstep(t, 0, 1) : 1;
+}
+
 /**
  * Puts the body, the follower (the camera goes after it) and the station's parts where the visit
  * has got to.
@@ -69,7 +79,7 @@ export function placeExercise(
   pivots: ReadonlyMap<string, Object3D>,
   dt: number,
 ): void {
-  const { getting, from } = activity;
+  const { getting } = activity;
   const { station } = getting;
   sim.mount ??= { position: new Vector3(), quaternion: new Quaternion() };
   const { mount, follower } = sim;
@@ -88,9 +98,11 @@ export function placeExercise(
   const walked = walkedM(getting, activity.stage);
   follower.speed = dt > 0 ? Math.abs(walked - activity.walkedM) / dt : 0;
   activity.walkedM = walked;
-  const near = MathUtils.smoothstep(activity.clockS, 0, getting.walkS + getting.sitS);
-  follower.x = from.x + (station.ground.x - from.x) * near;
-  follower.z = from.z + (station.ground.z - from.z) * near;
+  // The follower (its mark, the camera) is where the feet are, and over the equipment from then on.
+  walkPlace(getting, walked, feet);
+  const near = onEquipment(activity.stage);
+  follower.x = MathUtils.lerp(feet.x, station.ground.x, near);
+  follower.z = MathUtils.lerp(feet.z, station.ground.z, near);
   follower.yaw = activity.yaw;
 }
 

@@ -686,6 +686,9 @@ function claimPieces(prepared, shift, claims) {
         );
         if (!near) continue;
         found = true;
+        if (owners.has(root) && owners.get(root) !== owner) {
+          throw new Error(`The piece centred on (${point.join(", ")}) is claimed twice`);
+        }
         owners.set(root, owner);
       }
       if (!found) throw new Error(`No connected piece is centred on (${point.join(", ")})`);

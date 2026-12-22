@@ -133,8 +133,8 @@ function legLever(machineId: string, kind: LegLever) {
 
 const rollerAt: Vec3 = { x: 0, y: 0, z: 0 };
 
-/** Where the roller's axis is, in the body's frame (the tests compare it with the drawn shin). */
-export function legRoller(kind: LegLever, amount: number, out: Vec3): Vec3 {
+/** Where the roller's axis is, in the body's frame . */
+function legRoller(kind: LegLever, amount: number, out: Vec3): Vec3 {
   const lever = LEG_LEVER[kind];
   return turnedAboutX(lever.roller, lever.hinge, degToRad(mixRep(lever.deg, amount)), out);
 }

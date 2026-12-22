@@ -282,7 +282,7 @@ export const CHARACTER = {
        * posed outright: the pec deck (forearms up, the arms swing in), the lat pulldown, the
        * seated row, the leg press (reclined), the leg extension and the leg curl. Cardio cycles on
        * the exercise's own clock (`cycleS` a turn), still under reduced motion: walking in place on the treadmill,
-       * pedalling the air bike with the arms pushing and pulling.
+       * pedalling the air bike with the hands on its grips.
        */
       squat: {
         thighDeg: { rest: -6, peak: -92 },

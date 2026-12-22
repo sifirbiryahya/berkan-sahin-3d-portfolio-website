@@ -139,8 +139,6 @@ function seatPose(station: Station, t: number, out: Pose): Pose {
 }
 
 const REST: Euler3 = { x: 0, y: 0, z: 0 };
-/** The elbows' way while the hands go to a weight that lies still: out and back. */
-const REACH_ELBOW: Vec3 = { x: 0.7, y: -0.4, z: -0.6 };
 
 /** What a station needs only once: the pose that takes hold of the weight, and where the body starts. */
 interface Taking {
@@ -195,7 +193,7 @@ function takingOf(station: Station): Taking {
     const halfWidthM = left.distanceTo(right) / 2;
     stationBody(station, 0, position, quaternion);
     pointFromShoulder(pose, position, quaternion, leftGripAt(station, part, halfWidthM));
-    armTo(target, REACH_ELBOW, arm);
+    armTo(target, GYM_TRANSITION.reachElbow, arm);
     for (const [upper, fore, side] of [
       [pose.upperArmL, pose.forearmL, 1],
       [pose.upperArmR, pose.forearmR, -1],
@@ -228,8 +226,6 @@ function stepOut(t: number, out: Pose): void {
 const from = createPose();
 const to = createPose();
 const standing: PoseParams = createPoseParams();
-/** The share of sitting down over which the walk's last pose goes over into it. */
-const SIT_BLEND_SHARE = 0.3;
 
 /**
  * How the body is posed at a moment on a station. `free` is how it would stand or walk by itself
@@ -265,7 +261,7 @@ export function exercisePose(
   if (kind === "sit") {
     poseAt(standing, from);
     seatPose(station, smooth(t), to);
-    return mixPose(from, to, smooth(Math.min(1, t / SIT_BLEND_SHARE)), out);
+    return mixPose(from, to, smooth(Math.min(1, t / GYM_TRANSITION.sitBlendShare)), out);
   }
   const { reach } = takingOf(station);
   if (station.entry.mount === "sit") seatPose(station, 1, from);

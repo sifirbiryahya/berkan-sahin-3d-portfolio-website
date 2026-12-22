@@ -1,13 +1,13 @@
 import { useEffect } from "react";
 
 import { ALL_USABLES } from "@/config/usables";
+import { prefersReducedMotion } from "@/lib/reducedMotion";
 import { useActivityStore, type ActivityRequest } from "@/store/activity";
 import { useInteractionStore } from "@/store/interaction";
 import { canWalk, useNavigationStore } from "@/store/navigation";
 import { useSceneStore } from "@/store/scene";
 
 import type { PlayerSim } from "../character/playerSim";
-import { useReducedMotion } from "../core/useReducedMotion";
 import { getWorldGrid } from "../navigation/worldGrid";
 import { isExercisingAt, leaveStation, standUp, visit, type SquareLife } from "./squareLife";
 
@@ -26,11 +26,11 @@ export interface ActivityBridgeProps {
  * out of sight. Renders nothing.
  */
 export function ActivityBridge({ sim, life, active }: ActivityBridgeProps) {
-  const reducedMotion = useReducedMotion();
-
   useEffect(() => {
     if (!active) return undefined;
     const carryOut = (request: ActivityRequest) => {
+      // Read when it is carried out: a request may have waited for the character to get off a station.
+      const reducedMotion = prefersReducedMotion();
       if (useSceneStore.getState().paused || sim.hidden) return;
       const navigation = useNavigationStore.getState();
       if (!canWalk(navigation.phase)) return;
@@ -56,7 +56,7 @@ export function ActivityBridge({ sim, life, active }: ActivityBridgeProps) {
       const { request } = state;
       if (request !== null && request !== previous.request) carryOut(request);
     });
-  }, [active, sim, life, reducedMotion]);
+  }, [active, sim, life]);
 
   return null;
 }

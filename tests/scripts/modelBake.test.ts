@@ -725,6 +725,15 @@ describe("box parts, drop and keepNodes", () => {
     expect(() =>
       bakeGlb(sketchfabOptions(twoNodeGlb(), { drop: { pieces: [[4, 4, 4]] } })),
     ).toThrow(/No connected piece is centred on \(4, 4, 4\)/);
+    // One piece cannot go to two parts, nor to a part and away.
+    expect(() =>
+      bakeGlb(
+        sketchfabOptions(twoNodeGlb(), {
+          parts: [{ name: "lever", pieces: [[10.5, 0.5, 0]] }],
+          drop: { pieces: [[10.5, 0.5, 0]] },
+        }),
+      ),
+    ).toThrow(/claimed twice/);
   });
 
   it("bakes only the kept nodes and their subtrees", () => {

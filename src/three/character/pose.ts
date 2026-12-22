@@ -478,13 +478,13 @@ function applyPullup(params: PoseParams, out: Pose, t: number): void {
   towards(out.head, degToRad(mixRep(p.headDeg, rep)), t);
 }
 
+const benchHand = { x: 0, y: 0, z: 0 };
+
 /**
  * A bench press (the body lies on its back, the mount has laid it down): the arms go from straight
  * up over the shoulders to the elbows bent with the bar on the chest; the thighs run along the
  * bench, the shins hang off its end.
  */
-const benchHand = { x: 0, y: 0, z: 0 };
-
 function applyBenchPress(params: PoseParams, out: Pose, t: number): void {
   const p = POSTURE_DEG.benchPress;
   const rep = clamp01(params.exerciseRep);

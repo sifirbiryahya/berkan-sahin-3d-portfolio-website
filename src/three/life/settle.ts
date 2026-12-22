@@ -10,10 +10,10 @@ const settledTurn = new Quaternion();
 const Y_AXIS = new Vector3(0, 1, 0);
 
 /**
- * Sitting down, or taking a station of the gym: over the first `SEATING.sitDownS` the body slides
+ * Sitting down: over the first `SEATING.sitDownS` the body slides
  * and turns from where the character stood (`from`) onto the place `mount` holds, smoothly. Rewrites
- * `mount` in place; once the time is up it is left as it is. Shared by the seats and the stations
- * so both settle the same way.
+ * `mount` in place; once the time is up it is left as it is. Shared by the seats, the
+ * boat and the rides (a station of the gym has its own way on: `exercise/stage.ts`).
  */
 export function settleMount(
   mount: PlayerMount,

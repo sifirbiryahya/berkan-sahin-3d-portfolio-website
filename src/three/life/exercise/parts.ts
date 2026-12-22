@@ -1,7 +1,7 @@
 import { MathUtils, type Quaternion, Vector3, type Object3D } from "three";
 
-import { itemPointInto, mixRep, type MovingPart, type Station } from "@/config/gym";
-import { degToRad, type Vec3 } from "@/lib/geometry";
+import { GYM_TRANSITION, itemPointInto, mixRep, type MovingPart, type Station } from "@/config/gym";
+import { FULL_TURN, degToRad, type Vec3 } from "@/lib/geometry";
 
 import { exerciseHands, type ExerciseMoment } from "./body";
 import type { GettingOn } from "./stage";
@@ -88,8 +88,6 @@ function pullCable(pivot: Object3D): void {
 }
 
 const smooth = (t: number): number => MathUtils.smoothstep(t, 0, 1);
-/** A thing held where it lies closes the last centimetres to the hand over this share of taking it. */
-const CLOSE_SHARE = 0.25;
 
 /**
  * Moves the station's parts to where they are at a moment of the exercise. Until the hands take
@@ -120,7 +118,7 @@ export function moveStationParts(
       if (motion.hand === "left") target.copy(left);
       else if (motion.hand === "right") target.copy(right);
       else target.copy(left).lerp(right, 1 / 2);
-      pivot.position.lerp(target, smooth(Math.min(1, grip / CLOSE_SHARE)));
+      pivot.position.lerp(target, smooth(Math.min(1, grip / GYM_TRANSITION.closeShare)));
     } else if (motion.kind === "translate") {
       const { offset } = motion;
       addItemOffset(station, offset.rest, grip * (1 - amount), pivot.position);
@@ -129,9 +127,23 @@ export function moveStationParts(
       itemTurn(station, motion.axis, degToRad(mixRep(motion.deg, amount)), pivot.quaternion);
     } else {
       itemTurn(station, "x", moment.cycle, pivot.quaternion);
+      stoppedAt.set(pivot, moment.cycle);
     }
     pullCable(pivot);
   }
+}
+
+/** How far round a part that spins was when it was last moved (radians): it stays there. */
+const stoppedAt = new WeakMap<Object3D, number>();
+
+/** Where the cardio's cycle starts: with the cranks as the last rider left them. */
+export function restingCycle(station: Station, pivots: ReadonlyMap<string, Object3D>): number {
+  for (const { name } of station.moving) {
+    const pivot = pivots.get(name);
+    const cycle = pivot && stoppedAt.get(pivot);
+    if (cycle !== undefined) return cycle % FULL_TURN;
+  }
+  return 0;
 }
 
 /** Marks the station's pivots as held (the world's idle motion leaves them alone) or let go. */
@@ -157,7 +169,8 @@ export function settleStationPart(
   restTurn: Quaternion,
   k: number | null,
 ): void {
-  if (pivot.userData.occupied === true) return;
+  // Cranks stay as they were left: nothing turns them back.
+  if (pivot.userData.occupied === true || stoppedAt.has(pivot)) return;
   if (k === null) {
     pivot.position.copy(rest);
     pivot.quaternion.copy(restTurn);

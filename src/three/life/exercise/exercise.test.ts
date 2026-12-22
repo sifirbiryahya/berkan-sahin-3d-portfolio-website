@@ -48,7 +48,7 @@ import {
 import { createDummy, hands } from "./dummy";
 import { stationHands } from "./hands";
 import type { ExerciseMoment } from "./body";
-import { moveStationParts, partRest, partRestTurn } from "./parts";
+import { moveStationParts, partRest, partRestTurn, settleStationPart } from "./parts";
 import { POSTURE_OF_STATION } from "./place";
 import { exerciseRep } from "./rep";
 import { planGettingOn, type GettingOn } from "./stage";
@@ -696,6 +696,63 @@ describe("taking and leaving a station (docs/adr/0019, 12D)", () => {
     // Under reduced motion it is off at once: the caller goes on by itself.
     const reduced = arriveAt(STATION_IDS.legPress, true);
     expect(leaveStation(reduced.sim, true, () => (done += 1))).toBe(false);
+  });
+
+  it("does the last thing asked for while getting off: standing up drops a waiting walk", () => {
+    const { sim, life } = arriveAt(STATION_IDS.legPress);
+    getOn(sim, life);
+    const done: string[] = [];
+    leaveStation(sim, false, () => done.push("first"));
+    leaveStation(sim, false, () => done.push("second"));
+    getOff(sim, life);
+    expect(done).toEqual(["second"]);
+
+    const other = arriveAt(STATION_IDS.legPress);
+    leaveStation(other.sim, false, () => done.push("dropped"));
+    // A walking key or "Kalk": only off the station.
+    standUp(other.sim, other.life, false);
+    getOff(other.sim, other.life);
+    expect(done).toEqual(["second"]);
+  });
+
+  it("is off at once when reduced motion is turned on while getting off, and does what was asked", () => {
+    const { sim, life } = arriveAt(STATION_IDS.benchPress);
+    getOn(sim, life);
+    let done = 0;
+    leaveStation(sim, false, () => (done += 1));
+    stepActivity(sim, life, DT, false);
+    stepActivity(sim, life, DT, true);
+    expect(sim.activity.kind).toBe("none");
+    expect(sim.mount).toBeNull();
+    expect(done).toBe(1);
+  });
+
+  it("keeps the follower (the mark, the camera) with the feet on the way to the equipment", () => {
+    const { sim, life } = arriveAt(STATION_IDS.benchPress);
+    getOn(sim, life, () => {
+      if (exercising(sim).stage.kind !== "walk") return;
+      expect(sim.follower.x).toBeCloseTo(sim.mount?.position.x ?? NaN, 6);
+      expect(sim.follower.z).toBeCloseTo(sim.mount?.position.z ?? NaN, 6);
+    });
+  });
+
+  it("leaves the bike's cranks where they stopped, and goes on from there", () => {
+    const { sim, life, target, parts } = arriveAt(STATION_IDS.bike);
+    const crank = parts.get(GYM_NAMES.bikeCrank);
+    const [part] = target.moving;
+    if (!crank || !part) throw new Error("the bike has cranks");
+    getOn(sim, life);
+    for (let t = 0; t < 3.1; t += DT) stepActivity(sim, life, DT, false);
+    standUp(sim, life, false);
+    getOff(sim, life);
+    const stopped = crank.quaternion.clone();
+    settleStationPart(crank, crank.position.clone(), new Quaternion(), 1);
+    expect(crank.quaternion.angleTo(stopped)).toBeCloseTo(0, 6);
+    visit(sim, life, { kind: "station", stationId: target.id }, getWorldGrid(), false);
+    walkUntilThere(sim, life, false);
+    stepActivity(sim, life, DT, false);
+    expect(exercising(sim).phase).toBe("taking");
+    expect(crank.quaternion.angleTo(stopped)).toBeCloseTo(0, 6);
   });
 
   it("is ended by a new walk (a click or a key walk) and by a jump", () => {

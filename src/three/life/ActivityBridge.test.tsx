@@ -41,6 +41,35 @@ describe("ActivityBridge (docs/adr/0019, 12C)", () => {
     expect(useInteractionStore.getState().hintDismissed).toBe(true);
   });
 
+  it("gets off one station of the gym before it walks to the other", () => {
+    const { sim, life } = mount();
+    const step = () => act(() => stepActivity(sim, life, 1 / 30, false));
+    const station = life.stations.find(({ id }) => id === "squat");
+    if (!station) throw new Error("no squat station");
+    act(() => useActivityStore.getState().requestUse("squat"));
+    sim.follower.moving = false;
+    sim.follower.x = station.approach.x;
+    sim.follower.z = station.approach.z;
+    step();
+    expect(sim.activity).toMatchObject({ kind: "exercising", stationId: "squat" });
+    // The station in use: nothing changes.
+    act(() => useActivityStore.getState().requestUse("squat"));
+    expect(sim.activity).toMatchObject({ kind: "exercising", phase: "taking" });
+    for (let i = 0; i < 30; i += 1) step();
+
+    act(() => useActivityStore.getState().requestUse("bench-press"));
+    expect(sim.activity).toMatchObject({
+      kind: "exercising",
+      stationId: "squat",
+      phase: "leaving",
+    });
+    for (let i = 0; i < 300 && sim.activity.kind === "exercising"; i += 1) step();
+    expect(sim.activity).toMatchObject({
+      kind: "heading",
+      target: { kind: "station", stationId: "bench-press" },
+    });
+  });
+
   it("does nothing while the character cannot walk, or for a thing that is not there", () => {
     const { sim } = mount();
     act(() => useActivityStore.getState().requestUse("no-such-thing"));
