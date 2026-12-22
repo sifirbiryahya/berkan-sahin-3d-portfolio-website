@@ -5,20 +5,25 @@ import { CHARACTER } from "@/config/character";
 import {
   BACK_DEPTH_MODEL_M,
   BENCH_PAD_TOP_M,
+  GYM_MODEL_FIT,
   GYM_PLATFORM,
   GYM_NAMES,
   GYM_STATIONS,
+  GYM_TRANSITION,
   PULLUP,
   PULLUP_BAR,
   SITUP,
   SITUP_DECLINE_RAD,
   STATION_IDS,
+  machineLocal,
   situpSurfaceY,
   stationById,
+  type ModelPoint,
   type Station,
 } from "@/config/gym";
+import { SHIN_TO_ROLLER_M } from "@/config/gym/linkage";
 import { itemPoint } from "@/config/park";
-import { SEATING } from "@/config/squareLife";
+import { ARM_LENGTH_M } from "@/config/park/fit";
 import { SPAWN_POINT } from "@/config/world";
 import { degToRad } from "@/lib/geometry";
 import { getWorldGrid } from "@/three/navigation/worldGrid";
@@ -32,12 +37,21 @@ import {
 } from "../../character/playerSim";
 import type { AdventurerRig } from "../../character/rig";
 import { stepFollower } from "../../movement/follower";
-import { createSquareLife, standUp, stepActivity, visit, type SquareLife } from "../squareLife";
+import {
+  createSquareLife,
+  leaveStation,
+  standUp,
+  stepActivity,
+  visit,
+  type SquareLife,
+} from "../squareLife";
 import { createDummy, hands } from "./dummy";
 import { stationHands } from "./hands";
-import { moveStationParts, partRest } from "./parts";
+import type { ExerciseMoment } from "./body";
+import { moveStationParts, partRest, partRestTurn } from "./parts";
 import { POSTURE_OF_STATION } from "./place";
 import { exerciseRep } from "./rep";
+import { planGettingOn, type GettingOn } from "./stage";
 
 const DT = 1 / 30;
 const SCALE = CHARACTER.scale;
@@ -47,6 +61,17 @@ const HAND_TOLERANCE_M = 0.02;
 const GRIP_TOLERANCE_M = 0.03;
 /** A sole may press this far into the gym's rubber floor (its give), never further. */
 const FLOOR_GIVE_M = 0.02;
+/** The chest's front over the torso's joint, lying (drawn metres), and the arm's length. */
+const CHEST_DEPTH_M = 0.17 * SCALE;
+const ARM_M = (ARM_LENGTH_M.upper + ARM_LENGTH_M.fore) * SCALE;
+/** A part never moves further than this in a frame while it is taken. */
+const MAX_STEP_M = 0.12;
+/** Nor does the body's root (under the soles: it swings up as the body lies down). */
+const MAX_BODY_STEP_M = 0.15;
+/** From the ankle: the sole under it, and the ball of the foot in front, which treads the pedal. */
+const ANKLE_M = 0.09;
+const PEDAL_AHEAD_M = 0.09;
+const PEDAL_TOLERANCE_M = 0.06;
 /** Samples across one repetition. */
 const SAMPLES = 41;
 
@@ -126,6 +151,29 @@ describe("the repetition (exerciseRep)", () => {
   });
 });
 
+/** The way onto a station from its approach. */
+const gettingOn = (stationData: Station): GettingOn =>
+  planGettingOn(stationData, stationData.approach);
+
+/** A moment of the repetitions. */
+const repeating = (amount: number, cycle = 0): ExerciseMoment => ({
+  stage: { kind: "repeat", t: 1 },
+  amount,
+  cycle,
+});
+
+/** Pivots for a station's moving parts, where they rest. */
+function restingParts(stationData: Station): Map<string, Object3D> {
+  return new Map(
+    stationData.moving.map((part) => {
+      const pivot = new Object3D();
+      partRest(stationData, part, pivot.position);
+      partRestTurn(stationData, part, pivot.quaternion);
+      return [part.name, pivot];
+    }),
+  );
+}
+
 /** The lowest points of the soles (the corners of the foot's underside) in the world. */
 function soles(rig: AdventurerRig): Vector3[] {
   const FOOT_HALF_WIDTH = 0.075;
@@ -192,7 +240,8 @@ describe("the pull-up against the real skeleton", () => {
   it("hangs from the bar's middle, facing the camera", () => {
     dummy.pose(pullup, 0);
     expect(dummy.holder.position.x).toBeCloseTo(PULLUP.item.at.x, 6);
-    expect(dummy.sim.follower.yaw).toBeCloseTo(0, 6);
+    const front = new Vector3(0, 0, 1).applyQuaternion(dummy.holder.quaternion);
+    expect(front.z).toBeCloseTo(1, 6);
   });
 });
 
@@ -216,14 +265,21 @@ describe("the bench press against the real skeleton", () => {
     expect(face.y).toBeGreaterThan(0.99);
   });
 
-  it("brings the barbell down to the chest and back up", () => {
-    const pivots = new Map([[GYM_NAMES.barbell, new Object3D()]]);
-    const lows: number[] = [];
-    for (const amount of repAmounts(bench)) {
-      moveStationParts(bench, pivots, amount, SEATING.sitDownS);
-      lows.push(pivots.get(GYM_NAMES.barbell)?.position.y ?? NaN);
-    }
-    expect(Math.max(...lows) - Math.min(...lows)).toBeGreaterThan(0.1);
+  it("brings the barbell all the way down to the chest and back up to straight arms", () => {
+    const pivots = restingParts(bench);
+    const overChest = (amount: number): number => {
+      dummy.pose(bench, amount);
+      moveStationParts(gettingOn(bench), pivots, repeating(amount));
+      const bar = pivots.get(GYM_NAMES.barbell)?.position ?? new Vector3(NaN);
+      return bar.y - dummy.rig.torso.getWorldPosition(new Vector3()).y - CHEST_DEPTH_M;
+    };
+    // At the bottom the bar is on the coat (a bar's thickness), at the top an arm's length over it.
+    expect(overChest(1)).toBeGreaterThan(-0.01);
+    expect(overChest(1)).toBeLessThan(0.08);
+    expect(overChest(0)).toBeGreaterThan(0.5);
+    const shoulder = dummy.rig.upperArmL.getWorldPosition(new Vector3());
+    dummy.pose(bench, 0);
+    expect(hands(dummy.rig)[0].distanceTo(shoulder)).toBeGreaterThan(0.95 * ARM_M);
   });
 
   it("lets the shins hang off the bench and never puts the soles under the ground", () => {
@@ -244,19 +300,24 @@ function offBar(stationData: Station, on: Vector3, point: Vector3): number {
   return offset.sub(along.multiplyScalar(offset.dot(along))).length();
 }
 
+/** The stations whose parts the hands hold (the others' parts are worn, pushed or trodden). */
+const HELD = GYM_STATIONS.filter((stationData) =>
+  stationData.moving.some(({ motion }) => motion.kind === "hands" || motion.kind === "translate"),
+).filter(({ id }) => id !== STATION_IDS.legPress);
 const WITH_PARTS = GYM_STATIONS.filter((stationData) => stationData.moving.length > 0);
 
 describe("the stations' moving parts against the real skeleton (stage 16D)", () => {
   const dummy = createDummy();
 
-  it.each(WITH_PARTS.map((stationData) => stationData.id))(
+  it.each(HELD.map((stationData) => stationData.id))(
     "%s: keeps the hands on its parts (within 3 cm) all through a repetition",
     (id) => {
       const stationData = station(id);
-      const pivots = new Map(stationData.moving.map((part) => [part.name, new Object3D()]));
+      const pivots = restingParts(stationData);
+      const getting = gettingOn(stationData);
       for (const amount of [0, ...repAmounts(stationData), 1]) {
         dummy.pose(stationData, amount);
-        moveStationParts(stationData, pivots, amount, SEATING.sitDownS);
+        moveStationParts(getting, pivots, repeating(amount));
         const [left, right] = hands(dummy.rig);
         const middle = left
           .clone()
@@ -280,24 +341,36 @@ describe("the stations' moving parts against the real skeleton (stage 16D)", () 
   );
 
   it.each(WITH_PARTS.map((stationData) => stationData.id))(
-    "%s: its parts rest where they lie until the body has settled, then are taken from there",
+    "%s: its parts rest where they lie until the character takes hold of them, then go from there",
     (id) => {
       const stationData = station(id);
-      const pivots = new Map(stationData.moving.map((part) => [part.name, new Object3D()]));
-      moveStationParts(stationData, pivots, 1, 0);
-      for (const part of stationData.moving) {
-        const rest = partRest(stationData, part, new Vector3());
-        expect(pivots.get(part.name)?.position.distanceTo(rest), part.name).toBeCloseTo(0, 9);
+      const getting = gettingOn(stationData);
+      const pivots = restingParts(stationData);
+      const resting = restingParts(stationData);
+      const drift = (): number =>
+        Math.max(
+          ...stationData.moving.map(({ name }) =>
+            (pivots.get(name)?.position ?? new Vector3(Infinity)).distanceTo(
+              resting.get(name)?.position ?? new Vector3(),
+            ),
+          ),
+        );
+      for (const kind of ["walk", "sit", "settle"] as const) {
+        moveStationParts(getting, pivots, { stage: { kind, t: 1 }, amount: 0, cycle: 0 });
+        expect(drift(), kind).toBeCloseTo(0, 9);
       }
-      const settled = new Map(stationData.moving.map((part) => [part.name, new Object3D()]));
-      moveStationParts(stationData, settled, 0, SEATING.sitDownS);
-      moveStationParts(stationData, pivots, 0, SEATING.sitDownS / 2);
-      for (const part of stationData.moving) {
-        const rest = partRest(stationData, part, new Vector3());
-        const start = settled.get(part.name)?.position ?? rest;
-        const halfway = pivots.get(part.name)?.position ?? rest;
-        // Half way through settling it is half way from where it lay to the hands.
-        expect(halfway.distanceTo(rest.clone().lerp(start, 1 / 2)), part.name).toBeCloseTo(0, 6);
+      // Taking hold: no jump from one frame to the next, and it ends where the repetition starts.
+      const last = new Map([...pivots].map(([name, pivot]) => [name, pivot.position.clone()]));
+      const frames = Math.round(getting.gripS / DT);
+      for (let i = 0; i <= frames; i += 1) {
+        const stage = { kind: i === frames ? "repeat" : "grip", t: i / frames } as const;
+        moveStationParts(getting, pivots, { stage, amount: 0, cycle: 0 });
+        for (const [name, pivot] of pivots) {
+          const before = last.get(name);
+          if (!before) continue;
+          expect(pivot.position.distanceTo(before), `${name} ${i}`).toBeLessThan(MAX_STEP_M);
+          before.copy(pivot.position);
+        }
       }
     },
   );
@@ -313,6 +386,126 @@ describe("the stations' moving parts against the real skeleton (stage 16D)", () 
       }
     },
   );
+});
+
+describe("the machines' moving parts and the body (stage 16D)", () => {
+  const dummy = createDummy();
+  const FIT = GYM_MODEL_FIT;
+
+  /** A point of a machine (as baked) carried by its moving part to where it is now, in the world. */
+  function carried(stationData: Station, pivot: Object3D, partIndex: number, at: ModelPoint) {
+    const part = stationData.moving[partIndex];
+    if (!part?.baked) throw new Error("not a part of a machine");
+    const local = machineLocal(part.baked.machineId, at);
+    const world = itemPoint(stationData.item, local);
+    const rest = partRest(stationData, part, new Vector3());
+    return new Vector3(world.x, local.y, world.z)
+      .sub(rest)
+      .applyQuaternion(pivot.quaternion)
+      .add(pivot.position);
+  }
+
+  /** Poses the body and moves the parts through a repetition; calls `check` at each sample. */
+  function through(id: string, check: (parts: Object3D[], amount: number) => void): Station {
+    const stationData = station(id);
+    const pivots = restingParts(stationData);
+    const getting = gettingOn(stationData);
+    for (const amount of [0, ...repAmounts(stationData), 1]) {
+      dummy.pose(stationData, amount);
+      moveStationParts(getting, pivots, repeating(amount));
+      check([...pivots.values()], amount);
+    }
+    return stationData;
+  }
+
+  it("pec deck: both forearms stay behind their pads as the arms swing together", () => {
+    const pec = station(STATION_IDS.pecDeck);
+    const gaps: number[] = [];
+    through(pec.id, (parts, amount) => {
+      const [left] = parts;
+      if (!left) throw new Error("no arm");
+      const { padLeft, gripY, behindPadM } = FIT.pecDeck;
+      const pad = carried(pec, left, 0, { ...padLeft, y: gripY });
+      const [hand, other] = hands(dummy.rig);
+      expect(
+        Math.abs(hand.distanceTo(pad) - behindPadM * SCALE),
+        `rep ${amount}`,
+      ).toBeLessThanOrEqual(GRIP_TOLERANCE_M);
+      gaps.push(hand.distanceTo(other));
+    });
+    // Wide open at the start, close together at the end.
+    expect(gaps[0]).toBeGreaterThan(1);
+    expect(gaps.at(-1)).toBeLessThan(0.75);
+  });
+
+  it("seated row: the hands stay on the handles, which come to the chest", () => {
+    const row = station(STATION_IDS.seatedRow);
+    const travel: Vector3[] = [];
+    through(row.id, ([lever], amount) => {
+      if (!lever) throw new Error("no lever");
+      const handle = carried(row, lever, 0, FIT.seatedRow.gripLeft);
+      expect(hands(dummy.rig)[0].distanceTo(handle), `rep ${amount}`).toBeLessThanOrEqual(
+        GRIP_TOLERANCE_M,
+      );
+      travel.push(handle);
+    });
+    expect(travel[0]?.distanceTo(travel.at(-1) ?? new Vector3())).toBeGreaterThan(0.3);
+  });
+
+  it("leg press: the soles stay on the plate, and the sled goes with them", () => {
+    const press = station(STATION_IDS.legPress);
+    const travel: Vector3[] = [];
+    through(press.id, ([sled], amount) => {
+      if (!sled) throw new Error("no sled");
+      const plate = carried(press, sled, 0, FIT.legPress.plate);
+      // Along the plate's normal (down the body, which leans back by the recline).
+      const normal = new Vector3(0, 0, 1).applyQuaternion(dummy.holder.quaternion);
+      for (const sole of soles(dummy.rig)) {
+        const gap = plate.clone().sub(sole).dot(normal) - FIT.legPress.plateHalfM * SCALE;
+        expect(Math.abs(gap), `rep ${amount}`).toBeLessThanOrEqual(GRIP_TOLERANCE_M);
+      }
+      travel.push(plate);
+    });
+    expect(travel[0]?.distanceTo(travel.at(-1) ?? new Vector3())).toBeGreaterThan(0.35);
+  });
+
+  it.each([
+    [STATION_IDS.legExtension, FIT.legExtension.roller],
+    [STATION_IDS.legCurl, FIT.legCurl.roller],
+  ] as const)("%s: the shins stay on the roller, never through it", (id, roller) => {
+    const machine = station(id);
+    const travel: Vector3[] = [];
+    through(id, ([lever], amount) => {
+      if (!lever) throw new Error("no lever");
+      const axis = carried(machine, lever, 0, roller);
+      const shin = dummy.rig.shinL.worldToLocal(axis.clone());
+      // From the shin's own axis to the roller's, whatever the length down the shin.
+      expect(Math.abs(Math.abs(shin.z) - SHIN_TO_ROLLER_M), `rep ${amount}`).toBeLessThanOrEqual(
+        GRIP_TOLERANCE_M,
+      );
+      // In front of the shin when it is lifted, under the calf when it is pulled down.
+      expect(Math.sign(shin.z)).toBe(id === STATION_IDS.legExtension ? 1 : -1);
+      travel.push(axis);
+    });
+    expect(travel[0]?.distanceTo(travel.at(-1) ?? new Vector3())).toBeGreaterThan(0.3);
+  });
+
+  it("bike: the feet go round on the pedals", () => {
+    const bike = station(STATION_IDS.bike);
+    const pivots = restingParts(bike);
+    const getting = gettingOn(bike);
+    const crank = pivots.get(GYM_NAMES.bikeCrank);
+    if (!crank) throw new Error("no crank");
+    for (let i = 0; i < SAMPLES; i += 1) {
+      const cycle = (i / SAMPLES) * Math.PI * 2;
+      dummy.pose(bike, 0, cycle);
+      moveStationParts(getting, pivots, repeating(0, cycle));
+      const pedal = carried(bike, crank, 0, FIT.airBike.pedalLeft);
+      const sole = dummy.rig.footL.localToWorld(new Vector3(0, -ANKLE_M, PEDAL_AHEAD_M));
+      expect(Math.abs(sole.y - pedal.y), `cycle ${cycle}`).toBeLessThan(PEDAL_TOLERANCE_M);
+      expect(Math.abs(sole.z - pedal.z), `cycle ${cycle}`).toBeLessThan(PEDAL_TOLERANCE_M);
+    }
+  });
 });
 
 describe("the sit-up against the real skeleton", () => {
@@ -364,7 +557,7 @@ describe("taking and leaving a station (docs/adr/0019, 12D)", () => {
     const target = station(stationId);
     placePlayer(sim, { x: target.approach.x, z: target.approach.z + 3 }, 0);
     expect(visit(sim, life, { kind: "station", stationId }, getWorldGrid(), reduced)).toBe(true);
-    const parts = new Map(target.moving.map((part) => [part.name, new Object3D()]));
+    const parts = restingParts(target);
     for (const [name, pivot] of parts) life.pivots.set(name, pivot);
     walkUntilThere(sim, life, reduced);
     return { sim, life, target, parts };
@@ -378,15 +571,39 @@ describe("taking and leaving a station (docs/adr/0019, 12D)", () => {
     }
   }
 
+  function exercising(sim: PlayerSim) {
+    if (sim.activity.kind !== "exercising") throw new Error("not exercising");
+    return sim.activity;
+  }
+
+  /** Steps until the character repeats the exercise; every frame goes to `each`. */
+  function getOn(sim: PlayerSim, life: SquareLife, each?: () => void): void {
+    for (let t = 0; t < 15 && exercising(sim).phase === "taking"; t += DT) {
+      stepActivity(sim, life, DT, false);
+      each?.();
+    }
+    expect(exercising(sim).phase).toBe("repeating");
+  }
+
+  /** Steps until the character is off the station again. */
+  function getOff(sim: PlayerSim, life: SquareLife, each?: () => void): void {
+    for (let t = 0; t < 15 && sim.activity.kind === "exercising"; t += DT) {
+      stepActivity(sim, life, DT, false);
+      if (sim.activity.kind === "exercising") each?.();
+    }
+  }
+
   it.each(GYM_STATIONS.map((item) => item.id))(
     "%s: walks there and takes it, lifted onto the equipment",
     (id) => {
-      const { sim, target } = arriveAt(id);
+      const { sim, life, target } = arriveAt(id);
       expect(sim.activity).toMatchObject({
         kind: "exercising",
         stationId: id,
         posture: POSTURE_OF_STATION[target.kind],
+        phase: "taking",
       });
+      getOn(sim, life);
       expect(sim.mount).not.toBeNull();
       // The camera follows the middle of the equipment.
       expect(sim.follower.x).toBeCloseTo(target.ground.x, 6);
@@ -398,11 +615,11 @@ describe("taking and leaving a station (docs/adr/0019, 12D)", () => {
     "%s: repeats until it stands up, counting repetitions",
     (id) => {
       const { sim, life, target } = arriveAt(id);
+      getOn(sim, life);
       const amounts: number[] = [];
-      for (let t = 0; t < target.repPeriodS * 3 + SEATING.sitDownS; t += DT) {
+      for (let t = 0; t < target.repPeriodS * 3; t += DT) {
         stepActivity(sim, life, DT, false);
-        if (sim.activity.kind !== "exercising") throw new Error("it stopped by itself");
-        amounts.push(sim.activity.rep.amount);
+        amounts.push(exercising(sim).rep.amount);
       }
       expect(Math.max(...amounts)).toBeCloseTo(1, 1);
       expect(Math.min(...amounts)).toBe(0);
@@ -411,38 +628,74 @@ describe("taking and leaving a station (docs/adr/0019, 12D)", () => {
     },
   );
 
-  it("does not repeat before it has settled onto the station", () => {
-    const { sim, life } = arriveAt(STATION_IDS.pullup);
-    for (let t = 0; t < SEATING.sitDownS - DT; t += DT) {
-      stepActivity(sim, life, DT, false);
-      if (sim.activity.kind !== "exercising") throw new Error("not exercising");
-      expect(sim.activity.rep.amount).toBe(0);
-    }
-  });
+  it.each(GYM_STATIONS.map((item) => item.id))(
+    "%s: gets on and off without a jump, and repeats only in between",
+    (id) => {
+      const { sim, life } = arriveAt(id);
+      let last = sim.mount?.position.clone() ?? new Vector3(NaN);
+      const smooth = () => {
+        const at = sim.mount?.position ?? new Vector3(NaN);
+        expect(at.distanceTo(last), exercising(sim).stage.kind).toBeLessThan(MAX_BODY_STEP_M);
+        last = at.clone();
+      };
+      let seconds = 0;
+      getOn(sim, life, () => {
+        seconds += DT;
+        expect(exercising(sim).rep).toEqual({ amount: 0, count: 0 });
+        smooth();
+      });
+      // Long enough to be seen, short enough not to be waited for.
+      expect(seconds).toBeGreaterThan(GYM_TRANSITION.settleS);
+      expect(seconds).toBeLessThan(6);
+      for (let t = 0; t < 1; t += DT) {
+        stepActivity(sim, life, DT, false);
+        smooth();
+      }
+      standUp(sim, life, false);
+      expect(exercising(sim).phase).toBe("leaving");
+      let left = 0;
+      getOff(sim, life, () => {
+        left += DT;
+        smooth();
+      });
+      expect(left).toBeLessThan(6);
+      expect(sim.activity.kind).toBe("none");
+    },
+  );
 
-  it("slides onto the station over `sitDownS`: from the approach to the body's place", () => {
-    const { sim, life, target } = arriveAt(STATION_IDS.benchPress);
-    expect(sim.mount?.position.y).toBeLessThan(0.2);
-    for (let t = 0; t < SEATING.sitDownS + DT; t += DT) stepActivity(sim, life, DT, false);
-    expect(sim.mount?.position.y).toBeGreaterThan(BENCH_PAD_TOP_M);
-    // Settled: the body no longer depends on where it stood.
-    expect(Math.abs((sim.mount?.position.x ?? 0) - target.ground.x)).toBeLessThan(2);
-  });
-
-  it("stands up where it stood before: Kalk (standUp) puts it back and lets go of its parts", () => {
+  it("walks back to where it stood before: Kalk (standUp) gets off step by step and lets go of its parts", () => {
     for (const { id } of GYM_STATIONS) {
-      const { sim, life, parts } = arriveAt(id);
-      const { from } = sim.activity.kind === "exercising" ? sim.activity : { from: null };
-      expect(from, id).not.toBeNull();
+      const { sim, life, target, parts } = arriveAt(id);
+      const { from } = exercising(sim);
+      getOn(sim, life);
       for (let t = 0; t < 1.5; t += DT) stepActivity(sim, life, DT, false);
       for (const pivot of parts.values()) expect(pivot.userData.occupied, id).toBe(true);
       standUp(sim, life, false);
-      expect(sim.activity.kind).toBe("none");
-      expect(sim.mount).toBeNull();
-      expect(sim.follower.x).toBeCloseTo(from?.x ?? NaN, 6);
-      expect(sim.follower.z).toBeCloseTo(from?.z ?? NaN, 6);
-      for (const pivot of parts.values()) expect(pivot.userData.occupied, id).not.toBe(true);
+      getOff(sim, life);
+      expect(sim.activity.kind, id).toBe("none");
+      expect(sim.mount, id).toBeNull();
+      expect(sim.follower.x, id).toBeCloseTo(from.x, 6);
+      expect(sim.follower.z, id).toBeCloseTo(from.z, 6);
+      const resting = restingParts(target);
+      for (const [name, pivot] of parts) {
+        expect(pivot.userData.occupied, id).not.toBe(true);
+        const rest = resting.get(name)?.position ?? new Vector3(NaN);
+        // It was put back, not dropped: the last frame of leaving has it where it rests.
+        expect(pivot.position.distanceTo(rest), name).toBeCloseTo(0, 6);
+      }
     }
+  });
+
+  it("carries out what was asked for meanwhile once it is off the station (leaveStation)", () => {
+    const { sim, life } = arriveAt(STATION_IDS.legPress);
+    getOn(sim, life);
+    let done = 0;
+    expect(leaveStation(sim, false, () => (done += 1))).toBe(true);
+    getOff(sim, life, () => expect(done).toBe(0));
+    expect(done).toBe(1);
+    // Under reduced motion it is off at once: the caller goes on by itself.
+    const reduced = arriveAt(STATION_IDS.legPress, true);
+    expect(leaveStation(reduced.sim, true, () => (done += 1))).toBe(false);
   });
 
   it("is ended by a new walk (a click or a key walk) and by a jump", () => {
@@ -522,6 +775,7 @@ describe("taking and leaving a station (docs/adr/0019, 12D)", () => {
   it("is placed at once under reduced motion and holds its first pose: no repetitions", () => {
     for (const target of GYM_STATIONS) {
       const { sim, life, parts } = arriveAt(target.id, true);
+      expect(exercising(sim).phase, target.id).toBe("repeating");
       expect(sim.activity.kind, target.id).toBe("exercising");
       expect(sim.mount, target.id).not.toBeNull();
       for (let t = 0; t < target.repPeriodS * 2; t += DT) {
@@ -530,8 +784,8 @@ describe("taking and leaving a station (docs/adr/0019, 12D)", () => {
         expect(sim.activity.rep).toEqual({ amount: 0, count: 0 });
       }
       // Each part stays in the hands' first place.
-      const start = new Map(target.moving.map((part) => [part.name, new Object3D()]));
-      moveStationParts(target, start, 0, SEATING.sitDownS);
+      const start = restingParts(target);
+      moveStationParts(gettingOn(target), start, repeating(0));
       for (const [name, pivot] of parts) {
         expect(
           pivot.position.distanceTo(start.get(name)?.position ?? new Vector3()),
@@ -549,7 +803,8 @@ describe("taking and leaving a station (docs/adr/0019, 12D)", () => {
     const rest = partRest(target, part, new Vector3());
     expect(barbell.position.distanceTo(rest)).toBeCloseTo(0, 6);
     const heights: number[] = [];
-    for (let t = 0; t < 3 + SEATING.sitDownS; t += DT) {
+    getOn(sim, life);
+    for (let t = 0; t < 3; t += DT) {
       stepActivity(sim, life, DT, false);
       heights.push(barbell.position.y);
     }

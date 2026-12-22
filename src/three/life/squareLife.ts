@@ -29,9 +29,10 @@ import {
 import type { NavGrid } from "../navigation/grid";
 import type { GroundPoint } from "../navigation/shapes";
 import { createApparatusRuntimes, placeOnRoute, type ApparatusRuntime } from "./apparatus/using";
-import { holdStationParts, moveStationParts } from "./exercise/parts";
-import { POSTURE_OF_STATION, placeOnStation } from "./exercise/place";
-import { exerciseRep } from "./exercise/rep";
+import { holdStationParts } from "./exercise/parts";
+import { POSTURE_OF_STATION } from "./exercise/place";
+import { placeExercise, stepVisit, type ExercisingActivity } from "./exercise/session";
+import { planGettingOn } from "./exercise/stage";
 import { mountOnSeat, settleMount } from "./settle";
 import {
   RIDE_ORDER,
@@ -322,6 +323,8 @@ export function standUp(sim: PlayerSim, life: SquareLife, reducedMotion: boolean
     leaveRide(sim, life, reducedMotion);
     return;
   }
+  // Off a station of the gym step by step (the activity ends when the character stands again).
+  if (leaveStation(sim, reducedMotion)) return;
   if (activity.kind === "seated" || activity.kind === "exercising") {
     stepPlayerTo(sim, activity.from.x, activity.from.z, activity.from.yaw);
   }
@@ -391,6 +394,7 @@ export function isExercisingAt(sim: PlayerSim, target: SquareTarget): boolean {
   return (
     target.kind === "station" &&
     sim.activity.kind === "exercising" &&
+    sim.activity.phase !== "leaving" &&
     sim.activity.stationId === target.stationId
   );
 }
@@ -507,9 +511,9 @@ const POSTURE_OF_SEAT: Record<Seat["kind"], Posture> = {
 };
 
 /**
- * The character is at the approach of a station: it settles onto it over `sitDownS` and then
- * repeats the exercise until it stands up. Under reduced motion it is placed at once and holds its
- * first pose (no repetitions).
+ * The character is at the approach of a station: it gets onto it (walks to the seat, sits down, takes
+ * hold of the weight) and then repeats the exercise until it stands up. Under reduced motion it is
+ * placed at once and holds its first pose (no repetitions).
  */
 function startExercise(
   sim: PlayerSim,
@@ -519,19 +523,48 @@ function startExercise(
 ): void {
   const from = { x: sim.follower.x, z: sim.follower.z, yaw: sim.follower.yaw };
   holdStationParts(station, life.pivots, true);
-  const elapsedS = reducedMotion ? SEATING.sitDownS : 0;
-  sim.activity = {
+  const getting = planGettingOn(station, from);
+  const activity: ExercisingActivity = {
     kind: "exercising",
     stationId: station.id,
     posture: POSTURE_OF_STATION[station.kind],
     version: versionOf(sim),
-    elapsedS,
+    elapsedS: 0,
     from,
     still: reducedMotion,
+    phase: reducedMotion ? "repeating" : "taking",
+    getting,
+    clockS: reducedMotion ? getting.totalS : 0,
+    stage: { kind: "walk", t: 0 },
+    repS: 0,
     rep: { amount: 0, count: 0 },
+    amount: 0,
+    cycle: 0,
+    pace: 0,
+    yaw: from.yaw,
+    walkedM: reducedMotion ? getting.walkM : 0,
+    then: null,
   };
-  placeOnStation(sim, station, 0, from, elapsedS);
-  moveStationParts(station, life.pivots, 0, elapsedS);
+  sim.activity = activity;
+  placeExercise(sim, activity, life.pivots, 0);
+}
+
+/**
+ * Off a station the way it was taken: the weight goes back, the body stands up and walks to where it
+ * came from; then `then` is carried out (a walk asked for by a click; the last one wins). Returns
+ * false when there is nothing to play (not on a station, or reduced motion): the caller ends the
+ * activity at once.
+ */
+export function leaveStation(
+  sim: PlayerSim,
+  reducedMotion: boolean,
+  then: (() => void) | null = null,
+): boolean {
+  const { activity } = sim;
+  if (activity.kind !== "exercising" || reducedMotion) return false;
+  activity.phase = "leaving";
+  if (then) activity.then = then;
+  return true;
 }
 
 function sitDown(sim: PlayerSim, life: SquareLife, seat: Seat, reducedMotion: boolean): void {
@@ -962,27 +995,20 @@ function arriveAt(
   else endActivity(sim, life, reducedMotion);
 }
 
-/**
- * One frame of an exercise: the repetition clock starts once the body has settled onto the station,
- * the body is placed where the repetition has got to and the barbell (if any) goes with the hands.
- */
+/** One frame of an exercise. Once the character is off the station it stands where it came from. */
 function stepExercise(
   sim: PlayerSim,
   life: SquareLife,
-  activity: Extract<PlayerSim["activity"], { kind: "exercising" }>,
+  activity: ExercisingActivity,
+  dt: number,
   reducedMotion: boolean,
 ): void {
-  const station = stationOf(life, activity.stationId);
-  if (!station) {
-    endActivity(sim, life, reducedMotion);
-    return;
-  }
-  // Reduced motion: settled at once, and the clock waits (turned off again, the exercise starts from
-  // the first repetition instead of jumping into the middle of one).
-  if (reducedMotion) activity.elapsedS = SEATING.sitDownS;
-  exerciseRep(activity.elapsedS - SEATING.sitDownS, station, reducedMotion, activity.rep);
-  placeOnStation(sim, station, activity.rep.amount, activity.from, activity.elapsedS);
-  moveStationParts(station, life.pivots, activity.rep.amount, activity.elapsedS);
+  if (stepVisit(sim, activity, life.pivots, dt, reducedMotion)) return;
+  // It has walked back: it stands there facing the way it went, not as it first stood.
+  activity.from.yaw = activity.yaw;
+  sim.follower.speed = 0;
+  endActivity(sim, life, reducedMotion);
+  activity.then?.();
 }
 
 /** One frame of the character's activity and of the heart. */
@@ -1026,7 +1052,7 @@ export function stepActivity(
     return;
   }
   if (activity.kind === "exercising") {
-    stepExercise(sim, life, activity, reducedMotion);
+    stepExercise(sim, life, activity, dt, reducedMotion);
     return;
   }
   if (activity.kind === "driving") {

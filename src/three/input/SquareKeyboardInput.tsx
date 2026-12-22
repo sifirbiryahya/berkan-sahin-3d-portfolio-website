@@ -162,6 +162,8 @@ export function SquareKeyboardInput({
     clearControl(life.boat.control);
     const walking = keys.up || keys.down || keys.left || keys.right;
     if (walking) takeOver(sim, life, reducedMotion);
+    // Still getting up from a station of the gym: a key held down walks once it stands.
+    if (sim.activity.kind === "exercising") return;
     if (follower.moving) {
       // A click walk owns the character until a key takes it over.
       syncFloorMotion(motion, follower.x, follower.z, true);

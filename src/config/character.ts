@@ -146,6 +146,11 @@ export const CHARACTER = {
     postures: {
       blendPerS: 7,
       sit: { thighDeg: -88, shinDeg: 88, upperArmDeg: -30, forearmDeg: -40 },
+      /**
+       * Sitting down on a machine of the gym: the torso leans forwards on the way (`headCounter` of
+       * it is held back by the head), the hands end on the lap.
+       */
+      takeSeat: { leanDeg: 30, headCounter: 0.5, upperArmDeg: -26, forearmDeg: -40 },
       /** On a swing the hands hold the chains, about at the shoulders. */
       swingArms: { upperArmDeg: -70, forearmDeg: -95, armOutDeg: 4 },
       crouch: {
@@ -243,8 +248,14 @@ export const CHARACTER = {
         headDeg: { rest: 0, peak: -24 },
       },
       benchPress: {
-        upperArmDeg: { rest: -90, peak: -25 },
-        forearmDeg: { rest: 0, peak: -65 },
+        /**
+         * The hands on the bar, from the shoulder joints (model metres): `outM` out from the
+         * shoulder, `downM` towards the feet, `frontM` off the chest, from straight arms over the
+         * shoulders to the bar on the chest. The elbows go out and down (`elbow`, a direction in
+         * the torso's frame).
+         */
+        grip: { outM: 0.09, downM: { rest: 0.02, peak: 0.14 }, frontM: { rest: 0.6, peak: 0.19 } },
+        elbow: { x: 0.8, y: -0.55, z: -0.45 },
         thighDeg: 10,
         shinDeg: 90,
         footDeg: 0,
@@ -270,7 +281,7 @@ export const CHARACTER = {
        * curls. The seated machines float like the bench (the mount sets the seat) with the legs
        * posed outright: the pec deck (forearms up, the arms swing in), the lat pulldown, the
        * seated row, the leg press (reclined), the leg extension and the leg curl. Cardio cycles on
-       * the free clock (`cycleS`), still under reduced motion: walking in place on the treadmill,
+       * the exercise's own clock (`cycleS` a turn), still under reduced motion: walking in place on the treadmill,
        * pedalling the air bike with the arms pushing and pulling.
        */
       squat: {
@@ -311,11 +322,12 @@ export const CHARACTER = {
         upperArmDeg: -16,
         armOutDeg: 2,
       },
+      /**
+       * On the machines the hands, the ankles or the shins follow the moving part
+       * (`config/gym/linkage.ts`); `elbow` is the way the elbows point (the torso's frame).
+       */
       pecDeck: {
-        /** The arms swing in about the vertical (upper arm `y`), held out at shoulder height. */
-        swingDeg: { rest: 0, peak: 68 },
-        armOutDeg: 80,
-        forearmUpDeg: 88,
+        elbow: { x: 0.35, y: -1, z: 0 },
         thighDeg: -86,
         shinDeg: 86,
         thighSpreadDeg: 12,
@@ -338,36 +350,30 @@ export const CHARACTER = {
         thighSpreadDeg: 8,
       },
       seatedRow: {
-        upperArmDeg: { rest: -80, peak: 22 },
-        forearmDeg: { rest: -6, peak: -108 },
-        torsoDeg: { rest: 8, peak: -6 },
-        armOutDeg: 8,
-        thighDeg: -80,
-        shinDeg: 70,
-        thighSpreadDeg: 10,
+        elbow: { x: 0.35, y: -1, z: -0.4 },
+        torsoDeg: { rest: 10, peak: 2 },
+        /** The feet stand on the floor at either side of the seat's post. */
+        thighDeg: -36,
+        shinDeg: 40,
+        thighSpreadDeg: 15,
       },
       legPress: {
-        thighDeg: { rest: -82, peak: -124 },
-        shinDeg: { rest: 24, peak: 112 },
-        footDeg: -20,
-        thighSpreadDeg: 12,
-        upperArmDeg: 12,
-        forearmDeg: -36,
-        armOutDeg: 22,
+        elbow: { x: 0.5, y: 0, z: -1 },
+        headDeg: 16,
+        thighSpreadDeg: 10,
       },
       legExtension: {
-        shinDeg: { rest: 86, peak: 6 },
-        thighDeg: -88,
-        upperArmDeg: 10,
-        forearmDeg: -30,
-        armOutDeg: 20,
+        /** The hands hold the seat's side grips. */
+        upperArmDeg: 8,
+        forearmDeg: -22,
+        armOutDeg: 8,
+        footDeg: -12,
       },
       legCurl: {
-        shinDeg: { rest: 16, peak: 112 },
-        thighDeg: -86,
-        upperArmDeg: 10,
+        upperArmDeg: 8,
         forearmDeg: -30,
-        armOutDeg: 20,
+        armOutDeg: 14,
+        footDeg: -4,
       },
       treadmill: {
         cycleS: 1.1,
@@ -379,15 +385,12 @@ export const CHARACTER = {
       },
       bike: {
         cycleS: 1.25,
-        thighDeg: -72,
-        thighSwingDeg: 20,
-        shinDeg: 74,
-        shinSwingDeg: 26,
-        upperArmDeg: -58,
-        upperArmSwingDeg: 12,
-        forearmDeg: -38,
-        armOutDeg: 10,
+        elbow: { x: 0.6, y: -1, z: 0 },
+        /** The thighs turn out a little: the pedals are wider apart than the hips. */
+        thighSpreadDeg: 5,
         torsoDeg: 14,
+        /** The torso rocks this much with the pedals. */
+        torsoRockDeg: 2.5,
       },
     },
   },

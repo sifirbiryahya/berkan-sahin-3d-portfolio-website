@@ -13,8 +13,8 @@ import { AXE_TAGS, seedSettings } from "./settingsHelpers";
  * The gym (stage 12D, docs/adr/0019; the real gym of stage 16): its stations can be used with the
  * mouse (a click walks the character there; it hangs from the bar, lies on a bench, stands under the
  * squat bar, sits at a machine or runs on the treadmill and repeats the exercise until it stands up)
- * and from the keyboard ("Aletler" in the bar, then "Kalk" or Escape). Under reduced motion the character takes the station but does not repeat. The click points
- * come from the scene probe (`life.usableScreen`).
+ * and from the keyboard ("Aletler" in the bar, then "Kalk" or Escape). Under reduced motion the
+ * character takes the station but does not repeat. The click points come from the scene probe (`life.usableScreen`).
  */
 
 const districtButton = (page: Page) => bar(page).getByRole("button", { name: "Bölgeler" });
@@ -38,6 +38,13 @@ async function openGym(page: Page): Promise<void> {
   await expect
     .poll(() => scene(page, (probe) => probe.player.moving), { timeout: WALK_TIMEOUT_MS })
     .toBe(false);
+}
+
+/** Getting off a station takes a few seconds: the weight is put back, the body gets up and walks away. */
+async function expectStanding(page: Page): Promise<void> {
+  await expect
+    .poll(() => scene(page, (probe) => probe.life.activity), { timeout: WALK_TIMEOUT_MS })
+    .toBe("none");
 }
 
 /** Two readings of a click point closer than this (pixels) count as the camera having settled. */
@@ -159,7 +166,7 @@ test.describe("the gym", () => {
 
     await expect(standUpButton(page)).toBeVisible();
     await standUpButton(page).click();
-    await expect.poll(() => scene(page, (probe) => probe.life.activity)).toBe("none");
+    await expectStanding(page);
     expect(await scene(page, (probe) => probe.life.posture)).toBe("stand");
     await expect(page.getByTestId("activity-status")).toHaveText(STAND_UP_TEXT);
   });
@@ -203,7 +210,7 @@ test.describe("the gym", () => {
 
       await expect(standUpButton(page)).toBeVisible();
       await standUpButton(page).click();
-      await expect.poll(() => scene(page, (probe) => probe.life.activity)).toBe("none");
+      await expectStanding(page);
       expect(await scene(page, (probe) => probe.life.posture)).toBe("stand");
       await expect(page.getByTestId("activity-status")).toHaveText(STAND_UP_TEXT);
     });
@@ -223,7 +230,7 @@ test.describe("the gym", () => {
     );
 
     await page.keyboard.press("Escape");
-    await expect.poll(() => scene(page, (probe) => probe.life.activity)).toBe("none");
+    await expectStanding(page);
     await expect(page.getByTestId("activity-status")).toHaveText(STAND_UP_TEXT);
   });
 
@@ -240,7 +247,7 @@ test.describe("the gym", () => {
     await expect(standUpButton(page)).toBeVisible();
     await standUpButton(page).focus();
     await page.keyboard.press("Enter");
-    await expect.poll(() => scene(page, (probe) => probe.life.activity)).toBe("none");
+    await expectStanding(page);
   });
 
   test("under reduced motion the character takes the station but does not repeat", async ({

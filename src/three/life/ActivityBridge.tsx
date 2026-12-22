@@ -9,7 +9,7 @@ import { useSceneStore } from "@/store/scene";
 import type { PlayerSim } from "../character/playerSim";
 import { useReducedMotion } from "../core/useReducedMotion";
 import { getWorldGrid } from "../navigation/worldGrid";
-import { standUp, visit, type SquareLife } from "./squareLife";
+import { isExercisingAt, leaveStation, standUp, visit, type SquareLife } from "./squareLife";
 
 export interface ActivityBridgeProps {
   sim: PlayerSim;
@@ -40,6 +40,13 @@ export function ActivityBridge({ sim, life, active }: ActivityBridgeProps) {
       }
       const usable = ALL_USABLES.find((candidate) => candidate.id === request.usableId);
       if (!usable) return;
+      // From one station to another: off the first one properly, then on.
+      if (
+        !isExercisingAt(sim, usable.target) &&
+        leaveStation(sim, reducedMotion, () => carryOut(request))
+      ) {
+        return;
+      }
       if (visit(sim, life, usable.target, getWorldGrid(), reducedMotion)) {
         useInteractionStore.getState().dismissHint();
         navigation.dispatch({ type: "CLICK_GROUND" });

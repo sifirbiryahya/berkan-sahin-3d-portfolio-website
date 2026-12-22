@@ -75,8 +75,9 @@ describe("the gym's postures (docs/adr/0019, 12D)", () => {
   it("bench press: arms straight up at the start, bent with the bar low at the top; the shins hang", () => {
     const up = into("benchPress", 0);
     const down = into("benchPress", 1);
-    expect(up.upperArmL.x).toBeCloseTo(degToRad(POSTURES.benchPress.upperArmDeg.rest), 9);
-    expect(down.forearmL.x).toBeCloseTo(degToRad(POSTURES.benchPress.forearmDeg.peak), 9);
+    // Nearly straight at the top; the elbow well bent with the bar at the chest.
+    expect(Math.abs(up.forearmL.x)).toBeLessThan(degToRad(35));
+    expect(Math.abs(down.forearmL.x)).toBeGreaterThan(degToRad(80));
     expect(up.shinL.x).toBeCloseTo(degToRad(POSTURES.benchPress.shinDeg), 9);
     expect(up.thighL.x).toBeCloseTo(degToRad(POSTURES.benchPress.thighDeg), 9);
   });
@@ -169,16 +170,19 @@ describe("the real gym's postures (stage 16D)", () => {
     }
   });
 
-  it("run the cardio on its own clock, still under reduced motion", () => {
+  it("run the cardio by its own cycle (the exercise's clock, still under reduced motion)", () => {
     for (const posture of CYCLING_16D) {
-      const cycleS = POSTURES[posture].cycleS;
-      const now = into(posture, 0, { timeS: 0 });
-      const quarter = into(posture, 0, { timeS: cycleS / 4 });
+      const now = into(posture, 0, { exerciseCycle: 0 });
+      const quarter = into(posture, 0, { exerciseCycle: Math.PI / 2 });
       expect(quarter.thighL.x, posture).not.toBeCloseTo(now.thighL.x, 3);
-      expect(into(posture, 0, { timeS: cycleS }).thighL.x, posture).toBeCloseTo(now.thighL.x, 6);
+      expect(into(posture, 0, { exerciseCycle: Math.PI * 2 }).thighL.x, posture).toBeCloseTo(
+        now.thighL.x,
+        6,
+      );
       // The legs take turns.
       expect(quarter.thighL.x, posture).not.toBeCloseTo(quarter.thighR.x, 3);
-      const still = into(posture, 0, { timeS: cycleS / 4, reducedMotion: true });
+      // Time alone moves nothing: the visit's clock stands still under reduced motion.
+      const still = into(posture, 0, { timeS: 1, reducedMotion: true });
       expect(still, posture).toEqual(into(posture, 0, { timeS: 0, reducedMotion: true }));
     }
   });

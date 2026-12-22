@@ -61,7 +61,10 @@ function activeId(sim: PlayerSim): string | null {
   const { activity } = sim;
   if (activity.kind === "seated") return activity.seatId;
   if (activity.kind === "using") return activity.apparatusId;
-  if (activity.kind === "exercising") return activity.stationId;
+  // Getting off a station again: it is over (said once, and "Kalk" goes).
+  if (activity.kind === "exercising") {
+    return activity.phase === "leaving" ? null : activity.stationId;
+  }
   if (activity.kind === "driving") return rideOf(activity).id;
   // Waiting at the ride's entrance is not yet riding: nothing is said or shown until it is boarded.
   if (activity.kind === "riding" && activity.phase !== "waiting") {
@@ -81,7 +84,7 @@ export function describeActivity(sim: PlayerSim, life: SquareLife): ActiveUse | 
   }
   if (activity.kind === "exercising") {
     const station = stationOf(life, activity.stationId);
-    if (!station) return null;
+    if (!station || activity.phase === "leaving") return null;
     const { id, label, startText } = station;
     return {
       id,

@@ -1,4 +1,4 @@
-import { Group, Matrix4, type BufferGeometry, type Vector3 } from "three";
+import { Group, Matrix4, Vector3, type BufferGeometry } from "three";
 
 import {
   EZ_BAR,
@@ -8,18 +8,18 @@ import {
   GYM_PLATFORM,
   GYM_STATIONS,
   HEX_DUMBBELL,
-  LAT_BAR_PART,
   gymMachine,
   type GymDetail,
   type MovingPart,
   type Station,
 } from "@/config/gym";
+import { itemPoint } from "@/config/park/equipment";
 import { degToRad } from "@/lib/geometry";
 import { instanceMatrix } from "@/three/geometry/instantiate";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
 import type { ModelSet } from "@/three/models/modelSet";
 
-import { partRest } from "../../life/exercise/parts";
+import { hangOnCable, partRest, partRestTurn } from "../../life/exercise/parts";
 import { movingMesh } from "../park/batches";
 import type { GymBatches } from "./batches";
 import { dumbbellParts } from "./freeWeights";
@@ -113,19 +113,25 @@ function ezBarParts(detail: GymDetail): BufferGeometry[] {
   return parts;
 }
 
-/** The lat pulldown's bar: the baked model's `bar` part, or a plain bar of its size without it. */
-function latBarParts(
+/**
+ * A part of a baked machine around its pivot (it is baked where it rests, at the machine's zero), or
+ * nothing when the model did not load; the lat pulldown then has a plain bar of its size.
+ */
+function bakedParts(
   station: Station,
+  part: MovingPart,
   pivot: Vector3,
   detail: GymDetail,
   models?: ModelSet,
 ): BufferGeometry[] {
-  const machine = gymMachine("lat-pulldown");
-  if (models?.has(machine.model) && models.partsOf(machine.model).includes(LAT_BAR_PART)) {
+  if (!part.baked) throw new Error(`The gym has no moving part "${part.name}"`);
+  const machine = gymMachine(part.baked.machineId);
+  if (models?.has(machine.model) && models.partsOf(machine.model).includes(part.baked.part)) {
     const matrix = machineMatrix(machine, GYM_PLATFORM.lift);
     matrix.premultiply(new Matrix4().makeTranslation(-pivot.x, -pivot.y, -pivot.z));
-    return [models.geometryOf(machine.model, LAT_BAR_PART).applyMatrix4(matrix)];
+    return [models.geometryOf(machine.model, part.baked.part).applyMatrix4(matrix)];
   }
+  if (part.name !== GYM_NAMES.latBar) return [];
   const half = EZ_BAR.sleeve.toM;
   return turned(
     [
@@ -171,11 +177,34 @@ function partMeshes(
       return [movingMesh(`${part.name}:mesh`, turned(dumbbell(detail), yaw), mats)];
     case GYM_NAMES.ezBar:
       return [movingMesh(`${part.name}:mesh`, turned(ezBarParts(detail), yaw), mats, mats.metal)];
-    case GYM_NAMES.latBar:
-      return [movingMesh(`${part.name}:mesh`, latBarParts(station, pivot, detail, models), mats)];
-    default:
-      throw new Error(`The gym has no moving part "${part.name}"`);
+    default: {
+      const parts = bakedParts(station, part, pivot, detail, models);
+      return parts.length > 0 ? [movingMesh(`${part.name}:mesh`, parts, mats)] : [];
+    }
   }
+}
+
+/** The cable a part hangs on, one metre long: the exercise stretches it (`hangOnCable`). */
+function addCable(
+  station: Station,
+  cable: NonNullable<MovingPart["cable"]>,
+  pivot: Group,
+  mats: MaterialSet,
+  detail: GymDetail,
+): void {
+  const from = itemPoint(station.item, cable.from);
+  const rope = tube(
+    { x: 0, y: 0, z: 0 },
+    { x: 0, y: 1, z: 0 },
+    cable.radiusM,
+    detail.thinSides,
+    cable.color,
+  );
+  hangOnCable(
+    pivot,
+    movingMesh(`${pivot.name}:cable`, [rope], mats),
+    new Vector3(from.x, cable.from.y, from.z),
+  );
 }
 
 /**
@@ -193,7 +222,9 @@ export function createStationParts(
       const pivot = new Group();
       pivot.name = part.name;
       partRest(station, part, pivot.position);
+      partRestTurn(station, part, pivot.quaternion);
       pivot.add(...partMeshes(station, part, pivot.position, mats, detail, models));
+      if (part.cable) addCable(station, part.cable, pivot, mats, detail);
       pivots.push(pivot);
     }
   }

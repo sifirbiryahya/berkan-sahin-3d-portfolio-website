@@ -5,7 +5,7 @@ import { FULL_TURN, degToRad } from "@/lib/geometry";
 import { clamp01, ease } from "@/store/sequence";
 
 import type { GestureKind } from "./gesture";
-import { applyGymPosture } from "./gymPostures";
+import { applyGymPosture, footSetRad, reachBoth } from "./gymPostures";
 import { legReach } from "./limbs";
 
 /**
@@ -64,6 +64,10 @@ export interface PoseParams {
    * gym postures mix their angles by it. Always 0 under reduced motion (the body holds its first pose).
    */
   exerciseRep: number;
+  /** How far the cardio's legs have gone round (radians): the walk on the treadmill, the pedals. */
+  exerciseCycle: number;
+  /** How far a weight that is let go first (the leg press's sled) has been taken over, 0..1. */
+  exerciseGrip: number;
   /**
    * A mount holds the body (a route, a bar, a bench). Only then do the hanging and lying postures keep
    * the hips up; once the mount is gone and the posture fades out, the feet go to the ground.
@@ -139,6 +143,8 @@ export function createPoseParams(): PoseParams {
     fromPosture: "stand",
     postureCrossfade: 1,
     exerciseRep: 0,
+    exerciseCycle: 0,
+    exerciseGrip: 1,
     mounted: true,
   };
 }
@@ -358,11 +364,12 @@ export function poseAt(params: PoseParams, out: Pose = createPose()): Pose {
   // The ankle keeps the sole roughly level; the hips sit as low as the lower foot needs.
   out.footL.x = -(out.thighL.x + out.shinL.x) * WALK_DEG.ankleLevel;
   out.footR.x = -(out.thighR.x + out.shinR.x) * WALK_DEG.ankleLevel;
-  // Lying down the sole is set by the pose (the thigh runs along the bench, the shin hangs or stands on it).
-  const footDeg = lyingFootDeg(params.posture);
-  if (footDeg !== null && into > 0) {
-    out.footL.x = mix(out.footL.x, degToRad(footDeg), into);
-    out.footR.x = mix(out.footR.x, degToRad(footDeg), into);
+  // On a bench or a machine the sole is set by the pose (it hangs, or lies on the plate or the pedal).
+  if (into > 0) {
+    const footL = footSetRad(params.posture, out.thighL.x + out.shinL.x);
+    const footR = footSetRad(params.posture, out.thighR.x + out.shinR.x);
+    if (footL !== null) out.footL.x = mix(out.footL.x, footL, into);
+    if (footR !== null) out.footR.x = mix(out.footR.x, footR, into);
   }
   const reachL = legReach(out.thighL.x, out.shinL.x);
   const reachR = legReach(out.thighR.x, out.shinR.x);
@@ -404,14 +411,6 @@ const FLOATING: ReadonlySet<Posture> = new Set<Posture>([
 
 function floats(posture: Posture): boolean {
   return FLOATING.has(posture);
-}
-
-/** The ankle angle (degrees) the lying postures set outright, or null when the ankle levels the sole. */
-function lyingFootDeg(posture: Posture): number | null {
-  if (posture === "benchPress") return POSTURE_DEG.benchPress.footDeg;
-  if (posture === "situp") return POSTURE_DEG.situp.footDeg;
-  if (posture === "legPress") return POSTURE_DEG.legPress.footDeg;
-  return null;
 }
 
 /** The gym postures that come from `gymPostures.ts` (stage 16D). */
@@ -484,15 +483,15 @@ function applyPullup(params: PoseParams, out: Pose, t: number): void {
  * up over the shoulders to the elbows bent with the bar on the chest; the thighs run along the
  * bench, the shins hang off its end.
  */
+const benchHand = { x: 0, y: 0, z: 0 };
+
 function applyBenchPress(params: PoseParams, out: Pose, t: number): void {
   const p = POSTURE_DEG.benchPress;
   const rep = clamp01(params.exerciseRep);
-  for (const arm of [out.upperArmL, out.upperArmR]) {
-    towards(arm, degToRad(mixRep(p.upperArmDeg, rep)), t);
-  }
-  for (const forearm of [out.forearmL, out.forearmR]) {
-    towards(forearm, degToRad(mixRep(p.forearmDeg, rep)), t);
-  }
+  benchHand.x = p.grip.outM;
+  benchHand.y = -mixRep(p.grip.downM, rep);
+  benchHand.z = mixRep(p.grip.frontM, rep);
+  reachBoth(out, benchHand, p.elbow, t);
   for (const thigh of [out.thighL, out.thighR]) towards(thigh, degToRad(p.thighDeg), t);
   for (const shin of [out.shinL, out.shinR]) towards(shin, degToRad(p.shinDeg), t);
   const spread = degToRad(p.thighSpreadDeg);

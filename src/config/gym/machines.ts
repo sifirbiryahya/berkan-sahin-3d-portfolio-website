@@ -82,6 +82,15 @@ export interface GymMachine {
 
 /** The lat pulldown's bar: the part of the baked model that moves (`npm run models:bake` splits it). */
 export const LAT_BAR_PART = "bar";
+/** The other machines' moving parts, split by the bake as whole connected pieces (docs/adr/0023). */
+export const MACHINE_PARTS = {
+  pecArmLeft: "arm-left",
+  pecArmRight: "arm-right",
+  /** The seated row's two arms with their plates, the leg machines' arm with its roller. */
+  lever: "lever",
+  sled: "sled",
+  crank: "crank",
+} as const;
 
 /** The yaw of a row of machines: facing south (towards the camera) or north. */
 const SOUTH = 0;
@@ -187,6 +196,7 @@ export const GYM_MACHINES: readonly GymMachine[] = [
     anchor: ORIGIN,
     zone: "hall",
     essential: true,
+    moving: [MACHINE_PARTS.lever],
   },
   {
     id: "treadmill",
@@ -205,6 +215,7 @@ export const GYM_MACHINES: readonly GymMachine[] = [
     anchor: ORIGIN,
     zone: "hall",
     essential: true,
+    moving: [MACHINE_PARTS.crank],
   },
   // Second row: seated machines facing the camera.
   {
@@ -215,6 +226,7 @@ export const GYM_MACHINES: readonly GymMachine[] = [
     anchor: ORIGIN,
     zone: "hall",
     essential: true,
+    moving: [MACHINE_PARTS.pecArmLeft, MACHINE_PARTS.pecArmRight],
   },
   {
     id: "leg-extension",
@@ -224,15 +236,17 @@ export const GYM_MACHINES: readonly GymMachine[] = [
     anchor: ORIGIN,
     zone: "hall",
     essential: true,
+    moving: [MACHINE_PARTS.lever],
   },
   {
     id: "leg-curl",
     model: "gym-leg-curl",
     item: { at: { x: column(2), z: HALL_ROWS.seated }, yawDeg: SOUTH },
-    turnDeg: 90,
+    turnDeg: 0,
     anchor: ORIGIN,
     zone: "hall",
     essential: true,
+    moving: [MACHINE_PARTS.lever],
   },
   {
     id: "adjustable-bench",
@@ -252,6 +266,7 @@ export const GYM_MACHINES: readonly GymMachine[] = [
     anchor: ORIGIN,
     zone: "hall",
     essential: true,
+    moving: [MACHINE_PARTS.sled],
   },
   {
     id: "incline-press",
@@ -325,7 +340,10 @@ export interface ModelPoint {
  * top lies under the hips (the hips joint is placed over it), the weight bench's pad and the hooks
  * its bar rested on (the bar is dropped in the bake: the moving barbell rests there instead), the
  * squat rack's hooks and the lat pulldown's bar (a part of its own, `bar`). Read off the bake's
- * vertices (the seat cushions' tops, the removed bars' middles).
+ * vertices (the seat cushions' tops, the removed bars' middles). The machines with a moving part
+ * also have its hinge (the middle of the bolt it turns on), the point the body holds or pushes and
+ * how far it goes in a repetition (`deg`: about the user's own left-right axis, positive leans the
+ * top forwards; `slideM`: along the rail): `linkage.ts` works the poses out from them.
  */
 export const GYM_MODEL_FIT = {
   weightBench: {
@@ -337,14 +355,67 @@ export const GYM_MODEL_FIT = {
     uprights: { fromX: 0.38, toX: 0.46, innerZ: 0.41 },
   },
   squatRack: { hooks: { x: 0, y: 1.45, z: 0.085 } },
-  latPulldown: { seat: { x: 0.392, y: 0.62, z: 0 }, bar: { x: 0.3925, y: 1.8315, z: 0 } },
+  latPulldown: {
+    seat: { x: 0.392, y: 0.62, z: 0 },
+    bar: { x: 0.3925, y: 1.8315, z: 0 },
+    /** Where the cable leaves the pulley over the bar. */
+    pulley: { x: 0.385, y: 2.08, z: 0 },
+    cable: { radiusM: 0.007, color: PALETTE.charcoal },
+  },
   adjustableBench: { seat: { x: 0, y: 0.44, z: 0.27 } },
-  pecDeck: { seat: { x: 0.3, y: 0.5, z: 0.155 } },
-  seatedRow: { seat: { x: 0, y: 0.89, z: 0.61 } },
-  legPress: { seat: { x: -0.55, y: 0.66, z: 0 }, reclineDeg: 40 },
-  legExtension: { seat: { x: -0.05, y: 0.62, z: 0.25 } },
-  legCurl: { seat: { x: -0.1, y: 0.58, z: 0.17 } },
-  airBike: { seat: { x: 0, y: 0.93, z: -0.49 } },
+  pecDeck: {
+    seat: { x: 0.325, y: 0.5, z: 0.1525 },
+    /** The arms hang from upright hinges (the left one is at -z); a pad's middle at rest. */
+    hingeLeft: { x: 0.32, y: 1.6, z: -0.002 },
+    hingeRight: { x: 0.32, y: 1.6, z: 0.307 },
+    padLeft: { x: 0.2645, y: 1.0275, z: -0.298 },
+    /** The hands are this high, the forearms' axis this far behind the pads' middle. */
+    gripY: 1.25,
+    behindPadM: 0.075,
+    /** How far the arms swing in towards each other. */
+    deg: { rest: 0, peak: 92 },
+  },
+  seatedRow: {
+    seat: { x: 0, y: 0.89, z: 0.61 },
+    hinge: { x: 0, y: 0.443, z: -0.0375 },
+    gripLeft: { x: -0.2315, y: 1.49, z: -0.63 },
+    deg: { rest: -32, peak: -51 },
+  },
+  legPress: {
+    seat: { x: -0.15, y: 0.22, z: 0 },
+    reclineDeg: 45,
+    /** The middle of the foot plate; its face towards the feet is this much nearer. */
+    plate: { x: 0.139, y: 0.897, z: 0 },
+    plateHalfM: 0.02,
+    /** Where the ankles are on the plate: over the hips along the body, out from its middle. */
+    ankleUpM: 0.03,
+    /** The hands hold the grips beside the seat. */
+    gripLeft: { x: -0.07, y: 0.315, z: -0.383 },
+    /** The sled along its rail from where it stands: the legs long, the knees at the chest. */
+    slideM: { rest: 0.2, peak: -0.12 },
+  },
+  legExtension: {
+    seat: { x: -0.0485, y: 0.397, z: 0.33 },
+    reclineDeg: 12,
+    hinge: { x: 0.405, y: 0.497, z: 0 },
+    knee: { x: 0.405, y: 0.497, z: 0.33 },
+    roller: { x: 0.6205, y: 0.499, z: 0.29 },
+    deg: { rest: 56, peak: -22 },
+  },
+  legCurl: {
+    seat: { x: 0.205, y: 0.495, z: -0.044 },
+    reclineDeg: 18,
+    hinge: { x: -0.143, y: 0.55, z: 0.357 },
+    knee: { x: 0.205, y: 0.55, z: 0.415 },
+    roller: { x: 0.141, y: 0.442, z: 0.5695 },
+    deg: { rest: 0, peak: 65 },
+  },
+  airBike: {
+    seat: { x: 0, y: 0.93, z: -0.49 },
+    axle: { x: 0, y: 0.3665, z: -0.2625 },
+    pedalLeft: { x: 0.193, y: 0.172, z: -0.306 },
+    gripLeft: { x: 0.27, y: 1.28, z: 0.07 },
+  },
   treadmill: { deck: { x: 0.15, y: 0.2, z: 0 } },
 } as const satisfies Record<string, Record<string, ModelPoint | number | object>>;
 

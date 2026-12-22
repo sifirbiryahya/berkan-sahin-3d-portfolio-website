@@ -117,7 +117,7 @@ export function gymObstacles(): GymObstacle[] {
     itemRect("gym:free-lateral-raise", FREE_WEIGHTS.lateralRaise, FREE_WEIGHTS.solid),
     itemRect("gym:free-dumbbell-curl", FREE_WEIGHTS.dumbbellCurl, {
       ...FREE_WEIGHTS.solid,
-      offsetZ: FREE_WEIGHTS.dumbbellFrontM,
+      offsetZ: FREE_WEIGHTS.dumbbellCurlFrontM,
     }),
     itemRect("gym:free-ez-curl", FREE_WEIGHTS.ezCurl, {
       width: FREE_WEIGHTS.solid.width,

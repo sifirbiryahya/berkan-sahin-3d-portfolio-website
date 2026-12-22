@@ -80,7 +80,17 @@ const BARBELL_MESHES = 2;
  * each), a dumbbell in each hand on the shoulder press, the lateral raise and the curl,
  * the EZ bar and the lat pulldown's bar (one mesh each).
  */
-const MOVING_MESHES = 12;
+const MOVING_MESHES = 13;
+/** The machines' own moving parts, drawn only when their models loaded (stage 16D). */
+const MACHINE_PART_MESHES = [
+  GYM_NAMES.pecArmLeft,
+  GYM_NAMES.pecArmRight,
+  GYM_NAMES.rowLever,
+  GYM_NAMES.pressSled,
+  GYM_NAMES.extensionLever,
+  GYM_NAMES.curlLever,
+  GYM_NAMES.bikeCrank,
+].map((name) => `${name}:mesh`);
 /** The night light pools (stage 15F): one instanced mesh, hidden by day. */
 const POOL_MESHES = 1;
 /** The gym's materials: flat, timber, metal, mirror, foliage, glass and the night pool. */
@@ -629,8 +639,8 @@ describe("the gym with its baked models (stage 15E, 16C)", () => {
     return names.sort();
   };
 
-  it("has the same named meshes as without them", () => {
-    expect(meshNames(full)).toEqual(meshNames(createGym(mats)));
+  it("has the same named meshes as without them, and the machines' own moving parts", () => {
+    expect(meshNames(full)).toEqual([...meshNames(createGym(mats)), ...MACHINE_PART_MESHES].sort());
     for (const name of ["gym:flat", "gym:timber", "gym:foliage", "gym:glass"]) {
       expect(meshNames(full), name).toContain(name);
     }

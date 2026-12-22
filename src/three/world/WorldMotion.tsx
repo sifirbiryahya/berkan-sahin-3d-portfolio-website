@@ -1,6 +1,13 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
-import { Vector3, type BufferGeometry, type Group, type Mesh, type Object3D } from "three";
+import {
+  Quaternion,
+  Vector3,
+  type BufferGeometry,
+  type Group,
+  type Mesh,
+  type Object3D,
+} from "three";
 
 import { FOUNTAIN_JETS } from "@/config/flora";
 import { GYM_MOTION, GYM_STATIONS } from "@/config/gym";
@@ -12,7 +19,7 @@ import { CASTLE_FLAGS_MESH, castleFlagAmplitude } from "../builders/createCastle
 import { FOUNTAIN_JETS_MESH } from "../builders/createFountain";
 import { updateFlagWave } from "../builders/parts/waveFlag";
 import { useReducedMotion } from "../core/useReducedMotion";
-import { partRest, settleStationPart } from "../life/exercise/parts";
+import { partRest, partRestTurn, settleStationPart } from "../life/exercise/parts";
 import type { DistrictState } from "./districtState";
 
 export interface WorldMotionProps {
@@ -71,6 +78,7 @@ function settleSeesaw(plank: Object3D | null, dt: number | null): void {
 interface StationPart {
   pivot: Object3D;
   rest: Vector3;
+  restTurn: Quaternion;
 }
 
 /** The moving parts of the gym's stations that are built (the gym may not be). */
@@ -79,7 +87,12 @@ function findStationParts(world: Group): StationPart[] {
   for (const station of GYM_STATIONS) {
     for (const part of station.moving) {
       const pivot = world.getObjectByName(part.name);
-      if (pivot) found.push({ pivot, rest: partRest(station, part, new Vector3()) });
+      if (!pivot) continue;
+      found.push({
+        pivot,
+        rest: partRest(station, part, new Vector3()),
+        restTurn: partRestTurn(station, part, new Quaternion()),
+      });
     }
   }
   return found;
@@ -94,7 +107,7 @@ function settleStationParts(parts: readonly StationPart[], dt: number | null): v
   const k = dt === null ? null : 1 - Math.exp(-GYM_MOTION.parts.settlePerS * dt);
   for (let index = 0; index < parts.length; index += 1) {
     const part = parts[index];
-    if (part) settleStationPart(part.pivot, part.rest, k);
+    if (part) settleStationPart(part.pivot, part.rest, part.restTurn, k);
   }
 }
 

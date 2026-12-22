@@ -4,22 +4,19 @@ import { ADVENTURER_JOINTS, ADVENTURER_PARTS, type TricornPart } from "@/config/
 import { CHARACTER } from "@/config/character";
 import type { Station } from "@/config/gym";
 import { ARM_LENGTH_M } from "@/config/park/fit";
-import { SEATING } from "@/config/squareLife";
-import { SPAWN_POINT } from "@/config/world";
 import { createAdventurer } from "@/three/builders/createAdventurer";
 import { createFlatMaterialSet } from "@/three/materials/createMaterialSet";
 
-import { createPlayerSim } from "../../character/playerSim";
-import { createPose, createPoseParams, poseAt } from "../../character/pose";
+import { createPose, createPoseParams } from "../../character/pose";
 import { applyPose, findRig, type AdventurerRig } from "../../character/rig";
-import { placeOnStation, POSTURE_OF_STATION } from "./place";
+import { exerciseBody, exercisePose, type ExerciseMoment } from "./body";
+import { entryYaw, planGettingOn } from "./stage";
 
 /**
  * The real skeleton, posed and placed like the frame loop does it, to measure the body against the
  * equipment (shared by the exercise tests). Test support: nothing in the scene imports it.
  */
 
-const FROM = { x: 0, z: 0, yaw: 0 };
 const TRICORN_CORNERS = 3;
 const FULL_TURN = Math.PI * 2;
 
@@ -32,25 +29,21 @@ export function createDummy() {
   const holder = new Group();
   holder.add(scaled);
   const pose = createPose();
-  const sim = createPlayerSim(SPAWN_POINT, 0);
+  const free = createPoseParams();
+  /** Poses and places the body at a moment on a station, as the frame loop does. */
+  const at = (stationData: Station, moment: ExerciseMoment, yaw = entryYaw(stationData)) => {
+    const getting = planGettingOn(stationData, stationData.approach);
+    applyPose(rig, exercisePose(stationData, moment, free, pose));
+    exerciseBody(getting, moment, yaw, holder.position, holder.quaternion);
+    holder.updateMatrixWorld(true);
+  };
   return {
     rig,
     holder,
-    sim,
+    at,
     /** Poses the body on a station `amount` of the way through a repetition, settled. */
-    pose(stationData: Station, amount: number) {
-      const params = {
-        ...createPoseParams(),
-        posture: POSTURE_OF_STATION[stationData.kind],
-        postureBlend: 1,
-        exerciseRep: amount,
-      };
-      applyPose(rig, poseAt(params, pose));
-      placeOnStation(sim, stationData, amount, FROM, SEATING.sitDownS);
-      if (!sim.mount) throw new Error("no mount");
-      holder.position.copy(sim.mount.position);
-      holder.quaternion.copy(sim.mount.quaternion);
-      holder.updateMatrixWorld(true);
+    pose(stationData: Station, amount: number, cycle = 0) {
+      at(stationData, { stage: { kind: "repeat", t: 1 }, amount, cycle });
     },
   };
 }

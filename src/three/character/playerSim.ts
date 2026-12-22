@@ -7,6 +7,7 @@ import { BOAT_DOCK } from "@/config/pier/boat";
 import type { SquareTarget } from "@/config/squareLife";
 import { degToRad, type Vec3 } from "@/lib/geometry";
 
+import type { ExerciseStage, GettingOn } from "../life/exercise/stage";
 import { createFollower, startPath, type FollowerState } from "../movement/follower";
 import { angleDifference, turnToward } from "../movement/steering";
 import type { NavGrid } from "../navigation/grid";
@@ -87,9 +88,11 @@ export type PlayerActivity =
     }
   | {
       /**
-       * On a station of the gym (12D): it settled onto it over the first `SEATING.sitDownS`, then
-       * repeats the exercise until it stands up. `rep` is where the exercise is (rewritten each
-       * frame): `amount` 0..1 through the current repetition, `count` how many reached their top.
+       * On a station of the gym (12D). `taking`: getting onto it (the walk to the seat, sitting down,
+       * taking hold of the weight, `life/exercise/stage.ts`); `repeating`: the exercise goes on
+       * until it stands up; `leaving`: the way back, after which `then` is carried out (the walk that
+       * was asked for meanwhile). `stage`, `amount` and `cycle` are where the exercise is
+       * (rewritten each frame).
        */
       kind: "exercising";
       stationId: string;
@@ -100,7 +103,22 @@ export type PlayerActivity =
       from: { x: number; z: number; yaw: number };
       /** Taken under reduced motion: nothing is repeated, and that is said once with the station. */
       still: boolean;
+      phase: "taking" | "repeating" | "leaving";
+      getting: GettingOn;
+      /** How far along the way onto the station it is (seconds; it runs back while leaving). */
+      clockS: number;
+      stage: ExerciseStage;
+      /** Seconds of repeating, and where that is: the repetition's amount and how many reached their top. */
+      repS: number;
       rep: { amount: number; count: number };
+      amount: number;
+      /** The cardio's legs: how far round (radians), and how fast (0..1 of the full pace). */
+      cycle: number;
+      pace: number;
+      /** The way the body faces while it is on its feet, and the metres of the walk behind it. */
+      yaw: number;
+      walkedM: number;
+      then: (() => void) | null;
     }
   | {
       /**

@@ -7,6 +7,7 @@ import { FRAME_PRIORITY, MAX_FRAME_DT_S } from "@/config/scene";
 
 import { createAdventurer, disposeAdventurer } from "../builders/createAdventurer";
 import { useReducedMotion } from "../core/useReducedMotion";
+import { exercisePose } from "../life/exercise/body";
 import type { MaterialSet } from "../materials/createMaterialSet";
 import { nextAnimation, type CharacterAnimation } from "./animationState";
 import { createCrossfadeState, stepCrossfade } from "./crossfade";
@@ -45,6 +46,11 @@ export function postureOf(sim: PlayerSim): Posture {
     return activity.posture;
   }
   return "stand";
+}
+
+/** Walking up to a station of the gym: the mount moves the body, but it is on its feet. */
+function standsOnGround(sim: PlayerSim): boolean {
+  return sim.activity.kind === "exercising" && sim.activity.stage.kind === "walk";
 }
 
 /** Below this the posture counts as left. */
@@ -112,7 +118,10 @@ export function CharacterBody({ sim, materials, scale = CHARACTER.scale }: Chara
     const posture = postureOf(sim);
     // The repetition is kept once the exercise ends, so the arms and the torso fade out of where they
     // were with the posture instead of snapping to the start of a repetition (reset below).
-    if (sim.activity.kind === "exercising") input.exerciseRep = sim.activity.rep.amount;
+    if (sim.activity.kind === "exercising") {
+      input.exerciseRep = sim.activity.amount;
+      input.exerciseCycle = sim.activity.cycle;
+    }
     // Folded legs float only while a mount holds the body; standing up, the feet go to the ground.
     input.mounted = sim.mount !== null;
     const blendRate = reducedMotion ? Infinity : CHARACTER.pose.postures.blendPerS;
@@ -141,9 +150,16 @@ export function CharacterBody({ sim, materials, scale = CHARACTER.scale }: Chara
       input.exerciseRep = 0;
     }
 
-    applyPose(rig, poseAt(input, pose.current));
+    if (sim.activity.kind === "exercising") {
+      // On a gym station the pose goes by the exercise's own stages, not by the free cross-fades.
+      const { activity } = sim;
+      applyPose(rig, exercisePose(activity.getting.station, activity, input, pose.current));
+      input.postureBlend = activity.stage.kind === "repeat" ? 1 : 0;
+    } else {
+      applyPose(rig, poseAt(input, pose.current));
+    }
     // Seated, the body is lifted and (on a swing) carried: its ground disc would float and tilt.
-    if (blob.current) blob.current.visible = sim.mount === null;
+    if (blob.current) blob.current.visible = sim.mount === null || standsOnGround(sim);
   }, FRAME_PRIORITY.body);
 
   return (
