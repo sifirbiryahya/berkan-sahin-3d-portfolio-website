@@ -1,14 +1,24 @@
 import type { ReactNode } from "react";
 
+import { cx } from "@/lib/cx";
+
 import { modelCreditsPage, type ModelCredit } from "@/content/modelCredits";
 
 const LINK_CLASS =
-  "font-medium text-link underline underline-offset-4 hover:text-foreground focus-visible:rounded-sm";
+  "inline-block py-1 font-medium text-link underline underline-offset-4 hover:text-foreground focus-visible:rounded-sm";
 
 /** An outside link: a new tab, no opener and no referrer, announced for screen readers. */
-function ExternalLink({ href, children }: { href: string; children: ReactNode }) {
+function ExternalLink({
+  href,
+  className,
+  children,
+}: {
+  href: string;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
+    <a href={href} target="_blank" rel="noopener noreferrer" className={cx(LINK_CLASS, className)}>
       {children}
       <span className="sr-only"> {modelCreditsPage.newTab}</span>
     </a>
@@ -33,7 +43,7 @@ export function ModelCreditList({ credits }: { credits: readonly ModelCredit[] }
             credit.author
           )}
           <span className="text-foreground-muted"> · </span>
-          <ExternalLink href={modelCreditsPage.licence.url}>
+          <ExternalLink href={modelCreditsPage.licence.url} className="whitespace-nowrap">
             {modelCreditsPage.licence.label}
           </ExternalLink>
           <span className="text-foreground-muted"> · {modelCreditsPage.modifiedNote}</span>

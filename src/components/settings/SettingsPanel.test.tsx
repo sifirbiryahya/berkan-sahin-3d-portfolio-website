@@ -11,6 +11,7 @@ import { useMusicStore } from "@/store/music";
 import { useSceneStore } from "@/store/scene";
 import { resetSettingsStoreForTests, useSettingsStore } from "@/store/settings";
 
+import { takeSettingsLinkFollowed } from "./followedLink";
 import { SettingsButton } from "./SettingsButton";
 
 let page: HTMLElement;
@@ -304,6 +305,15 @@ describe("SettingsButton and SettingsPanel", () => {
     fireEvent.click(link);
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    // The page that opens focuses its content (the gear, which has the focus now, goes away).
+    expect(takeSettingsLinkFollowed()).toBe(true);
+
+    // Opened in another tab, this page stays: nothing to move.
+    await user.click(gear());
+    fireEvent.click(screen.getByRole("link", { name: SETTINGS_TEXT.creditsLink }), {
+      ctrlKey: true,
+    });
+    expect(takeSettingsLinkFollowed()).toBe(false);
   });
 
   it("keeps Tab inside the dialog, in both directions", async () => {

@@ -19,6 +19,8 @@ export interface Usable {
   label: string;
   /** Set when the visible name is English ("Bench press"): it is marked up so it is read as such (WCAG 3.1.2). */
   labelLang?: "en";
+  /** The heading it stands under in a long list (Turkish); neighbours with the same one form a group. */
+  group?: string;
   /** What happens, said after the name in the button's accessible name ("Kaydırak: karakter kayar"). */
   hint: string;
   /** What a click on it would aim at: the walk goes there and the use starts on arrival. */
@@ -103,6 +105,9 @@ export const RIDE_BUTTON_TEXT = {
   motionOff: "Hareketi azalt kapandı: alet yeniden çalışıyor.",
 } as const;
 
+/** Added to what is said on taking a gym station when the motion setting is reduced. */
+export const STATION_STILL_NOTE = "Hareketi azalt açık: karakter hareketi tekrarlamıyor.";
+
 /**
  * The attribute that marks the panel of the stand-up button ("Kalk", "İn"): the menu hands the focus
  * to it, and while driving the letter keys steer from it (src/three/input/keyTargets.ts).
@@ -117,6 +122,24 @@ export const ACTIVITY_TEXT = {
   /** Accessible name of the stand-up button: starts with the visible name (WCAG 2.5.3). */
   standUpLabel: "Kalk: karakter ayağa kalkar",
 } as const;
+
+/** A run of a list's neighbours under one heading; `from` is the place of the first in the list. */
+export interface UsableGroup {
+  heading: string | undefined;
+  from: number;
+  usables: readonly Usable[];
+}
+
+/** Splits a list into its groups, keeping the order (a list without groups is one run). */
+export function groupUsables(usables: readonly Usable[]): UsableGroup[] {
+  const groups: { heading: string | undefined; from: number; usables: Usable[] }[] = [];
+  usables.forEach((usable, index) => {
+    const last = groups.at(-1);
+    if (last && last.heading === usable.group) last.usables.push(usable);
+    else groups.push({ heading: usable.group, from: index, usables: [usable] });
+  });
+  return groups;
+}
 
 /** The accessible name of a usable's button: it starts with the visible name (WCAG 2.5.3). */
 export function usableButtonLabel(usable: Usable): string {

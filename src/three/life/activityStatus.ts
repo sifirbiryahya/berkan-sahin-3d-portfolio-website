@@ -1,7 +1,13 @@
 import { districtAt } from "@/config/districts";
 import { RIDE_LABELS } from "@/config/lunapark/names";
 import { PIER_BOAT } from "@/config/pier/names";
-import { RIDE_BUTTON_TEXT, RIDE_TEXT, SEAT_TEXT, VEHICLE_TEXT } from "@/config/usables";
+import {
+  RIDE_BUTTON_TEXT,
+  RIDE_TEXT,
+  SEAT_TEXT,
+  STATION_STILL_NOTE,
+  VEHICLE_TEXT,
+} from "@/config/usables";
 import {
   useActivityStore,
   type ActiveUse,
@@ -76,7 +82,12 @@ export function describeActivity(sim: PlayerSim, life: SquareLife): ActiveUse | 
   if (activity.kind === "exercising") {
     const station = stationOf(life, activity.stationId);
     if (!station) return null;
-    return { id: station.id, label: station.label, startText: station.startText };
+    const { id, label, startText } = station;
+    return {
+      id,
+      label,
+      startText: activity.still ? `${startText} ${STATION_STILL_NOTE}` : startText,
+    };
   }
   if (activity.kind === "driving") {
     const ride = rideOf(activity);

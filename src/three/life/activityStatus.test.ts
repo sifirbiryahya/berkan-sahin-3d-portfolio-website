@@ -4,7 +4,7 @@ import { CHARACTER } from "@/config/character";
 import { PARK_APPARATUS } from "@/config/park";
 import { BOAT_DOCK, PIER_BOAT } from "@/config/pier/boat";
 import { RIDES } from "@/config/lunapark/rides";
-import { RIDE_BUTTON_TEXT, RIDE_TEXT, VEHICLE_TEXT } from "@/config/usables";
+import { RIDE_BUTTON_TEXT, RIDE_TEXT, STATION_STILL_NOTE, VEHICLE_TEXT } from "@/config/usables";
 import { SPAWN_POINT } from "@/config/world";
 import { useActivityStore } from "@/store/activity";
 
@@ -121,14 +121,14 @@ describe("what the character is exercising on (docs/adr/0019, 12D)", () => {
     ["bench-press", "Bench press", "Bench press sehpasına yatıldı."],
     ["sit-up", "Mekik", "Mekik sehpasına yatıldı."],
     // The real gym (stage 16E).
-    ["squat", "Squat", "Squat sehpasına geçildi."],
+    ["squat", "Squat", "Squat rafına geçildi."],
     ["shoulder-press", "Omuz press", "Omuz press için sehpaya oturuldu."],
     ["lateral-raise", "Yana açış", "Dambıllar alındı: yana açış."],
     ["dumbbell-curl", "Dambıl curl", "Dambıllar alındı: curl."],
     ["ez-curl", "EZ bar curl", "EZ bar alındı."],
     ["pec-deck", "Pec deck", "Pec deck makinesine oturuldu."],
     ["lat-pulldown", "Lat pulldown", "Lat pulldown makinesine oturuldu."],
-    ["seated-row", "Oturarak çekiş", "Kürek çekiş makinesine oturuldu."],
+    ["seated-row", "Oturarak çekiş", "Oturarak çekiş makinesine oturuldu."],
     ["leg-press", "Leg press", "Leg press makinesine oturuldu."],
     ["leg-extension", "Bacak uzatma", "Bacak uzatma makinesine oturuldu."],
     ["leg-curl", "Bacak bükme", "Bacak bükme makinesine oturuldu."],
@@ -136,7 +136,14 @@ describe("what the character is exercising on (docs/adr/0019, 12D)", () => {
     ["bike", "Kondisyon bisikleti", "Bisiklete binildi."],
   ] as const)("names the %s station and says what is said when it is taken", (id, label, text) => {
     const { sim, life } = goTo({ kind: "station", stationId: id });
-    expect(sim.activity.kind).toBe("exercising");
+    if (sim.activity.kind !== "exercising") throw new Error("not exercising");
+    // Taken under reduced motion: that nothing is repeated is said too.
+    expect(describeActivity(sim, life)).toEqual({
+      id,
+      label,
+      startText: `${text} ${STATION_STILL_NOTE}`,
+    });
+    sim.activity.still = false;
     expect(describeActivity(sim, life)).toEqual({ id, label, startText: text });
   });
 

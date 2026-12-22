@@ -21,6 +21,7 @@ import { useSceneStore } from "@/store/scene";
 import { useSettingsStore } from "@/store/settings";
 
 import { ChoiceGroup } from "./ChoiceGroup";
+import { markSettingsLinkFollowed } from "./followedLink";
 import { RangeField } from "./RangeField";
 import { SwitchField } from "./SwitchField";
 
@@ -233,8 +234,13 @@ export function SettingsPanel({ open, onClose, returnFocusRef }: SettingsPanelPr
           <Link
             href={ROUTES.credits}
             prefetch={false}
-            onClick={onClose}
-            className="font-medium text-link underline underline-offset-4 hover:text-foreground focus-visible:rounded-sm"
+            onClick={(event) => {
+              // With a modifier key the link opens elsewhere and this page stays.
+              const elsewhere = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+              markSettingsLinkFollowed(!elsewhere);
+              onClose();
+            }}
+            className="inline-flex min-h-11 items-center font-medium text-link underline underline-offset-4 hover:text-foreground focus-visible:rounded-sm"
           >
             {SETTINGS_TEXT.creditsLink}
           </Link>

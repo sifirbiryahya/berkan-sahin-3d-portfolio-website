@@ -1,5 +1,6 @@
 import { ModelCreditList } from "@/components/credits/ModelCreditList";
 import { InteriorPage } from "@/components/interior/InteriorPage";
+import { FocusAfterSettingsLink } from "@/components/settings/FocusAfterSettingsLink";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { ROUTES } from "@/config/routes";
 import { MODEL_CREDITS, modelCreditsPage } from "@/content/modelCredits";
@@ -17,6 +18,7 @@ export default function ModelCreditsPage() {
     // Not one of the four houses: like the privacy page, a subpage that borrows a house's backdrop
     // and never offers a walkable room (docs/adr/0015). No menu item is active here.
     <InteriorPage house="about" subpage>
+      <FocusAfterSettingsLink />
       <GlassPanel as="article" aria-labelledby="credits-heading" padding="lg" className="max-w-3xl">
         <header>
           <h1 id="credits-heading" className="font-serif text-4xl font-semibold text-foreground">

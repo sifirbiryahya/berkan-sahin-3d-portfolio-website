@@ -98,6 +98,8 @@ export type PlayerActivity =
       elapsedS: number;
       /** Where the character stood and faced before it took the station (it goes back there). */
       from: { x: number; z: number; yaw: number };
+      /** Taken under reduced motion: nothing is repeated, and that is said once with the station. */
+      still: boolean;
       rep: { amount: number; count: number };
     }
   | {

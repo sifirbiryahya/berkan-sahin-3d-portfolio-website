@@ -1,7 +1,9 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { markSettingsLinkFollowed } from "@/components/settings/followedLink";
 import { ROUTES } from "@/config/routes";
+import { MAIN_CONTENT_ID } from "@/config/site";
 import { MODEL_CREDITS, modelCreditsPage } from "@/content/modelCredits";
 
 import ModelCreditsPage, { metadata } from "./page";
@@ -42,6 +44,22 @@ describe("the 3D model credits page", () => {
         expect(link).toHaveAttribute("target", "_blank");
       }
     });
+  });
+
+  it("focuses its content when opened from the settings panel, and only then", () => {
+    // The page's <main> comes from the layout around it.
+    const inLayout = (
+      <main id={MAIN_CONTENT_ID} tabIndex={-1}>
+        <ModelCreditsPage />
+      </main>
+    );
+    const first = render(inLayout);
+    expect(document.body).toHaveFocus();
+    first.unmount();
+
+    markSettingsLinkFollowed(true);
+    render(inLayout);
+    expect(screen.getByRole("main")).toHaveFocus();
   });
 
   it("has its own metadata path", () => {

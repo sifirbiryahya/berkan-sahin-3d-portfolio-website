@@ -4,13 +4,14 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/Button";
 import { GlassPanel } from "@/components/ui/GlassPanel";
-import { Gamepad2 } from "@/components/ui/icons";
+import { ChevronDown, Gamepad2, type LucideIcon } from "@/components/ui/icons";
 import { MAIN_CONTENT_ID } from "@/config/site";
 import {
   ACTIVITY_TEXT,
   DISTRICT_USABLES,
   STAND_UP_ATTRIBUTE,
-  usableButtonLabel,
+  groupUsables,
+  type Usable,
 } from "@/config/usables";
 import { useActivityStore } from "@/store/activity";
 import { useSceneStore } from "@/store/scene";
@@ -18,12 +19,52 @@ import { useSceneStore } from "@/store/scene";
 import { nextDistrictIndex } from "./DistrictMenu";
 import { usableIcon } from "./usableIcons";
 import { useFocusHandOff } from "./useFocusHandOff";
+import { useMoreBelow } from "./useMoreBelow";
 
 const OPTION_CLASS =
   "flex min-h-11 w-full items-center gap-2 rounded-lg border border-transparent px-3 py-2 text-left text-sm text-foreground transition-[background-color,border-color] duration-(--duration-base) ease-out-soft hover:border-border-strong hover:bg-secondary/10";
 
+/**
+ * The list's panel: it scrolls when it does not fit, and ends below the sound and settings buttons.
+ * On a very low window (a phone on its side, a large zoom) there is no room for both: there it may
+ * cover them while it is open. The scroll padding keeps a focused entry clear of the fade.
+ */
+const LIST_PANEL_CLASS =
+  "absolute right-0 bottom-full mb-2 max-h-[calc(100svh-16rem)] max-w-[calc(100vw-1.5rem)] min-w-52 scroll-pb-10 overflow-y-auto p-1.5 [@media(max-height:30rem)]:max-h-[calc(100svh-11rem)]";
+
 /** The attribute that marks the menu's button (the stand-up button hands the focus to it). */
 export const ACTIVITY_MENU_ATTRIBUTE = "data-activity-menu";
+
+/** An entry of the list: its icon, its name (marked when English) and, for screen readers, what happens. */
+function UsableOption({
+  usable,
+  icon: Icon,
+  buttonRef,
+  onChoose,
+}: {
+  usable: Usable;
+  icon: LucideIcon;
+  buttonRef: (element: HTMLButtonElement | null) => void;
+  onChoose: () => void;
+}) {
+  return (
+    <li>
+      <button
+        ref={buttonRef}
+        type="button"
+        data-usable={usable.id}
+        className={OPTION_CLASS}
+        onClick={onChoose}
+      >
+        <Icon aria-hidden className="size-4 shrink-0 text-secondary" />
+        <span>
+          <span lang={usable.labelLang}>{usable.label}</span>
+          <span className="sr-only">: {usable.hint}</span>
+        </span>
+      </button>
+    </li>
+  );
+}
 
 /**
  * "Aletler" (docs/adr/0019, 12C): while the character is in a district that has things to use (the
@@ -56,9 +97,11 @@ export function ActivityMenu() {
   const item = useRef<HTMLDivElement>(null);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const list = useRef<HTMLUListElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const available = walks && usables.length > 0;
   const shown = open && available;
   const count = usables.length;
+  const moreBelow = useMoreBelow(panel, shown);
   // Gone while it had the focus (the character walked out of the park, or boarded the boat): the
   // focus goes to the stand-up button if there is one, else to the page.
   useFocusHandOff(available, item, standUpOrMain);
@@ -127,37 +170,48 @@ export function ActivityMenu() {
           {ACTIVITY_TEXT.menuLabel}
         </Button>
       </GlassPanel>
-      <GlassPanel
-        padding="none"
-        hidden={!shown}
-        className="absolute right-0 bottom-full mb-2 max-h-[calc(100svh-12rem)] max-w-[calc(100vw-1.5rem)] min-w-52 overflow-y-auto p-1.5"
-      >
+      <GlassPanel ref={panel} padding="none" hidden={!shown} className={LIST_PANEL_CLASS}>
         <ul ref={list} id={listId} aria-label={ACTIVITY_TEXT.listLabel}>
-          {usables.map((usable, index) => {
-            const Icon = usableIcon(usable.id);
+          {groupUsables(usables).map(({ heading, from, usables: entries }) => {
+            const options = entries.map((usable, offset) => (
+              <UsableOption
+                key={usable.id}
+                usable={usable}
+                icon={usableIcon(usable.id)}
+                buttonRef={(element) => {
+                  buttons.current[from + offset] = element;
+                }}
+                onChoose={() => {
+                  useActivityStore.getState().requestUse(usable.id);
+                  setOpen(false);
+                  toggle.current?.focus();
+                }}
+              />
+            ));
+            if (heading === undefined) return options;
+            const headingId = `${listId}-${from}`;
             return (
-              <li key={usable.id}>
-                <button
-                  ref={(element) => {
-                    buttons.current[index] = element;
-                  }}
-                  type="button"
-                  aria-label={usableButtonLabel(usable)}
-                  data-usable={usable.id}
-                  className={OPTION_CLASS}
-                  onClick={() => {
-                    useActivityStore.getState().requestUse(usable.id);
-                    setOpen(false);
-                    toggle.current?.focus();
-                  }}
+              <li key={headingId}>
+                <span
+                  id={headingId}
+                  className="block px-3 pt-2 pb-1 text-xs font-semibold text-foreground-muted"
                 >
-                  <Icon aria-hidden className="size-4 shrink-0 text-secondary" />
-                  <span lang={usable.labelLang}>{usable.label}</span>
-                </button>
+                  {heading}
+                </span>
+                <ul aria-labelledby={headingId}>{options}</ul>
               </li>
             );
           })}
         </ul>
+        {moreBelow && (
+          <div
+            aria-hidden
+            data-more-below
+            className="pointer-events-none sticky -bottom-1.5 -mt-10 flex h-10 items-end justify-center bg-linear-to-t from-background to-transparent"
+          >
+            <ChevronDown className="size-5 text-secondary" />
+          </div>
+        )}
       </GlassPanel>
     </div>
   );

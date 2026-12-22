@@ -309,7 +309,7 @@ export const GYM_STATIONS: readonly Station[] = [
         motion: { kind: "hands", hand: "both" },
       },
     ],
-    startText: "Squat sehpasına geçildi.",
+    startText: "Squat rafına geçildi.",
   },
   {
     id: "shoulder-press",
@@ -416,7 +416,7 @@ export const GYM_STATIONS: readonly Station[] = [
     click: { radiusM: 1.2, heightM: 2 },
     repPeriodS: REP_S.machine,
     moving: [],
-    startText: "Kürek çekiş makinesine oturuldu.",
+    startText: "Oturarak çekiş makinesine oturuldu.",
   },
   {
     id: "leg-press",

@@ -527,6 +527,7 @@ function startExercise(
     version: versionOf(sim),
     elapsedS,
     from,
+    still: reducedMotion,
     rep: { amount: 0, count: 0 },
   };
   placeOnStation(sim, station, 0, from, elapsedS);

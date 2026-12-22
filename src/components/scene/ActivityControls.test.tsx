@@ -1,6 +1,7 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { GYM_USABLE_GROUPS, GYM_USABLES } from "@/config/gym/usables";
 import { PARK_USABLES } from "@/config/park";
 import { ACTIVITY_TEXT, STAND_UP_TEXT, VEHICLE_TEXT, usableButtonLabel } from "@/config/usables";
 import { useActivityStore } from "@/store/activity";
@@ -61,8 +62,8 @@ describe("ActivityMenu (docs/adr/0019, 12C)", () => {
     );
     expect(document.activeElement).toBe(options[0]);
     for (const [index, option] of options.entries()) {
-      expect(option.textContent).toBe(PARK_USABLES[index]?.label);
-      expect(option.getAttribute("aria-label")?.startsWith(option.textContent ?? "-")).toBe(true);
+      // The visible name first, then (for screen readers) what happens.
+      expect(option.textContent?.startsWith(PARK_USABLES[index]?.label ?? "-")).toBe(true);
     }
     expect(screen.getByRole("button", { name: "Kaydırak: karakter kayar" })).toBeInTheDocument();
   });
@@ -80,6 +81,47 @@ describe("ActivityMenu (docs/adr/0019, 12C)", () => {
       else expect(name).toHaveAttribute("lang", usable.labelLang);
     }
     expect(screen.getByText("Monkey bar")).toHaveAttribute("lang", "en");
+  });
+
+  it("splits the gym's long list under headings, in one list the arrows run through", () => {
+    act(() => {
+      useSceneStore.getState().setStatus("ready");
+      useActivityStore.getState().setDistrict("gym");
+    });
+    const toggle = menu();
+    if (!toggle) throw new Error("no menu");
+    fireEvent.click(toggle);
+    for (const heading of Object.values(GYM_USABLE_GROUPS)) {
+      const entries = within(screen.getByRole("list", { name: heading })).getAllByRole("button");
+      expect(entries.map((entry) => entry.getAttribute("data-usable"))).toEqual(
+        GYM_USABLES.filter((usable) => usable.group === heading).map((usable) => usable.id),
+      );
+    }
+    const list = screen.getByRole("list", { name: ACTIVITY_TEXT.listLabel });
+    for (const usable of GYM_USABLES) {
+      expect(document.activeElement?.getAttribute("data-usable")).toBe(usable.id);
+      fireEvent.keyDown(list, { key: "ArrowDown" });
+    }
+  });
+
+  it("hints that the list goes on, until its end is reached", () => {
+    readyInPark();
+    const toggle = menu();
+    if (!toggle) throw new Error("no menu");
+    fireEvent.click(toggle);
+    const panel = screen.getByRole("list", { name: ACTIVITY_TEXT.listLabel }).parentElement;
+    if (!panel) throw new Error("no panel");
+    const hint = () => panel.querySelector("[data-more-below]");
+    // jsdom has no layout: a panel of 100 px with 300 px in it.
+    Object.defineProperties(panel, {
+      clientHeight: { value: 100 },
+      scrollHeight: { value: 300 },
+    });
+    fireEvent.scroll(panel);
+    expect(hint()).not.toBeNull();
+    panel.scrollTop = 200;
+    fireEvent.scroll(panel);
+    expect(hint()).toBeNull();
   });
 
   it("moves with the arrows, Home and End, and closes on Escape with the focus back on the button", () => {
