@@ -39,6 +39,9 @@ Thumbs.db
 # Raw Sketchfab gym sources (315 MB, CC BY 4.0; re-download links in public/models/LICENSES.md, docs/adr/0023)
 /assets/models/sketchfab-gym/
 
+# Raw Sketchfab fun fair sources (229 MB, CC BY 4.0; same rule as the gym's)
+/assets/models/sketchfab-lunapark/
+
 # Model preview pictures (node scripts/preview-models.mjs)
 /.model-previews/
 
