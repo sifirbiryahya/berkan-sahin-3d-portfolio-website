@@ -8,6 +8,7 @@ import type { ModelSet } from "@/three/models/modelSet";
 import type { DistrictContent } from "../districtContent";
 import { createLightPools } from "../parts/lightPools";
 import { createLunaparkBatches, mergeSteps } from "./batches";
+import { addBumperArena, addBumperCars } from "./bumper";
 import { addCarousel, addGarden, addHorses, addPaths } from "./carousel";
 import { addCar, addCoaster } from "./coaster";
 import { addArch, addBenches, addBins, addLanterns, addLightStrings } from "./entrance";
@@ -18,11 +19,11 @@ import { addCabin, addWheel, addWheelStanding } from "./wheel";
 /**
  * The fun fair's build in small steps (docs/adr/0019, 12F; its models are of stage 18, docs/adr/0024):
  * the paths and the arch, the light strings, lanterns, benches and bins, the placed models, the
- * roller coaster, each ride's standing parts and its moving parts, and the merging into meshes: what
+ * roller coaster, the bumper cars' arena, each ride's standing parts and its moving parts, and the merging into meshes: what
  * stands is `lunapark:flat` (the timber parts too, with the timber's colours), `metal`, `atlas` (the
  * models with a picture) and `bulbs`; each ride has up to four of its own on a named pivot the ride
- * driver turns (`rideMeshName`), and the cabins, the horses and the
- * train's cars are instances. Then the night light
+ * driver turns (`rideMeshName`), and the cabins, the horses, the
+ * train's cars and the bumper cars are instances. Then the night light
  * pools (`lunapark:light-pools`, one instanced mesh, hidden by day). `foliageScale` below 1 (the low
  * tier) hangs only the essential light strings and fewer bulbs on the rides, and its model set holds
  * the light version of every model; the cabins and the horses are always twelve, so a ride works
@@ -54,6 +55,10 @@ export function createLunaparkBuild(
       () => {
         addCoaster(batches, models);
         addCar(batches, models);
+      },
+      () => {
+        addBumperArena(batches, foliageScale);
+        addBumperCars(batches, models);
       },
       () => {
         addWheelStanding(batches, models);

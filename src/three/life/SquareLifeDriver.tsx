@@ -21,8 +21,9 @@ import { useReducedMotion } from "../core/useReducedMotion";
 import { getProbe, type SceneProbe } from "../core/probe";
 import type { DistrictState } from "../world/districtState";
 import { publishActivityState } from "./activityStatus";
+import { vehicleOf } from "./driving";
 import { rideAngle, rideSeatMatrix } from "../rides/rideRuntime";
-import { isDocked } from "../vehicles/boatRuntime";
+import { isDocked } from "../vehicles/vehicleRuntime";
 import { holdStationParts } from "./exercise/parts";
 import { stationOf, stepActivity, targetPoint, type SquareLife } from "./squareLife";
 
@@ -115,13 +116,17 @@ function publishLife(
       ? activity.posture
       : "stand";
   const { vehicle } = probe.life;
-  const { state } = life.boat;
+  const id = activity.kind === "driving" ? activity.vehicleId : "boat";
+  const driven = vehicleOf(life, id);
+  const { state } = driven;
+  vehicle.id = id;
   vehicle.x = state.x;
   vehicle.z = state.z;
   vehicle.yaw = state.yaw;
   vehicle.speed = state.speed;
   vehicle.phase = activity.kind === "driving" ? activity.phase : "none";
-  vehicle.docked = isDocked(life.boat);
+  vehicle.docked = isDocked(driven);
+  publishBumperCars(probe, life);
   publishRide(probe, sim, life);
   probe.life.animal =
     activity.kind === "petting"
@@ -154,6 +159,17 @@ function publishLife(
   } else {
     screen.visible = false;
   }
+}
+
+/** Where the bumper cars are (for the tests). */
+function publishBumperCars(probe: SceneProbe, life: SquareLife): void {
+  const { bumper } = probe.life;
+  bumper.bumps = life.arena.bumps;
+  life.arena.cars.forEach(({ state }, index) => {
+    const car = (bumper.cars[index] ??= { x: 0, z: 0 });
+    car.x = state.x;
+    car.z = state.z;
+  });
 }
 
 const rideSeat = new Matrix4();

@@ -12,17 +12,17 @@ import { ActivityStatus, activityAnnouncement } from "./ActivityStatus";
 const seesaw = { id: "seesaw:1", label: "Tahterevalli", startText: "Tahterevalliye binildi." };
 const bench = { id: "park-bench:swings", label: "Bank", startText: "Banka oturuldu." };
 const none = { active: null, completed: null };
-const LEAVE = { text: VEHICLE_TEXT.leave, label: VEHICLE_TEXT.leaveLabel };
+const LEAVE = { text: VEHICLE_TEXT.boat.leave, label: VEHICLE_TEXT.boat.leaveLabel };
 const ride = (id: string, startText: string) => ({
   id,
   label: PIER_BOAT.label,
   startText,
-  endText: VEHICLE_TEXT.left,
+  endText: VEHICLE_TEXT.boat.left,
   leave: LEAVE,
 });
-const boarded = ride(PIER_BOAT.id, VEHICLE_TEXT.boarded);
-const returning = ride(`${PIER_BOAT.id}:returning`, VEHICLE_TEXT.returning);
-const resumed = ride(`${PIER_BOAT.id}:resumed`, VEHICLE_TEXT.resumed);
+const boarded = ride(PIER_BOAT.id, VEHICLE_TEXT.boat.boarded);
+const returning = ride(`${PIER_BOAT.id}:returning`, VEHICLE_TEXT.boat.returning);
+const resumed = ride(`${PIER_BOAT.id}:resumed`, VEHICLE_TEXT.boat.resumed);
 
 beforeEach(() => {
   useBarMenuStore.getState().reset();
@@ -60,28 +60,28 @@ describe("what the activity status says (docs/adr/0019, 12C)", () => {
 
   it("tells the boat's ride from its way back and from the ride taken up again", () => {
     expect(activityAnnouncement({ active: boarded, completed: null }, none)).toBe(
-      VEHICLE_TEXT.boarded,
+      VEHICLE_TEXT.boat.boarded,
     );
     expect(
       activityAnnouncement(
         { active: returning, completed: null },
         { active: boarded, completed: null },
       ),
-    ).toBe(VEHICLE_TEXT.returning);
+    ).toBe(VEHICLE_TEXT.boat.returning);
     // The way back broken off: not "Tekneye binildi." again.
     const taken = activityAnnouncement(
       { active: resumed, completed: null },
       { active: returning, completed: null },
     );
-    expect(taken).toBe(VEHICLE_TEXT.resumed);
-    expect(taken).not.toBe(VEHICLE_TEXT.boarded);
+    expect(taken).toBe(VEHICLE_TEXT.boat.resumed);
+    expect(taken).not.toBe(VEHICLE_TEXT.boat.boarded);
   });
 
   it('says the boat\'s own words when the ride ends, not "Kalkıldı."', () => {
     expect(activityAnnouncement(none, { active: boarded, completed: null })).toBe(
-      VEHICLE_TEXT.left,
+      VEHICLE_TEXT.boat.left,
     );
-    expect(VEHICLE_TEXT.left).not.toBe(STAND_UP_TEXT);
+    expect(VEHICLE_TEXT.boat.left).not.toBe(STAND_UP_TEXT);
   });
 
   it("says a change of the motion setting while riding, each time it changes", () => {
@@ -101,14 +101,14 @@ describe("the stand-up button of the boat", () => {
     render(<ActivityStatus />);
     act(() => useSceneStore.getState().setStatus("ready"));
     act(() => useActivityStore.getState().setActive(boarded));
-    const leave = screen.getByRole("button", { name: VEHICLE_TEXT.leaveLabel });
-    expect(leave).toHaveTextContent(VEHICLE_TEXT.leave);
+    const leave = screen.getByRole("button", { name: VEHICLE_TEXT.boat.leaveLabel });
+    expect(leave).toHaveTextContent(VEHICLE_TEXT.boat.leave);
     expect(screen.queryByRole("button", { name: /^Kalk/ })).toBeNull();
-    expect(screen.getByTestId("activity-status")).toHaveTextContent(VEHICLE_TEXT.boarded);
+    expect(screen.getByTestId("activity-status")).toHaveTextContent(VEHICLE_TEXT.boat.boarded);
 
     act(() => useActivityStore.getState().setActive(null));
     expect(screen.getByTestId("activity-status")).toHaveTextContent("Tekneden inildi.");
-    expect(screen.queryByRole("button", { name: VEHICLE_TEXT.leaveLabel })).toBeNull();
+    expect(screen.queryByRole("button", { name: VEHICLE_TEXT.boat.leaveLabel })).toBeNull();
 
     act(() => useActivityStore.getState().setActive(seesaw));
     expect(screen.getByRole("button", { name: /^Kalk/ })).toBeInTheDocument();

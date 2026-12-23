@@ -28,6 +28,16 @@ export const RIDE_PROBE_HEIGHT_M: Record<RideId, number> = {
   coaster: 2.6,
 };
 
+/** The bumper cars (stage 18): the visitor drives the red one (a `{ kind: "vehicle" }` target). */
+export const BUMPER = {
+  id: "bumper",
+  /** Turkish name, said in the status and the "Aletler" menu. */
+  label: "Çarpışan oto",
+} as const;
+
+/** The test probe clicks the arena this high over the visitor's car (metres). */
+export const BUMPER_PROBE_HEIGHT_M = 0.6;
+
 /** Names of the fun fair's objects in the built scene (the groups and meshes tests and the driver look up). */
 export const LUNAPARK_NAMES = {
   group: "lunapark:group",
@@ -43,6 +53,8 @@ export const LUNAPARK_NAMES = {
   horses: "lunapark:horses",
   /** The roller coaster's cars. */
   cars: "lunapark:coaster-cars",
+  /** The bumper cars: one mesh for each colour (`bumperMeshName`). */
+  bumpers: "lunapark:bumper-cars",
   /** The pivots the moving meshes hang on (the ride driver turns them). */
   pivot: {
     wheel: "lunapark:wheel:pivot",
@@ -66,6 +78,11 @@ export function rideMeshName(rideId: RideId, part: RideMeshPart): string {
 /** The name of the mesh that draws the horses of `kind` (0 the first ring's). */
 export function horseMeshName(kind: number): string {
   return `${LUNAPARK_NAMES.horses}:${kind}`;
+}
+
+/** The name of the mesh that draws the bumper cars of a colour. */
+export function bumperMeshName(color: string): string {
+  return `${LUNAPARK_NAMES.bumpers}:${color}`;
 }
 
 /** The seat ids of the fun fair's benches start with this. */

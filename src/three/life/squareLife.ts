@@ -2,12 +2,13 @@ import { Matrix4, Quaternion, Vector3, type Object3D } from "three";
 
 import { CHARACTER } from "@/config/character";
 import { GYM_STATIONS, type Station } from "@/config/gym";
+import { BUMPER_AREA, BUMPER_ARENA } from "@/config/lunapark/bumper";
+import { BUMPER, type RideId } from "@/config/lunapark/names";
 import { RIDES, RIDE_SIM, type RideSpec } from "@/config/lunapark/rides";
-import type { RideId } from "@/config/lunapark/names";
 import { RIDE_REFUSED_TEXT } from "@/config/usables";
 import type { ClickVolume } from "@/config/navigation";
 import { PARK_MOTION, SEESAW_REST_TILT } from "@/config/park";
-import { BOAT_DOCK, BOAT_RETURN, MOTOR_BOAT, PIER_BOAT } from "@/config/pier";
+import { MOTOR_BOAT, PIER_BOAT } from "@/config/pier";
 import {
   PETTING,
   SEATING,
@@ -16,7 +17,7 @@ import {
   type Seat,
   type SquareTarget,
 } from "@/config/squareLife";
-import { SEA_LEVEL } from "@/config/world";
+import { VEHICLES } from "@/config/vehicles";
 import { degToRad } from "@/lib/geometry";
 
 import { holdForPet, releaseAfterPet, type AnimalBrain } from "../animals/animalBrain";
@@ -30,6 +31,15 @@ import {
 import type { NavGrid } from "../navigation/grid";
 import type { GroundPoint } from "../navigation/shapes";
 import { createApparatusRuntimes, placeOnRoute, type ApparatusRuntime } from "./apparatus/using";
+import {
+  abandonVehicle,
+  askToLeaveVehicle,
+  readyToBoard,
+  startDriving,
+  stepDriving,
+  vehicleOf,
+  type Vehicles,
+} from "./driving";
 import { holdStationParts, restingCycle } from "./exercise/parts";
 import { POSTURE_OF_STATION } from "./exercise/place";
 import { placeExercise, stepVisit, type ExercisingActivity } from "./exercise/session";
@@ -47,30 +57,21 @@ import {
   type RideRuntimes,
 } from "../rides/rideRuntime";
 import { walkwaySpot, type WalkwaySpot } from "../rides/walkway";
-import {
-  createBoatRuntime,
-  distanceToDock,
-  dockBoat,
-  hasReturned,
-  returnBoat,
-  steerBoatTo,
-  type BoatMode,
-  type BoatRuntime,
-} from "../vehicles/boatRuntime";
-import { isSteering } from "../vehicles/steer";
+import { createBumperArena } from "../vehicles/arena/bumperArena";
+import { createBoatRuntime } from "../vehicles/vehicleRuntime";
 
 /**
  * The small pleasures of the square, the park, the gym, the pier and the fun fair (stages 11, 12C, 12D, 12E and 12F),
  * the logic: a click on a seat, an apparatus, a station, the boat or an animal walks the character
  * there; on arrival it sits (a bench, a swing or a seesaw that then carries it), follows the route
  * of the apparatus (the slide, the monkey bars), takes the station and repeats its exercise until
- * it stands up, steps aboard the boat and drives it until it gets off, boards a ride of the fun fair
+ * it stands up, gets into the boat or a bumper car and drives it until it gets off (`driving.ts`), boards a ride of the fun fair
  * (a cabin of the ferris wheel, a horse of the carousel, a bench of the swinging ship) and is carried
  * until it gets off, or crouches and pets the animal. Any new walk or jump of the character ends it. Plain mutable state, stepped by the frame
  * loop; nothing here renders.
  */
 
-export interface SquareLife {
+export interface SquareLife extends Vehicles {
   seats: readonly Seat[];
   /** The gym's stations (12D): what the character exercises on. */
   stations: readonly Station[];
@@ -83,8 +84,6 @@ export interface SquareLife {
    * moving parts by their names (found once the districts are built).
    */
   pivots: Map<string, Object3D>;
-  /** The motor boat of the pier (12E): where it is, what steers it. Moored while nobody drives. */
-  boat: BoatRuntime;
   /** The rides of the fun fair (12F): where each is in its motion. They turn or rest while nobody rides. */
   rides: RideRuntimes;
   /** The last route of an apparatus the character walked to its end, and how many have been (the status reads it). */
@@ -103,6 +102,7 @@ export function createSquareLife(): SquareLife {
     apparatus: createApparatusRuntimes(),
     pivots: new Map(),
     boat: createBoatRuntime(),
+    arena: createBumperArena(),
     rides: createRideRuntimes(),
     completed: null,
     notice: null,
@@ -186,8 +186,38 @@ export function squareClickVolumes(life: SquareLife): ClickVolume[] {
     ...apparatus,
     ...animals,
     ...(boatSeen ? [boat] : []),
+    ...(isArenaSeen(life) ? ARENA_CLICK_VOLUMES : []),
     ...rideClickVolumes(life),
   ];
+}
+
+/**
+ * The bumper cars' floor as click volumes: circles in a row over the length of the arena, low enough
+ * that a click over the wall at what stands behind it still goes there.
+ */
+const ARENA_CLICK_VOLUMES: readonly ClickVolume[] = (() => {
+  const { minX, maxX, minZ, maxZ } = BUMPER_AREA;
+  const radius = (maxZ - minZ) / 2;
+  const count = Math.ceil((maxX - minX) / (radius * 2)) + 1;
+  const first = minX + radius;
+  const stepM = (maxX - minX - radius * 2) / (count - 1);
+  return Array.from({ length: count }, (_, index): ClickVolume => ({
+    kind: "cylinder",
+    circle: {
+      kind: "circle",
+      id: `${BUMPER.id}:${index}`,
+      center: { x: first + index * stepM, y: 0, z: (minZ + maxZ) / 2 },
+      radius,
+    },
+    heightM: BUMPER_ARENA.click.heightM,
+    target: { kind: "vehicle", vehicleId: BUMPER.id },
+  }));
+})();
+
+/** The bumper cars stand in the fun fair: they are seen when its rides are (the same district). */
+function isArenaSeen(life: SquareLife): boolean {
+  const { pivot } = life.rides.wheel;
+  return pivot !== null && isSeen(pivot);
 }
 
 /** Is the object drawn: itself and everything it hangs on is visible? */
@@ -270,16 +300,12 @@ export function endActivity(sim: PlayerSim, life: SquareLife, reducedMotion: boo
     }
   }
   if (activity.kind === "driving") {
-    // Off the boat: it is moored, and the character stands on the pier where it boarded from.
+    // Off the vehicle: the character stands where it boarded from.
     // Not when a walk or a jump has already moved the character since (the versions differ).
-    dockBoat(life.boat);
+    abandonVehicle(life, activity.vehicleId);
     if (sameVersion(activity.version, sim)) {
-      stepPlayerTo(
-        sim,
-        BOAT_DOCK.boarding.x,
-        BOAT_DOCK.boarding.z,
-        degToRad(BOAT_DOCK.boardingYawDeg),
-      );
+      const { boarding, boardingYawDeg } = VEHICLES[activity.vehicleId].dock;
+      stepPlayerTo(sim, boarding.x, boarding.z, degToRad(boardingYawDeg));
     }
     sim.follower.speed = 0;
   }
@@ -321,7 +347,7 @@ export function endActivity(sim: PlayerSim, life: SquareLife, reducedMotion: boo
 export function standUp(sim: PlayerSim, life: SquareLife, reducedMotion: boolean): void {
   const { activity } = sim;
   if (activity.kind === "driving") {
-    leaveBoat(sim, life, reducedMotion);
+    if (askToLeaveVehicle(life, activity, reducedMotion)) endActivity(sim, life, reducedMotion);
     return;
   }
   if (activity.kind === "riding") {
@@ -364,9 +390,8 @@ export function targetPoint(
     return station ? writePoint(out, station.ground.x, station.ground.z) : null;
   }
   if (target.kind === "vehicle") {
-    return target.vehicleId === PIER_BOAT.id
-      ? writePoint(out, life.boat.state.x, life.boat.state.z)
-      : null;
+    const { state } = vehicleOf(life, target.vehicleId);
+    return writePoint(out, state.x, state.z);
   }
   if (target.kind === "ride") {
     const [volume] = RIDES[target.rideId].click;
@@ -391,9 +416,8 @@ function goalOf(sim: PlayerSim, life: SquareLife, target: SquareTarget): GroundP
     return station ? { x: station.approach.x, z: station.approach.z } : null;
   }
   if (target.kind === "vehicle") {
-    return target.vehicleId === PIER_BOAT.id
-      ? { x: BOAT_DOCK.boarding.x, z: BOAT_DOCK.boarding.z }
-      : null;
+    const { x, z } = VEHICLES[target.vehicleId].dock.boarding;
+    return { x, z };
   }
   if (target.kind === "ride") {
     const { boarding } = RIDES[target.rideId];
@@ -661,152 +685,6 @@ function startPetting(sim: PlayerSim, life: SquareLife, brain: AnimalBrain): voi
   );
   sim.activity = { kind: "petting", animalId: brain.id, version: versionOf(sim), elapsedS: 0 };
   life.heart = { animalId: brain.id, ageS: 0 };
-}
-
-const boatBase = new Matrix4();
-const boatTurn = new Quaternion();
-const boatPlace = new Vector3();
-const unitOne = new Vector3(1, 1, 1);
-
-/**
- * Where the body of a driver is: on the boat's seat (the seat's place in the boat's own frame,
- * turned to face as the rider does, the hips sunk onto it), carried by the pivot of the boat's mesh
- * (it bobs, pitches and heels, and so does the rider). Without a pivot (the pier is not built, a
- * test) the boat's place on the water stands in for it. Over the first `sitDownS` the body slides
- * and turns there from where the character stood (`from`).
- */
-function placeBoatMount(
-  sim: PlayerSim,
-  boat: BoatRuntime,
-  from: { x: number; z: number; yaw: number },
-  elapsedS: number,
-): void {
-  sim.mount ??= { position: new Vector3(), quaternion: new Quaternion() };
-  const { pivot, state } = boat;
-  if (pivot) {
-    pivot.updateMatrixWorld(true);
-    boatBase.copy(pivot.matrixWorld);
-  } else {
-    boatPlace.set(state.x, SEA_LEVEL, state.z);
-    boatTurn.setFromAxisAngle(yAxis, state.yaw);
-    boatBase.compose(boatPlace, boatTurn, unitOne);
-  }
-  const { rider } = MOTOR_BOAT;
-  riderOffset.makeTranslation(rider.offset.x, rider.offset.y, rider.offset.z);
-  riderMatrix.multiplyMatrices(boatBase, riderOffset);
-  mountOnSeat(sim.mount, riderMatrix, degToRad(rider.yawDeg), riderHipM());
-  settleMount(sim.mount, from, elapsedS);
-}
-
-/** The character is the boat's place: the camera and what follows the follower go with it. */
-function followBoat(sim: PlayerSim, boat: BoatRuntime): void {
-  const { follower } = sim;
-  follower.x = boat.state.x;
-  follower.z = boat.state.z;
-  follower.yaw = boat.state.yaw;
-  follower.speed = 0;
-  follower.moving = false;
-  sim.target.x = follower.x;
-  sim.target.z = follower.z;
-}
-
-/**
- * The character is on the pier at the boarding point: it steps aboard, the boat at its mooring. It
- * settles onto the seat over `sitDownS` (the boat waits meanwhile), or at once under reduced
- * motion.
- */
-function startDriving(sim: PlayerSim, life: SquareLife, reducedMotion: boolean): void {
-  const from = { x: sim.follower.x, z: sim.follower.z, yaw: sim.follower.yaw };
-  dockBoat(life.boat);
-  const elapsedS = reducedMotion ? SEATING.sitDownS : 0;
-  sim.activity = {
-    kind: "driving",
-    vehicleId: PIER_BOAT.id,
-    posture: "sit",
-    version: versionOf(sim),
-    elapsedS,
-    phaseS: 0,
-    from,
-    phase: reducedMotion ? "driving" : "boarding",
-    resumed: false,
-  };
-  followBoat(sim, life.boat);
-  placeBoatMount(sim, life.boat, from, elapsedS);
-}
-
-/** How the boat is driven now (the boat's driver reads it every frame). */
-export function boatModeOf(sim: PlayerSim): BoatMode {
-  const { activity } = sim;
-  if (activity.kind !== "driving") return "idle";
-  if (activity.phase === "driving") return "driving";
-  return activity.phase === "returning" ? "returning" : "idle";
-}
-
-/** The way back is broken off (a click on the water, a key): the ride goes on, and says so. */
-function resumeDriving(activity: Extract<PlayerSim["activity"], { kind: "driving" }>): void {
-  activity.phase = "driving";
-  activity.phaseS = 0;
-  activity.resumed = true;
-}
-
-/**
- * A click or tap on the water while driving: the boat drives there by itself (and takes the way
- * back's place if it was on it). Returns false when the character is not driving or is still
- * settling onto the seat.
- */
-export function driveBoatTo(sim: PlayerSim, life: SquareLife, x: number, z: number): boolean {
-  const { activity } = sim;
-  if (activity.kind !== "driving" || activity.phase === "boarding") return false;
-  if (activity.phase === "returning") resumeDriving(activity);
-  steerBoatTo(life.boat, x, z);
-  return true;
-}
-
-/**
- * "İn": near the mooring (or under reduced motion, which animates nothing, or while it is already
- * on its way back) the character gets off at once; farther out the boat first drives back by
- * itself.
- */
-function leaveBoat(sim: PlayerSim, life: SquareLife, reducedMotion: boolean): void {
-  const { activity } = sim;
-  if (activity.kind !== "driving") return;
-  const near = distanceToDock(life.boat) <= BOAT_DOCK.dockRadiusM;
-  if (activity.phase === "returning" || near || reducedMotion) {
-    endActivity(sim, life, reducedMotion);
-    return;
-  }
-  activity.phase = "returning";
-  activity.phaseS = 0;
-  returnBoat(life.boat);
-}
-
-/**
- * One frame of driving: the character follows the boat, takes its seat, and the way back ends when
- * the boat has reached its mooring (or after `BOAT_RETURN.timeoutS`, when it is moored by force).
- * Keys held on the way back take the wheel, as a click on the water does.
- */
-function stepDriving(
-  sim: PlayerSim,
-  life: SquareLife,
-  activity: Extract<PlayerSim["activity"], { kind: "driving" }>,
-  dt: number,
-  reducedMotion: boolean,
-): void {
-  if (activity.phase === "boarding" && activity.elapsedS >= SEATING.sitDownS) {
-    activity.phase = "driving";
-    activity.phaseS = 0;
-  }
-  if (activity.phase === "returning" && isSteering(life.boat.control)) resumeDriving(activity);
-  activity.phaseS += dt;
-  if (
-    activity.phase === "returning" &&
-    (hasReturned(life.boat) || activity.phaseS >= BOAT_RETURN.timeoutS)
-  ) {
-    endActivity(sim, life, reducedMotion);
-    return;
-  }
-  followBoat(sim, life.boat);
-  placeBoatMount(sim, life.boat, activity.from, activity.elapsedS);
 }
 
 type RidingActivity = Extract<PlayerSim["activity"], { kind: "riding" }>;
@@ -1109,8 +987,11 @@ function arriveAt(
     return;
   }
   if (target.kind === "vehicle") {
-    if (target.vehicleId === PIER_BOAT.id) startDriving(sim, life, reducedMotion);
-    else endActivity(sim, life, reducedMotion);
+    // A bumper car may still be on its way back to its place: the character waits for it (it stays
+    // on its way, and arrives again in the next frame).
+    if (readyToBoard(life, target.vehicleId)) {
+      startDriving(sim, life, target.vehicleId, reducedMotion);
+    }
     return;
   }
   if (target.kind === "ride") {
@@ -1185,7 +1066,7 @@ export function stepActivity(
     return;
   }
   if (activity.kind === "driving") {
-    stepDriving(sim, life, activity, dt, reducedMotion);
+    if (stepDriving(sim, life, activity, dt)) endActivity(sim, life, reducedMotion);
     return;
   }
   if (activity.kind === "riding") {

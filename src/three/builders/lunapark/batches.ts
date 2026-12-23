@@ -9,12 +9,27 @@ import {
 } from "three";
 import { Color as ThreeColor } from "three";
 
+import {
+  BUMPER_COLORS,
+  BUMPER_PLAYER_COLOR,
+  BUMPER_RIVALS,
+  BUMPER_VEHICLE,
+  type BumperColor,
+} from "@/config/lunapark/bumper";
 import { CAROUSEL } from "@/config/lunapark/carousel";
 import { COASTER } from "@/config/lunapark/coaster";
-import { LUNAPARK_NAMES, horseMeshName, rideMeshName, type RideId } from "@/config/lunapark/names";
+import {
+  LUNAPARK_NAMES,
+  bumperMeshName,
+  horseMeshName,
+  rideMeshName,
+  type RideId,
+} from "@/config/lunapark/names";
 import { SHIP } from "@/config/lunapark/ship";
 import { WHEEL } from "@/config/lunapark/wheel";
 import { FAIR_ATLAS_GROUP } from "@/config/models";
+import { GROUND_Y } from "@/config/world";
+import { degToRad } from "@/lib/geometry";
 
 import { MeshBatch, type ShadowFlags } from "@/three/geometry/batch";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
@@ -56,6 +71,8 @@ export interface LunaparkBatches extends ModelBatches {
   horses: ModelBatches[];
   /** A car of the roller coaster's train (one): drawn once per car as instances. */
   car: ModelBatches;
+  /** A bumper car of each colour (one): drawn once per car of that colour as instances. */
+  bumpers: Record<BumperColor, ModelBatches>;
 }
 
 /** The rides whose moving parts turn or swing on a pivot (the train's cars are instances only). */
@@ -76,6 +93,11 @@ export function createLunaparkBatches(): LunaparkBatches {
     cabin: createModelBatches(),
     horses: [],
     car: createModelBatches(),
+    bumpers: {
+      red: createModelBatches(),
+      navy: createModelBatches(),
+      amber: createModelBatches(),
+    },
   };
 }
 
@@ -125,6 +147,12 @@ function instancesOf(
 }
 
 const UNTINTED = ["#ffffff"] as const;
+
+/** Where the bumper cars wait, the visitor's first. */
+function bumperDocks(): { color: BumperColor; x: number; z: number; yawDeg: number }[] {
+  const { x, z, yawDeg } = BUMPER_VEHICLE.dock;
+  return [{ color: BUMPER_PLAYER_COLOR, x, z, yawDeg }, ...BUMPER_RIVALS];
+}
 
 /**
  * The merging of the batches into the fun fair's meshes, in steps. The steps add the meshes (the
@@ -232,6 +260,24 @@ export function mergeSteps(
       );
       if (cars) pivot.add(cars);
       group.add(pivot);
+    },
+    () => {
+      for (const color of BUMPER_COLORS) {
+        // In the order of `createBumperArena`: the visitor's car first, then the rivals.
+        const docks = bumperDocks().filter((dock) => dock.color === color);
+        const cars = instances(
+          batches.bumpers[color],
+          bumperMeshName(color),
+          docks.length,
+          UNTINTED,
+          (index, out) => {
+            const dock = docks[index];
+            if (!dock) throw new Error(`No place for the bumper car ${color} ${index}`);
+            return out.makeRotationY(degToRad(dock.yawDeg)).setPosition(dock.x, GROUND_Y, dock.z);
+          },
+        );
+        if (cars) group.add(cars);
+      }
     },
   ];
 }

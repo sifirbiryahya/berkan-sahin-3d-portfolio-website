@@ -2,16 +2,17 @@ import { degToRad } from "@/lib/geometry";
 
 import type { GroundBox } from "../districts/types";
 import { BEACH, BOAT, BOATS, FOAM_SPOTS, PIER } from "../scenery";
-import { COAST_X } from "../world";
+import type { VehicleParams, VehicleSpec } from "../vehicleTypes";
+import { COAST_X, SEA_LEVEL } from "../world";
 import { PIER_DECK, PIER_HEAD } from "./layout";
-import { BOAT_PROBE_HEIGHT_M } from "./names";
+import { BOAT_PROBE_HEIGHT_M, PIER_BOAT } from "./names";
 
 export { PIER_BOAT } from "./names";
 
 /**
  * The motor boat and the sea it drives on (stage 12E, docs/adr/0020): its looks, where it is moored,
- * how it accelerates and turns (`BOAT_SIM`, the numbers of the simulation every vehicle of the
- * world shares; the bumper cars of stage 12G bring their own), the limits of the water and the solid
+ * how it accelerates and turns (`BOAT_SIM`, for the simulation every vehicle shares:
+ * `../vehicleTypes.ts`), the limits of the water and the solid
  * things in it, and the autopilot that drives it to a clicked point and back to the mooring. Metres,
  * seconds, radians unless a name says degrees; +x east (sea), +z south; yaw 0 = +z, towards +x
  * positive (the convention of the follower).
@@ -114,35 +115,6 @@ export const BOAT_LEAN = {
   smoothing: 6,
 } as const;
 
-/**
- * The simulation numbers of a vehicle: how it accelerates, brakes and turns, and how it bounces.
- * `fullTurnSpeedMps` over `maxTurnRateRadS` is the tightest turning circle (about 1.6 m); the turn
- * rate grows with speed up to it, so a boat at rest does not turn on the spot.
- */
-export interface VehicleParams {
-  maxSpeedMps: number;
-  /** How much faster it goes with the boost held (Shift). */
-  boostFactor: number;
-  accelerationMps2: number;
-  /** How fast it slows down with no throttle (water drag). */
-  brakeMps2: number;
-  maxTurnRateRadS: number;
-  fullTurnSpeedMps: number;
-  /** Share of the speed against a wall or rock that comes back (a soft bounce). */
-  restitution: number;
-  /** The circle the hull is treated as when it hits things. */
-  radiusM: number;
-  /**
-   * With the throttle held it turns as if it went at least this fast, so a boat that a head-on bump
-   * stopped against a wall (it keeps its heading) can swing away; with no throttle it does not turn.
-   */
-  minTurnSpeedMps: number;
-  /** A bump turns the heading by at most this much (a head-on one does not turn it at all: the vehicle stops). */
-  maxBumpTurnRad: number;
-  /** A frame longer than this is simulated as this long (a tab that was asleep must not teleport the boat). */
-  maxStepS: number;
-}
-
 export const BOAT_SIM: VehicleParams = {
   maxSpeedMps: 9,
   boostFactor: 1.5,
@@ -185,6 +157,21 @@ export const BOAT_RETURN = {
   /** It comes in from the west, level with the mooring, this far out: it ends up parallel to the pier. */
   approachM: 8,
 } as const;
+
+/** The boat in the table of vehicles (`../vehicles.ts`). */
+export const BOAT_VEHICLE: VehicleSpec = {
+  id: PIER_BOAT.id,
+  sim: BOAT_SIM,
+  dock: BOAT_DOCK,
+  back: {
+    timeoutS: BOAT_RETURN.timeoutS,
+    arriveM: BOAT_RETURN.arriveM,
+    boost: true,
+    via: { x: BOAT_DOCK.x - BOAT_RETURN.approachM, z: BOAT_DOCK.z },
+  },
+  rider: MOTOR_BOAT.rider,
+  surfaceY: SEA_LEVEL,
+};
 
 /** The sea the boat may drive on: west of it the beach, east of it the fog and the far mountains. */
 export const SEA_AREA: GroundBox = {

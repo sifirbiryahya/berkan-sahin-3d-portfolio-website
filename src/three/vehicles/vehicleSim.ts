@@ -1,4 +1,4 @@
-import type { VehicleParams } from "@/config/pier/boat";
+import type { VehicleParams } from "@/config/vehicleTypes";
 
 import { collideVehicle, type VehicleState, type VehicleWorld } from "./collide";
 
@@ -6,7 +6,7 @@ export type { VehicleState, VehicleWorld } from "./collide";
 
 /**
  * A vehicle's simulation (stage 12E, docs/adr/0020): pure maths on a plain state, no three.js, no
- * allocation. The boat uses it now; the bumper cars of stage 12G bring their own `VehicleParams`.
+ * allocation. The boat and the bumper cars each bring their own `VehicleParams`.
  *
  * It moves like a boat, not like a walker: it only goes the way it points (no sliding sideways), it
  * speeds up while the throttle is held and slows down by the water's drag when it is not, and it

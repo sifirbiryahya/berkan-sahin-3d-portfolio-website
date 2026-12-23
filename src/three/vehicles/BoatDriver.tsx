@@ -13,10 +13,11 @@ import { useReducedMotion } from "../core/useReducedMotion";
 import { disposeObject3D } from "../geometry/dispose";
 import { allMaterials, type MaterialSet } from "../materials/createMaterialSet";
 import type { ModelSet } from "../models/modelSet";
-import { boatModeOf, type SquareLife } from "../life/squareLife";
+import { vehicleModeOf } from "../life/driving";
+import type { SquareLife } from "../life/squareLife";
 import type { PlayerSim } from "../character/playerSim";
 import type { DistrictState } from "../world/districtState";
-import { dockBoat, isDocked, stepBoat, type BoatRuntime } from "./boatRuntime";
+import { dockBoat, isDocked, stepDriven, type BoatRuntime } from "./vehicleRuntime";
 import { Wake } from "./Wake";
 
 export interface BoatDriverProps {
@@ -40,7 +41,7 @@ function setBoatVisible(boat: Group, visible: boolean): void {
 }
 
 function driving(sim: PlayerSim): boolean {
-  return sim.activity.kind === "driving";
+  return sim.activity.kind === "driving" && sim.activity.vehicleId === "boat";
 }
 
 function setPivot(runtime: BoatRuntime, pivot: Group | null): void {
@@ -107,8 +108,8 @@ export function BoatDriver({ life, sim, materials, models, districts, active }: 
     const { state } = life.boat;
     // Nobody drives it (the ride ended some way or other): it is at its mooring.
     if (!driving(sim) && !isDocked(life.boat)) dockBoat(life.boat);
-    const mode = boatModeOf(sim);
-    stepBoat(life.boat, mode, dt);
+    const mode = vehicleModeOf(sim, "boat");
+    stepDriven(life.boat, mode, dt);
 
     const { motor } = BOAT_MOTION;
     let y = SEA_LEVEL;

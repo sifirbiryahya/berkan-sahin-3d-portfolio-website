@@ -16,6 +16,7 @@ import {
 import { LUNAPARK_BENCHES, lunaparkBenchSeatId, type RideId } from "./lunapark";
 import { PIER_BENCHES, pierBenchSeatId } from "./pier";
 import { BENCHES, CLUTTER } from "./props";
+import type { VehicleId } from "./vehicleTypes";
 
 /**
  * The small pleasures of the square, the park and the gym (stages 11, 12C and 12D): sitting on a
@@ -31,8 +32,8 @@ export type SquareTarget =
   | { kind: "seat"; seatId: string }
   | { kind: "apparatus"; apparatusId: string }
   | { kind: "station"; stationId: string }
-  /** A vehicle to board and drive (the motor boat, stage 12E). */
-  | { kind: "vehicle"; vehicleId: string }
+  /** A vehicle to board and drive (the motor boat, stage 12E; the bumper car, stage 18). */
+  | { kind: "vehicle"; vehicleId: VehicleId }
   /** A ride of the fun fair to board (stage 12F): the ferris wheel, the carousel, the swinging ship. */
   | { kind: "ride"; rideId: RideId }
   | { kind: "animal"; animalId: string };

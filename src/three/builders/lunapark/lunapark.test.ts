@@ -14,11 +14,13 @@ import {
   RIDES,
   RIDE_IDS,
   WHEEL,
+  bumperMeshName,
   horseMeshName,
   lunaparkObstacles,
   rideMeshName,
   type LunaparkObstacle,
 } from "@/config/lunapark";
+import { BUMPER_COLORS } from "@/config/lunapark/bumper";
 import { NIGHT_POOL_NAMES } from "@/config/nightPools";
 import { LUNAPARK_LOW_TRIANGLES } from "@/config/districts/lunapark";
 import { DISTRICT_MODEL_IDS, FAIR_ATLAS_GROUP, FAIR_MODELS } from "@/config/models";
@@ -71,6 +73,7 @@ const MESH_NAMES = [
   rideMeshName("ship", "metal"),
   rideMeshName("ship", "bulbs"),
   LUNAPARK_NAMES.cars,
+  ...BUMPER_COLORS.map(bumperMeshName),
   NIGHT_POOL_NAMES.lunapark,
 ];
 
@@ -185,6 +188,7 @@ describe("the fun fair's layout", () => {
       "carousel",
       "ship",
       "coaster",
+      "bumper",
       "lunapark-bench",
     ]);
   });

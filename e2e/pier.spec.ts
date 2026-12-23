@@ -17,7 +17,8 @@ import { AXE_TAGS, seedSettings } from "./settingsHelpers";
 
 const districtButton = (page: Page) => bar(page).getByRole("button", { name: "Bölgeler" });
 const toolsButton = (page: Page) => page.getByRole("button", { name: "Aletler" });
-const leaveButton = (page: Page) => page.getByRole("button", { name: VEHICLE_TEXT.leaveLabel });
+const leaveButton = (page: Page) =>
+  page.getByRole("button", { name: VEHICLE_TEXT.boat.leaveLabel });
 const status = (page: Page) => page.getByTestId("activity-status");
 
 /** How far (metres) the boat must have gone from where it was for "it moved". */
@@ -157,9 +158,9 @@ test.describe("the pier and its boat", () => {
     await seedSettings(page, { hints: false });
     await openPier(page);
     await board(page, isMobile);
-    await expect(status(page)).toHaveText(VEHICLE_TEXT.boarded);
+    await expect(status(page)).toHaveText(VEHICLE_TEXT.boat.boarded);
     await expect(leaveButton(page)).toBeVisible();
-    await expect(leaveButton(page)).toHaveText(VEHICLE_TEXT.leave);
+    await expect(leaveButton(page)).toHaveText(VEHICLE_TEXT.boat.leave);
   });
 
   test("the arrow key held down moves the boat out to sea", async ({ page, isMobile }) => {
@@ -204,7 +205,7 @@ test.describe("the pier and its boat", () => {
     await board(page, isMobile);
     await leaveButton(page).click();
     await expectOnThePier(page);
-    await expect(status(page)).toHaveText(VEHICLE_TEXT.left);
+    await expect(status(page)).toHaveText(VEHICLE_TEXT.boat.left);
     // The focus goes back to the list of things to use.
     await expect(toolsButton(page)).toBeFocused();
   });
@@ -240,11 +241,11 @@ test.describe("the pier and its boat", () => {
       .poll(() => scene(page, (probe) => probe.life.vehicle.phase), { timeout: WALK_TIMEOUT_MS })
       .toBe("returning");
     // The button shows the way back: a press now would moor the boat at once.
-    await expect(page.getByRole("button", { name: VEHICLE_TEXT.leaveNowLabel })).toHaveText(
-      VEHICLE_TEXT.leaveNow,
+    await expect(page.getByRole("button", { name: VEHICLE_TEXT.boat.leaveNowLabel })).toHaveText(
+      VEHICLE_TEXT.boat.leaveNow,
     );
     await expectOnThePier(page);
-    await expect(status(page)).toHaveText(VEHICLE_TEXT.left);
+    await expect(status(page)).toHaveText(VEHICLE_TEXT.boat.left);
   });
 
   test("Escape gets off too", async ({ page, isMobile }) => {

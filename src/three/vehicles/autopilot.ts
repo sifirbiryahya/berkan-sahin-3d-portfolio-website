@@ -1,4 +1,5 @@
-import { AUTOPILOT, type VehicleParams } from "@/config/pier/boat";
+import { AUTOPILOT } from "@/config/pier/boat";
+import type { VehicleParams } from "@/config/vehicleTypes";
 
 import type { VehicleState, VehicleWorld } from "./collide";
 import { freeTarget, planRoute, type RoutePoint } from "./route";

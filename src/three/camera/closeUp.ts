@@ -14,7 +14,7 @@ import { clamp, damp } from "./rigMath";
  * too (`fitScaleInUse`): a closer camera hides far things sooner.
  */
 
-/** The activities that ask for the closer camera: driving the boat and riding a fun-fair ride (stage 12F). */
+/** The activities that ask for the closer camera: driving a vehicle and riding a fun-fair ride (stage 12F). */
 const CLOSE_UP_ACTIVITIES: readonly PlayerSim["activity"]["kind"][] = ["driving", "riding"];
 /** The districts in which the camera is closer whatever the character does. */
 const CLOSE_UP_DISTRICTS: readonly DistrictId[] = ["pier"];

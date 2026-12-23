@@ -6,6 +6,7 @@ import {
   ArrowUpFromLine,
   BicepsFlexed,
   Bike,
+  CarFront,
   ChevronsDown,
   ChevronsUp,
   Dumbbell,
@@ -71,6 +72,7 @@ export const USABLE_ICONS: Readonly<Record<string, LucideIcon>> = {
   carousel: RotateCw,
   ship: Sailboat,
   coaster: RollerCoaster,
+  bumper: CarFront,
   "lunapark-bench": Armchair,
 };
 

@@ -32,6 +32,7 @@ import { RoomPrefetcher } from "./rooms/RoomPrefetcher";
 import { RoomScene } from "./rooms/RoomScene";
 import { TransitionDriver } from "./transition/TransitionDriver";
 import { createTransitionState } from "./transition/state";
+import { ArenaDriver } from "./vehicles/ArenaDriver";
 import { BoatDriver } from "./vehicles/BoatDriver";
 import { Atmosphere } from "./world/Atmosphere";
 import { Boats } from "./world/Boats";
@@ -160,6 +161,7 @@ export function Experience({ tier, view }: ExperienceProps) {
           districts={districts}
           active={squareShown}
         />
+        <ArenaDriver life={life} sim={sim} districts={districts} active={squareShown} />
         <RideDriver life={life} sim={sim} districts={districts} active={squareShown} />
         <ActivityBridge sim={sim} life={life} active={squareShown} />
         <Animals

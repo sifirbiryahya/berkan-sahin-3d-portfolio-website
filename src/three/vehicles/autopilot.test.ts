@@ -17,12 +17,12 @@ import {
   distanceToDock,
   hasReturned,
   isDocked,
-  returnBoat,
-  stepBoat,
-  steerBoatTo,
+  returnVehicle,
+  stepDriven,
+  steerVehicleTo,
   dockBoat,
   type BoatRuntime,
-} from "./boatRuntime";
+} from "./vehicleRuntime";
 import { pushTrail } from "./wakeTrail";
 import { autopilotInput, autopilotTarget, createAutopilot, driveTo } from "./autopilot";
 import { freeTarget, planRoute } from "./route";
@@ -82,7 +82,7 @@ function runUntil(
 ): number {
   for (let i = 0; i < limitS * FPS; i += 1) {
     if (done()) return i / FPS;
-    stepBoat(boat, mode, DT);
+    stepDriven(boat, mode, DT);
     expect(Number.isFinite(boat.state.x + boat.state.z + boat.state.yaw)).toBe(true);
   }
   return limitS;
@@ -91,7 +91,7 @@ function runUntil(
 describe("the autopilot", () => {
   it.each(TARGETS)("takes the boat to a clicked point and stops within arriveM (%o)", (target) => {
     const boat = boatAt(BOAT_DOCK.x + 8, BOAT_DOCK.z + 10);
-    steerBoatTo(boat, target.x, target.z);
+    steerVehicleTo(boat, target.x, target.z);
     const goal = autopilotTarget(boat.pilot);
     expect(goal).not.toBeNull();
     const seconds = runUntil(boat, "driving", TRIP_LIMIT_S, () => !boat.pilot.active);
@@ -174,7 +174,7 @@ describe("the way back to the mooring", () => {
   it.each(RETURN_STARTS)("gets there within the timeout from %o", (start) => {
     const boat = boatAt(start.x, start.z, 1);
     boat.state.speed = BOAT_SIM.maxSpeedMps / 2;
-    returnBoat(boat);
+    returnVehicle(boat);
     const seconds = runUntil(boat, "returning", BOAT_RETURN.timeoutS + 5, () => hasReturned(boat));
     expect(seconds, `from ${start.x}, ${start.z}`).toBeLessThanOrEqual(BOAT_RETURN.timeoutS);
     expect(distanceToDock(boat)).toBeLessThanOrEqual(BOAT_RETURN.arriveM);
@@ -182,7 +182,7 @@ describe("the way back to the mooring", () => {
 
   it.each(FAR_STARTS)("gets there on its own from %o, if later than the timeout", (start) => {
     const boat = boatAt(start.x, start.z, 1);
-    returnBoat(boat);
+    returnVehicle(boat);
     const limit = BOAT_RETURN.timeoutS * FAR_TIMEOUT_FACTOR;
     const seconds = runUntil(boat, "returning", limit, () => hasReturned(boat));
     expect(seconds, `from ${start.x}, ${start.z}`).toBeLessThan(limit);
@@ -207,7 +207,7 @@ describe("the way back to the mooring", () => {
   it("leaves a boat that is idle where it is", () => {
     const boat = boatAt(100, 100);
     boat.state.speed = 3;
-    stepBoat(boat, "idle", DT);
+    stepDriven(boat, "idle", DT);
     expect(boat.state).toMatchObject({ x: 100, z: 100, speed: 3 });
   });
 });
@@ -223,7 +223,7 @@ describe("driving into the pier", () => {
     let hit = false;
     for (let i = 0; i < 20 * FPS; i += 1) {
       const before = boat.state.yaw;
-      stepBoat(boat, "driving", DT);
+      stepDriven(boat, "driving", DT);
       expect(Math.abs(boat.state.yaw - before)).toBeLessThan(0.05);
       expect(Math.abs(boat.yawRate)).toBeLessThanOrEqual(BOAT_SIM.maxTurnRateRadS + 1e-9);
       if (boat.state.speed === 0 && boat.state.z > 50) hit = true;
@@ -235,7 +235,7 @@ describe("driving into the pier", () => {
 describe("driving with the keys", () => {
   it("takes the wheel from the autopilot and heads where the keys point (up is north)", () => {
     const boat = boatAt(100, 100);
-    steerBoatTo(boat, 200, 100);
+    steerVehicleTo(boat, 200, 100);
     boat.control.forward = 1;
     runUntil(boat, "driving", 8, () => false);
     expect(boat.pilot.active).toBe(false);

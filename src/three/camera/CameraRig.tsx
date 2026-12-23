@@ -7,6 +7,7 @@ import { districtAt } from "@/config/districts";
 import { RIDES } from "@/config/lunapark/rides";
 import { SEA_AREA } from "@/config/pier";
 import { FRAME_PRIORITY, MAX_FRAME_DT_S } from "@/config/scene";
+import { VEHICLES } from "@/config/vehicles";
 import type { Vec3 } from "@/lib/geometry";
 
 import { getProbe, publishFraming, publishZoom, type SceneProbe } from "../core/probe";
@@ -68,9 +69,9 @@ const DRIVE_BOUNDS: WalkBounds = {
  * (`CAMERA.closeUp`, `closeUp.ts`), so neither the boat nor an exercise is a speck on a phone; the
  * cap is blended in and out, and the districts' visibility limits read the same scale.
  *
- * Driving a vehicle (the boat, stage 12E) the point it follows may lie anywhere on the sea
- * (`DRIVE_BOUNDS`) and the camera backs off by `CAMERA.vehicle.extraDistanceM`, eased (at once
- * under reduced motion), to show the water ahead; it comes back when the character gets off.
+ * Driving a vehicle the camera takes its own distance, angle and look (`CAMERA.vehicle`), eased (at
+ * once under reduced motion), to show the way ahead; it comes back when the character gets off. In the boat
+ * (stage 12E) the point it follows may lie anywhere on the sea (`DRIVE_BOUNDS`).
  *
  * It runs after the character's frame callback (`FRAME_PRIORITY`), so it always sees this frame's
  * position: without that the camera would trail by one frame and jitter while walking.
@@ -95,6 +96,10 @@ export function CameraRig({
   const lift = useRef(0);
   /** How many degrees lower (or higher) than the zoom's elevation the camera is (a ride may ask for its own). */
   const elevationShift = useRef(0);
+  /** How much nearer the camera looks (a vehicle seen from above). */
+  const lookNearer = useRef(0);
+  /** The share of the look to the side that is left (a vehicle seen from above has none). */
+  const lookAside = useRef(1);
   /** The closer camera of a narrow screen: how far it is blended in and the cap it goes to. */
   const [closeUp] = useState(createCloseUp);
   const aspect = useRef(CAMERA.referenceAspect);
@@ -131,38 +136,53 @@ export function CameraRig({
       : damp(aspect.current, screenAspect, CAMERA.smoothing.aspect, dt);
 
     const { activity } = sim;
-    const driving = activity.kind === "driving";
+    const sailing = activity.kind === "driving" && activity.vehicleId === "boat";
     // On the ride (not yet while it waits on the platform for its slot).
     const riding = activity.kind === "riding" && activity.phase !== "waiting";
     const rideView =
       activity.kind === "riding" && riding ? CAMERA.ride.byRide[activity.rideId] : null;
-    // Driving the boat or riding a ride of the fun fair: the camera backs off a little.
-    const extraGoal = driving ? CAMERA.vehicle.extraDistanceM : (rideView?.extraDistanceM ?? 0);
+    // Driving or riding a ride of the fun fair: the camera backs off (or comes closer) a little.
+    const vehicleView =
+      activity.kind === "driving" ? CAMERA.vehicle.byVehicle[activity.vehicleId] : null;
+    const view = vehicleView ?? rideView;
+    const extraGoal = view?.extraDistanceM ?? 0;
     const extraRate = riding ? CAMERA.ride.smoothing : CAMERA.vehicle.smoothing;
     extra.current = snap ? extraGoal : damp(extra.current, extraGoal, extraRate, dt);
-    // A ride with its own elevation (the carousel, whose canopy hides the rider): ease towards it.
+    // A ride or vehicle with its own elevation (the carousel, whose canopy hides the rider): ease towards it.
     const baseElevation = elevationForDistance(zoom.current + extra.current, aspect.current);
-    const shiftGoal =
-      rideView?.elevationDeg === undefined ? 0 : rideView.elevationDeg - baseElevation;
+    const shiftGoal = view?.elevationDeg === undefined ? 0 : view.elevationDeg - baseElevation;
     elevationShift.current = snap
       ? shiftGoal
       : damp(elevationShift.current, shiftGoal, CAMERA.ride.smoothing, dt);
     // A rider lifted high (the top of the wheel): the camera's focus rises with it, by a share of the height.
     const liftGoal = rideView && sim.mount ? sim.mount.position.y * rideView.liftShare : 0;
     lift.current = snap ? liftGoal : damp(lift.current, liftGoal, CAMERA.ride.smoothing, dt);
+    const nearerGoal = vehicleView?.lookNearerM ?? 0;
+    lookNearer.current = snap
+      ? nearerGoal
+      : damp(lookNearer.current, nearerGoal, CAMERA.vehicle.smoothing, dt);
+    const asideGoal = vehicleView?.lookAsideShare ?? 1;
+    lookAside.current = snap
+      ? asideGoal
+      : damp(lookAside.current, asideGoal, CAMERA.vehicle.smoothing, dt);
     // A rider is followed sideways by only a share of its way from the boarding point.
     if (activity.kind === "riding" && rideView) {
       const { boarding } = RIDES[activity.rideId];
       const share = rideView.followShare;
       rideAnchor.x = boarding.x + (sim.follower.x - boarding.x) * share;
       rideAnchor.z = boarding.z + (sim.follower.z - boarding.z) * share;
+    } else if (activity.kind === "driving" && vehicleView) {
+      const middle = VEHICLES[activity.vehicleId].groundMiddle ?? sim.follower;
+      const share = vehicleView.followShare;
+      rideAnchor.x = middle.x + (sim.follower.x - middle.x) * share;
+      rideAnchor.z = middle.z + (sim.follower.z - middle.z) * share;
     } else {
       rideAnchor.x = sim.follower.x;
       rideAnchor.z = sim.follower.z;
     }
     clampFollowTarget(
       rideAnchor,
-      driving ? DRIVE_BOUNDS : WALK_BOUNDS,
+      sailing ? DRIVE_BOUNDS : WALK_BOUNDS,
       CAMERA.followBoundsInsetM,
       clamped,
     );
@@ -192,7 +212,8 @@ export function CameraRig({
       fitScale,
       elevationShift.current,
     );
-    pose.lookAt.z += closeUpLookNearerM(screenFit, closeUp);
+    pose.lookAt.x = focus.x + (pose.lookAt.x - focus.x) * lookAside.current;
+    pose.lookAt.z += closeUpLookNearerM(screenFit, closeUp) + lookNearer.current;
     setReferenceEye(focus, pose.position, fitScale);
     // The door transition: swing in towards the door of the house being entered or left.
     if (transition.dolly > 0 && transition.houseId !== null) {

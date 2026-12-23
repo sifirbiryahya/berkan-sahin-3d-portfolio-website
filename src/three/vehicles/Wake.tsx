@@ -14,7 +14,7 @@ import { BOAT_WAKE } from "@/config/pier/boat";
 import { FRAME_PRIORITY, MAX_FRAME_DT_S } from "@/config/scene";
 import { SEA_LEVEL } from "@/config/world";
 
-import type { BoatRuntime } from "./boatRuntime";
+import type { BoatRuntime } from "./vehicleRuntime";
 import { ageTrail, pushTrail, ribbonIndices, writeRibbon, type RibbonStyle } from "./wakeTrail";
 
 const POSITION_COMPONENTS = 3;

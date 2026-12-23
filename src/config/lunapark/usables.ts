@@ -1,5 +1,11 @@
 import type { Usable } from "../usables";
-import { lunaparkBenchSeatId, RIDE_LABELS, RIDE_PROBE_HEIGHT_M } from "./names";
+import {
+  BUMPER,
+  BUMPER_PROBE_HEIGHT_M,
+  lunaparkBenchSeatId,
+  RIDE_LABELS,
+  RIDE_PROBE_HEIGHT_M,
+} from "./names";
 
 /**
  * What the character can use in the fun fair, listed in the "Aletler" menu (stage 12F): the rides (a click on them means the same) and a bench by the path.
@@ -32,6 +38,13 @@ export const LUNAPARK_USABLES: readonly Usable[] = [
     hint: "karakter trene biner ve rayda döner",
     target: { kind: "ride", rideId: "coaster" },
     probeHeightM: RIDE_PROBE_HEIGHT_M.coaster,
+  },
+  {
+    id: BUMPER.id,
+    label: BUMPER.label,
+    hint: "karakter arabaya biner ve pistte sürer",
+    target: { kind: "vehicle", vehicleId: BUMPER.id },
+    probeHeightM: BUMPER_PROBE_HEIGHT_M,
   },
   {
     id: "lunapark-bench",

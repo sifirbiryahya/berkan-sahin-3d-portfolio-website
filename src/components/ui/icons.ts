@@ -14,6 +14,7 @@ export {
   BicepsFlexed,
   Bike,
   Briefcase,
+  CarFront,
   Check,
   ChevronDown,
   ChevronsDown,

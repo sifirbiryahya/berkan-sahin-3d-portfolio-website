@@ -182,23 +182,23 @@ describe("what the character is driving (stage 12E)", () => {
     expect(describeActivity(sim, life)).toMatchObject({
       id: PIER_BOAT.id,
       label: PIER_BOAT.label,
-      startText: VEHICLE_TEXT.boarded,
-      endText: VEHICLE_TEXT.left,
-      leave: { text: VEHICLE_TEXT.leave },
+      startText: VEHICLE_TEXT.boat.boarded,
+      endText: VEHICLE_TEXT.boat.left,
+      leave: { text: VEHICLE_TEXT.boat.leave },
     });
     activity.phase = "returning";
     expect(describeActivity(sim, life)).toMatchObject({
       id: `${PIER_BOAT.id}:returning`,
-      startText: VEHICLE_TEXT.returning,
+      startText: VEHICLE_TEXT.boat.returning,
       // On the way back the button shows it, and a press there ends the ride at once.
-      leave: { text: VEHICLE_TEXT.leaveNow, label: VEHICLE_TEXT.leaveNowLabel },
+      leave: { text: VEHICLE_TEXT.boat.leaveNow, label: VEHICLE_TEXT.boat.leaveNowLabel },
     });
     activity.phase = "driving";
     activity.resumed = true;
     expect(describeActivity(sim, life)).toMatchObject({
       id: `${PIER_BOAT.id}:resumed`,
-      startText: VEHICLE_TEXT.resumed,
-      leave: { text: VEHICLE_TEXT.leave },
+      startText: VEHICLE_TEXT.boat.resumed,
+      leave: { text: VEHICLE_TEXT.boat.leave },
     });
   });
 

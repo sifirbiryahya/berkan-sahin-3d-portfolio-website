@@ -244,13 +244,13 @@ describe("ActivityStatus", () => {
         active: {
           id: "boat",
           label: "Tekne",
-          startText: VEHICLE_TEXT.boarded,
-          endText: VEHICLE_TEXT.left,
-          leave: { text: VEHICLE_TEXT.leave, label: VEHICLE_TEXT.leaveLabel },
+          startText: VEHICLE_TEXT.boat.boarded,
+          endText: VEHICLE_TEXT.boat.left,
+          leave: { text: VEHICLE_TEXT.boat.leave, label: VEHICLE_TEXT.boat.leaveLabel },
         },
       });
     });
     expect(screen.queryByRole("button", { name: "Aletler" })).toBeNull();
-    expect(screen.getByRole("button", { name: VEHICLE_TEXT.leaveLabel })).toHaveFocus();
+    expect(screen.getByRole("button", { name: VEHICLE_TEXT.boat.leaveLabel })).toHaveFocus();
   });
 });

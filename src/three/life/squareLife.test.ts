@@ -22,11 +22,10 @@ import {
 import { rideAngle, rideStoppedForRider } from "../rides/rideRuntime";
 import { stepFollower } from "../movement/follower";
 import { getWorldGrid } from "../navigation/worldGrid";
-import { distanceToDock, isDocked, stepBoat } from "../vehicles/boatRuntime";
+import { distanceToDock, isDocked, stepDriven } from "../vehicles/vehicleRuntime";
+import { driveVehicleTo, vehicleModeOf } from "./driving";
 import {
-  boatModeOf,
   createSquareLife,
-  driveBoatTo,
   petStandPoint,
   rideModeOf,
   seesawTilt,
@@ -481,7 +480,7 @@ describe("driving the boat (stage 12E)", () => {
   function runUntilOver(sim: PlayerSim, life: SquareLife, limitS: number): number {
     let seconds = 0;
     while (sim.activity.kind === "driving" && seconds < limitS) {
-      stepBoat(life.boat, boatModeOf(sim), DT);
+      stepDriven(life.boat, vehicleModeOf(sim, "boat"), DT);
       stepActivity(sim, life, DT, false);
       seconds += DT;
     }
@@ -497,10 +496,10 @@ describe("driving the boat (stage 12E)", () => {
     });
     expect(isDocked(life.boat)).toBe(true);
     expect(sim.mount).not.toBeNull();
-    expect(boatModeOf(sim)).toBe("idle");
+    expect(vehicleModeOf(sim, "boat")).toBe("idle");
     settle(sim, life);
     expect(drivingOf(sim).phase).toBe("driving");
-    expect(boatModeOf(sim)).toBe("driving");
+    expect(vehicleModeOf(sim, "boat")).toBe("driving");
   });
 
   it("is seated at once under reduced motion", () => {
@@ -509,25 +508,25 @@ describe("driving the boat (stage 12E)", () => {
   });
 
   it("tells the boat's driver how to run it by the phase", () => {
-    expect(boatModeOf(freshSquare().sim)).toBe("idle");
+    expect(vehicleModeOf(freshSquare().sim, "boat")).toBe("idle");
     const { sim } = boarded(false);
     const activity = drivingOf(sim);
-    expect(boatModeOf(sim)).toBe("idle");
+    expect(vehicleModeOf(sim, "boat")).toBe("idle");
     activity.phase = "driving";
-    expect(boatModeOf(sim)).toBe("driving");
+    expect(vehicleModeOf(sim, "boat")).toBe("driving");
     activity.phase = "returning";
-    expect(boatModeOf(sim)).toBe("returning");
+    expect(vehicleModeOf(sim, "boat")).toBe("returning");
   });
 
   it("is steered to a point on the water, but not while it settles onto the seat", () => {
     const { sim, life } = boarded(false);
-    expect(driveBoatTo(sim, life, FAR.x, FAR.z)).toBe(false);
+    expect(driveVehicleTo(sim, life, FAR.x, FAR.z)).toBe(false);
     expect(life.boat.pilot.active).toBe(false);
     settle(sim, life);
-    expect(driveBoatTo(sim, life, FAR.x, FAR.z)).toBe(true);
+    expect(driveVehicleTo(sim, life, FAR.x, FAR.z)).toBe(true);
     expect(life.boat.pilot.active).toBe(true);
     const idle = freshSquare();
-    expect(driveBoatTo(idle.sim, idle.life, FAR.x, FAR.z)).toBe(false);
+    expect(driveVehicleTo(idle.sim, idle.life, FAR.x, FAR.z)).toBe(false);
   });
 
   it("gets off at once near the mooring, the boat moored and the character at the boarding point", () => {
@@ -546,7 +545,7 @@ describe("driving the boat (stage 12E)", () => {
     sailTo(life, FAR);
     standUp(sim, life, false);
     expect(drivingOf(sim).phase).toBe("returning");
-    expect(boatModeOf(sim)).toBe("returning");
+    expect(vehicleModeOf(sim, "boat")).toBe("returning");
     expect(life.boat.pilot.active).toBe(true);
     // Still on the boat, away from the pier.
     expect(distanceToDock(life.boat)).toBeGreaterThan(dockRadiusM);
@@ -595,9 +594,9 @@ describe("driving the boat (stage 12E)", () => {
     const { sim, life } = boarded(true);
     sailTo(life, FAR);
     standUp(sim, life, false);
-    expect(driveBoatTo(sim, life, FAR.x + 10, FAR.z)).toBe(true);
+    expect(driveVehicleTo(sim, life, FAR.x + 10, FAR.z)).toBe(true);
     expect(drivingOf(sim)).toMatchObject({ phase: "driving", resumed: true });
-    expect(boatModeOf(sim)).toBe("driving");
+    expect(vehicleModeOf(sim, "boat")).toBe("driving");
     expect(life.boat.pilot.boost).toBe(false);
   });
 
@@ -612,7 +611,7 @@ describe("driving the boat (stage 12E)", () => {
     expect(drivingOf(sim)).toMatchObject({ phase: "driving", resumed: true });
     // The ride is over only when the visitor asks again; the keys, not the autopilot, drive.
     for (let i = 0; i < 60; i += 1) {
-      stepBoat(life.boat, boatModeOf(sim), DT);
+      stepDriven(life.boat, vehicleModeOf(sim, "boat"), DT);
       stepActivity(sim, life, DT, false);
     }
     expect(sim.activity.kind).toBe("driving");

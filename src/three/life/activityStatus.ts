@@ -1,6 +1,5 @@
 import { districtAt } from "@/config/districts";
 import { RIDE_LABELS } from "@/config/lunapark/names";
-import { PIER_BOAT } from "@/config/pier/names";
 import {
   RIDE_BUTTON_TEXT,
   RIDE_TEXT,
@@ -17,9 +16,9 @@ import {
 } from "@/store/activity";
 
 import type { PlayerSim } from "../character/playerSim";
+import type { DrivingActivity } from "./driving";
 import { seatOf, stationOf, type SquareLife } from "./squareLife";
 
-type DrivingActivity = Extract<PlayerSim["activity"], { kind: "driving" }>;
 type RidingActivity = Extract<PlayerSim["activity"], { kind: "riding" }>;
 
 /**
@@ -48,13 +47,14 @@ function rideActivityId(activity: RidingActivity): string {
  * after it was broken off are told apart from the ride itself (each is said once, as it begins).
  */
 function rideOf(activity: DrivingActivity): { id: string; text: string } {
+  const text = VEHICLE_TEXT[activity.vehicleId];
   if (activity.phase === "returning") {
-    return { id: `${activity.vehicleId}:returning`, text: VEHICLE_TEXT.returning };
+    return { id: `${activity.vehicleId}:returning`, text: text.returning };
   }
   if (activity.resumed) {
-    return { id: `${activity.vehicleId}:resumed`, text: VEHICLE_TEXT.resumed };
+    return { id: `${activity.vehicleId}:resumed`, text: text.resumed };
   }
-  return { id: activity.vehicleId, text: VEHICLE_TEXT.boarded };
+  return { id: activity.vehicleId, text: text.boarded };
 }
 
 /** The id of what the character is using (a seat taken, an apparatus followed, a station), or null. */
@@ -102,17 +102,20 @@ export function describeActivity(sim: PlayerSim, life: SquareLife): ActiveUse | 
   }
   if (activity.kind === "driving") {
     const ride = rideOf(activity);
-    // On the way back the button shows that the boat is heading home, and that a press ends it now.
+    const text = VEHICLE_TEXT[activity.vehicleId];
+    // On the way back the button shows that the vehicle is heading home, and that a press ends it now.
     const leave =
       activity.phase === "returning"
-        ? { text: VEHICLE_TEXT.leaveNow, label: VEHICLE_TEXT.leaveNowLabel }
-        : { text: VEHICLE_TEXT.leave, label: VEHICLE_TEXT.leaveLabel };
+        ? { text: text.leaveNow, label: text.leaveNowLabel }
+        : { text: text.leave, label: text.leaveLabel };
     return {
       id: ride.id,
-      label: PIER_BOAT.label,
+      label: text.label,
       startText: ride.text,
-      endText: VEHICLE_TEXT.left,
+      endText: text.left,
       leave,
+      // Out at sea the "Aletler" button goes (no district), and hands the focus over by itself.
+      focusLeave: activity.vehicleId !== "boat",
     };
   }
   if (activity.kind === "riding" && activity.phase !== "waiting") {
@@ -157,7 +160,9 @@ export function publishActivityState(sim: PlayerSim, life: SquareLife): void {
   // While driving the boat the district is none: the mooring lies outside the pier's bounds, and the
   // bar's "Aletler" must neither go nor come back as the boat drifts over the line.
   const districtId =
-    sim.activity.kind === "driving" ? null : (districtAt(sim.follower)?.id ?? null);
+    sim.activity.kind === "driving" && sim.activity.vehicleId === "boat"
+      ? null
+      : (districtAt(sim.follower)?.id ?? null);
   const districtChanged = store.districtId !== districtId;
   const activeChanged = (store.active?.id ?? null) !== activeId(sim);
   const completedChanged = store.completed?.count !== life.completed?.count;

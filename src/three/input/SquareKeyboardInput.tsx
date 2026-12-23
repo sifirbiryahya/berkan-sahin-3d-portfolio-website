@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 
 import { CHARACTER } from "@/config/character";
 import { FRAME_PRIORITY, MAX_FRAME_DT_S } from "@/config/scene";
+import { VEHICLE_IDS } from "@/config/vehicleTypes";
 import { canWalk, useNavigationStore } from "@/store/navigation";
 import { useSceneStore } from "@/store/scene";
 import { currentSettings } from "@/store/settings";
@@ -10,6 +11,7 @@ import { currentSettings } from "@/store/settings";
 import { stepFloorWalk, syncFloorMotion, type FloorMotion } from "../camera/fpsMath";
 import { cancelTurn, stopPlayer, type PlayerSim } from "../character/playerSim";
 import { useReducedMotion } from "../core/useReducedMotion";
+import { vehicleOf } from "../life/driving";
 import { standUp, type SquareLife } from "../life/squareLife";
 import { turnToward } from "../movement/steering";
 import { isWalkable } from "../navigation/grid";
@@ -50,6 +52,11 @@ function keysWalk(): boolean {
   return !useSceneStore.getState().paused && canWalk(useNavigationStore.getState().phase);
 }
 
+/** No key steers a vehicle. */
+function releaseVehicles(life: SquareLife): void {
+  for (const id of VEHICLE_IDS) clearControl(vehicleOf(life, id).control);
+}
+
 /** Moves the character to the key walk's new place, turning it smoothly the way it goes. */
 function stepCharacter(sim: PlayerSim, motion: FloorMotion, dt: number): void {
   const { follower } = sim;
@@ -69,9 +76,9 @@ function stepCharacter(sim: PlayerSim, motion: FloorMotion, dt: number): void {
  * that walks ends a click walk, a walk to a house (the navigation machine is told) and sitting or
  * petting. The character slides along what it bumps into (the walkable grid decides).
  *
- * While the character drives the boat (stage 12E) the same keys steer it instead (the heading they
- * point at on the screen, Shift boosts): they are written into the boat's control and the character
- * stays aboard.
+ * While the character drives a vehicle (the boat, a bumper car) the same keys steer it instead (the
+ * heading they point at on the screen, Shift boosts): they are written into the vehicle's control and
+ * the character stays aboard.
  *
  * Keys are ignored in a text field, the letters on a focused control (WCAG 2.1.4: the arrows still
  * walk there, unless the control used them, as the house plaques and the districts list do), with
@@ -145,7 +152,7 @@ export function SquareKeyboardInput({
     if (!keysWalk() || sim.hidden) {
       releaseSquareKeys(keys);
       haltKeyWalk(sim, motion);
-      clearControl(life.boat.control);
+      releaseVehicles(life);
       return;
     }
     if (sim.activity.kind === "riding" && sim.activity.phase !== "waiting") {
@@ -155,12 +162,12 @@ export function SquareKeyboardInput({
       return;
     }
     if (sim.activity.kind === "driving") {
-      // The keys steer the boat (its driver reads the control); they do not stand the character up.
-      controlFromKeys(keys, life.boat.control);
+      // The keys steer the vehicle (its driver reads the control); they do not stand the character up.
+      controlFromKeys(keys, vehicleOf(life, sim.activity.vehicleId).control);
       haltKeyWalk(sim, motion);
       return;
     }
-    clearControl(life.boat.control);
+    releaseVehicles(life);
     const walking = walksWithSquareKeys(keys);
     if (walking) takeOver(sim, life, reducedMotion);
     // Still getting up from a station of the gym: a key held down walks once it stands.

@@ -2,6 +2,7 @@ import { districtAt, type DistrictId } from "@/config/districts";
 import { DEFAULT_QUALITY, type QualityTier } from "@/config/quality";
 import type { HouseId } from "@/config/routes";
 import type { SceneView } from "@/config/scene";
+import type { VehicleId } from "@/config/vehicleTypes";
 import type { GroundSampleName } from "@/config/world";
 import type { NavigationPhase } from "@/store/navigation";
 
@@ -81,10 +82,11 @@ export interface SceneProbe {
     reps: number;
     posture: string;
     /**
-     * The motor boat of the pier (12E): where it is, which way it points (radians, 0 = +z), how fast
-     * it goes, what the character does with it and whether it is at its mooring.
+     * The vehicle the character drives, else the motor boat of the pier (12E): which, where it is, which way it points (radians, 0 = +z), how fast
+     * it goes, what the character does with it and whether it is at its dock.
      */
     vehicle: {
+      id: VehicleId;
       x: number;
       z: number;
       yaw: number;
@@ -92,6 +94,8 @@ export interface SceneProbe {
       phase: "none" | "boarding" | "driving" | "returning";
       docked: boolean;
     };
+    /** The bumper cars (18): where each is (the visitor's first), and how many times two have met. */
+    bumper: { cars: { x: number; z: number }[]; bumps: number };
     /**
      * The fun-fair ride the character rides (12F): which, its place on it, how far it is (`waiting`,
      * `boarding`, `running`, `stopping`), the ride's turn in radians (the swing angle for the ship) and
@@ -187,7 +191,8 @@ export function getProbe(): SceneProbe {
       station: null,
       reps: 0,
       posture: "stand",
-      vehicle: { x: 0, z: 0, yaw: 0, speed: 0, phase: "none", docked: true },
+      vehicle: { id: "boat", x: 0, z: 0, yaw: 0, speed: 0, phase: "none", docked: true },
+      bumper: { cars: [], bumps: 0 },
       ride: { id: "none", slot: -1, phase: "none", angle: 0, seatY: 0 },
       swingScreen: { x: 0, y: 0, visible: false },
       usableScreen: {},

@@ -12,7 +12,7 @@ import { LUNAPARK_GATE_X } from "./layout";
 export const BULB_COLORS = [PALETTE.warmWhite, PALETTE.amberBulb, "#ffd479", "#ffe2a8"] as const;
 
 /**
- * A 5 x 7 dot font, only the letters the signs need (L U N A P R K B İ I E T G Y M D O H Z). Each glyph is seven
+ * A 5 x 7 dot font, only the letters the signs need (L U N A P R K B İ I E T G Y M D O H Z Ç Ş). Each glyph is seven
  * rows of five cells, `X` a bulb and `.` a gap; the rows run from the top down.
  */
 export const DOT_FONT: Readonly<Record<string, readonly string[]>> = {
@@ -36,6 +36,9 @@ export const DOT_FONT: Readonly<Record<string, readonly string[]>> = {
   M: ["X...X", "XX.XX", "X.X.X", "X.X.X", "X...X", "X...X", "X...X"],
   D: ["XXXX.", "X...X", "X...X", "X...X", "X...X", "X...X", "XXXX."],
   O: [".XXX.", "X...X", "X...X", "X...X", "X...X", "X...X", ".XXX."],
+  // The cedilla takes the bottom row, the letter the rest.
+  Ç: [".XXX.", "X...X", "X....", "X....", "X...X", ".XXX.", "..X.."],
+  Ş: [".XXXX", "X....", ".XXX.", "....X", "....X", "XXXX.", "..X.."],
 };
 
 /** Columns and rows of a glyph, and the blank columns between two letters. */

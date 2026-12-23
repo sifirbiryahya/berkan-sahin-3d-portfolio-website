@@ -2,6 +2,7 @@ import { degToRad } from "@/lib/geometry";
 
 import { CLUTTER } from "../props";
 import type { CircleObstacle, RectObstacle } from "../world";
+import { BUMPER_FOOTPRINT } from "./bumper";
 import { CAROUSEL } from "./carousel";
 import { COASTER, COASTER_SIGN_POSTS_X, COASTER_STATION } from "./coaster";
 import {
@@ -22,7 +23,7 @@ import { WHEEL } from "./wheel";
  * The fun fair's solid parts for the navigation grid, derived from the same data the builders use:
  * the arch's masts, the placed models, the light posts, the lanterns, the benches and bins; the
  * wheel's legs, its deck's rails and the lower part where its cabins pass at head height; the
- * carousel's platform and the garden round it (open to the south); the ship's A-frames, hull (it
+ * carousel's platform and the garden round it (open to the south); the bumper cars' arena; the ship's A-frames, hull (it
  * hangs over the ground), platform and stairs; and the ground under the roller coaster, its
  * station and its sign. The main
  * path and the walks to the boarding points stay open.
@@ -148,6 +149,17 @@ function coasterObstacles(): LunaparkObstacle[] {
   ];
 }
 
+/** The bumper cars' arena with its wall (the posts of its sign stand on the wall). */
+function bumperObstacle(): LunaparkObstacle {
+  const { minX, maxX, minZ, maxZ } = BUMPER_FOOTPRINT;
+  return rect(
+    "lunapark:bumper",
+    { x: (minX + maxX) * HALF, z: (minZ + maxZ) * HALF },
+    maxX - minX,
+    maxZ - minZ,
+  );
+}
+
 export function lunaparkObstacles(): LunaparkObstacle[] {
   return [
     ...([-1, 1] as const).map((side) =>
@@ -187,5 +199,6 @@ export function lunaparkObstacles(): LunaparkObstacle[] {
     ...carouselObstacles(),
     ...shipObstacles(),
     ...coasterObstacles(),
+    bumperObstacle(),
   ];
 }

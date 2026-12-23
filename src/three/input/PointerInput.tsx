@@ -6,6 +6,7 @@ import { CHARACTER } from "@/config/character";
 import { INTERACTION } from "@/config/interaction";
 import { CLICK_VOLUMES } from "@/config/navigation";
 import type { HouseId } from "@/config/routes";
+import type { SquareTarget } from "@/config/squareLife";
 import { GROUND_Y, SEA_LEVEL } from "@/config/world";
 import { prefersReducedMotion } from "@/lib/reducedMotion";
 import { useInteractionStore } from "@/store/interaction";
@@ -13,7 +14,6 @@ import { canWalk, useNavigationStore } from "@/store/navigation";
 
 import { leaveApparatus, moveOrPlace, type PlayerSim } from "../character/playerSim";
 import {
-  driveBoatTo,
   endActivity,
   leaveStation,
   isExercisingAt,
@@ -22,6 +22,8 @@ import {
   visit,
   type SquareLife,
 } from "../life/squareLife";
+import { driveVehicleTo } from "../life/driving";
+import { isOnArenaFloor } from "../vehicles/arena/bumperArena";
 import { whenIdle } from "../core/whenIdle";
 import { getWorldGrid } from "../navigation/worldGrid";
 import { isLandClick } from "./boatClick";
@@ -59,6 +61,7 @@ const CURSOR_DEFAULT = "";
  * - while the character drives the boat (stage 12E), a click or tap on the water sends the boat
  *   there by itself (a plain left click too: the sea has no other meaning); a click on a house, on
  *   another thing or on land gets the character off the boat first and then does what it always does;
+ * - while it drives a bumper car (stage 18) the same goes for the arena's floor;
  * - while the exit sequence is still running the same clicks are queued in the machine and carried
  *   out when it ends (the character cannot walk before then).
  *
@@ -111,13 +114,44 @@ export function PointerInput({
     };
 
     /**
+     * A click or tap while driving a bumper car. The floor of the arena sends the car there (the ray
+     * is met with the ground itself: the arena is a click volume, and so may be what stands behind
+     * it); anything else gets the character off first. Returns true when it was dealt with.
+     */
+    const commandInArena = (result: PickResult | null): boolean => {
+      if (!canWalk(useNavigationStore.getState().phase)) return true;
+      const floor = intersectGroundPlane(
+        raycaster.ray.origin,
+        raycaster.ray.direction,
+        GROUND_Y,
+        CHARACTER.input.maxPickDistanceM,
+      );
+      if (floor !== null && isOnArenaFloor(floor.x, floor.z)) {
+        if (driveVehicleTo(sim, life, floor.x, floor.z)) {
+          useInteractionStore.getState().dismissHint();
+        }
+        return true;
+      }
+      if (result === null) return true;
+      if (result.kind === "target" && isDriven(result.target)) return true;
+      endActivity(sim, life, prefersReducedMotion());
+      return false;
+    };
+
+    /** Is the target the vehicle being driven? */
+    const isDriven = (target: SquareTarget): boolean =>
+      target.kind === "vehicle" &&
+      sim.activity.kind === "driving" &&
+      sim.activity.vehicleId === target.vehicleId;
+
+    /**
      * A click or tap while driving the boat. Returns true when it was dealt with (the boat was sent
      * to a point on the water, or the click was of no use); false when the character got off and
      * the click goes on as an ordinary one: a house, another thing, or the land (the pier's deck, the
      * shore) get the character off the boat the way a house does (`endActivity`: the boat is
      * moored and the character stands at the boarding point, where the walk then starts).
      */
-    const commandWhileDriving = (result: PickResult | null): boolean => {
+    const commandAtSea = (result: PickResult | null): boolean => {
       if (result === null || !canWalk(useNavigationStore.getState().phase)) return true;
       if (result.kind === "ground" && !isLandClick(getWorldGrid(), result.point)) {
         // The water: the ray meets the sea's surface (a little below the ground plane the pick used).
@@ -127,20 +161,24 @@ export function PointerInput({
           SEA_LEVEL,
           CHARACTER.input.maxPickDistanceM,
         );
-        if (sea !== null && driveBoatTo(sim, life, sea.x, sea.z)) {
+        if (sea !== null && driveVehicleTo(sim, life, sea.x, sea.z)) {
           useInteractionStore.getState().dismissHint();
         }
         return true;
       }
       // The boat itself: nothing to do. A house, another thing or the land: off the boat first.
-      if (result.kind === "target" && result.target.kind === "vehicle") return true;
+      if (result.kind === "target" && isDriven(result.target)) return true;
       endActivity(sim, life, prefersReducedMotion());
       return false;
     };
 
     /** Carries out what a click or tap asks for (the decision itself is `decideCommand`). */
     const command = (result: PickResult | null, allowGround: boolean) => {
-      if (sim.activity.kind === "driving" && commandWhileDriving(result)) return;
+      if (sim.activity.kind === "driving") {
+        const dealtWith =
+          sim.activity.vehicleId === "boat" ? commandAtSea(result) : commandInArena(result);
+        if (dealtWith) return;
+      }
       const navigation = useNavigationStore.getState();
       const decided = decideCommand(result, navigation.phase, allowGround);
       // A click that asks for nothing (the sky, a ground click that may not walk) leaves the rider be.

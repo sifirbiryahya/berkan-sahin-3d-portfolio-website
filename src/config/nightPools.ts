@@ -11,6 +11,7 @@ import { GYM_GATE_SIGN } from "./gym/decor";
 import { gymFloodlightSpots, hallFloodlightSpots, type GymFloodlightSpot } from "./gym/floodlights";
 import { GYM_HALL, awningBulbs } from "./gym/hall";
 import { GYM_PLATFORM } from "./gym/layout";
+import { BUMPER_CENTER } from "./lunapark/bumper";
 import { CAROUSEL } from "./lunapark/carousel";
 import { LIGHT_POSTS, LIGHT_STRINGS, LUNAPARK_ARCH, LUNAPARK_LANTERNS } from "./lunapark/decor";
 import { FAIR_PLACES } from "./lunapark/places";
@@ -93,6 +94,8 @@ export const NIGHT_POOLS = {
     wheel: { radiusX: 9.5, radiusZ: 5.5, strength: 0.3, frontM: 3 },
     carousel: { radius: 12.5, strength: 0.34 },
     ship: { radiusX: 7.5, radiusZ: 4.6, strength: 0.32 },
+    /** Over the bumper cars' floor (its radius along x and z). */
+    arena: { radiusX: 10, radiusZ: 7.6, strength: 0.4 },
     /** Under the entrance sign, on the gate's inner side. */
     entrance: { radiusX: 8, radiusZ: 4.4, strength: 0.34, frontM: 3.6 },
     /** Round the point where the visitor arrives. */
@@ -204,6 +207,16 @@ export function lunaparkPoolSpots(foliageScale = 1): PoolSpot[] {
     radiusX: ship.radiusX,
     radiusZ: ship.radiusZ,
     strength: ship.strength,
+    clip,
+  });
+  const { arena } = NIGHT_POOLS.lunapark;
+  spots.push({
+    x: BUMPER_CENTER.x,
+    y,
+    z: BUMPER_CENTER.z,
+    radiusX: arena.radiusX,
+    radiusZ: arena.radiusZ,
+    strength: arena.strength,
     clip,
   });
   spots.push({

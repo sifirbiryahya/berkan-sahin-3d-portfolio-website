@@ -3,8 +3,9 @@ import type { Quaternion, Vector3 } from "three";
 import { CHARACTER } from "@/config/character";
 import type { RideId } from "@/config/lunapark/names";
 import { RIDES } from "@/config/lunapark/rides";
-import { BOAT_DOCK } from "@/config/pier/boat";
 import type { SquareTarget } from "@/config/squareLife";
+import { VEHICLES } from "@/config/vehicles";
+import type { VehicleId } from "@/config/vehicleTypes";
 import { degToRad, type Vec3 } from "@/lib/geometry";
 
 import type { ExerciseStage, GettingOn } from "../life/exercise/stage";
@@ -122,14 +123,14 @@ export type PlayerActivity =
     }
   | {
       /**
-       * Driving a vehicle (the motor boat, 12E): the body sits on the vehicle's seat and goes where
+       * Driving a vehicle (the motor boat, 12E; the bumper car, 18): the body sits on the vehicle's seat and goes where
        * it goes (the driver of the vehicle writes the follower's place each frame without raising
        * `moveVersion`: a new walk or a jump is what ends it). `boarding`: settling onto the seat
        * over the first `SEATING.sitDownS`; `driving`: the keys and clicks steer; `returning`: the
        * autopilot takes it back to the mooring ("İn" from far away).
        */
       kind: "driving";
-      vehicleId: string;
+      vehicleId: VehicleId;
       posture: Posture;
       version: ActivityVersion;
       elapsedS: number;
@@ -322,24 +323,20 @@ export function stepPlayerTo(sim: PlayerSim, x: number, z: number, yaw: number):
 }
 
 /**
- * Off an apparatus, a seat, a station or the boat before a new walk is planned (a link or a district
+ * Off an apparatus, a seat, a station or a vehicle before a new walk is planned (a link or a district
  * from the bar): the body stands on the ground where the route ends (a slide), where it stood
- * before it sat or took the station, or on the pier at the boat's boarding point, so the walk
+ * before it sat or took the station, or at the vehicle's boarding point, so the walk
  * starts there and not inside the obstacle. Nothing happens when the character is doing none of
  * these.
  */
 export function leaveApparatus(sim: PlayerSim): void {
   const { activity } = sim;
   if (activity.kind === "driving") {
-    // Off the boat (a link or a district from the bar, wherever it is): the character stands on the
-    // pier at the boarding point and the walk starts there. The boat goes back to its mooring by
-    // itself (the driver moors a boat nobody drives).
-    stepPlayerTo(
-      sim,
-      BOAT_DOCK.boarding.x,
-      BOAT_DOCK.boarding.z,
-      degToRad(BOAT_DOCK.boardingYawDeg),
-    );
+    // Off the vehicle (a link or a district from the bar, wherever it is): the character stands at
+    // its boarding point and the walk starts there. The vehicle goes back to its dock by itself
+    // (its driver component sees that nobody drives it).
+    const { boarding, boardingYawDeg } = VEHICLES[activity.vehicleId].dock;
+    stepPlayerTo(sim, boarding.x, boarding.z, degToRad(boardingYawDeg));
     sim.follower.speed = 0;
     sim.activity = { kind: "none" };
     sim.mount = null;

@@ -1,4 +1,5 @@
 import type { RideId } from "./lunapark/names";
+import type { VehicleId } from "./vehicleTypes";
 
 /** How the camera follows one ride (`CAMERA.ride`). */
 export interface RideCameraSpec {
@@ -19,6 +20,36 @@ const RIDE_CAMERA: Record<RideId, RideCameraSpec> = {
   carousel: { liftShare: 0, followShare: 0.3, extraDistanceM: -9, elevationDeg: 13 },
   ship: { liftShare: 0, followShare: 0, extraDistanceM: 8 },
   coaster: { liftShare: 0.85, followShare: 1, extraDistanceM: -5 },
+};
+
+/** How the camera follows one vehicle (`CAMERA.vehicle`). */
+export interface VehicleCameraSpec {
+  /** Added to the zoom distance. */
+  extraDistanceM: number;
+  /** The share of the vehicle's way from the middle of its ground (`VehicleSpec.groundMiddle`) the camera goes along. */
+  followShare: number;
+  /** Elevation over the ground while driving (degrees); absent: the zoom decides, as when walking. */
+  elevationDeg?: number;
+  /** The camera looks this much nearer than when walking (metres on the ground, towards itself). */
+  lookNearerM: number;
+  /** The share of the walking camera's look to the side (`lookAtOffset.x`): 0 looks straight ahead. */
+  lookAsideShare: number;
+}
+
+/**
+ * The boat is seen from afar like a walker. The bumper cars are seen from above, the camera staying
+ * near the middle of the arena: lower or farther back the swinging ship south of it stood in the way,
+ * and from here the whole floor and every rival is in view.
+ */
+const VEHICLE_CAMERA: Record<VehicleId, VehicleCameraSpec> = {
+  boat: { extraDistanceM: 6, followShare: 1, lookNearerM: 0, lookAsideShare: 1 },
+  bumper: {
+    extraDistanceM: -4.5,
+    followShare: 0.45,
+    elevationDeg: 53,
+    lookNearerM: 15,
+    lookAsideShare: 0,
+  },
 };
 
 /**
@@ -51,10 +82,10 @@ export const CAMERA = {
   /** The followed point stays this far inside the walkable area's outline (nothing but lawn shows). */
   followBoundsInsetM: 2,
   /**
-   * Driving a vehicle (stage 12E): the camera backs off this far (added to the zoom distance) to
-   * show the sea ahead, at this smoothing rate (per second; it snaps under reduced motion).
+   * Driving a vehicle (stage 12E): the camera backs off to show the way ahead (`VEHICLE_CAMERA`), at
+   * this smoothing rate (per second; it snaps under reduced motion).
    */
-  vehicle: { extraDistanceM: 6, smoothing: 3 },
+  vehicle: { smoothing: 3, byVehicle: VEHICLE_CAMERA },
   /**
    * Riding a fun-fair ride (stage 12F): the camera rises with the rider, its focus height following
    * `liftShare` of the rider's height (so a rider at the top of the wheel stays on the screen without

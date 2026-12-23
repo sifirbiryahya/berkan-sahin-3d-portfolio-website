@@ -2,10 +2,12 @@ import type { DistrictId } from "./districts";
 import { GARDEN_USABLES } from "./garden/usables";
 import { GYM_USABLES } from "./gym/usables";
 import { LUNAPARK_USABLES } from "./lunapark/usables";
-import type { RideId } from "./lunapark/names";
+import { BUMPER, type RideId } from "./lunapark/names";
 import { PARK_USABLES } from "./park/usables";
+import { PIER_BOAT } from "./pier/names";
 import { PIER_USABLES } from "./pier/usables";
 import type { SquareTarget } from "./squareLife";
+import type { VehicleId } from "./vehicleTypes";
 
 /**
  * Things the character can use (stage 12C, docs/adr/0019): a list per district that the "Aletler"
@@ -51,24 +53,51 @@ export const SEAT_TEXT = {
 /** Said when the character stands up from a seat or breaks off an apparatus. */
 export const STAND_UP_TEXT = "Kalkıldı.";
 
+/** The words about driving a vehicle; the name of a button starts with its visible text (WCAG 2.5.3). */
+export interface VehicleText {
+  label: string;
+  boarded: string;
+  /** "İn" away from the dock: the vehicle drives itself back. */
+  returning: string;
+  /** The way back was broken off (a click where it can drive, a key): it is driven again. */
+  resumed: string;
+  left: string;
+  leave: string;
+  leaveLabel: string;
+  /** On the way back the button reads otherwise: a second press gets off at once. */
+  leaveNow: string;
+  leaveNowLabel: string;
+}
+
 /**
- * Driving the motor boat (stage 12E): what is said when the character steps aboard, when "İn" sends
- * the boat back to its mooring, when that is broken off and when the character gets off, and the name of the button that
- * ends the ride (it replaces "Kalk" while driving, also at sea, away from "Aletler"). The name
- * starts with the visible text (WCAG 2.5.3).
+ * Driving (stage 12E, stage 18): what is said when the character gets into a vehicle, when "İn" sends
+ * it back to its place, when that is broken off and when the character gets off, and the name of the
+ * button that ends the ride (it replaces "Kalk" while driving, also at sea, away from "Aletler").
  */
-export const VEHICLE_TEXT = {
-  boarded: "Tekneye binildi. Yön tuşlarıyla ya da denize tıklayarak sürülür.",
-  returning: "İskeleye dönülüyor.",
-  /** The way back was broken off (a click on the water, a key): the boat is driven again. */
-  resumed: "Tekne yeniden sürülüyor.",
-  left: "Tekneden inildi.",
-  leave: "İn",
-  leaveLabel: "İn: karakter tekneden iner",
-  /** On the way back the button reads otherwise: a second press moors the boat at once. */
-  leaveNow: "Hemen in",
-  leaveNowLabel: "Hemen in: tekne yerine konur, karakter iskeleye çıkar",
-} as const;
+export const VEHICLE_TEXT: Record<VehicleId, VehicleText> = {
+  boat: {
+    label: PIER_BOAT.label,
+    boarded: "Tekneye binildi. Yön tuşlarıyla ya da denize tıklayarak sürülür.",
+    returning: "İskeleye dönülüyor.",
+    resumed: "Tekne yeniden sürülüyor.",
+    left: "Tekneden inildi.",
+    leave: "İn",
+    leaveLabel: "İn: karakter tekneden iner",
+    leaveNow: "Hemen in",
+    leaveNowLabel: "Hemen in: tekne yerine konur, karakter iskeleye çıkar",
+  },
+  bumper: {
+    label: BUMPER.label,
+    boarded: "Çarpışan otoya binildi. Yön tuşlarıyla ya da piste tıklayarak sürülür.",
+    returning: "Araba park yerine dönüyor.",
+    resumed: "Araba yeniden sürülüyor.",
+    left: "Çarpışan otodan inildi.",
+    leave: "İn",
+    leaveLabel: "İn: karakter arabadan iner",
+    leaveNow: "Hemen in",
+    leaveNowLabel: "Hemen in: karakter arabayı bırakıp pistten çıkar",
+  },
+};
 
 /**
  * Riding the fun fair (stage 12F): what is said about each ride, and the button that ends it. The
