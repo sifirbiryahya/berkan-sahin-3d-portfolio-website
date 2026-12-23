@@ -169,11 +169,13 @@ function publishLife(
 function publishBumperCars(probe: SceneProbe, life: SquareLife): void {
   const { bumper } = probe.life;
   bumper.bumps = life.arena.bumps;
-  life.arena.cars.forEach(({ state }, index) => {
+  let index = 0;
+  for (const { state } of life.arena.cars) {
     const car = (bumper.cars[index] ??= { x: 0, z: 0 });
     car.x = state.x;
     car.z = state.z;
-  });
+    index += 1;
+  }
 }
 
 const balloonAt = { x: 0, y: 0, z: 0 };

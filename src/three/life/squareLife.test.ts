@@ -10,7 +10,7 @@ import type { RideId } from "@/config/lunapark/names";
 import { RIDES, RIDE_SIM } from "@/config/lunapark/rides";
 import { PARK_MOTION, SEESAW, SEESAW_REST_TILT } from "@/config/park";
 import { PETTING, SEATING, SIT_HIP_HEIGHT_M } from "@/config/squareLife";
-import { ALL_USABLES, RIDE_REFUSED_TEXT } from "@/config/usables";
+import { ALL_USABLES, FAIR_WAIT_TEXT, RIDE_REFUSED_TEXT } from "@/config/usables";
 import { SPAWN_POINT } from "@/config/world";
 
 import { createBrain } from "../animals/animalBrain";
@@ -1005,6 +1005,33 @@ describe("riding the fun fair's rides (stage 12F)", () => {
     expect(again.sim.activity.kind).toBe("none");
     frames(again.sim, again.life, RIDE_LIMIT_S);
     expect(rideAngle(again.life.rides.coaster)).toBe(0);
+  });
+
+  it("lets the visitor off when reduced motion comes on before the coaster was boarded, and says why", () => {
+    for (const phase of ["waiting", "climbing"] as const) {
+      const { sim, life } = startedAt("coaster");
+      if (phase === "climbing") runUntil(sim, life, () => phaseOf(sim) === "climbing");
+      else ridingOf(sim).phase = "waiting";
+      expect(phaseOf(sim)).toBe(phase);
+      frame(sim, life, true);
+      expect(sim.activity.kind).toBe("none");
+      expect(life.notice?.text).toBe(RIDE_REFUSED_TEXT.coaster);
+      atBoardingPoint(sim, "coaster");
+    }
+  });
+
+  it("waits at the entrance, told so once, until the fun fair is built", () => {
+    const { sim, life } = freshSquare();
+    life.fairReady = false;
+    placePlayer(sim, RIDES.wheel.boarding, 0);
+    expect(visit(sim, life, { kind: "ride", rideId: "wheel" }, getWorldGrid(), false)).toBe(true);
+    frames(sim, life, 1);
+    expect(sim.activity.kind).toBe("heading");
+    expect(life.notice).toEqual({ text: FAIR_WAIT_TEXT, count: 1 });
+    life.fairReady = true;
+    frame(sim, life, false);
+    expect(sim.activity.kind).toBe("riding");
+    expect(life.notice?.count).toBe(1);
   });
 
   it("puts the train at the station when reduced motion is turned on during the ride", () => {

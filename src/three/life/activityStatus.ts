@@ -30,16 +30,18 @@ function rideStartText(activity: RidingActivity): string {
   if (activity.motionChanges > 0) {
     return activity.still ? RIDE_BUTTON_TEXT.motionOn : RIDE_BUTTON_TEXT.motionOff;
   }
-  const { started } = RIDE_TEXT[activity.rideId];
+  const { climbing, started } = RIDE_TEXT[activity.rideId];
+  if (activity.phase === "climbing" && climbing) return climbing;
   return activity.still ? `${started} ${RIDE_BUTTON_TEXT.stillNote}` : started;
 }
 
 /**
- * The id of the ride the rider is on: the ride (or its stopping), and, after the motion setting was
+ * The id of the ride the rider is on: the ride (or its stairs, or its stopping), and, after the motion setting was
  * changed, the number of changes, so each one is a new announcement.
  */
 function rideActivityId(activity: RidingActivity): string {
-  const base = activity.phase === "stopping" ? `${activity.rideId}:stopping` : activity.rideId;
+  const { phase, rideId } = activity;
+  const base = phase === "stopping" || phase === "climbing" ? `${rideId}:${phase}` : rideId;
   return activity.motionChanges > 0 ? `${base}:motion${activity.motionChanges}` : base;
 }
 
@@ -58,6 +60,14 @@ function rideOf(activity: DrivingActivity): { id: string; text: string } {
   return { id: activity.vehicleId, text: text.boarded };
 }
 
+/**
+ * Is the character on a ride, as the visitor is told? Waiting at the entrance is not yet riding, and
+ * once it walks down the stairs it is over (said once, and the button goes, as at a gym station).
+ */
+function isOnRide(activity: PlayerSim["activity"]): activity is RidingActivity {
+  return activity.kind === "riding" && activity.phase !== "waiting" && activity.phase !== "leaving";
+}
+
 /** The id of what the character is using (a seat taken, an apparatus followed, a station), or null. */
 function activeId(sim: PlayerSim): string | null {
   const { activity } = sim;
@@ -69,11 +79,7 @@ function activeId(sim: PlayerSim): string | null {
   }
   if (activity.kind === "driving") return rideOf(activity).id;
   if (activity.kind === "playing") return activity.gameId;
-  // Waiting at the ride's entrance is not yet riding: nothing is said or shown until it is boarded.
-  if (activity.kind === "riding" && activity.phase !== "waiting") {
-    return rideActivityId(activity);
-  }
-  return null;
+  return isOnRide(activity) ? rideActivityId(activity) : null;
 }
 
 /** The language mark of a thing's name, from its entry in the "Aletler" list (only English names have one). */
@@ -120,7 +126,7 @@ export function describeActivity(sim: PlayerSim, life: SquareLife): ActiveUse | 
       focusLeave: activity.vehicleId !== "boat",
     };
   }
-  if (activity.kind === "riding" && activity.phase !== "waiting") {
+  if (isOnRide(activity)) {
     const stopping = activity.phase === "stopping";
     // While the ride is stopped the button shows that a second press gets off at once.
     const leave = stopping

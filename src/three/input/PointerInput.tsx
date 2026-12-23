@@ -20,6 +20,7 @@ import {
   isExercisingAt,
   squareClickVolumes,
   standUp,
+  refused,
   visit,
   type SquareLife,
 } from "../life/squareLife";
@@ -31,7 +32,14 @@ import { getWorldGrid } from "../navigation/worldGrid";
 import { isLandClick } from "./boatClick";
 import { intersectGroundPlane, pointerToNdc } from "./groundPick";
 import { pickTarget, type PickResult } from "./pickVolumes";
-import { decideCommand, hoverTarget, hoversTarget, isPlainLeftClick } from "./command";
+import {
+  decideCommand,
+  hoverTarget,
+  hoversTarget,
+  isPlainLeftClick,
+  decideAtStall,
+  decideInArena,
+} from "./command";
 import { TapTracker, isTouchLike } from "./tap";
 
 // Reused by every event: nothing is created per pointer move or click.
@@ -125,23 +133,19 @@ export function PointerInput({
         raycaster.ray.direction,
       );
 
-    /**
-     * A click or tap while playing the balloon game: on the board it throws a dart. Beside the board
-     * it does nothing while a game is on (a dart thrown a little wide must not end it); before the
-     * first dart and after the last it is an ordinary click. Returns true when it was dealt with.
-     */
+    /** A click or tap at the balloon stall (`decideAtStall`). Returns true when it was dealt with. */
     const commandAtStall = (): boolean => {
       const { game, shoot } = useBalloonGameStore.getState();
       const balloon = balloonUnderRay();
-      if (balloon === null) return game.phase === "playing";
-      shoot(balloon === "miss" ? null : balloon);
-      return true;
+      const click = decideAtStall(balloon !== null, game.phase === "playing");
+      if (click === "act") shoot(balloon === "miss" ? null : balloon);
+      return click !== "leave";
     };
 
     /**
-     * A click or tap while driving a bumper car. The floor of the arena sends the car there (the ray
-     * is met with the ground itself: the arena is a click volume, and so may be what stands behind
-     * it); anything else gets the character off first. Returns true when it was dealt with.
+     * A click or tap while driving a bumper car (`decideInArena`; the ray is met with the ground
+     * itself: the arena is a click volume, and so may be what stands behind it). Returns true when it
+     * was dealt with, false when the character got off and the click goes on as an ordinary one.
      */
     const commandInArena = (result: PickResult | null): boolean => {
       if (!canWalk(useNavigationStore.getState().phase)) return true;
@@ -151,16 +155,14 @@ export function PointerInput({
         GROUND_Y,
         CHARACTER.input.maxPickDistanceM,
       );
-      if (floor !== null && isOnArenaFloor(floor.x, floor.z)) {
-        if (driveVehicleTo(sim, life, floor.x, floor.z)) {
-          useInteractionStore.getState().dismissHint();
-        }
-        return true;
+      const onFloor = floor !== null && isOnArenaFloor(floor.x, floor.z);
+      const ownCar = result?.kind === "target" && isDriven(result.target);
+      const click = decideInArena(result, onFloor, ownCar);
+      if (click === "act" && floor !== null && driveVehicleTo(sim, life, floor.x, floor.z)) {
+        useInteractionStore.getState().dismissHint();
       }
-      if (result === null) return true;
-      if (result.kind === "target" && isDriven(result.target)) return true;
-      endActivity(sim, life, prefersReducedMotion());
-      return false;
+      if (click === "leave") endActivity(sim, life, prefersReducedMotion());
+      return click !== "leave";
     };
 
     /** Is the target the vehicle being driven? */
@@ -200,6 +202,14 @@ export function PointerInput({
     /** Carries out what a click or tap asks for (the decision itself is `decideCommand`). */
     const command = (result: PickResult | null, allowGround: boolean) => {
       if (sim.activity.kind === "playing" && commandAtStall()) return;
+      // A thing that cannot be used now: the visitor is told so, and stays with what it was doing.
+      if (
+        result?.kind === "target" &&
+        canWalk(useNavigationStore.getState().phase) &&
+        refused(life, result.target, prefersReducedMotion())
+      ) {
+        return;
+      }
       if (sim.activity.kind === "driving") {
         const dealtWith =
           sim.activity.vehicleId === "boat" ? commandAtSea(result) : commandInArena(result);

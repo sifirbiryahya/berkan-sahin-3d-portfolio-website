@@ -197,3 +197,31 @@ Bu yüzden birkaç şey yeni çözüm istedi:
   - `rideSeats`: kabin her açıda dik; en alttaki kabin platform yüksekliğinde; at iniş-çıkış aralığında.
   - `squareLife.test.ts` içinde `riding` bloğu: binme, durma, "Hemen in", zaman aşımı, `leaveApparatus`, beklerken ayakta durma, beklerken açılan hareketi azalt.
 - **E2E:** `e2e/lunapark.spec.ts`: bölgeye gitme, dolaba binip inme, "Hemen in", karınca ve Escape, klavye ve odak, gondol, hareketi azalt, telefonda dokunma, axe.
+
+## Ek: aşama 18, hızlı tren, çarpışan oto ve balon vurma (2026-12-23)
+
+### Hızlı tren (`src/three/rides/trackMotion.ts`, `config/lunapark/coaster.ts`)
+
+- Dördüncü binilen alettir ama dönmez: durumu ray üzerindeki yoldur. Tren kendi ağırlığıyla kayar (yer çekimi, tekerlek ve hava direnci); yavaşladığı yokuşta zincir çeker, istasyonda fren yapar. Adım 1/60 saniyedir, kare hızına bağlı değildir.
+- Ray 240 noktalık bir çizgidir; elle çizilmedi, modelden ölçüldü (ADR-0024, madde 7).
+- "İn" trenin istasyona gelmesini bekler (en çok 50 saniye); "Hemen in" hemen indirir. Kamera treni bütün tur boyunca izler.
+- **Hareketi azalt:** tren hareketsiz bir anlam taşımadığı için binişe kapalıdır (`needsMotion`); kısa bir not nedenini söyler. Yolda ayar açılırsa karakter binmez.
+
+### Çarpışan oto (`src/three/vehicles/arena/`, `config/lunapark/bumper.ts`)
+
+- Teknenin sürüş kodu bir **araç tablosuna** (`config/vehicles.ts`) taşındı: `boatRuntime` yerine `vehicleRuntime`, metinler `VEHICLE_TEXT[id]`. Yeni araç bir satır ve kendi zemini demektir.
+- Pistte ziyaretçinin kırmızı arabası ve dört rakip vardır. Rakipler gezinir, ara sıra ziyaretçiye yönelir, sıkışınca ya da çarpılınca başka yere gider (`bumperBrain.ts`). Rastgelelik tohumludur, testte tekrarlanır.
+- Çarpma eşit ağırlıkta iki topun çarpmasıdır; momentum korunur, sonuç yana kayma ve küçük bir dönüş verir. Test, arabaların duvardan çıkmadığını ve iç içe geçmediğini denetler.
+- "İn" deyince araba yerine kendi döner (en çok 8 saniye), rakipler de yerlerine park eder.
+- Kamera piste yukarıdan bakar (`CAMERA.vehicle.byVehicle`): alçaktan bakınca öndeki araba arkadakileri kapatıyordu.
+
+### Balon vurma (`src/lib/balloonGame.ts`, `src/three/games/`)
+
+- Yeni hedef `{ kind: "game" }` ve yeni aktivite `playing`: karakter tezgâhta durur, oyunu simülasyon değil bir store tutar (`store/balloonGame.ts`). Kurallar saf işlevlerdir. Sahne (balona tıklama) ve sayfa (düğmeler) aynı oyunu oynar.
+- **Kurallar:** 18 balon, 8 ok, 6 isabet, 45 saniye. Süre ilk okla başlar. Kazanılan ayılar sayfa yenilenene kadar tezgâhta durur.
+- **Nişan:** ışın tahtanın düzlemiyle kesiştirilir, en yakın balon alınır (`pickBalloon`). Oyun sürerken tahtanın dışına tıklamak bir şey yapmaz: biraz geniş atılan ok oyunu bitirmemeli.
+- **Klavye:** balonlar 3 × 6 düğmedir, oklarla gezilir, biri sekme sırasındadır; odak içeride değilken görünmez. "Aletler"den gelen odak düğmelere, bitince "Yeniden oyna"ya, çıkınca "Aletler"e geçer.
+- **Süre (WCAG 2.2.1):** ilk oktan önce "Süresiz oyna" seçilebilir. **Hareketi azalt:** sıralar kaymaz, ok uçmaz, vurulan balon kaybolur.
+- **Kamera:** `gameView.ts` tahtanın bütününü her ekran oranında gösterir; dik ekranda tahta üst yarıda durur. Oyun sürerken ev ve bölge etiketleri gizlenir.
+- **Malzeme:** balonlar `lamplit` ile çizilir (ışıksız, gölgesi köşe renginde). Tentenin gölgesinde ve gece kararıyorlardı.
+- **Ses yok:** sitede efekt sesi altyapısı yok, yalnız müzik var.

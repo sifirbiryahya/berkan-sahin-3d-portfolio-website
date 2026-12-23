@@ -182,4 +182,12 @@ describe("a notice (why a thing cannot be used now)", () => {
       vi.useRealTimers();
     }
   });
+
+  it("is not said again when the square comes back after a page (stage 18)", () => {
+    useActivityStore.setState({ notice: { text: "Şimdi binilemiyor.", count: 1 } });
+    render(<ActivityStatus />);
+    act(() => useSceneStore.getState().setStatus("ready"));
+    expect(shownNotice()).toBeNull();
+    expect(screen.getByTestId("activity-status")).not.toHaveTextContent("Şimdi binilemiyor.");
+  });
 });

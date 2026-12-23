@@ -113,7 +113,12 @@ export interface CoasterLine {
 }
 
 function toVec(point: readonly number[]): Vec3 {
-  return { x: point[0] ?? 0, y: point[1] ?? 0, z: point[2] ?? 0 };
+  const [x, y, z] = point;
+  // A faulty trace must not bend the track to the origin unseen.
+  if (x === undefined || y === undefined || z === undefined) {
+    throw new Error("coasterTrack.json: a point has no three coordinates");
+  }
+  return { x, y, z };
 }
 
 /** The train's line in the world. */

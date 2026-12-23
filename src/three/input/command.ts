@@ -43,6 +43,35 @@ export function decideCommand(
   return allowGround ? { kind: "walk", point: result.point } : null;
 }
 
+/** What a click means to someone in the middle of something: carry on with it, end it, or nothing. */
+export type BusyClick = "act" | "stay" | "leave";
+
+/**
+ * A click while driving a bumper car. `onFloor`: it meets the arena's floor (the car goes there);
+ * `ownCar`: it hit the car being driven. A house or another thing gets the character off first; bare
+ * ground beside the arena does not, since the camera looks down on the arena and a click a little
+ * wide of its wall must not end the round ("İn" and Escape do).
+ */
+export function decideInArena(
+  result: PickResult | null,
+  onFloor: boolean,
+  ownCar: boolean,
+): BusyClick {
+  if (onFloor) return "act";
+  if (result === null || result.kind === "ground" || ownCar) return "stay";
+  return "leave";
+}
+
+/**
+ * A click at the balloon stall: on the board (`onBoard`) it throws a dart. Beside it, it does nothing
+ * while a game is on (a dart thrown a little wide must not end it); before the first dart and after
+ * the last it is an ordinary click.
+ */
+export function decideAtStall(onBoard: boolean, playing: boolean): BusyClick {
+  if (onBoard) return "act";
+  return playing ? "stay" : "leave";
+}
+
 /** Does the pointer rest on something it can use (a seat, an animal) while the character is free? */
 export function hoversTarget(result: PickResult | null, phase: NavigationPhase): boolean {
   return canWalk(phase) && result !== null && result.kind === "target";

@@ -84,7 +84,7 @@ function land(wall: BalloonWall): void {
 }
 
 /** Everything hangs again (a new game). */
-export function resetWall(wall: BalloonWall): void {
+function resetWall(wall: BalloonWall): void {
   wall.popS.fill(-1);
   wall.dart.flownS = -1;
   wall.seenShot = 0;

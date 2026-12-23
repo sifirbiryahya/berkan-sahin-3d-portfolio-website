@@ -3,6 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHARACTER } from "@/config/character";
 import { PARK_APPARATUS } from "@/config/park";
 import { BOAT_DOCK, PIER_BOAT } from "@/config/pier/boat";
+import { BALLOON_GAME, BALLOON_TEXT } from "@/config/lunapark/balloonRules";
+import { BUMPER_VEHICLE } from "@/config/lunapark/bumper";
+import { BUMPER } from "@/config/lunapark/names";
 import { RIDES } from "@/config/lunapark/rides";
 import { RIDE_BUTTON_TEXT, RIDE_TEXT, STATION_STILL_NOTE, VEHICLE_TEXT } from "@/config/usables";
 import { SPAWN_POINT } from "@/config/world";
@@ -223,6 +226,34 @@ describe("what the character is driving (stage 12E)", () => {
 });
 
 describe("what the character is riding (stage 12F)", () => {
+  it("tells the stairs from the ride, and is over once the rider walks down them (stage 18)", () => {
+    const { sim, life, activity } = onTheWheel();
+    activity.rideId = "ship";
+    activity.still = false;
+    activity.phase = "waiting";
+    expect(describeActivity(sim, life)).toBeNull();
+    activity.phase = "climbing";
+    expect(describeActivity(sim, life)).toMatchObject({
+      id: "ship:climbing",
+      startText: RIDE_TEXT.ship.climbing,
+    });
+    activity.phase = "running";
+    expect(describeActivity(sim, life)).toMatchObject({
+      id: "ship",
+      startText: RIDE_TEXT.ship.started,
+    });
+    activity.phase = "stopping";
+    expect(describeActivity(sim, life)).toMatchObject({
+      id: "ship:stopping",
+      startText: RIDE_TEXT.ship.stopping,
+      leave: { text: RIDE_BUTTON_TEXT.leaveNow },
+    });
+    activity.phase = "leaving";
+    expect(describeActivity(sim, life)).toBeNull();
+    publishActivityState(sim, life);
+    expect(useActivityStore.getState().active).toBeNull();
+  });
+
   function onTheWheel() {
     const { sim, life } = freshPark();
     placePlayer(sim, RIDES.wheel.boarding, 0);
@@ -268,6 +299,31 @@ describe("what the character is riding (stage 12F)", () => {
     expect(useActivityStore.getState().active).toMatchObject({
       id: "wheel:motion1",
       startText: "Hareketi azalt kapandı: alet yeniden çalışıyor.",
+    });
+  });
+});
+
+describe("the bumper car and the balloon stall (stage 18)", () => {
+  it("names the bumper car, and moves the focus to its button", () => {
+    const { sim, life } = freshPark();
+    placePlayer(sim, BUMPER_VEHICLE.dock.boarding, 0);
+    visit(sim, life, { kind: "vehicle", vehicleId: BUMPER.id }, getWorldGrid(), true);
+    stepActivity(sim, life, DT, true);
+    expect(describeActivity(sim, life)).toMatchObject({
+      id: BUMPER.id,
+      startText: VEHICLE_TEXT.bumper.boarded,
+      focusLeave: true,
+    });
+  });
+
+  it("names the balloon game with its own way out", () => {
+    const { sim, life } = goTo({ kind: "game", gameId: BALLOON_GAME.id });
+    expect(describeActivity(sim, life)).toEqual({
+      id: BALLOON_GAME.id,
+      label: BALLOON_GAME.label,
+      startText: BALLOON_TEXT.started,
+      endText: BALLOON_TEXT.left,
+      leave: { text: BALLOON_TEXT.leave, label: BALLOON_TEXT.leaveLabel },
     });
   });
 });

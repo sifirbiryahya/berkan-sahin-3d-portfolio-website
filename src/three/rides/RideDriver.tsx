@@ -52,6 +52,7 @@ function resolvePieces(life: SquareLife, districts: DistrictState): void {
       found.filter((mesh) => mesh instanceof InstancedMesh),
     );
   }
+  life.fairReady = life.rides.wheel.pivot !== null;
 }
 
 function releasePieces(life: SquareLife): void {

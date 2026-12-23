@@ -40,9 +40,24 @@ const turn = new Quaternion();
 const UNIT = new Vector3(1, 1, 1);
 const Y_AXIS = new Vector3(0, 1, 0);
 
-function drawCar(meshes: CarMeshes, { state, spec, color, instance }: ArenaCar): void {
+/** Where a car was last drawn, so one that stands still is not sent to the graphics card again. */
+interface Drawn {
+  x: number;
+  z: number;
+  yaw: number;
+}
+
+function drawCar(
+  meshes: CarMeshes,
+  { state, spec, color, instance }: ArenaCar,
+  drawn: Drawn,
+): void {
   const mesh = meshes[color];
   if (!mesh) return;
+  if (drawn.x === state.x && drawn.z === state.z && drawn.yaw === state.yaw) return;
+  drawn.x = state.x;
+  drawn.z = state.z;
+  drawn.yaw = state.yaw;
   place.set(state.x, spec.surfaceY, state.z);
   turn.setFromAxisAngle(Y_AXIS, state.yaw);
   mesh.setMatrixAt(instance, matrix.compose(place, turn, UNIT));
@@ -59,6 +74,7 @@ export function ArenaDriver({ life, sim, districts, active }: ArenaDriverProps) 
   const reducedMotion = useReducedMotion();
   const seenRevision = useRef(-1);
   const meshes = useRef<CarMeshes>({});
+  const drawn = useRef<Drawn[]>([]);
 
   useEffect(() => {
     seenRevision.current = -1;
@@ -69,11 +85,17 @@ export function ArenaDriver({ life, sim, districts, active }: ArenaDriverProps) 
     if (seenRevision.current !== districts.revision) {
       seenRevision.current = districts.revision;
       meshes.current = findMeshes(districts.groups.get("lunapark"));
+      drawn.current = life.arena.cars.map(() => ({ x: NaN, z: NaN, yaw: NaN }));
     }
     if (!active) return;
     const dt = Math.min(delta, MAX_FRAME_DT_S);
     stepArena(life.arena, vehicleModeOf(sim, "bumper"), dt, reducedMotion);
-    for (const car of life.arena.cars) drawCar(meshes.current, car);
+    let index = 0;
+    for (const car of life.arena.cars) {
+      const last = drawn.current[index];
+      if (last) drawCar(meshes.current, car, last);
+      index += 1;
+    }
   }, FRAME_PRIORITY.vehicle);
 
   return null;

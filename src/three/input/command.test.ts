@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { NAVIGATION_PHASES } from "@/store/navigation";
 
-import { decideCommand, hoverTarget, hoversTarget, isPlainLeftClick } from "./command";
+import {
+  decideAtStall,
+  decideCommand,
+  decideInArena,
+  hoverTarget,
+  hoversTarget,
+  isPlainLeftClick,
+} from "./command";
 
 const house = { kind: "house", houseId: "cv" } as const;
 const ground = { kind: "ground", point: { x: 3, z: 4 } } as const;
@@ -118,5 +125,37 @@ describe("seats and animals (stage 11)", () => {
     expect(hoversTarget(target, "idle")).toBe(true);
     expect(hoversTarget(target, "inside")).toBe(false);
     expect(hoverTarget(target, "idle")).toBeNull();
+  });
+});
+
+describe("a click in the middle of something (stage 18)", () => {
+  const ship = {
+    kind: "target",
+    target: { kind: "ride", rideId: "ship" },
+    point: { x: 1, z: 2 },
+  } as const;
+
+  it("drives the bumper car on the floor, whatever stands behind the point", () => {
+    for (const result of [null, ground, house, ship]) {
+      expect(decideInArena(result, true, false)).toBe("act");
+    }
+  });
+
+  it("does not end the round on a click beside the arena or on the own car", () => {
+    expect(decideInArena(null, false, false)).toBe("stay");
+    expect(decideInArena(ground, false, false)).toBe("stay");
+    expect(decideInArena(ship, false, true)).toBe("stay");
+  });
+
+  it("gets the character out of the car for a house or another attraction", () => {
+    expect(decideInArena(house, false, false)).toBe("leave");
+    expect(decideInArena(ship, false, false)).toBe("leave");
+  });
+
+  it("throws at the board, and leaves the stall only while no game is on", () => {
+    expect(decideAtStall(true, true)).toBe("act");
+    expect(decideAtStall(true, false)).toBe("act");
+    expect(decideAtStall(false, true)).toBe("stay");
+    expect(decideAtStall(false, false)).toBe("leave");
   });
 });

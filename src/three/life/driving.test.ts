@@ -4,6 +4,7 @@ import { CHARACTER } from "@/config/character";
 import { BUMPER_VEHICLE } from "@/config/lunapark/bumper";
 import { BUMPER } from "@/config/lunapark/names";
 import { SEATING } from "@/config/squareLife";
+import { VEHICLE_WAIT_TEXT } from "@/config/usables";
 import { SPAWN_POINT } from "@/config/world";
 
 import { createPlayerSim, placePlayer, type PlayerSim } from "../character/playerSim";
@@ -110,5 +111,20 @@ describe("driving a bumper car", () => {
     endActivity(sim, life, false);
     run(15);
     expect(isDocked(life.arena.player)).toBe(true);
+  });
+
+  it("waits at the gate, told so once, while the car is still on its way back", () => {
+    life.arena.player.state.x -= 5;
+    expect(visit(sim, life, TARGET, getWorldGrid(), false)).toBe(true);
+    for (let t = 0; t < 2; t += DT) {
+      // The car is not stepped: it stays out on the floor.
+      stepActivity(sim, life, DT, false);
+      stepFollower(sim.follower, DT);
+    }
+    expect(kind()).toBe("heading");
+    expect(life.notice).toEqual({ text: VEHICLE_WAIT_TEXT, count: 1 });
+    life.arena.player.state.x += 5;
+    run(1);
+    expect(kind()).toBe("driving");
   });
 });

@@ -269,7 +269,7 @@ function toward(value: number, goal: number, step: number): number {
 }
 
 /** Is it in its place, at rest and turned the way it parks? */
-function isParked(car: ArenaCar): boolean {
+export function isParked(car: ArenaCar): boolean {
   const { state, spec } = car;
   const turn = wrapAngle(degToRad(spec.dock.yawDeg) - state.yaw);
   return isDocked(car) && Math.abs(turn) <= BUMPER_HOMING.parkedTurnRad;

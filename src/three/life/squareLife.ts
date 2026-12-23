@@ -7,7 +7,7 @@ import { BALLOON_CLICK, BALLOON_SPOT, BALLOON_STALL } from "@/config/lunapark/ba
 import { BUMPER_AREA, BUMPER_ARENA } from "@/config/lunapark/bumper";
 import { BUMPER, type RideId } from "@/config/lunapark/names";
 import { RIDES, RIDE_SIM, type RideSpec } from "@/config/lunapark/rides";
-import { RIDE_REFUSED_TEXT } from "@/config/usables";
+import { RIDE_REFUSED_TEXT, FAIR_WAIT_TEXT, VEHICLE_WAIT_TEXT } from "@/config/usables";
 import type { ClickVolume } from "@/config/navigation";
 import { PARK_MOTION, SEESAW_REST_TILT } from "@/config/park";
 import { MOTOR_BOAT, PIER_BOAT } from "@/config/pier";
@@ -58,7 +58,7 @@ import {
   type RideMode,
   type RideRuntimes,
 } from "../rides/rideRuntime";
-import { walkwaySpot, type WalkwaySpot } from "../rides/walkway";
+import { walkwayLengthM, walkwaySpot, type WalkwaySpot } from "../rides/walkway";
 import { createBalloonWall, type BalloonWall } from "../games/balloonWall";
 import { createBumperArena } from "../vehicles/arena/bumperArena";
 import { createBoatRuntime } from "../vehicles/vehicleRuntime";
@@ -87,6 +87,11 @@ export interface SquareLife extends Vehicles {
    * moving parts by their names (found once the districts are built).
    */
   pivots: Map<string, Object3D>;
+  /**
+   * Does the fun fair stand? The scene says no while its models are still coming or it is being built
+   * again; the character then waits at a ride, a car or the stall instead of using thin air.
+   */
+  fairReady: boolean;
   /** The wall of the balloon game (18): the sliding rows, the dart in the air. */
   balloons: BalloonWall;
   /** The rides of the fun fair (12F): where each is in its motion. They turn or rest while nobody rides. */
@@ -109,6 +114,7 @@ export function createSquareLife(): SquareLife {
     boat: createBoatRuntime(),
     arena: createBumperArena(),
     balloons: createBalloonWall(),
+    fairReady: true,
     rides: createRideRuntimes(),
     completed: null,
     notice: null,
@@ -461,14 +467,19 @@ export function isExercisingAt(sim: PlayerSim, target: SquareTarget): boolean {
   );
 }
 
+/** Tells the visitor something once (shown for a while over the buttons, and said). */
+function notify(life: SquareLife, text: string): void {
+  life.notice = { text, count: (life.notice?.count ?? 0) + 1 };
+}
+
 /**
  * Is the target a ride that cannot be boarded now (the roller coaster under reduced motion: it is
  * nothing without its motion)? The visitor is told so.
  */
-function refused(life: SquareLife, target: SquareTarget, reducedMotion: boolean): boolean {
+export function refused(life: SquareLife, target: SquareTarget, reducedMotion: boolean): boolean {
   if (!reducedMotion || target.kind !== "ride" || !RIDES[target.rideId].needsMotion) return false;
   const text = RIDE_REFUSED_TEXT[target.rideId];
-  if (text) life.notice = { text, count: (life.notice?.count ?? 0) + 1 };
+  if (text) notify(life, text);
   return true;
 }
 
@@ -824,22 +835,28 @@ function placeOnWalkway(
   return walkSpot;
 }
 
+/** The body takes its seat from this spot (and gets off to it again). */
+function fromSpot(activity: RidingActivity, spot: WalkwaySpot): void {
+  activity.from.x = spot.x;
+  activity.from.y = spot.y;
+  activity.from.z = spot.z;
+  activity.from.yaw = spot.yaw;
+}
+
 /** Up the stairs to beside the seat; there the character takes it (`beginBoarding`). */
 function stepClimbing(
   sim: PlayerSim,
   life: SquareLife,
   activity: RidingActivity,
   dt: number,
+  reducedMotion = false,
 ): void {
   const { spec } = life.rides[activity.rideId];
   activity.walkedM += RIDE_SIM.walkMps * dt;
   const spot = placeOnWalkway(sim, activity, spec, false);
   if (!spot.done) return;
-  activity.from.x = spot.x;
-  activity.from.y = spot.y;
-  activity.from.z = spot.z;
-  activity.from.yaw = spot.yaw;
-  beginBoarding(sim, life, activity, activity.rideId, false);
+  fromSpot(activity, spot);
+  beginBoarding(sim, life, activity, activity.rideId, reducedMotion);
 }
 
 /**
@@ -944,6 +961,14 @@ function stepRiding(
     activity.still = reducedMotion;
     if (activity.phase !== "waiting") activity.motionChanges += 1;
   }
+  if (
+    (activity.phase === "waiting" || activity.phase === "climbing") &&
+    refused(life, { kind: "ride", rideId: activity.rideId }, reducedMotion)
+  ) {
+    // Turned on at the entrance of a ride that needs its motion: it is not boarded after all.
+    endActivity(sim, life, reducedMotion);
+    return;
+  }
   if (activity.phase === "waiting") {
     if (!rideReadyToBoard(runtime)) return;
     if (runtime.spec.walkway && !reducedMotion) activity.phase = "climbing";
@@ -951,9 +976,11 @@ function stepRiding(
     return;
   }
   if (activity.phase === "climbing") {
-    // Reduced motion turned on on the stairs: the seat is taken at once.
-    if (reducedMotion) beginBoarding(sim, life, activity, activity.rideId, true);
-    else stepClimbing(sim, life, activity, dt);
+    // Reduced motion turned on on the stairs: the seat is taken at once, as from the top of them.
+    if (reducedMotion) {
+      activity.walkedM = walkwayLengthM(runtime.spec);
+      stepClimbing(sim, life, activity, 0, true);
+    } else stepClimbing(sim, life, activity, dt);
     return;
   }
   if (activity.phase === "leaving") {
@@ -983,6 +1010,22 @@ function stepRiding(
   followRide(sim);
 }
 
+/** On arrival at something that is not ready: the character stays on its way, and is told so once. */
+function tellToWait(sim: PlayerSim, life: SquareLife, text: string): void {
+  if (sim.activity.kind !== "heading" || sim.activity.told) return;
+  sim.activity.told = true;
+  notify(life, text);
+}
+
+/** Is it one of the fun fair's attractions (a ride, a bumper car, a game)? */
+function isAttraction(target: SquareTarget): boolean {
+  return (
+    target.kind === "ride" ||
+    target.kind === "game" ||
+    (target.kind === "vehicle" && target.vehicleId !== "boat")
+  );
+}
+
 /** What the character does on arrival at its target. */
 function arriveAt(
   sim: PlayerSim,
@@ -990,6 +1033,10 @@ function arriveAt(
   target: SquareTarget,
   reducedMotion: boolean,
 ): void {
+  if (!life.fairReady && isAttraction(target)) {
+    tellToWait(sim, life, FAIR_WAIT_TEXT);
+    return;
+  }
   if (target.kind === "seat") {
     const seat = seatOf(life, target.seatId);
     if (seat) sitDown(sim, life, seat, reducedMotion);
@@ -1011,6 +1058,8 @@ function arriveAt(
     // on its way, and arrives again in the next frame).
     if (readyToBoard(life, target.vehicleId)) {
       startDriving(sim, life, target.vehicleId, reducedMotion);
+    } else {
+      tellToWait(sim, life, VEHICLE_WAIT_TEXT);
     }
     return;
   }

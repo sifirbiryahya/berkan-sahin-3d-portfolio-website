@@ -6,14 +6,13 @@ import type { VehicleId } from "@/config/vehicleTypes";
 import { degToRad } from "@/lib/geometry";
 
 import type { PlayerSim } from "../character/playerSim";
-import type { BumperArena } from "../vehicles/arena/bumperArena";
+import { isParked, type BumperArena } from "../vehicles/arena/bumperArena";
 import { isSteering } from "../vehicles/steer";
 import {
   distanceToDock,
   dockBoat,
   dockVehicle,
   hasReturned,
-  isDocked,
   releaseVehicle,
   returnVehicle,
   steerVehicleTo,
@@ -55,7 +54,7 @@ export function vehicleModeOf(sim: PlayerSim, id: VehicleId): VehicleMode {
 
 /** Can it be boarded now? A bumper car first drives back to its place; the boat is moored at once. */
 export function readyToBoard(life: Vehicles, id: VehicleId): boolean {
-  return id === "boat" || isDocked(vehicleOf(life, id));
+  return id === "boat" || isParked(life.arena.player);
 }
 
 /** Nobody drives it any more: the boat is moored at once, a bumper car drives itself back. */

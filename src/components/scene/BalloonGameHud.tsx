@@ -174,9 +174,7 @@ export function BalloonGameHud() {
     if (!shown) return;
     const menu = document.querySelector<HTMLElement>(`[${ACTIVITY_MENU_ATTRIBUTE}]`);
     if (menu === null || document.activeElement !== menu) return;
-    panel.current
-      ?.querySelector<HTMLElement>("[data-balloon-grid] button")
-      ?.focus({ preventScroll: true });
+    panel.current?.querySelector<HTMLElement>("[data-balloon-grid] button")?.focus();
   }, [shown]);
 
   // The game is over while the keyboard is on the balloons: on to "Yeniden oyna", and back again.
@@ -206,7 +204,8 @@ export function BalloonGameHud() {
           aria-label={BALLOON_TEXT.panelLabel}
           data-balloon-game={game.phase}
           padding="none"
-          className="absolute right-0 bottom-full mb-2 flex w-[min(20rem,calc(100vw-1.5rem))] flex-col items-center gap-2 px-3 py-2.5 text-sm"
+          // Under a low window's top (200% zoom) it scrolls instead of running off the screen.
+          className="flex max-h-[max(6rem,calc(100svh-13rem))] w-[min(20rem,calc(100vw-1.5rem))] flex-col items-center gap-2 overflow-y-auto px-3 py-2.5 text-sm"
         >
           <dl className="flex w-full justify-between gap-3">
             <Stat label={BALLOON_TEXT.time}>

@@ -67,7 +67,13 @@ export interface ActivityVersion {
 export type PlayerActivity =
   | { kind: "none" }
   /** Walking to a seat, an apparatus, a station of the gym or an animal. */
-  | { kind: "heading"; target: SquareTarget; version: ActivityVersion }
+  | {
+      kind: "heading";
+      target: SquareTarget;
+      version: ActivityVersion;
+      /** The visitor was told that it waits there for the vehicle to come back. */
+      told?: boolean;
+    }
   | {
       kind: "seated";
       seatId: string;

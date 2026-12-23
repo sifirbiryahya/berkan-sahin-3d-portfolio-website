@@ -45,7 +45,8 @@ export function activityAnnouncement(state: Announced, previous: Announced): str
 /** The notice to show: the last one, for a while after it was given. */
 function useNotice(ready: boolean): string | null {
   const notice = useActivityStore((state) => state.notice);
-  const [over, setOver] = useState(0);
+  // One given before this page was opened (the visitor was in a house since) is over already.
+  const [over, setOver] = useState(() => useActivityStore.getState().notice?.count ?? 0);
   const count = notice?.count ?? 0;
   useEffect(() => {
     if (count === 0) return undefined;
@@ -126,18 +127,21 @@ export function ActivityStatus() {
           districtListOpen ? "max-lg:invisible" : "",
         ].join(" ")}
       >
-        {notice !== null ? (
-          // Over the buttons; the live region says it, this is for the eye.
-          <GlassPanel
-            aria-hidden
-            data-activity-notice
-            padding="none"
-            className="absolute right-0 bottom-full mb-2 w-max max-w-[min(20rem,calc(100vw-1.5rem))] px-3 py-2 text-sm text-foreground"
-          >
-            {notice}
-          </GlassPanel>
-        ) : null}
-        <BalloonGameHud />
+        {/* Over the buttons, one above the other: a notice and the panel of the balloon game. */}
+        <div className="pointer-events-none! absolute right-0 bottom-full mb-2 flex flex-col items-end gap-2 *:pointer-events-auto">
+          {notice !== null ? (
+            // The live region says it, this is for the eye.
+            <GlassPanel
+              aria-hidden
+              data-activity-notice
+              padding="none"
+              className="w-max max-w-[min(20rem,calc(100vw-1.5rem))] px-3 py-2 text-sm text-foreground"
+            >
+              {notice}
+            </GlassPanel>
+          ) : null}
+          <BalloonGameHud />
+        </div>
         <ActivityMenu />
         {shown ? (
           <GlassPanel

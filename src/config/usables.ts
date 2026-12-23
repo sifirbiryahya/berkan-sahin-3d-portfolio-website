@@ -104,7 +104,16 @@ export const VEHICLE_TEXT: Record<VehicleId, VehicleText> = {
  * name of the button starts with its visible text (WCAG 2.5.3). While the ride is being stopped the
  * button reads "Hemen in": a second press gets off at once.
  */
-export const RIDE_TEXT: Record<RideId, { started: string; stopping: string; left: string }> = {
+export const RIDE_TEXT: Record<
+  RideId,
+  {
+    /** Said at the foot of a ride's stairs, before it is boarded. */
+    climbing?: string;
+    started: string;
+    stopping: string;
+    left: string;
+  }
+> = {
   wheel: {
     started: "Dönme dolaba binildi.",
     stopping: "Dolap durduruluyor. Hemen inmek için yeniden basın.",
@@ -116,11 +125,13 @@ export const RIDE_TEXT: Record<RideId, { started: string; stopping: string; left
     left: "Atlı karıncadan inildi.",
   },
   ship: {
+    climbing: "Gondolun merdiveni çıkılıyor.",
     started: "Gondola binildi.",
     stopping: "Gondol durduruluyor. Hemen inmek için yeniden basın.",
     left: "Gondoldan inildi.",
   },
   coaster: {
+    climbing: "Hızlı trenin merdiveni çıkılıyor.",
     started: "Hızlı trene binildi.",
     stopping: "Tren istasyonda duracak. Hemen inmek için yeniden basın.",
     left: "Hızlı trenden inildi.",
@@ -143,6 +154,12 @@ export const RIDE_BUTTON_TEXT = {
 export const RIDE_REFUSED_TEXT: Partial<Record<RideId, string>> = {
   coaster: "Hareketi azalt açık olduğu için hızlı trene binilemiyor.",
 };
+
+/** Shown and said when the character has to wait for the bumper car to drive back to its place. */
+export const VEHICLE_WAIT_TEXT = "Araba yerine dönüyor, gelince binilecek.";
+
+/** Shown and said when the character has come to the fun fair before it is built. */
+export const FAIR_WAIT_TEXT = "Lunapark hazırlanıyor, hazır olunca başlanacak.";
 
 /** A notice stays over the "Aletler" button this long. */
 export const NOTICE_SHOWN_MS = 7000;

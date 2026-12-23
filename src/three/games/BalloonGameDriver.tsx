@@ -119,7 +119,8 @@ export function BalloonGameDriver({ life, sim, districts, active }: BalloonGameD
       stale.current = true;
     }
     const { game } = useBalloonGameStore.getState();
-    if (game.phase === "playing") {
+    // No clock while the stall is being built again (the quality was changed).
+    if (game.phase === "playing" && pieces.current.balloons !== null) {
       secondS.current += dt;
       if (secondS.current >= 1) {
         secondS.current -= 1;
