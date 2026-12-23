@@ -1,15 +1,22 @@
 import { BULB_COLORS } from "@/config/lunapark/decor";
 import { CABIN_BEAMS, CABIN_BOXES, WHEEL, wheelBulbCounts } from "@/config/lunapark/wheel";
-import { FULL_TURN, type Vec3 } from "@/lib/geometry";
+import { FAIR_MODELS } from "@/config/models";
 import { GROUND_Y } from "@/config/world";
+import { FULL_TURN, type Vec3 } from "@/lib/geometry";
+
+import { instanceMatrix } from "@/three/geometry/instantiate";
+import type { ModelSet } from "@/three/models/modelSet";
 
 import { block } from "../parts/style";
 import { isBuilt } from "../park/decor";
 import type { LunaparkBatches } from "./batches";
+import { addFairModel } from "./fairModels";
 import { beam, bulb, turnedBox } from "./parts";
 
 const HALF = 1 / 2;
 const NO_TURN = { x: 0, y: 0, z: 0 } as const;
+/** A moving part's model stands at the origin of its pivot. */
+const AT_PIVOT = instanceMatrix({ x: 0, y: 0, z: 0 });
 
 /** The point on the wheel's rim at `angle` (0 is the bottom, positive towards +x), in the hub's frame. */
 function rimPoint(angle: number, radius: number, z: number): Vec3 {
@@ -26,13 +33,15 @@ function legPoint(from: Vec3, to: Vec3, share: number): Vec3 {
 }
 
 /**
- * The ferris wheel's standing parts, in world coordinates: the axle, the four chrome legs splayed
- * along z (so the camera sees an A on the wheel's face) with brass collars, a tie beam between the
- * two legs of each side and painted foot plates, and the low loading platform in front of the lowest
- * cabin. The steel parts go to the metal mesh.
+ * The ferris wheel's standing parts, in world coordinates: its legs and the deck with its rails (the
+ * model), or, without the model, the axle, the four chrome legs with brass collars, a tie beam
+ * between the two legs of each side, painted foot plates and a plain deck. The steel parts go to
+ * the metal mesh.
  */
-export function addWheelStanding(batches: LunaparkBatches): void {
-  const { center, hubY, legs, axle, platform, colors, trim } = WHEEL;
+export function addWheelStanding(batches: LunaparkBatches, models?: ModelSet): void {
+  const { center, hubY, legs, axle, colors, trim } = WHEEL;
+  const at = instanceMatrix({ x: center.x, y: GROUND_Y, z: center.z });
+  if (addFairModel(batches, models, FAIR_MODELS.wheel.stand, at)) return;
   batches.metal.add(
     beam(
       { x: center.x, y: hubY, z: center.z - axle.lengthM * HALF },
@@ -89,44 +98,56 @@ export function addWheelStanding(batches: LunaparkBatches): void {
       );
     }
   }
-  const z = center.z + platform.offsetZ;
+  addDeck(batches);
+}
+
+/** The wheel's deck without its model: a slab of timber level with the ground and the rails round it. */
+function addDeck(batches: LunaparkBatches): void {
+  const { center, deck, colors } = WHEEL;
   batches.timber.add(
     block({
-      size: { x: platform.width, y: platform.height, z: platform.depth },
-      at: { x: center.x, y: GROUND_Y + platform.height * HALF, z },
+      size: { x: deck.halfWidth * 2, y: deck.topM, z: deck.halfDepth * 2 },
+      at: { x: center.x, y: GROUND_Y + deck.topM * HALF, z: center.z },
       surface: "timber",
-      color: platform.color,
+      color: deck.color,
       omit: ["ny"],
     }),
   );
-  batches.flat.add(
-    block({
-      size: {
-        x: platform.width + platform.trimOverhangM,
-        y: platform.trimM,
-        z: platform.depth + platform.trimOverhangM,
-      },
-      at: { x: center.x, y: GROUND_Y + platform.height + platform.trimM * HALF, z },
-      surface: null,
-      color: platform.trim,
-      omit: ["ny"],
-    }),
-  );
+  for (const { from, to } of deck.rails) {
+    const point = (end: { x: number; z: number }, y: number): Vec3 => ({
+      x: center.x + end.x,
+      y: GROUND_Y + y,
+      z: center.z + end.z,
+    });
+    for (const y of [deck.railHeightM, deck.railHeightM * HALF]) {
+      batches.metal.add(beam(point(from, y), point(to, y), deck.railM, colors.leg));
+    }
+    for (const end of [from, to]) {
+      batches.metal.add(beam(point(end, 0), point(end, deck.railHeightM), deck.railM, colors.leg));
+    }
+  }
 }
 
 /**
- * The wheel's turning parts, in the hub's frame, all on the metal mesh: two chrome rims (rim
- * segments) with a brass clamp where each cabin hangs, the steel spokes, the cross beams the cabins
+ * The wheel's turning parts, in the hub's frame: the model of its lattice, or, without it and all on
+ * the metal mesh, two chrome rims (rim segments) with a brass clamp where each cabin hangs, the steel spokes, the cross beams the cabins
  * hang from, the hub (a painted drum with brass end caps), and (not on the low tier) the cross
  * lattice between the spokes; and its bulbs on the rims, the front spokes and the hub.
  */
-export function addWheel(batches: LunaparkBatches, foliageScale: number): void {
+export function addWheel(batches: LunaparkBatches, foliageScale: number, models?: ModelSet): void {
+  if (!addFairModel(batches.wheel, models, FAIR_MODELS.wheel.frame, AT_PIVOT)) {
+    addPlainWheel(batches, foliageScale);
+  }
+  addWheelBulbs(batches, foliageScale);
+}
+
+function addPlainWheel(batches: LunaparkBatches, foliageScale: number): void {
   const { radiusM, rimOffsetZ, rimSegments, rimBeamM, spokeBeamM, crossBeamM, cabinCount, colors } =
     WHEEL;
   const planes = [-rimOffsetZ, rimOffsetZ];
   for (const z of planes) {
     for (let k = 0; k < rimSegments; k += 1) {
-      batches.wheel.add(
+      batches.wheel.metal.add(
         beam(
           rimPoint((k * FULL_TURN) / rimSegments, radiusM, z),
           rimPoint(((k + 1) * FULL_TURN) / rimSegments, radiusM, z),
@@ -136,7 +157,7 @@ export function addWheel(batches: LunaparkBatches, foliageScale: number): void {
       );
     }
     for (let k = 0; k < cabinCount; k += 1) {
-      batches.wheel.add(
+      batches.wheel.metal.add(
         beam(
           { x: 0, y: 0, z },
           rimPoint((k * FULL_TURN) / cabinCount, radiusM, z),
@@ -146,7 +167,7 @@ export function addWheel(batches: LunaparkBatches, foliageScale: number): void {
       );
       // The brass clamp on the rim where this spoke and the cabin's cross beam meet it.
       const clamp = rimPoint((k * FULL_TURN) / cabinCount, radiusM, z);
-      batches.wheel.add(
+      batches.wheel.metal.add(
         turnedBox(
           { x: WHEEL.trim.clampM, y: WHEEL.trim.clampM, z: WHEEL.trim.clampM },
           clamp,
@@ -159,7 +180,7 @@ export function addWheel(batches: LunaparkBatches, foliageScale: number): void {
   // The cross beams between the rims: the axles the cabins hang from.
   for (let k = 0; k < cabinCount; k += 1) {
     const angle = (k * FULL_TURN) / cabinCount;
-    batches.wheel.add(
+    batches.wheel.metal.add(
       beam(
         rimPoint(angle, radiusM, -rimOffsetZ),
         rimPoint(angle, radiusM, rimOffsetZ),
@@ -169,7 +190,7 @@ export function addWheel(batches: LunaparkBatches, foliageScale: number): void {
     );
   }
   const hubLength = rimOffsetZ * 2 + rimBeamM;
-  batches.wheel.add(
+  batches.wheel.metal.add(
     block({
       size: { x: WHEEL.hubSizeM, y: WHEEL.hubSizeM, z: hubLength },
       at: { x: 0, y: 0, z: 0 },
@@ -180,7 +201,7 @@ export function addWheel(batches: LunaparkBatches, foliageScale: number): void {
   // Brass caps on both ends of the hub.
   const capSize = WHEEL.hubSizeM + WHEEL.trim.capOverM;
   for (const side of [-1, 1]) {
-    batches.wheel.add(
+    batches.wheel.metal.add(
       block({
         size: { x: capSize, y: capSize, z: WHEEL.trim.capLengthM },
         at: { x: 0, y: 0, z: side * (hubLength * HALF + WHEEL.trim.capLengthM * HALF) },
@@ -194,7 +215,7 @@ export function addWheel(batches: LunaparkBatches, foliageScale: number): void {
     for (const z of planes) {
       for (const share of WHEEL.latticeRadii) {
         for (let k = 0; k < cabinCount; k += 1) {
-          batches.wheel.add(
+          batches.wheel.metal.add(
             beam(
               rimPoint((k * FULL_TURN) / cabinCount, radiusM * share, z),
               rimPoint(((k + 1) * FULL_TURN) / cabinCount, radiusM * share, z),
@@ -206,7 +227,6 @@ export function addWheel(batches: LunaparkBatches, foliageScale: number): void {
       }
     }
   }
-  addWheelBulbs(batches, foliageScale);
 }
 
 /**
@@ -221,9 +241,9 @@ function addWheelBulbs(batches: LunaparkBatches, foliageScale: number): void {
   const rimZ = rimOffsetZ + rimBeamM * HALF + bulbs.radiusM;
   for (const side of [-1, 1]) {
     for (let i = 0; i < counts.rimPerSide; i += 1) {
-      batches.wheelBulbs.add(
+      batches.wheel.bulbs.add(
         bulb(
-          rimPoint((i * FULL_TURN) / counts.rimPerSide, radiusM, side * rimZ),
+          rimPoint((i * FULL_TURN) / counts.rimPerSide, bulbs.ringM, side * rimZ),
           bulbs.radiusM,
           colorOf(i),
         ),
@@ -240,35 +260,40 @@ function addWheelBulbs(batches: LunaparkBatches, foliageScale: number): void {
         counts.perSpoke === 1
           ? toShare
           : fromShare + ((toShare - fromShare) * j) / (counts.perSpoke - 1);
-      batches.wheelBulbs.add(
+      batches.wheel.bulbs.add(
         bulb(rimPoint(angle, radiusM * t, spokeZ), bulbs.spokeRadiusM, colorOf(k + j)),
       );
     }
   }
   // Round the hub's front cap, and one in its middle.
-  const capFrontZ =
-    rimOffsetZ * 2 * HALF + rimBeamM * HALF + WHEEL.trim.capLengthM + bulbs.hubRadiusM * HALF;
   for (let i = 0; i < spokeBulbs.hubRing; i += 1) {
-    batches.wheelBulbs.add(
+    batches.wheel.bulbs.add(
       bulb(
-        rimPoint((i * FULL_TURN) / spokeBulbs.hubRing, spokeBulbs.hubRingRadiusM, capFrontZ),
+        rimPoint(
+          (i * FULL_TURN) / spokeBulbs.hubRing,
+          spokeBulbs.hubRingRadiusM,
+          spokeBulbs.hubFrontZ,
+        ),
         bulbs.spokeRadiusM,
         colorOf(i),
       ),
     );
   }
-  batches.wheelBulbs.add(bulb({ x: 0, y: 0, z: capFrontZ }, bulbs.hubRadiusM, BULB_COLORS[0]));
+  batches.wheel.bulbs.add(
+    bulb({ x: 0, y: 0, z: spokeBulbs.hubFrontZ }, bulbs.hubRadiusM, BULB_COLORS[0]),
+  );
 }
 
 /**
- * The cabin: one, hanging from its hook (the origin), as boxes and beams (`CABIN_BOXES`). The tinted
- * parts are white (the instance colour shows through).
+ * The cabin: one, hanging from its hook (the origin): the model, or boxes and beams (`CABIN_BOXES`).
+ * The tinted parts are white (the instance colour shows through).
  */
-export function addCabin(batches: LunaparkBatches): void {
+export function addCabin(batches: LunaparkBatches, models?: ModelSet): void {
+  if (addFairModel(batches.cabin, models, FAIR_MODELS.wheel.cabin, AT_PIVOT)) return;
   for (const box of CABIN_BOXES) {
-    batches.cabin.add(turnedBox(box.size, box.at, box.turn ?? NO_TURN, box.color));
+    batches.cabin.flat.add(turnedBox(box.size, box.at, box.turn ?? NO_TURN, box.color));
   }
   for (const part of CABIN_BEAMS) {
-    batches.cabin.add(beam(part.from, part.to, part.size, part.color));
+    batches.cabin.flat.add(beam(part.from, part.to, part.size, part.color));
   }
 }

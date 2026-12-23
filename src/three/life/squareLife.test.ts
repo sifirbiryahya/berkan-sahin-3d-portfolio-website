@@ -884,6 +884,42 @@ describe("riding the fun fair's rides (stage 12F)", () => {
     expect(ship.pendulum.amplitude).toBe(0);
   });
 
+  it("walks up the ship's stairs before it sits down, and back down them after the ship has stopped", () => {
+    const { sim, life } = startedAt("ship");
+    runUntil(sim, life, () => phaseOf(sim) === "climbing");
+    frames(sim, life, 1);
+    expect(ridingOf(sim).posture).toBe("stand");
+    expect(sim.follower.speed).toBe(RIDE_SIM.walkMps);
+    const climbing = sim.mount?.position.y ?? 0;
+    runUntil(sim, life, () => phaseOf(sim) === "boarding");
+    expect(sim.mount?.position.y).toBeGreaterThan(climbing);
+    expect(ridingOf(sim).posture).toBe("sitHold");
+    runUntil(sim, life, () => phaseOf(sim) === "running");
+    frames(sim, life, RUN_S);
+    standUp(sim, life, false);
+    runUntil(sim, life, () => phaseOf(sim) === "leaving");
+    expect(phaseOf(sim)).toBe("leaving");
+    // It is on the platform, not on the ground yet; then it is back where it came from.
+    expect(sim.mount?.position.y).toBeGreaterThan(1);
+    runUntil(sim, life, () => sim.activity.kind !== "riding");
+    expect(sim.activity.kind).toBe("none");
+    atBoardingPoint(sim, "ship");
+    expect(sim.follower.speed).toBe(0);
+  });
+
+  it("turns round on the stairs when it is asked to get off, and a second press puts it down at once", () => {
+    const { sim, life } = startedAt("ship");
+    runUntil(sim, life, () => phaseOf(sim) === "climbing");
+    frames(sim, life, 1);
+    standUp(sim, life, false);
+    expect(phaseOf(sim)).toBe("leaving");
+    frame(sim, life, false);
+    expect(sim.mount?.position.y).toBeGreaterThan(0);
+    standUp(sim, life, false);
+    expect(sim.activity.kind).toBe("none");
+    atBoardingPoint(sim, "ship");
+  });
+
   it("does not move a ride under reduced motion: the rider sits at once and gets off at once", () => {
     for (const rideId of ["wheel", "carousel", "ship"] as const) {
       const { sim, life } = startedAt(rideId, true);

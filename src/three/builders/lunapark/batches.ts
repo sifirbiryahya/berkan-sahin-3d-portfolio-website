@@ -9,11 +9,11 @@ import {
 } from "three";
 import { Color as ThreeColor } from "three";
 
-import { DISTRICT_MODELS } from "@/config/models";
 import { CAROUSEL } from "@/config/lunapark/carousel";
-import { LUNAPARK_NAMES } from "@/config/lunapark/names";
+import { LUNAPARK_NAMES, horseMeshName, rideMeshName, type RideId } from "@/config/lunapark/names";
 import { SHIP } from "@/config/lunapark/ship";
 import { WHEEL } from "@/config/lunapark/wheel";
+import { FAIR_ATLAS_GROUP } from "@/config/models";
 
 import { MeshBatch, type ShadowFlags } from "@/three/geometry/batch";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
@@ -21,69 +21,54 @@ import type { ModelSet } from "@/three/models/modelSet";
 import { cabinMatrix, horseMatrix } from "@/three/rides/rideSeats";
 
 import { toFlatColor } from "../parts/toFlatColor";
+import { createModelBatches, type ModelBatches } from "./fairModels";
+
+/**
+ * The batches of one ride's moving parts, in the frame of its pivot (the hub of the wheel, the
+ * middle of the carousel, the axle of the ship), so the ride driver turns a pivot and the parts go
+ * with it: its models, painted and steel parts, and its bulbs (glass: they shine at night).
+ */
+export interface RideBatches extends ModelBatches {
+  bulbs: MeshBatch;
+}
 
 /**
  * The batches the fun fair is merged into, one per mesh (one draw call each; docs/adr/0019, 12F):
  * the steps of the build only add parts to them and `mergeSteps` makes the meshes. A batch holds
  * plain geometry in memory (nothing on the graphics card), so an aborted build frees it by dropping
- * the batches. The standing parts are in world coordinates; each ride's moving parts are in the
- * frame of its pivot (the hub of the wheel, the middle of the carousel, the axle of the ship), so
- * the ride driver turns a pivot and the parts go with it.
+ * the batches. `flat`, `metal` and `atlas` hold everything that stands, in world coordinates.
  */
-export interface LunaparkBatches {
-  /** Plain vertex colours, standing: the arch, the booth, the posts, the legs and A-frames, the paths. */
-  flat: MeshBatch;
+export interface LunaparkBatches extends ModelBatches {
   /**
-   * Timber, standing: the loading platforms, the booth's counter, benches. It is not a mesh of its
-   * own: at the merge its colours are baked with the timber's look (`toFlatColor`) and it joins `flat`.
+   * Timber, standing: the platforms and benches. It is not a mesh of its own: at the merge its
+   * colours are baked with the timber's look (`toFlatColor`) and it joins `flat`.
    */
   timber: MeshBatch;
   /** The bulbs that stand still: the signs and the light strings (glass: they shine at night). */
   bulbs: MeshBatch;
-  /**
-   * Standing steel, chrome and brass, drawn with the shiny metal material (stage 15E'): the wheel's legs and
-   * axle, the ship's A-frames, the lanterns and the roller coaster.
-   */
-  metal: MeshBatch;
-  /** The textured Poly Haven props (drums, crates, dartboards), drawn with the atlas of the group `lunapark`. */
-  atlas: MeshBatch;
-  /** The wheel (rims, spokes, lattice, hub; all metal) and its bulbs: turn with the wheel's pivot. */
-  wheel: MeshBatch;
-  wheelBulbs: MeshBatch;
+  wheel: RideBatches;
+  carousel: RideBatches;
+  ship: RideBatches;
   /** The cabin (one, hanging from its hook): drawn twelve times as instances. */
-  cabin: MeshBatch;
-  /** The carousel (platform, poles, canopy) and its bulbs: turn with the carousel's pivot. */
-  carousel: MeshBatch;
-  carouselBulbs: MeshBatch;
-  /** The carousel's brass poles and rings and its chrome column: metal, turning with the carousel. */
-  carouselMetal: MeshBatch;
-  /** The horse (one): drawn twelve times as instances. */
-  horse: MeshBatch;
-  /** The ship's hull and benches: swing with the ship's pivot. */
-  ship: MeshBatch;
-  /** The ship's steel arms, chrome lap bars and brass figurehead: metal, swinging with the ship. */
-  shipMetal: MeshBatch;
-  /** The bulbs along the ship's gunwales: glass (they shine at night), swinging with the ship. */
-  shipBulbs: MeshBatch;
+  cabin: ModelBatches;
+  /** The horses, one of each kind (`addHorses`): drawn twelve times in all as instances, the kinds in turn. */
+  horses: ModelBatches[];
+}
+
+function createRideBatches(): RideBatches {
+  return { ...createModelBatches(), bulbs: new MeshBatch() };
 }
 
 export function createLunaparkBatches(): LunaparkBatches {
   return {
-    flat: new MeshBatch(),
+    ...createModelBatches(),
     timber: new MeshBatch(),
     bulbs: new MeshBatch(),
-    metal: new MeshBatch(),
-    atlas: new MeshBatch(),
-    wheel: new MeshBatch(),
-    wheelBulbs: new MeshBatch(),
-    cabin: new MeshBatch(),
-    carousel: new MeshBatch(),
-    carouselBulbs: new MeshBatch(),
-    carouselMetal: new MeshBatch(),
-    horse: new MeshBatch(),
-    ship: new MeshBatch(),
-    shipMetal: new MeshBatch(),
-    shipBulbs: new MeshBatch(),
+    wheel: createRideBatches(),
+    carousel: createRideBatches(),
+    ship: createRideBatches(),
+    cabin: createModelBatches(),
+    horses: [],
   };
 }
 
@@ -103,9 +88,9 @@ function pivotGroup(name: string, x: number, y: number, z: number): Group {
 const scratchColor: Color = new ThreeColor();
 
 /**
- * Twelve instances of one geometry on the flat material, each tinted by its own colour (the
- * material reads vertex colours, which are white where the tint should show), placed by
- * `matrixOf(slot)`. The matrices change every frame while a ride moves, so they are dynamic.
+ * `count` instances of one geometry, each tinted by its own colour (the materials read vertex
+ * colours, which are white where the tint should show), placed by `matrixOf(index)`. The matrices
+ * change every frame while a ride moves, so they are dynamic.
  */
 function instancesOf(
   name: string,
@@ -132,6 +117,8 @@ function instancesOf(
   return instances;
 }
 
+const UNTINTED = ["#ffffff"] as const;
+
 /**
  * The merging of the batches into the fun fair's meshes, in steps. The steps add the meshes (the
  * standing ones directly, the moving ones on a named pivot each) to `group`, which the caller adds
@@ -143,8 +130,41 @@ export function mergeSteps(
   group: Group,
   models?: ModelSet,
 ): (() => void)[] {
+  /** The materials of the model batches. A part is only in `atlas` when its material is there. */
+  const materials = {
+    flat: mats.flat,
+    metal: mats.metal,
+    atlas: models?.atlasMaterial(FAIR_ATLAS_GROUP) ?? mats.flat,
+  } satisfies Record<keyof ModelBatches, Material>;
+  const kinds = ["flat", "metal", "atlas"] as const satisfies readonly (keyof ModelBatches)[];
   const merge = (batch: MeshBatch, name: string, material: Material, shadows: ShadowFlags) =>
     batch.isEmpty ? null : batch.toMesh(name, material, shadows);
+  /** A ride's meshes on its pivot. */
+  const ride = (id: RideId, at: { x: number; y: number; z: number }): Group => {
+    const pivot = pivotGroup(LUNAPARK_NAMES.pivot[id], at.x, at.y, at.z);
+    const parts = batches[id];
+    for (const kind of kinds) {
+      const mesh = merge(parts[kind], rideMeshName(id, kind), materials[kind], MOVING);
+      if (mesh) pivot.add(mesh);
+    }
+    const lights = merge(parts.bulbs, rideMeshName(id, "bulbs"), mats.glass, GLOWING);
+    if (lights) pivot.add(lights);
+    return pivot;
+  };
+  /** The instances of a cabin or a horse: the one of its batches that holds it. */
+  const instances = (
+    part: ModelBatches,
+    name: string,
+    count: number,
+    tints: readonly string[],
+    matrixOf: (index: number, out: Matrix4) => Matrix4,
+  ): InstancedMesh | null => {
+    for (const kind of kinds) {
+      const mesh = merge(part[kind], name, materials[kind], MOVING);
+      if (mesh) return instancesOf(name, mesh.geometry, materials[kind], count, tints, matrixOf);
+    }
+    return null;
+  };
   return [
     () => {
       // The timber parts take the colours the timber material would give them and ride on `flat`.
@@ -152,80 +172,47 @@ export function mergeSteps(
         const timber = batches.timber.toMesh("timber", mats.timber, SOLID);
         batches.flat.add(toFlatColor(timber.geometry, "timber", mats));
       }
-      const flat = merge(batches.flat, LUNAPARK_NAMES.flat, mats.flat, SOLID);
+      for (const kind of kinds) {
+        const mesh = merge(batches[kind], LUNAPARK_NAMES[kind], materials[kind], SOLID);
+        if (mesh) group.add(mesh);
+      }
       const bulbs = merge(batches.bulbs, LUNAPARK_NAMES.bulbs, mats.glass, GLOWING);
-      const metal = merge(batches.metal, LUNAPARK_NAMES.metal, mats.metal, SOLID);
-      const atlasMaterial = models?.atlasMaterial(DISTRICT_MODELS.lunaparkProps.atlasGroup);
-      const atlas = atlasMaterial
-        ? merge(batches.atlas, LUNAPARK_NAMES.atlas, atlasMaterial, SOLID)
-        : null;
-      for (const mesh of [flat, metal, atlas, bulbs]) if (mesh) group.add(mesh);
+      if (bulbs) group.add(bulbs);
     },
     () => {
-      const hub = pivotGroup(LUNAPARK_NAMES.wheelHub, WHEEL.center.x, WHEEL.hubY, WHEEL.center.z);
-      const pivot = pivotGroup(
-        LUNAPARK_NAMES.pivot.wheel,
-        WHEEL.center.x,
-        WHEEL.hubY,
-        WHEEL.center.z,
+      const { center, hubY } = WHEEL;
+      // The cabins stay upright: they hang on the hub's own (unturned) frame, only their places move.
+      const hub = pivotGroup(LUNAPARK_NAMES.wheelHub, center.x, hubY, center.z);
+      const cabins = instances(
+        batches.cabin,
+        LUNAPARK_NAMES.cabins,
+        WHEEL.cabinCount,
+        WHEEL.cabin.tints,
+        (slot, out) => cabinMatrix(0, slot, out),
       );
-      const frame = merge(batches.wheel, LUNAPARK_NAMES.wheel, mats.metal, MOVING);
-      const lights = merge(batches.wheelBulbs, LUNAPARK_NAMES.wheelBulbs, mats.glass, GLOWING);
-      for (const mesh of [frame, lights]) if (mesh) pivot.add(mesh);
-      const cabin = merge(batches.cabin, LUNAPARK_NAMES.cabins, mats.flat, MOVING);
-      if (cabin) {
-        // The cabins stay upright: they hang on the hub's own (unturned) frame, only their places move.
-        hub.add(
-          instancesOf(
-            LUNAPARK_NAMES.cabins,
-            cabin.geometry,
-            mats.flat,
-            WHEEL.cabinCount,
-            WHEEL.cabin.tints,
-            (slot, out) => cabinMatrix(0, slot, out),
-          ),
-        );
-      }
-      group.add(pivot, hub);
+      if (cabins) hub.add(cabins);
+      group.add(ride("wheel", { x: center.x, y: hubY, z: center.z }), hub);
     },
     () => {
-      const pivot = pivotGroup(
-        LUNAPARK_NAMES.pivot.carousel,
-        CAROUSEL.center.x,
-        0,
-        CAROUSEL.center.z,
-      );
-      const body = merge(batches.carousel, LUNAPARK_NAMES.carousel, mats.flat, MOVING);
-      const metal = merge(batches.carouselMetal, LUNAPARK_NAMES.carouselMetal, mats.metal, MOVING);
-      const lights = merge(
-        batches.carouselBulbs,
-        LUNAPARK_NAMES.carouselBulbs,
-        mats.glass,
-        GLOWING,
-      );
-      for (const mesh of [body, metal, lights]) if (mesh) pivot.add(mesh);
-      const horse = merge(batches.horse, LUNAPARK_NAMES.horses, mats.flat, MOVING);
-      if (horse) {
-        pivot.add(
-          instancesOf(
-            LUNAPARK_NAMES.horses,
-            horse.geometry,
-            mats.flat,
-            CAROUSEL.horseCount,
-            CAROUSEL.horse.tints,
-            (slot, out) => horseMatrix(0, slot, out),
-          ),
+      const { center, horseCount, horse } = CAROUSEL;
+      const pivot = ride("carousel", { x: center.x, y: 0, z: center.z });
+      const count = batches.horses.length;
+      batches.horses.forEach((batch, kind) => {
+        // The kinds take the slots in turn; only the one horse of boxes is tinted (a coat for each).
+        const mesh = instances(
+          batch,
+          horseMeshName(kind),
+          horseCount / count,
+          count > 1 ? UNTINTED : horse.tints,
+          (index, out) => horseMatrix(0, index * count + kind, out),
         );
-      }
+        if (mesh) pivot.add(mesh);
+      });
       group.add(pivot);
     },
     () => {
-      const pivot = pivotGroup(LUNAPARK_NAMES.pivot.ship, SHIP.center.x, SHIP.apexY, SHIP.center.z);
-      const ship = merge(batches.ship, LUNAPARK_NAMES.ship, mats.flat, MOVING);
-      const metal = merge(batches.shipMetal, LUNAPARK_NAMES.shipMetal, mats.metal, MOVING);
-      const lights = merge(batches.shipBulbs, LUNAPARK_NAMES.shipBulbs, mats.glass, GLOWING);
-      for (const mesh of [ship, metal, lights]) if (mesh) pivot.add(mesh);
-      group.add(pivot);
+      const { center, apexY } = SHIP;
+      group.add(ride("ship", { x: center.x, y: apexY, z: center.z }));
     },
   ];
 }

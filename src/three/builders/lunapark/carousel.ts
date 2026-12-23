@@ -1,23 +1,28 @@
 import { Color, type BufferGeometry, type Vector3 } from "three";
 
-import { CAROUSEL, HORSE_BOXES, carouselBulbCounts } from "@/config/lunapark/carousel";
+import { CAROUSEL, HORSE_BOXES, carouselBulbCounts, horseRingM } from "@/config/lunapark/carousel";
 import { BULB_COLORS } from "@/config/lunapark/decor";
 import { LUNAPARK_APRON, LUNAPARK_PATH } from "@/config/lunapark/layout";
+import { FAIR_MODELS } from "@/config/models";
 import { GROUND_Y } from "@/config/world";
-import { FULL_TURN } from "@/lib/geometry";
+import { FULL_TURN, degToRad } from "@/lib/geometry";
 
-import { paint, paintBy, prepare } from "@/three/geometry/attributes";
+import { paint, paintBy } from "@/three/geometry/attributes";
+import { instanceMatrix } from "@/three/geometry/instantiate";
 import { coneGeometry, cylinderGeometry, place } from "@/three/geometry/shapes";
+import type { ModelSet } from "@/three/models/modelSet";
 
 import { block } from "../parts/style";
 import { isBuilt } from "../park/decor";
 import type { LunaparkBatches } from "./batches";
+import { createModelBatches, addFairModel, fairModelReady } from "./fairModels";
 import { beam, bulb, turnedBox } from "./parts";
 
 const HALF = 1 / 2;
 const NO_TURN = { x: 0, y: 0, z: 0 } as const;
+const AT_PIVOT = instanceMatrix({ x: 0, y: 0, z: 0 });
 
-/** The paved apron round the carousel and the paths of the main walk, flat on the floor. */
+/** The paved disc round the garden and the paths with their kerbs, flat on the floor. */
 export function addPaths(batches: LunaparkBatches): void {
   const { x, z, radiusM, segments, color } = LUNAPARK_APRON;
   const apron = cylinderGeometry(radiusM, radiusM, LUNAPARK_PATH.heightM, segments);
@@ -38,6 +43,55 @@ export function addPaths(batches: LunaparkBatches): void {
         omit: ["ny"],
       }),
     );
+    for (const side of [-1, 1]) {
+      const { widthM, heightM, color: stone } = LUNAPARK_PATH.kerb;
+      const alongX = run.along === "x";
+      batches.flat.add(
+        block({
+          size: {
+            x: alongX ? maxX - minX : widthM,
+            y: heightM,
+            z: alongX ? widthM : maxZ - minZ,
+          },
+          at: {
+            x: (minX + maxX) * HALF + (alongX ? 0 : side * (maxX - minX) * HALF),
+            y: GROUND_Y + heightM * HALF,
+            z: (minZ + maxZ) * HALF + (alongX ? side * (maxZ - minZ) * HALF : 0),
+          },
+          surface: null,
+          color: stone,
+          omit: ["ny"],
+        }),
+      );
+    }
+  }
+}
+
+/**
+ * The carousel's garden, standing (world coordinates): the model, or a low green ring with the same
+ * opening to the south.
+ */
+export function addGarden(batches: LunaparkBatches, models?: ModelSet): void {
+  const { center, garden } = CAROUSEL;
+  const at = instanceMatrix({ x: center.x, y: GROUND_Y, z: center.z });
+  if (addFairModel(batches, models, FAIR_MODELS.carousel.garden, at)) return;
+  const opening = degToRad(garden.openingDeg);
+  const middleM = (garden.innerM + garden.outerM) * HALF;
+  const step = (FULL_TURN - opening * 2) / garden.standIn.blocks;
+  for (let k = 0; k < garden.standIn.blocks; k += 1) {
+    const angle = opening + (k + HALF) * step;
+    batches.flat.add(
+      turnedBox(
+        { x: middleM * step, y: garden.standIn.heightM, z: garden.outerM - garden.innerM },
+        {
+          x: center.x + middleM * Math.sin(angle),
+          y: GROUND_Y + garden.standIn.heightM * HALF,
+          z: center.z + middleM * Math.cos(angle),
+        },
+        { x: 0, y: angle, z: 0 },
+        garden.standIn.color,
+      ),
+    );
   }
 }
 
@@ -55,10 +109,22 @@ function stripeCanopy(geometry: BufferGeometry): BufferGeometry {
 
 /**
  * The carousel's turning parts, in the frame of its pivot (the middle of the platform, y 0): the
- * platform with its trim, the hub column, one pole per horse, the striped cone canopy with a rim
- * band, a scalloped hem (not on the low tier) and a finial; and the bulbs round the canopy's rim.
+ * model of its platform and canopy, or, without it, a platform with its trim, the hub column, one
+ * pole per horse, a striped canopy with a rim band, a scalloped hem (not on the low tier) and a
+ * finial; and the bulbs of the canopy.
  */
-export function addCarousel(batches: LunaparkBatches, foliageScale: number): void {
+export function addCarousel(
+  batches: LunaparkBatches,
+  foliageScale: number,
+  models?: ModelSet,
+): void {
+  if (!addFairModel(batches.carousel, models, FAIR_MODELS.carousel.top, AT_PIVOT)) {
+    addPlainCarousel(batches, foliageScale);
+  }
+  addCarouselBulbs(batches, foliageScale);
+}
+
+function addPlainCarousel(batches: LunaparkBatches, foliageScale: number): void {
   const { platformRadiusM, platformHeightM, trimHeightM, platformSegments, canopy, hub, colors } =
     CAROUSEL;
   const base = cylinderGeometry(
@@ -67,7 +133,7 @@ export function addCarousel(batches: LunaparkBatches, foliageScale: number): voi
     platformHeightM - trimHeightM,
     platformSegments,
   );
-  batches.carousel.add(paint(base, colors.platform));
+  batches.carousel.flat.add(paint(base, colors.platform));
   const trim = cylinderGeometry(
     platformRadiusM + CAROUSEL.trimOverhangM,
     platformRadiusM + CAROUSEL.trimOverhangM,
@@ -75,7 +141,7 @@ export function addCarousel(batches: LunaparkBatches, foliageScale: number): voi
     platformSegments,
   );
   place(trim, { position: { x: 0, y: platformHeightM - trimHeightM, z: 0 } });
-  batches.carousel.add(paint(trim, colors.trim));
+  batches.carousel.flat.add(paint(trim, colors.trim));
   // A thin brass ring on the platform's edge, over the trim.
   const { edgeRing, rimRing, collar } = CAROUSEL.trim;
   const edge = cylinderGeometry(
@@ -85,11 +151,11 @@ export function addCarousel(batches: LunaparkBatches, foliageScale: number): voi
     platformSegments,
   );
   place(edge, { position: { x: 0, y: platformHeightM, z: 0 } });
-  batches.carouselMetal.add(paint(edge, canopy.colors.apex));
+  batches.carousel.metal.add(paint(edge, canopy.colors.apex));
   // The chrome hub column with a brass collar at its foot and another under the canopy.
   const column = cylinderGeometry(hub.radiusM, hub.radiusM, hub.heightM, hub.segments);
   place(column, { position: { x: 0, y: platformHeightM, z: 0 } });
-  batches.carouselMetal.add(paint(column, colors.hub));
+  batches.carousel.metal.add(paint(column, colors.hub));
   for (const y of [
     platformHeightM + collar.footM,
     platformHeightM + hub.heightM - collar.heightM,
@@ -101,49 +167,61 @@ export function addCarousel(batches: LunaparkBatches, foliageScale: number): voi
       hub.segments,
     );
     place(ring, { position: { x: 0, y, z: 0 } });
-    batches.carouselMetal.add(paint(ring, canopy.colors.apex));
+    batches.carousel.metal.add(paint(ring, canopy.colors.apex));
   }
 
-  // A pole in front of each horse's saddle, from the platform up to the canopy.
+  const [eaves] = canopy.profile;
+  const peak = canopy.profile[canopy.profile.length - 1] ?? eaves;
+  // A pole through each horse, from the platform up to the canopy.
   for (let slot = 0; slot < CAROUSEL.horseCount; slot += 1) {
     const around = (slot * FULL_TURN) / CAROUSEL.horseCount;
-    // The pole stands a little ahead of the saddle, along the way the horse goes.
-    const x = CAROUSEL.ringRadiusM * Math.sin(around) + Math.cos(around) * CAROUSEL.pole.aheadM;
-    const z = CAROUSEL.ringRadiusM * Math.cos(around) - Math.sin(around) * CAROUSEL.pole.aheadM;
-    batches.carouselMetal.add(
+    const x = horseRingM(slot) * Math.sin(around);
+    const z = horseRingM(slot) * Math.cos(around);
+    batches.carousel.metal.add(
       beam(
         { x, y: platformHeightM, z },
-        { x, y: canopy.rimY, z },
+        { x, y: eaves.y, z },
         CAROUSEL.pole.beamM,
         CAROUSEL.pole.color,
       ),
     );
   }
 
-  const cone = coneGeometry(canopy.radiusM, canopy.apexY - canopy.rimY, canopy.segments);
-  place(cone, { position: { x: 0, y: canopy.rimY, z: 0 } });
-  batches.carousel.add(stripeCanopy(prepare(cone)));
+  // The canopy's side, ring by ring from the rim up to the finial.
+  canopy.profile.forEach((ring, index) => {
+    const next = canopy.profile[index + 1];
+    if (!next) return;
+    const slope = cylinderGeometry(
+      next.radiusM,
+      ring.radiusM,
+      next.y - ring.y,
+      canopy.segments,
+      true,
+    );
+    place(slope, { position: { x: 0, y: ring.y, z: 0 } });
+    batches.carousel.flat.add(stripeCanopy(slope));
+  });
   const band = cylinderGeometry(
-    canopy.radiusM,
-    canopy.radiusM,
+    eaves.radiusM,
+    eaves.radiusM,
     canopy.rimBandM,
     canopy.segments,
     true,
   );
-  place(band, { position: { x: 0, y: canopy.rimY - canopy.rimBandM, z: 0 } });
-  batches.carousel.add(paint(band, canopy.colors.hem));
+  place(band, { position: { x: 0, y: eaves.y - canopy.rimBandM, z: 0 } });
+  batches.carousel.flat.add(paint(band, canopy.colors.hem));
   // A brass ring round the canopy's rim, over the band, and the brass finial on the apex.
   const rim = cylinderGeometry(
-    canopy.radiusM + rimRing.overM,
-    canopy.radiusM + rimRing.overM,
+    eaves.radiusM + rimRing.overM,
+    eaves.radiusM + rimRing.overM,
     rimRing.heightM,
     canopy.segments,
   );
-  place(rim, { position: { x: 0, y: canopy.rimY - rimRing.heightM, z: 0 } });
-  batches.carouselMetal.add(paint(rim, canopy.colors.apex));
+  place(rim, { position: { x: 0, y: eaves.y - rimRing.heightM, z: 0 } });
+  batches.carousel.metal.add(paint(rim, canopy.colors.apex));
   const finial = coneGeometry(canopy.finial.radiusM, canopy.finial.heightM, canopy.finial.segments);
-  place(finial, { position: { x: 0, y: canopy.apexY, z: 0 } });
-  batches.carouselMetal.add(paint(finial, canopy.colors.apex));
+  place(finial, { position: { x: 0, y: peak.y, z: 0 } });
+  batches.carousel.metal.add(paint(finial, canopy.colors.apex));
   if (isBuilt(false, foliageScale)) {
     const { count, radiusM, heightM, segments } = canopy.scallops;
     for (let k = 0; k < count; k += 1) {
@@ -152,87 +230,54 @@ export function addCarousel(batches: LunaparkBatches, foliageScale: number): voi
       const scallop = cylinderGeometry(radiusM, 0, heightM, segments);
       place(scallop, {
         position: {
-          x: Math.sin(around) * (canopy.radiusM - radiusM * HALF),
-          y: canopy.rimY - canopy.rimBandM - heightM,
-          z: Math.cos(around) * (canopy.radiusM - radiusM * HALF),
+          x: Math.sin(around) * (eaves.radiusM - radiusM * HALF),
+          y: eaves.y - canopy.rimBandM - heightM,
+          z: Math.cos(around) * (eaves.radiusM - radiusM * HALF),
         },
       });
-      batches.carousel.add(paint(scallop, canopy.colors.hem));
+      batches.carousel.flat.add(paint(scallop, canopy.colors.hem));
     }
   }
-  addCarouselBulbs(batches, foliageScale);
 }
 
 /**
  * The canopy's bulbs, all in the carousel's one bulb mesh (`carouselBulbCounts`): a ring round the
- * rim, one at the tip of each scallop and a string up each seam of the cone.
+ * rim and a string up each of its seams, along the canopy's side.
  */
 function addCarouselBulbs(batches: LunaparkBatches, foliageScale: number): void {
   const { bulbs, canopy } = CAROUSEL;
   const counts = carouselBulbCounts(foliageScale);
-  const colorOf = (index: number) => BULB_COLORS[index % BULB_COLORS.length] ?? BULB_COLORS[0];
+  const add = (around: number, radius: number, y: number, size: number, index: number) => {
+    const at = { x: Math.sin(around) * radius, y, z: Math.cos(around) * radius };
+    const color = BULB_COLORS[index % BULB_COLORS.length] ?? BULB_COLORS[0];
+    batches.carousel.bulbs.add(bulb(at, size, color));
+  };
   for (let k = 0; k < counts.rim; k += 1) {
-    const around = (k * FULL_TURN) / counts.rim;
-    batches.carouselBulbs.add(
-      bulb(
-        {
-          x: Math.sin(around) * (canopy.radiusM + bulbs.radiusM),
-          y: bulbs.y,
-          z: Math.cos(around) * (canopy.radiusM + bulbs.radiusM),
-        },
-        bulbs.radiusM,
-        colorOf(k),
-      ),
-    );
+    add((k * FULL_TURN) / counts.rim, bulbs.rimM, bulbs.y, bulbs.radiusM, k);
   }
-  // The tips of the scallops hang under the band: a bulb on each.
-  for (let k = 0; k < counts.tips; k += 1) {
-    const around = (k * FULL_TURN) / canopy.scallops.count;
-    const reach = canopy.radiusM - canopy.scallops.radiusM * HALF;
-    batches.carouselBulbs.add(
-      bulb(
-        {
-          x: Math.sin(around) * reach,
-          y: canopy.rimY - canopy.rimBandM - canopy.scallops.heightM,
-          z: Math.cos(around) * reach,
-        },
-        bulbs.seamRadiusM,
-        colorOf(k + 1),
-      ),
-    );
-  }
-  // Up each seam of the cone, from near the rim to near the apex, just outside the cone's surface.
-  const rise = canopy.apexY - canopy.rimY;
   for (let seam = 0; seam < counts.seams; seam += 1) {
     const around = (seam * FULL_TURN) / counts.seams;
-    for (let j = 0; j < counts.perSeam; j += 1) {
-      const t =
-        counts.perSeam === 1
-          ? bulbs.seamToShare
-          : bulbs.seamFromShare +
-            ((bulbs.seamToShare - bulbs.seamFromShare) * j) / (counts.perSeam - 1);
-      const radius = canopy.radiusM * (1 - t) + bulbs.seamRadiusM;
-      batches.carouselBulbs.add(
-        bulb(
-          {
-            x: Math.sin(around) * radius,
-            y: canopy.rimY + rise * t + bulbs.seamRadiusM,
-            z: Math.cos(around) * radius,
-          },
-          bulbs.seamRadiusM,
-          colorOf(seam + j),
-        ),
-      );
-    }
+    canopy.profile.slice(1, -1).forEach((ring, index) => {
+      add(around, ring.radiusM + bulbs.seamRadiusM, ring.y, bulbs.seamRadiusM, seam + index);
+    });
   }
 }
 
-/**
- * The horse: one, at its place on the ring (see `HORSE_BOXES`). The instance colour tints the
- * coat; the saddle, the mane and the tail are tinted too, being white-multiplied colours.
- */
-export function addHorse(batches: LunaparkBatches): void {
-  for (const box of HORSE_BOXES) {
-    batches.horse.add(turnedBox(box.size, box.at, box.turn ?? NO_TURN, box.color));
+/** The kinds of horse: one model for each ring, or the one horse of boxes for all. */
+export function addHorses(batches: LunaparkBatches, models?: ModelSet): void {
+  const ids = FAIR_MODELS.carousel.horses;
+  if (ids.every((id) => fairModelReady(models, id))) {
+    for (const id of ids) {
+      const horse = createModelBatches();
+      addFairModel(horse, models, id, AT_PIVOT);
+      batches.horses.push(horse);
+    }
+    return;
   }
+  const horse = createModelBatches();
+  // Each horse of boxes gets its own coat: the instance colour tints the white parts.
+  for (const box of HORSE_BOXES) {
+    horse.flat.add(turnedBox(box.size, box.at, box.turn ?? NO_TURN, box.color));
+  }
+  batches.horses.push(horse);
 }

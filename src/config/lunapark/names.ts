@@ -26,22 +26,15 @@ export const RIDE_PROBE_HEIGHT_M: Record<RideId, number> = { wheel: 3, carousel:
 export const LUNAPARK_NAMES = {
   group: "lunapark:group",
   flat: "lunapark:flat",
-  /** Standing steel, chrome and brass (stage 15E'): the legs and frames, the lanterns and the roller coaster. */
+  /** Standing steel, chrome and brass: the ship's frames, the lanterns, the entrance's masts. */
   metal: "lunapark:metal",
-  /** The textured Poly Haven props (drums, crates, dartboards), drawn with the atlas of the group `lunapark`. */
+  /** Everything standing that comes from a model with a picture (stage 18), drawn with the atlas of the group `fair`. */
   atlas: "lunapark:atlas",
   bulbs: "lunapark:bulbs",
-  wheel: "lunapark:wheel",
-  wheelBulbs: "lunapark:wheel-bulbs",
+  /** The cabins' instances. */
   cabins: "lunapark:cabins",
-  carousel: "lunapark:carousel",
-  carouselBulbs: "lunapark:carousel-bulbs",
-  carouselMetal: "lunapark:carousel-metal",
+  /** The horses' instances: one mesh for each kind of horse, numbered (`horseMeshName`). */
   horses: "lunapark:horses",
-  ship: "lunapark:ship",
-  shipMetal: "lunapark:ship-metal",
-  /** The bulbs along the ship's gunwales (glass, swinging with the ship; stage 15F). */
-  shipBulbs: "lunapark:ship-bulbs",
   /** The pivots the moving meshes hang on (the ride driver turns them). */
   pivot: {
     wheel: "lunapark:wheel:pivot",
@@ -51,6 +44,20 @@ export const LUNAPARK_NAMES = {
   /** The hub the cabins are placed relative to (it stays upright; only the cabins' places change). */
   wheelHub: "lunapark:wheel:hub",
 } as const;
+
+/** What a ride's moving meshes are drawn with; a ride has one mesh of each it needs. */
+export const RIDE_MESH_PARTS = ["flat", "metal", "atlas", "bulbs"] as const;
+export type RideMeshPart = (typeof RIDE_MESH_PARTS)[number];
+
+/** The name of a ride's moving mesh. */
+export function rideMeshName(rideId: RideId, part: RideMeshPart): string {
+  return `lunapark:${rideId}-${part}`;
+}
+
+/** The name of the mesh that draws the horses of `kind` (0 the first ring's). */
+export function horseMeshName(kind: number): string {
+  return `${LUNAPARK_NAMES.horses}:${kind}`;
+}
 
 /** The seat ids of the fun fair's benches start with this. */
 export const LUNAPARK_BENCH_SEAT_PREFIX = "lunapark-bench:";

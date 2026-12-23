@@ -578,284 +578,6 @@
     },
     {
       "licence": "cc0-1.0",
-      "material": "flat",
-      "id": "lunapark-booth",
-      "pack": "coaster-kit",
-      "source": "stall-information.glb",
-      "scale": 2.8,
-      "centerXZ": true,
-      "maxTriangles": 240,
-      "remap": [
-        {
-          "from": "#d1d1e2",
-          "to": "#d6d6d2",
-          "tolerance": 0.12
-        },
-        {
-          "from": "#f2bf99",
-          "to": "#c8a272",
-          "tolerance": 0.2
-        },
-        {
-          "from": "#585abf",
-          "to": "#24467a",
-          "tolerance": 0.12
-        },
-        {
-          "from": "#b8c1e7",
-          "to": "#8a939b",
-          "tolerance": 0.35
-        },
-        {
-          "from": "#8b91ae",
-          "to": "#5f6770",
-          "tolerance": 0.2
-        },
-        {
-          "from": "#eb6246",
-          "to": "#7a2323",
-          "tolerance": 0.13
-        },
-        {
-          "from": "#d3554e",
-          "to": "#6e1f1f",
-          "tolerance": 0.12
-        },
-        {
-          "from": "#eb9268",
-          "to": "#a67c52",
-          "tolerance": 0.3
-        },
-        {
-          "from": "#658dd6",
-          "to": "#2f4a7a",
-          "tolerance": 0.12
-        },
-        {
-          "from": "#c06e4c",
-          "to": "#7a4528",
-          "tolerance": 0.1
-        },
-        {
-          "from": "#b36343",
-          "to": "#6e3d25",
-          "tolerance": 0.1
-        }
-      ]
-    },
-    {
-      "licence": "cc0-1.0",
-      "material": "flat",
-      "id": "lunapark-entrance",
-      "pack": "coaster-kit",
-      "source": "park-entrance.glb",
-      "scale": 5,
-      "centerXZ": true,
-      "maxTriangles": 1000,
-      "remap": [
-        {
-          "from": "#d1d1e2",
-          "to": "#d6d6d2",
-          "tolerance": 0.12
-        },
-        {
-          "from": "#f2bf99",
-          "to": "#c8a272",
-          "tolerance": 0.2
-        },
-        {
-          "from": "#585abf",
-          "to": "#24467a",
-          "tolerance": 0.12
-        },
-        {
-          "from": "#b8c1e7",
-          "to": "#8a939b",
-          "tolerance": 0.35
-        },
-        {
-          "from": "#8b91ae",
-          "to": "#5f6770",
-          "tolerance": 0.2
-        },
-        {
-          "from": "#eb6246",
-          "to": "#7a2323",
-          "tolerance": 0.13
-        },
-        {
-          "from": "#d3554e",
-          "to": "#6e1f1f",
-          "tolerance": 0.12
-        },
-        {
-          "from": "#eb9268",
-          "to": "#a67c52",
-          "tolerance": 0.3
-        },
-        {
-          "from": "#658dd6",
-          "to": "#2f4a7a",
-          "tolerance": 0.12
-        },
-        {
-          "from": "#ff952f",
-          "to": "#b08d57",
-          "tolerance": 0.15
-        },
-        {
-          "from": "#ffd061",
-          "to": "#d6b46a",
-          "tolerance": 0.12
-        },
-        {
-          "from": "#c06e4c",
-          "to": "#7a4528",
-          "tolerance": 0.1
-        },
-        {
-          "from": "#b36343",
-          "to": "#6e3d25",
-          "tolerance": 0.1
-        }
-      ]
-    },
-    {
-      "licence": "cc0-1.0",
-      "material": "flat",
-      "id": "lunapark-stall-drinks",
-      "pack": "coaster-kit",
-      "source": "stall-drinks.glb",
-      "scale": 2.8,
-      "centerXZ": true,
-      "maxTriangles": 300,
-      "remap": [
-        {
-          "from": "#d1d1e2",
-          "to": "#d6d6d2",
-          "tolerance": 0.12
-        },
-        {
-          "from": "#f2bf99",
-          "to": "#c8a272",
-          "tolerance": 0.2
-        },
-        {
-          "from": "#585abf",
-          "to": "#24467a",
-          "tolerance": 0.12
-        },
-        {
-          "from": "#b8c1e7",
-          "to": "#8a939b",
-          "tolerance": 0.35
-        },
-        {
-          "from": "#8b91ae",
-          "to": "#5f6770",
-          "tolerance": 0.2
-        },
-        {
-          "from": "#eb6246",
-          "to": "#7a2323",
-          "tolerance": 0.13
-        },
-        {
-          "from": "#d3554e",
-          "to": "#6e1f1f",
-          "tolerance": 0.12
-        },
-        {
-          "from": "#eb9268",
-          "to": "#a67c52",
-          "tolerance": 0.3
-        },
-        {
-          "from": "#658dd6",
-          "to": "#2f4a7a",
-          "tolerance": 0.12
-        },
-        {
-          "from": "#c06e4c",
-          "to": "#7a4528",
-          "tolerance": 0.1
-        },
-        {
-          "from": "#b36343",
-          "to": "#6e3d25",
-          "tolerance": 0.1
-        }
-      ]
-    },
-    {
-      "licence": "cc0-1.0",
-      "material": "flat",
-      "id": "lunapark-stall-food",
-      "pack": "coaster-kit",
-      "source": "stall-food.glb",
-      "scale": 2.8,
-      "centerXZ": true,
-      "maxTriangles": 420,
-      "remap": [
-        {
-          "from": "#d1d1e2",
-          "to": "#d6d6d2",
-          "tolerance": 0.12
-        },
-        {
-          "from": "#f2bf99",
-          "to": "#c8a272",
-          "tolerance": 0.2
-        },
-        {
-          "from": "#585abf",
-          "to": "#24467a",
-          "tolerance": 0.12
-        },
-        {
-          "from": "#b8c1e7",
-          "to": "#8a939b",
-          "tolerance": 0.35
-        },
-        {
-          "from": "#8b91ae",
-          "to": "#5f6770",
-          "tolerance": 0.2
-        },
-        {
-          "from": "#eb6246",
-          "to": "#7a2323",
-          "tolerance": 0.13
-        },
-        {
-          "from": "#d3554e",
-          "to": "#6e1f1f",
-          "tolerance": 0.12
-        },
-        {
-          "from": "#eb9268",
-          "to": "#a67c52",
-          "tolerance": 0.3
-        },
-        {
-          "from": "#658dd6",
-          "to": "#2f4a7a",
-          "tolerance": 0.12
-        },
-        {
-          "from": "#c06e4c",
-          "to": "#7a4528",
-          "tolerance": 0.1
-        },
-        {
-          "from": "#b36343",
-          "to": "#6e3d25",
-          "tolerance": 0.1
-        }
-      ]
-    },
-    {
-      "licence": "cc0-1.0",
       "material": "foliage",
       "id": "palm-bend",
       "pack": "nature-kit",
@@ -913,63 +635,6 @@
           "to": "#7a5030",
           "tolerance": 0.66,
           "mode": "shade"
-        }
-      ]
-    },
-    {
-      "licence": "cc0-1.0",
-      "material": "flat",
-      "id": "queue-straight",
-      "pack": "coaster-kit",
-      "source": "queue-straight.glb",
-      "scale": 2.4,
-      "centerXZ": true,
-      "maxTriangles": 100,
-      "remap": [
-        {
-          "from": "#d1d1e2",
-          "to": "#d6d6d2",
-          "tolerance": 0.12
-        },
-        {
-          "from": "#f2bf99",
-          "to": "#c8a272",
-          "tolerance": 0.2
-        },
-        {
-          "from": "#585abf",
-          "to": "#24467a",
-          "tolerance": 0.12
-        },
-        {
-          "from": "#b8c1e7",
-          "to": "#8a939b",
-          "tolerance": 0.35
-        },
-        {
-          "from": "#8b91ae",
-          "to": "#5f6770",
-          "tolerance": 0.2
-        },
-        {
-          "from": "#eb6246",
-          "to": "#7a2323",
-          "tolerance": 0.13
-        },
-        {
-          "from": "#d3554e",
-          "to": "#6e1f1f",
-          "tolerance": 0.12
-        },
-        {
-          "from": "#eb9268",
-          "to": "#a67c52",
-          "tolerance": 0.3
-        },
-        {
-          "from": "#658dd6",
-          "to": "#2f4a7a",
-          "tolerance": 0.12
         }
       ]
     },
@@ -1671,157 +1336,6 @@
       "lowTriangles": 450
     },
     {
-      "id": "coaster-straight",
-      "pack": "coaster-kit",
-      "source": "coaster-steel-straight.glb",
-      "scale": 2,
-      "offset": [0, 2, 0],
-      "groundY": false,
-      "material": "flat",
-      "maxTriangles": 600,
-      "licence": "cc0-1.0",
-      "remap": [
-        {
-          "from": "#658dd6",
-          "to": "#b9b3a6",
-          "tolerance": 0.1
-        },
-        {
-          "from": "#585abf",
-          "to": "#4a4742",
-          "tolerance": 0.12
-        }
-      ]
-    },
-    {
-      "id": "coaster-corner",
-      "pack": "coaster-kit",
-      "source": "coaster-steel-corner-small.glb",
-      "scale": 2,
-      "offset": [0, 2, 0],
-      "groundY": false,
-      "material": "flat",
-      "maxTriangles": 600,
-      "licence": "cc0-1.0",
-      "remap": [
-        {
-          "from": "#658dd6",
-          "to": "#b9b3a6",
-          "tolerance": 0.1
-        },
-        {
-          "from": "#585abf",
-          "to": "#4a4742",
-          "tolerance": 0.12
-        }
-      ]
-    },
-    {
-      "id": "coaster-ramp",
-      "pack": "coaster-kit",
-      "source": "coaster-steel-straight-hill-complete.glb",
-      "scale": 2,
-      "offset": [0, 2, 0],
-      "groundY": false,
-      "material": "flat",
-      "maxTriangles": 700,
-      "licence": "cc0-1.0",
-      "remap": [
-        {
-          "from": "#658dd6",
-          "to": "#b9b3a6",
-          "tolerance": 0.1
-        },
-        {
-          "from": "#585abf",
-          "to": "#4a4742",
-          "tolerance": 0.12
-        }
-      ]
-    },
-    {
-      "id": "coaster-bump",
-      "pack": "coaster-kit",
-      "source": "coaster-steel-straight-bump-up.glb",
-      "scale": 2,
-      "offset": [0, 2, 0],
-      "groundY": false,
-      "material": "flat",
-      "maxTriangles": 700,
-      "licence": "cc0-1.0",
-      "remap": [
-        {
-          "from": "#658dd6",
-          "to": "#b9b3a6",
-          "tolerance": 0.1
-        },
-        {
-          "from": "#585abf",
-          "to": "#4a4742",
-          "tolerance": 0.12
-        }
-      ]
-    },
-    {
-      "id": "coaster-support",
-      "pack": "coaster-kit",
-      "source": "support-large.glb",
-      "scale": 2,
-      "material": "flat",
-      "maxTriangles": 60,
-      "licence": "cc0-1.0",
-      "remap": [
-        {
-          "from": "#6794d9",
-          "to": "#8d8981",
-          "tolerance": 0.1
-        },
-        {
-          "from": "#5b66c4",
-          "to": "#4d4a45",
-          "tolerance": 0.14
-        }
-      ]
-    },
-    {
-      "id": "lunapark-drum",
-      "pack": "polyhaven",
-      "centerXZ": true,
-      "atlas": {
-        "group": "lunapark"
-      },
-      "licence": "cc0-1.0",
-      "source": "barrel_03/barrel_03_1k.gltf",
-      "maxTriangles": 240,
-      "lowTriangles": 180
-    },
-    {
-      "id": "lunapark-crate",
-      "pack": "polyhaven",
-      "centerXZ": true,
-      "scale": 1.4,
-      "atlas": {
-        "group": "lunapark"
-      },
-      "licence": "cc0-1.0",
-      "source": "wooden_crate_01/wooden_crate_01_1k.gltf",
-      "maxTriangles": 220,
-      "lowTriangles": 160
-    },
-    {
-      "id": "lunapark-dartboard",
-      "pack": "polyhaven",
-      "centerXZ": true,
-      "scale": 2.2,
-      "atlas": {
-        "group": "lunapark"
-      },
-      "licence": "cc0-1.0",
-      "source": "dartboard/dartboard_1k.gltf",
-      "maxTriangles": 200,
-      "lowTriangles": 100
-    },
-    {
       "id": "gym-weight-bench",
       "pack": "sketchfab-gym",
       "source": "weight_bench.glb",
@@ -2521,7 +2035,7 @@
       "centerXZ": false,
       "groundY": false,
       "maxTriangles": 9000,
-      "lowTriangles": 2600,
+      "lowTriangles": 1650,
       "yawDeg": 90,
       "offset": [0, -16.3688, 0],
       "keepNodes": [
@@ -2604,7 +2118,7 @@
       "centerXZ": false,
       "groundY": false,
       "maxTriangles": 1300,
-      "lowTriangles": 260,
+      "lowTriangles": 190,
       "yawDeg": 90,
       "offset": [-10.5058, -16.3688, 0],
       "keepNodes": [
@@ -2645,22 +2159,13 @@
       "source": "ferris_wheel.glb",
       "scale": 0.0037,
       "centerXZ": false,
-      "groundY": true,
-      "maxTriangles": 7000,
-      "lowTriangles": 2000,
+      "groundY": false,
+      "maxTriangles": 5200,
+      "lowTriangles": 700,
       "yawDeg": 90,
+      "offset": [0, -2.01, 0],
       "keepNodes": [
-        "Object001_house_0",
-        "Object002_house_0",
-        "Object005_Material #2_0",
-        "Object005_Material #14_0",
-        "Plane001__0",
-        "Plane002_Material #14_0",
-        "Object007_Material #2_0",
         "Object008_planks_0",
-        "Plane003_house_0",
-        "Cylinder003_house_0",
-        "Box007_Material #44_0",
         "Line130_Material #43_0",
         "Line131_Material #43_0",
         "Line132_perila_0",
@@ -2673,19 +2178,10 @@
         "Line139_perila_0",
         "Line140_perila_0",
         "Line141_perila_0",
-        "Line142_perila_0",
-        "Line143_perila_0",
-        "Line144_perila_0",
-        "Line145_perila_0",
-        "Line146_perila_0",
-        "Line147_perila_0",
-        "Line148_perila_0"
+        "Line143_perila_0"
       ],
       "recolor": {
-        "Material_43": "#d8d2c4",
-        "Material_2": "#2f4a63",
-        "Material_14": "#a9713a",
-        "Material_44": "#4a4f55"
+        "Material_43": "#d8d2c4"
       },
       "material": "flat",
       "quantize": true,
@@ -2699,10 +2195,11 @@
       "centerXZ": false,
       "groundY": false,
       "maxTriangles": 6000,
-      "lowTriangles": 2600,
+      "lowTriangles": 1400,
       "yawDeg": -103,
-      "offset": [0, -0.75, 0],
+      "offset": [0, -0.72, 0],
       "drop": {
+        "nodes": ["pCube35_surfaceShader3_0", "pCylinder100_surfaceShader3_0"],
         "materials": ["Tent", "Grass", "horse_white", "Horse_black"]
       },
       "atlas": {
@@ -2724,9 +2221,9 @@
       "centerXZ": false,
       "groundY": false,
       "maxTriangles": 11000,
-      "lowTriangles": 4200,
+      "lowTriangles": 2400,
       "yawDeg": 4.7023,
-      "offset": [0, -0.75, 0],
+      "offset": [0, -0.72, 0],
       "drop": {
         "nodes": [
           "polySurface428_Tent_0",
@@ -2760,7 +2257,7 @@
       "centerXZ": false,
       "groundY": true,
       "maxTriangles": 1300,
-      "lowTriangles": 380,
+      "lowTriangles": 230,
       "yawDeg": -85.2977,
       "offset": [3.9113, 0, 0],
       "keepNodes": ["feather8_horse_white_0"],
@@ -2779,7 +2276,7 @@
       "centerXZ": false,
       "groundY": true,
       "maxTriangles": 1300,
-      "lowTriangles": 380,
+      "lowTriangles": 230,
       "yawDeg": -55.346,
       "offset": [2.4078, 0, 0],
       "keepNodes": ["feather13_Horse_black_0"],
@@ -2798,7 +2295,7 @@
       "centerXZ": true,
       "groundY": true,
       "maxTriangles": 6500,
-      "lowTriangles": 2200,
+      "lowTriangles": 1400,
       "atlas": {
         "group": "fair",
         "tile": 256
@@ -2814,7 +2311,7 @@
       "centerXZ": true,
       "groundY": true,
       "maxTriangles": 20000,
-      "lowTriangles": 5000,
+      "lowTriangles": 3600,
       "yawDeg": 90,
       "drop": {
         "materials": ["carrinho"]
@@ -2831,7 +2328,7 @@
       "centerXZ": true,
       "groundY": true,
       "maxTriangles": 2600,
-      "lowTriangles": 900,
+      "lowTriangles": 500,
       "yawDeg": -90,
       "atlas": {
         "group": "fair",
@@ -2851,7 +2348,7 @@
       "centerXZ": true,
       "groundY": true,
       "maxTriangles": 2800,
-      "lowTriangles": 650,
+      "lowTriangles": 400,
       "atlas": {
         "group": "fair",
         "tile": 128,
@@ -2870,7 +2367,7 @@
       "centerXZ": true,
       "groundY": true,
       "maxTriangles": 6000,
-      "lowTriangles": 2000,
+      "lowTriangles": 800,
       "material": "flat",
       "quantize": true,
       "licence": "cc-by-4.0"
@@ -2883,7 +2380,7 @@
       "centerXZ": true,
       "groundY": true,
       "maxTriangles": 6000,
-      "lowTriangles": 1700,
+      "lowTriangles": 1200,
       "drop": {
         "nodes": ["sky_sky_0", "Plane8126_grass_0", "Plane008_Material #42_0", "Line014_tinsel_0"]
       },
@@ -2905,7 +2402,7 @@
       "centerXZ": true,
       "groundY": true,
       "maxTriangles": 3000,
-      "lowTriangles": 1000,
+      "lowTriangles": 600,
       "drop": {
         "materials": ["cristal"]
       },
@@ -2935,7 +2432,7 @@
       "centerXZ": true,
       "groundY": true,
       "maxTriangles": 3000,
-      "lowTriangles": 1300,
+      "lowTriangles": 600,
       "material": "flat",
       "quantize": true,
       "licence": "cc-by-4.0"
@@ -3074,7 +2571,7 @@
       "centerXZ": true,
       "groundY": true,
       "maxTriangles": 3600,
-      "lowTriangles": 1000,
+      "lowTriangles": 650,
       "atlas": {
         "group": "fair",
         "tile": 512,
@@ -3093,7 +2590,7 @@
       "centerXZ": true,
       "groundY": true,
       "maxTriangles": 7000,
-      "lowTriangles": 1700,
+      "lowTriangles": 650,
       "atlas": {
         "group": "fair",
         "tile": 256,
@@ -3115,7 +2612,7 @@
       "centerXZ": false,
       "groundY": true,
       "maxTriangles": 6000,
-      "lowTriangles": 1400,
+      "lowTriangles": 600,
       "drop": {
         "materials": ["glas", "POPCORN"],
         "boxes": [
@@ -3143,7 +2640,7 @@
       "centerXZ": true,
       "groundY": true,
       "maxTriangles": 4000,
-      "lowTriangles": 1000,
+      "lowTriangles": 600,
       "drop": {
         "materials": ["blinn4", "lambert11"]
       },
@@ -3165,7 +2662,7 @@
       "centerXZ": true,
       "groundY": true,
       "maxTriangles": 3000,
-      "lowTriangles": 1300,
+      "lowTriangles": 550,
       "drop": {
         "materials": ["Backdrop", "Netting"]
       },
@@ -3204,7 +2701,7 @@
       "centerXZ": true,
       "groundY": true,
       "maxTriangles": 1600,
-      "lowTriangles": 450,
+      "lowTriangles": 280,
       "keepNodes": ["Object_7", "Object_8", "Object_9", "Object_10"],
       "material": "flat",
       "quantize": true,
@@ -3218,7 +2715,7 @@
       "centerXZ": true,
       "groundY": true,
       "maxTriangles": 2000,
-      "lowTriangles": 500,
+      "lowTriangles": 300,
       "keepNodes": ["Object_26", "Object_27", "Object_28", "Object_29", "bow_bear__FRONT_427414_0"],
       "material": "flat",
       "quantize": true,
@@ -3232,7 +2729,7 @@
       "centerXZ": true,
       "groundY": true,
       "maxTriangles": 2600,
-      "lowTriangles": 700,
+      "lowTriangles": 380,
       "atlas": {
         "group": "fair",
         "tile": 128
@@ -3256,7 +2753,7 @@
       "centerXZ": true,
       "groundY": true,
       "maxTriangles": 300,
-      "lowTriangles": 120,
+      "lowTriangles": 60,
       "keepNodes": ["Object_6"],
       "recolor": {
         "white": "#ffffff"

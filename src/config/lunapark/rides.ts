@@ -1,6 +1,8 @@
+import type { Vec3 } from "@/lib/geometry";
+
 import { CAROUSEL } from "./carousel";
 import type { RideId } from "./names";
-import { SHIP } from "./ship";
+import { SHIP, SHIP_PLATFORM } from "./ship";
 import { WHEEL } from "./wheel";
 
 /**
@@ -26,6 +28,12 @@ export interface RideSpec {
   slots: number;
   /** Where the character stands to board and where it stands after getting off, facing the ride (degrees, 0 = +z). */
   boarding: { x: number; z: number; yawDeg: number };
+  /**
+   * The way from the boarding point up to beside the seat, when there are stairs between them: the
+   * character walks it before it sits down and back after it stands up (world, metres; the points
+   * after the boarding point, the heights those of the feet).
+   */
+  walkway?: readonly Vec3[];
   posture: RidePosture;
   /** Click volumes: the boarding platform and the body of the ride (upright cylinders). */
   click: readonly RideClickVolume[];
@@ -36,20 +44,11 @@ export const RIDES: Record<RideId, RideSpec> = {
     id: "wheel",
     kind: "rotary",
     slots: WHEEL.cabinCount,
-    boarding: {
-      x: WHEEL.center.x,
-      z: WHEEL.center.z + WHEEL.platform.offsetZ + WHEEL.platform.depth / 2 + 1,
-      yawDeg: 180,
-    },
+    boarding: { x: WHEEL.center.x, z: WHEEL.center.z + WHEEL.boardingDz, yawDeg: 180 },
     posture: "sit",
     click: [
-      { x: WHEEL.center.x, z: WHEEL.center.z, radiusM: 4, heightM: 8 },
-      {
-        x: WHEEL.center.x,
-        z: WHEEL.center.z + WHEEL.platform.offsetZ,
-        radiusM: 2.4,
-        heightM: 2.5,
-      },
+      { x: WHEEL.center.x, z: WHEEL.center.z, radiusM: 4.4, heightM: 9 },
+      { x: WHEEL.center.x, z: WHEEL.center.z + WHEEL.boardingDz, radiusM: 2.4, heightM: 2.5 },
     ],
   },
   carousel: {
@@ -58,36 +57,43 @@ export const RIDES: Record<RideId, RideSpec> = {
     slots: CAROUSEL.horseCount,
     boarding: {
       x: CAROUSEL.center.x,
-      z: CAROUSEL.center.z + CAROUSEL.solidRadiusM + 0.9,
+      z: CAROUSEL.center.z + CAROUSEL.solidRadiusM + CAROUSEL.boardingOffM,
       yawDeg: 180,
     },
     posture: "astride",
-    click: [{ x: CAROUSEL.center.x, z: CAROUSEL.center.z, radiusM: 6.5, heightM: 6 }],
+    click: [{ x: CAROUSEL.center.x, z: CAROUSEL.center.z, radiusM: 5.6, heightM: 7 }],
   },
   ship: {
     id: "ship",
     kind: "pendulum",
-    slots: SHIP.benches.count,
+    slots: SHIP.benches.xs.length,
+    // At the foot of the stairs east of the platform; up them, along the platform, to beside the bench.
     boarding: {
-      x: SHIP.center.x,
-      z: SHIP.center.z + SHIP.platform.offsetZ + SHIP.platform.depth / 2 + 1,
-      yawDeg: 180,
+      x: SHIP_PLATFORM.stairsFootX + SHIP.platform.standOffM,
+      z: SHIP_PLATFORM.z,
+      yawDeg: -90,
     },
+    walkway: [
+      { x: SHIP_PLATFORM.stairsFootX, y: 0, z: SHIP_PLATFORM.z },
+      { x: SHIP_PLATFORM.maxX, y: SHIP.platform.height, z: SHIP_PLATFORM.z },
+      {
+        x: SHIP.center.x + (SHIP.benches.xs[SHIP.boardingBench] ?? 0),
+        y: SHIP.platform.height,
+        z: SHIP_PLATFORM.z,
+      },
+    ],
     posture: "sitHold",
     click: [
-      { x: SHIP.center.x, z: SHIP.center.z, radiusM: 6, heightM: 8 },
-      {
-        x: SHIP.center.x,
-        z: SHIP.center.z + SHIP.platform.offsetZ,
-        radiusM: 1.8,
-        heightM: 2.5,
-      },
+      { x: SHIP.center.x, z: SHIP.center.z, radiusM: 5.6, heightM: 8.5 },
+      { x: SHIP_PLATFORM.stairsFootX - 1, z: SHIP_PLATFORM.z, radiusM: 1.8, heightM: 3 },
     ],
   },
 };
 
 /** Getting on and off, the same for the three rides. */
 export const RIDE_SIM = {
+  /** On a ride's stairs and platform the character walks at this speed. */
+  walkMps: 1.9,
   /**
    * "İn" brings the ride to a stop first; it gives up after this long and the character gets off at
    * once (the wheel's worst case is about 16 s).

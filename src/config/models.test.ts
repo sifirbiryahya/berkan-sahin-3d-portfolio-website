@@ -233,13 +233,11 @@ describe("the fun fair's pack (stage 18, docs/adr/0024)", () => {
 });
 
 describe("the models loaded before the square is shown (stage 17A)", () => {
-  // The square's bench is from the Coaster Kit too, so the coaster is named by its track pieces.
-  it("are the square's and the motor boat: no gym, coaster track or textured model", () => {
+  it("are the square's and the motor boat: no gym, fun fair or textured model", () => {
     expect(WORLD_MODEL_IDS).toEqual([...SQUARE_MODEL_IDS, DISTRICT_MODELS.pier.boat]);
-    const track: readonly string[] = Object.values(DISTRICT_MODELS.lunaparkCoaster);
     const late = WORLD_MODEL_IDS.filter((id) => {
       const entry = modelEntry(id);
-      return !entry || entry.atlas || entry.pack === "sketchfab-gym" || track.includes(id);
+      return !entry || entry.atlas || entry.pack.startsWith("sketchfab-");
     });
     expect(late).toEqual([]);
   });

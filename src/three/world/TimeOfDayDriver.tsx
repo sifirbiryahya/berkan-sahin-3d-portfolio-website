@@ -10,6 +10,7 @@ import { useSettingsStore } from "@/store/settings";
 import { getProbe, type SceneProbe } from "../core/probe";
 import { useReducedMotion } from "../core/useReducedMotion";
 import { glassBloomGain, type MaterialSet } from "../materials/createMaterialSet";
+import { applyNightGlow } from "../materials/nightGlow";
 import { updateNightPool } from "../materials/nightPool";
 import { applyNightSurfaces } from "./nightSurfaces";
 import {
@@ -30,7 +31,7 @@ export interface TimeOfDayDriverProps {
 /**
  * The shared materials that follow the time of day: the warm glass of windows and lanterns (it is
  * unlit, so at night it outshines the lit walls), the sand and the planks (a night colour gain), the
- * night light pools of the districts, the far mountains and the clouds. A room shows
+ * fun fair's pictures (a faint glow at night), the night light pools of the districts, the far mountains and the clouds. A room shows
  * the glass as built, so it is put back while a room is on the screen.
  */
 function applyMaterials(
@@ -44,6 +45,7 @@ function applyMaterials(
   // The night look of the sand and the planks, and the light pools of the districts (hidden by day).
   const night = squareShown ? live.night : 0;
   applyNightSurfaces(materials, night);
+  applyNightGlow(night);
   updateNightPool(materials.nightPool, night, flickerTime, flickerMoves);
   materials.backdrop.color.copy(live.scenery);
   materials.cloud.color.copy(live.clouds).multiplyScalar(CLOUDS.gain);

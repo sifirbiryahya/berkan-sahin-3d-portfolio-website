@@ -2,7 +2,8 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import { InstancedMesh, type Object3D } from "three";
 
-import { LUNAPARK_NAMES, type RideId } from "@/config/lunapark/names";
+import { CAROUSEL } from "@/config/lunapark/carousel";
+import { LUNAPARK_NAMES, horseMeshName, type RideId } from "@/config/lunapark/names";
 import { FRAME_PRIORITY, MAX_FRAME_DT_S } from "@/config/scene";
 
 import type { PlayerSim } from "../character/playerSim";
@@ -21,37 +22,39 @@ export interface RideDriverProps {
   active: boolean;
 }
 
-/** What the scene calls the pieces of each ride that the driver moves. */
-const PIECES: Record<RideId, { pivot: string; instances: string | null }> = {
-  wheel: { pivot: LUNAPARK_NAMES.pivot.wheel, instances: LUNAPARK_NAMES.cabins },
-  carousel: { pivot: LUNAPARK_NAMES.pivot.carousel, instances: LUNAPARK_NAMES.horses },
-  ship: { pivot: LUNAPARK_NAMES.pivot.ship, instances: null },
+/** What the scene calls the instances of each ride that the driver moves. */
+const INSTANCES: Record<RideId, readonly string[]> = {
+  wheel: [LUNAPARK_NAMES.cabins],
+  carousel: CAROUSEL.ringRadiiM.map((_, kind) => horseMeshName(kind)),
+  ship: [],
 };
 
 function setPieces(
   runtime: RideRuntime,
   pivot: Object3D | null,
-  instances: InstancedMesh | null,
+  instances: readonly InstancedMesh[],
 ): void {
   runtime.pivot = pivot;
   runtime.instances = instances;
   forgetDrawnPose(runtime);
 }
 
-/** Finds the pivot and the instances of every ride in the fun fair (they are null while it is not built). */
+/** Finds the pivot and the instances of every ride in the fun fair (none while it is not built). */
 function resolvePieces(life: SquareLife, districts: DistrictState): void {
   const group = districts.groups.get("lunapark");
   for (const id of RIDE_ORDER) {
-    const runtime = life.rides[id];
-    const names = PIECES[id];
-    const pivot = group?.getObjectByName(names.pivot) ?? null;
-    const found = names.instances ? (group?.getObjectByName(names.instances) ?? null) : null;
-    setPieces(runtime, pivot, found instanceof InstancedMesh ? found : null);
+    const pivot = group?.getObjectByName(LUNAPARK_NAMES.pivot[id]) ?? null;
+    const found = INSTANCES[id].map((name) => group?.getObjectByName(name));
+    setPieces(
+      life.rides[id],
+      pivot,
+      found.filter((mesh) => mesh instanceof InstancedMesh),
+    );
   }
 }
 
 function releasePieces(life: SquareLife): void {
-  for (const id of RIDE_ORDER) setPieces(life.rides[id], null, null);
+  for (const id of RIDE_ORDER) setPieces(life.rides[id], null, []);
 }
 
 /**

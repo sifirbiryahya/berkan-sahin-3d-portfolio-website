@@ -100,7 +100,7 @@ export interface SceneProbe {
     ride: {
       id: string;
       slot: number;
-      phase: "none" | "waiting" | "boarding" | "running" | "stopping";
+      phase: "none" | "waiting" | "climbing" | "boarding" | "running" | "stopping" | "leaving";
       angle: number;
       seatY: number;
     };

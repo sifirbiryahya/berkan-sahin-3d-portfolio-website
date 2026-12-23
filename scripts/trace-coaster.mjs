@@ -34,6 +34,12 @@ const MIDDLE_SIDES = 5;
 const RAIL_SIDES = 4;
 const POINTS = 240;
 const DIGITS = 3;
+/**
+ * The train runs against the order the rail was swept in: out of the station (the one level stretch),
+ * over the two hills and only then through the loop. The way starts where its first cart stands in
+ * the station: this swept point.
+ */
+const STATION_POINT = 146;
 /** Places looked at between two rings of a running rail. */
 const RAIL_STEPS = 10;
 
@@ -173,11 +179,15 @@ for (const [k, at] of way.entries()) {
 }
 if (dot(ups[0], ups[POINTS - 1]) < 0) throw new Error("the way comes home upside down");
 
+const fromStation = (list) =>
+  list.map((_, k) => list[(STATION_POINT - k + POINTS) % POINTS] ?? list[0]);
+const [points, upward] = [fromStation(way), fromStation(ups)];
+
 const round = (values) => values.map((value) => Number(value.toFixed(DIGITS)));
 const json = JSON.stringify({
   lengthM: Number(length.toFixed(DIGITS)),
-  points: way.map(round),
-  ups: ups.map(round),
+  points: points.map(round),
+  ups: upward.map(round),
 });
 await writeFile(OUT, await format(json, { ...(await resolveConfig(OUT)), filepath: OUT }));
 const heights = way.map(([, y]) => y);
@@ -185,5 +195,5 @@ process.stdout.write(
   `${POINTS} points, ${length.toFixed(1)} m, height ${Math.min(...heights).toFixed(1)}..${Math.max(...heights).toFixed(1)} m\n`,
 );
 for (let k = 0; k < POINTS; k += 8) {
-  process.stdout.write(`${k}: ${round(way[k]).join(" ")}  up ${round(ups[k]).join(" ")}\n`);
+  process.stdout.write(`${k}: ${round(points[k]).join(" ")}  up ${round(upward[k]).join(" ")}\n`);
 }

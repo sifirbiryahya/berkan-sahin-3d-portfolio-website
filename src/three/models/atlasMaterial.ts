@@ -1,5 +1,6 @@
 import { DoubleSide, MeshStandardMaterial, Vector2 } from "three";
 
+import { glowAtNight } from "../materials/nightGlow";
 import type { AtlasTextures } from "./atlasTextures";
 
 /** The atlas pictures carry roughness and metalness; the scalars only scale them (glTF: both 1). */
@@ -19,10 +20,10 @@ const GLTF_NORMAL_SCALE = new Vector2(1, -1);
  * The one material every model of an atlas group is drawn with (one draw call). Colour, normal map
  * (not on tiers without one) and orm come from the group's pictures; following glTF, the roughness
  * map reads the green and the metalness map the blue channel of orm. The material does not own the
- * textures (the cache does).
+ * textures (the cache does). A colour-only group (the fun fair's) glows faintly at night.
  */
 export function createAtlasMaterial(textures: AtlasTextures): MeshStandardMaterial {
-  return new MeshStandardMaterial({
+  const material = new MeshStandardMaterial({
     name: `atlas-${textures.group}`,
     map: textures.color,
     // The geometry's colour is white; a room may tint a piece of furniture through it (`tint` of a model item).
@@ -37,4 +38,6 @@ export function createAtlasMaterial(textures: AtlasTextures): MeshStandardMateri
     // of their triangles face against their normals, which a front-face-only material would cut out.
     side: DoubleSide,
   });
+  if (!textures.orm) glowAtNight(material);
+  return material;
 }

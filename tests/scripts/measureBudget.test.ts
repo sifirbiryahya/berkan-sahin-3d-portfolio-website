@@ -61,10 +61,10 @@ describe("the triangle and room budgets per quality tier (docs/adr/0022)", () =>
     expect(budgetRoomTriangles("high")).toBe(120_000);
   });
 
-  it("gives the room view 100 MB of texture memory on medium and high, and keeps 60 MB on low", () => {
+  it("gives the room view 122 MB of texture memory on medium and high, and keeps 60 MB on low", () => {
     expect(budgetRoomTextureMegabytes("low")).toBe(60);
-    expect(budgetRoomTextureMegabytes("medium")).toBe(100);
-    expect(budgetRoomTextureMegabytes("high")).toBe(100);
+    expect(budgetRoomTextureMegabytes("medium")).toBe(122);
+    expect(budgetRoomTextureMegabytes("high")).toBe(122);
   });
 
   it("leaves the draw call limits exactly as the owner set them", () => {

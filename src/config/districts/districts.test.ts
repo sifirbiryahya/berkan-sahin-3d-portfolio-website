@@ -44,11 +44,10 @@ describe("the district registry", () => {
     ]);
   });
 
-  it("gives the garden room for its flowers: a bigger triangle budget than the others (the gym's machines have their own, stage 16)", () => {
+  it("gives the garden room for its flowers: a bigger triangle budget than the others (the gym's machines and the fun fair's models have their own, stages 16 and 18)", () => {
     expect(DISTRICTS.garden.budget).toEqual({ drawCalls: 25, triangles: 45_000 });
-    for (const district of DISTRICT_LIST.filter(
-      (entry) => entry.id !== "garden" && entry.id !== "gym",
-    )) {
+    const own = ["garden", "gym", "lunapark"];
+    for (const district of DISTRICT_LIST.filter((entry) => !own.includes(entry.id))) {
       expect(district.budget.triangles, district.id).toBeLessThan(
         DISTRICTS.garden.budget.triangles,
       );

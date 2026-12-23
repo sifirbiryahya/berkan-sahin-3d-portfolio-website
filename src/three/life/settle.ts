@@ -17,13 +17,13 @@ const Y_AXIS = new Vector3(0, 1, 0);
  */
 export function settleMount(
   mount: PlayerMount,
-  from: { x: number; z: number; yaw: number },
+  from: { x: number; y?: number; z: number; yaw: number },
   elapsedS: number,
 ): void {
   const t = Math.min(elapsedS / SEATING.sitDownS, 1);
   if (t >= 1) return;
   const eased = MathUtils.smoothstep(t, 0, 1);
-  standing.set(from.x, 0, from.z);
+  standing.set(from.x, from.y ?? 0, from.z);
   standingTurn.setFromAxisAngle(Y_AXIS, from.yaw);
   mount.position.lerpVectors(standing, mount.position, eased);
   // `slerpQuaternions` copies its first argument into the receiver first: the target must be a copy.

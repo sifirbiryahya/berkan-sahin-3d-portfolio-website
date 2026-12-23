@@ -2,24 +2,27 @@ import { PALETTE } from "../palette";
 import { HALF, vec, type BeamPart, type BoxPart } from "./parts";
 
 /**
- * The ferris wheel (stage 12F, docs/adr/0019 and 0020): a steel lattice wheel on chrome legs with
- * open painted cabins (maroon, navy, bone, forest) that hang from its rim and stay upright. Its
- * frame, hub and legs are drawn with the shiny metal material (stage 15E'; brass collars and caps). The wheel stands in the x-y plane, so it shows its face to the
- * camera (which looks north, -z). World coordinates, metres, sRGB hex colours. Angles measured on
+ * The ferris wheel: a lattice wheel on splayed legs with open painted cabins that hang from its rim
+ * and stay upright. It is the Sketchfab wheel (stage 18, docs/adr/0024, `FAIR_MODELS.wheel`), and the
+ * measures here are that model's: the hub, the rim and the seat, its wooden deck level with the
+ * ground and the rails round it. The wheel of boxes and beams (stage 12F) is drawn to the same
+ * measures when the model did not load. The wheel stands in the x-y plane, so it shows its face to
+ * the camera (which looks north, -z). World coordinates, metres, sRGB hex colours. Angles measured on
  * the wheel: 0 is the bottom, positive turns towards +x (the cabin at the bottom goes up on the
  * east side).
  */
 
 export const WHEEL = {
-  center: { x: -56, z: 64 },
-  hubY: 14,
-  radiusM: 11.5,
+  center: { x: -58.5, z: 63 },
+  hubY: 14.36,
+  /** From the hub to the cabins' hooks. */
+  radiusM: 10.545,
   /** Cabins on the rim, and slots to board: one per cabin. */
   cabinCount: 12,
   /** The two rims stand this far either side of the cabins' plane. */
-  rimOffsetZ: 1.1,
+  rimOffsetZ: 1.55,
   rimSegments: 24,
-  rimBeamM: 0.26,
+  rimBeamM: 0.36,
   spokeBeamM: 0.13,
   crossBeamM: 0.12,
   hubSizeM: 1.3,
@@ -27,7 +30,15 @@ export const WHEEL = {
   latticeRadii: [0.5, 0.78],
   latticeBeamM: 0.08,
   /** A string of bulbs along each spoke's front face (from this share of the radius out to the rim, evenly) and a ring on the hub. */
-  spokeBulbs: { perSpoke: 5, fromShare: 0.2, toShare: 0.92, hubRing: 12, hubRingRadiusM: 1.15 },
+  spokeBulbs: {
+    perSpoke: 5,
+    fromShare: 0.3,
+    toShare: 0.92,
+    hubRing: 12,
+    hubRingRadiusM: 1.9,
+    /** The hub's bulbs stand in front of its painted star. */
+    hubFrontZ: 2.95,
+  },
   colors: {
     frame: PALETTE.warmChrome,
     frameShade: PALETTE.warmSteel,
@@ -56,40 +67,54 @@ export const WHEEL = {
     tieShare: 0.55,
     tieBeamM: 0.2,
   },
-  /** The four legs: from the axle ends down to the ground, splayed along z (and a little along x). */
-  legs: { groundDx: 2.4, groundDz: 6.2, axleDz: 1.5, beamM: 0.42, solidRadiusM: 0.4 },
-  axle: { lengthM: 3.4, beamM: 0.5 },
-  /** The low loading platform in front of the lowest cabin (on the camera's side). */
-  platform: {
-    width: 5,
-    depth: 2,
-    /** The lowest cabin's floor is this high: the platform meets it (hub height - radius - hang + floor). */
-    height: 0.42,
-    offsetZ: 1.9,
-    color: "#9b6a45",
-    trim: PALETTE.oxblood,
-    trimM: 0.08,
-    trimOverhangM: 0.1,
+  /** The four legs: from the axle ends down to the ground, splayed along x (and a little along z). */
+  legs: { groundDx: 7, groundDz: 3.55, axleDz: 2.4, beamM: 0.42, solidRadiusM: 0.5 },
+  axle: { lengthM: 5, beamM: 0.5 },
+  /**
+   * The wooden deck the wheel stands on, level with the ground (it is walked on): half its size,
+   * and its rails as lines from one end to the other, relative to the wheel's middle. The front is
+   * open in the middle, where the visitor gets on, and at its corners.
+   */
+  deck: {
+    halfWidth: 8.44,
+    halfDepth: 4.77,
+    topM: 0.04,
+    color: "#7a4f2a",
+    rails: [
+      { id: "back", from: { x: -8.4, z: -4.63 }, to: { x: 8.4, z: -4.63 } },
+      { id: "west", from: { x: -8.37, z: -4.4 }, to: { x: -8.37, z: 4.2 } },
+      { id: "east", from: { x: 8.37, z: -4.4 }, to: { x: 8.37, z: 4.2 } },
+      { id: "front-west", from: { x: -4.4, z: 4.6 }, to: { x: -1.73, z: 4.6 } },
+      { id: "front-east", from: { x: 1.84, z: 4.6 }, to: { x: 4.51, z: 4.6 } },
+    ],
+    railHeightM: 0.86,
+    railM: 0.06,
+    /** A rail is solid this wide. */
+    railSolidM: 0.3,
   },
+  /** The visitor gets on from the deck, this far in front of the wheel's plane. */
+  boardingDz: 2.7,
   /** The lower part of the wheel, where cabins pass at head height: closed off for walkers. */
-  lowerSolid: { halfWidth: 7.8, depth: 2.4 },
+  lowerSolid: { halfWidth: 8.2, depth: 2.9 },
   /**
    * Bulbs along both rims (`rimPerSide` on each, the low tier hangs the share `foliageScale` of them),
    * on the front spokes (`spokeBulbs`) and on the hub. They all merge into the wheel's one bulb mesh.
    */
-  bulbs: { rimPerSide: 96, radiusM: 0.11, spokeRadiusM: 0.09, hubRadiusM: 0.3 },
+  bulbs: { rimPerSide: 96, ringM: 10.8, radiusM: 0.11, spokeRadiusM: 0.09, hubRadiusM: 0.3 },
   /** Cabin: open, with half walls, a roof and a bench; its origin is the hook on the rim, the body hangs below. */
   cabin: {
-    hangM: 2.2,
-    width: 1.9,
+    hangM: 3.3,
+    width: 2.4,
     depth: 1.6,
     floorM: 0.12,
-    wallHeightM: 0.95,
+    wallHeightM: 1.9,
     wallM: 0.1,
-    benchHeightM: 0.45,
+    benchHeightM: 1.48,
     benchDepthM: 0.5,
     /** The bench sits against the back (north) wall; the rider faces south. */
     benchZ: -0.7,
+    /** The rider sits this far beside the cabin's middle, where its pole stands. */
+    seatX: -1,
     roofM: 0.16,
     roofOverhangM: 0.18,
     roofHeightM: 0.35,
@@ -151,8 +176,9 @@ export function wheelBulbCounts(foliageScale: number): {
   };
 }
 
-/** Where the cabin's seat is relative to its hook: straight below, on the bench. */
+/** Where the cabin's seat is relative to its hook: below it, on the bench. */
 export const WHEEL_SEAT = {
+  x: WHEEL.cabin.seatX,
   y: -WHEEL.cabin.hangM + WHEEL.cabin.floorM + WHEEL.cabin.benchHeightM,
   z: WHEEL.cabin.benchZ + WHEEL.cabin.benchDepthM / 2,
 } as const;

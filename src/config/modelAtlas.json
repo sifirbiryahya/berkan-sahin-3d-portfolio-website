@@ -136,27 +136,6 @@
         }
       }
     },
-    "lunapark": {
-      "tile": 256,
-      "padding": 8,
-      "sizes": {
-        "low": {
-          "color": 256,
-          "normal": 0,
-          "orm": 256
-        },
-        "medium": {
-          "color": 512,
-          "normal": 256,
-          "orm": 256
-        },
-        "high": {
-          "color": 512,
-          "normal": 256,
-          "orm": 256
-        }
-      }
-    },
     "fair": {
       "tile": 64,
       "padding": 8,

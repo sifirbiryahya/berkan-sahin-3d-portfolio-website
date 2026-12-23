@@ -5,8 +5,8 @@ import { GYM_FLOODLIGHTS, gymFloodlightSpots, hallFloodlightSpots } from "./gym/
 import { GYM_HALL, awningBulbs } from "./gym/hall";
 import { GYM_PLATFORM } from "./gym/layout";
 import { CAROUSEL } from "./lunapark/carousel";
-import { LIGHT_POSTS, LIGHT_STRINGS } from "./lunapark/decor";
-import { LUNAPARK_LANTERNS } from "./lunapark/props";
+import { LIGHT_POSTS, LIGHT_STRINGS, LUNAPARK_LANTERNS } from "./lunapark/decor";
+import { FAIR_PLACES } from "./lunapark/places";
 import { FIRE_PIT, GARDEN_DECK } from "./garden/camp";
 import { GARDEN_LAMPS } from "./garden/lamps";
 import { GARDEN_BENCH, GARDEN_BENCHES } from "./garden/structures";
@@ -20,14 +20,13 @@ import {
   pierPoolSpots,
 } from "./nightPools";
 import { PARK_LAMPS } from "./park/decor";
-import { DART_STALL } from "./lunapark/props";
 import { PIER_DECK, PIER_HEAD, PIER_LAMPS, PIER_TOP_Y } from "./pier";
 
 const LOW_TIER_SCALE = 0.5;
 /** A pool's middle may sit on the edge of its clip box, no farther out. */
 const EDGE_TOLERANCE_M = 1e-6;
-/** Strings and lanterns are not the only pools of the fun fair: the three rides and the three fronts add six. */
-const BASE_POOLS = 6;
+/** Besides the strings, lanterns and placed models: the three rides, the entrance and the arrival. */
+const BASE_POOLS = 5;
 /** No pool may be this bright at its middle: the light path would blow out. */
 const MAX_PEAK = 0.6;
 
@@ -96,12 +95,15 @@ describe("the fun fair's light pools", () => {
     }
   });
 
-  it("lie under the carousel, the wheel, the ship, the entrance, the booth and the dart stall", () => {
+  it("lie under the carousel, the wheel, the ship, the entrance and in front of every lit stall", () => {
     expect(spots.some((spot) => spot.x === CAROUSEL.center.x && spot.z === CAROUSEL.center.z)).toBe(
       true,
     );
     expect(spots.length).toBeGreaterThanOrEqual(
-      LIGHT_STRINGS.length + LUNAPARK_LANTERNS.length + BASE_POOLS,
+      LIGHT_STRINGS.length +
+        LUNAPARK_LANTERNS.length +
+        FAIR_PLACES.filter((place) => place.light).length +
+        BASE_POOLS,
     );
   });
 
@@ -226,16 +228,6 @@ describe("the pond's lamp", () => {
 
   it("stands beside the bench, not in the view of who sits on it", () => {
     expect(Math.abs((lamp?.x ?? 0) - (bench?.x ?? 0))).toBeGreaterThan(GARDEN_BENCH.length / 2);
-  });
-});
-
-describe("the dart stall's inner pool (stage 15 QA)", () => {
-  it("lies on the floor inside the stall, not only in front of it", () => {
-    const inside = lunaparkPoolSpots().find(
-      (spot) => spot.x === DART_STALL.x && spot.z === DART_STALL.z,
-    );
-    expect(inside).toBeDefined();
-    expect(inside?.radiusX).toBeLessThanOrEqual(DART_STALL.widthM);
   });
 });
 

@@ -1,7 +1,7 @@
 import { Matrix4 } from "three";
 
-import { CAROUSEL } from "@/config/lunapark/carousel";
-import { SHIP } from "@/config/lunapark/ship";
+import { CAROUSEL, horseRingM } from "@/config/lunapark/carousel";
+import { SHIP, benchXOf } from "@/config/lunapark/ship";
 import { WHEEL, WHEEL_SEAT } from "@/config/lunapark/wheel";
 
 import { slotAngle } from "./rideMotion";
@@ -40,7 +40,7 @@ export function cabinMatrix(wheelAngle: number, slot: number, out: Matrix4): Mat
 export function cabinSeatMatrix(wheelAngle: number, slot: number, out: Matrix4): Matrix4 {
   const angle = cabinAngle(wheelAngle, slot);
   return out.makeTranslation(
-    WHEEL.center.x + WHEEL.radiusM * Math.sin(angle),
+    WHEEL.center.x + WHEEL.radiusM * Math.sin(angle) + WHEEL_SEAT.x,
     WHEEL.hubY - WHEEL.radiusM * Math.cos(angle) + WHEEL_SEAT.y,
     WHEEL.center.z + WHEEL_SEAT.z,
   );
@@ -77,9 +77,9 @@ export function horseMatrix(carouselAngle: number, slot: number, out: Matrix4): 
   const y = CAROUSEL.platformHeightM + CAROUSEL.horseBaseM + horseBob(carouselAngle, slot);
   out.makeRotationY(around + QUARTER_TURN);
   return out.setPosition(
-    CAROUSEL.ringRadiusM * Math.sin(around),
+    horseRingM(slot) * Math.sin(around),
     y,
-    CAROUSEL.ringRadiusM * Math.cos(around),
+    horseRingM(slot) * Math.cos(around),
   );
 }
 
@@ -88,19 +88,14 @@ export function horseSeatMatrix(carouselAngle: number, slot: number, out: Matrix
   // The pivot (the platform's turn about its middle), the horse on its ring, the saddle on the horse.
   out.makeRotationY(carouselAngle).setPosition(CAROUSEL.center.x, 0, CAROUSEL.center.z);
   horseMatrix(carouselAngle, slot, scratch);
-  scratchB.makeTranslation(0, CAROUSEL.horse.seatM, 0);
+  scratchB.makeTranslation(0, CAROUSEL.horse.seatM, CAROUSEL.horse.seatZ);
   return out.multiply(scratch).multiply(scratchB);
-}
-
-/** The x of the bench in `slot` along the hull (the middle bench is at 0). */
-export function benchX(slot: number): number {
-  return (slot - (SHIP.benches.count - 1) / 2) * SHIP.benches.spacingM;
 }
 
 /** The seat of the bench in `slot` in the ship pivot's frame (at rest): on the bench, the hull's keel under it. */
 export function benchLocal(slot: number, out: Matrix4): Matrix4 {
   return out.makeTranslation(
-    benchX(slot),
+    benchXOf(slot),
     -SHIP.armM + SHIP.hull.keelM + SHIP.benches.seatM,
     SHIP.benches.z,
   );

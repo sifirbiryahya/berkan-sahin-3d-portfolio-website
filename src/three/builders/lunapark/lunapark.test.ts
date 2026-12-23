@@ -4,24 +4,24 @@ import { describe, expect, it } from "vitest";
 import { DISTRICTS, boxContains, mainGate, type GroundBox } from "@/config/districts";
 import {
   CAROUSEL,
-  LUNAPARK_ARCH_MODEL,
+  COASTER,
+  COASTER_LINE,
+  FAIR_PLACES,
   LUNAPARK_BENCHES,
-  LUNAPARK_BIN_SOLID_M,
   LUNAPARK_BOUNDS,
   LUNAPARK_NAMES,
-  LUNAPARK_QUEUE_FOOTPRINT,
-  LUNAPARK_STALL_FOOTPRINT,
-  LUNAPARK_STALLS,
   LUNAPARK_USABLES,
   RIDES,
   RIDE_IDS,
-  TICKET_BOOTH,
   WHEEL,
+  horseMeshName,
   lunaparkObstacles,
+  rideMeshName,
   type LunaparkObstacle,
 } from "@/config/lunapark";
 import { NIGHT_POOL_NAMES } from "@/config/nightPools";
-import { DISTRICT_MODELS, DISTRICT_MODEL_IDS } from "@/config/models";
+import { LUNAPARK_LOW_TRIANGLES } from "@/config/districts/lunapark";
+import { DISTRICT_MODEL_IDS, FAIR_ATLAS_GROUP, FAIR_MODELS } from "@/config/models";
 import { SPAWN_POINT } from "@/config/world";
 import { degToRad } from "@/lib/geometry";
 import { createFlatMaterialSet } from "@/three/materials/createMaterialSet";
@@ -35,13 +35,14 @@ import { createSquareLife } from "../../life/squareLife";
 import { districtBuildStages, createDistrictsGroup, buildDistricts } from "../buildDistricts";
 import { districtGroupName } from "../contract";
 import { countStats } from "../stats";
-import { createLunaparkBatches } from "./batches";
 import { createLunapark } from "./createLunapark";
-import { addArch, addStalls } from "./entrance";
 
 const grid = getWorldGrid();
 // The real baked models (public/models), as the browser loads them.
-const models = await loadModelSetFromDisk(DISTRICT_MODEL_IDS);
+const [models, lowModels] = await Promise.all([
+  loadModelSetFromDisk(DISTRICT_MODEL_IDS),
+  loadModelSetFromDisk(DISTRICT_MODEL_IDS, "low"),
+]);
 const mats = createFlatMaterialSet();
 const lunapark = DISTRICTS.lunapark;
 
@@ -50,33 +51,27 @@ const HALF = 1 / 2;
 const SHELL_CALLS = 2;
 /** The quality tiers' foliage scales (config/quality.ts: low 0.5, medium and high 1). */
 const LOW_TIER_SCALE = 0.5;
-/** The plan's own target under the district's limit (docs/plans/stage-12f-lunapark.md, B2). */
 /** How far a slanted beam may reach under the ground at its foot (metres). */
 const LEG_SINK_M = 0.15;
-const TRIANGLE_TARGET = 25_000;
-/**
- * The fun fair's meshes without models, in the order they are added: stage 15E' added the standing
- * metal and the carousel's and the ship's moving metal (the wheel's frame became metal itself).
- */
+/** The fun fair drawn by code alone (no model loaded) is far lighter than with its models. */
+const PLAIN_TRIANGLES = 40_000;
+/** The fun fair's meshes when no model loaded: what stands, each ride's own meshes, the light pools. */
 const MESH_NAMES = [
   LUNAPARK_NAMES.flat,
   LUNAPARK_NAMES.metal,
   LUNAPARK_NAMES.bulbs,
-  LUNAPARK_NAMES.wheel,
-  LUNAPARK_NAMES.wheelBulbs,
+  rideMeshName("wheel", "metal"),
+  rideMeshName("wheel", "bulbs"),
   LUNAPARK_NAMES.cabins,
-  LUNAPARK_NAMES.carousel,
-  LUNAPARK_NAMES.carouselMetal,
-  LUNAPARK_NAMES.carouselBulbs,
-  LUNAPARK_NAMES.horses,
-  LUNAPARK_NAMES.ship,
-  LUNAPARK_NAMES.shipMetal,
-  // Stage 15F: the ship's bulbs on the glass material, and the night light pools (one instanced mesh).
-  LUNAPARK_NAMES.shipBulbs,
+  rideMeshName("carousel", "flat"),
+  rideMeshName("carousel", "metal"),
+  rideMeshName("carousel", "bulbs"),
+  horseMeshName(0),
+  rideMeshName("ship", "flat"),
+  rideMeshName("ship", "metal"),
+  rideMeshName("ship", "bulbs"),
   NIGHT_POOL_NAMES.lunapark,
 ];
-/** With the models loaded the props' atlas mesh joins them (one more draw call). */
-const MESH_NAMES_WITH_MODELS = [...MESH_NAMES, LUNAPARK_NAMES.atlas];
 
 function boxOf(obstacle: LunaparkObstacle): GroundBox {
   if (obstacle.kind === "circle") {
@@ -155,12 +150,20 @@ describe("the fun fair's layout", () => {
   it("lets no solid of one ride lie on a solid of another, or on the dressing", () => {
     const shapes = lunaparkObstacles().map((obstacle) => ({ obstacle, box: boxOf(obstacle) }));
     const clashes: string[] = [];
-    // The parts of one ride (its legs, hull, platform) meet by design.
+    // The parts of one ride (its legs, hull, platform) and the ring of a garden meet by design.
     const rideOf = (id: string) => id.split(":").slice(0, 2).join(":");
     shapes.forEach((a, index) => {
       for (const b of shapes.slice(index + 1)) {
         const [first, second] = [a.obstacle.id, b.obstacle.id];
-        if (/^lunapark:(wheel|ship)/.test(first) && rideOf(first) === rideOf(second)) continue;
+        if (/^lunapark:(wheel|ship|garden)/.test(first) && rideOf(first) === rideOf(second)) {
+          continue;
+        }
+        if (a.obstacle.kind === "circle" && b.obstacle.kind === "circle") {
+          const { center, radius } = a.obstacle;
+          const apart = Math.hypot(center.x - b.obstacle.center.x, center.z - b.obstacle.center.z);
+          if (apart < radius + b.obstacle.radius) clashes.push(`${first} / ${second}`);
+          continue;
+        }
         const overlap =
           a.box.minX + 0.02 < b.box.maxX - 0.02 &&
           b.box.minX + 0.02 < a.box.maxX - 0.02 &&
@@ -245,47 +248,6 @@ describe("the fun fair on the navigation grid", () => {
   });
 });
 
-describe("the gatehouse, stalls, bins and queue barriers without their models (stage 15E)", () => {
-  /** How close a corner of the drawn box must be to the corner of its obstacle (metres). */
-  const CORNER_TOLERANCE_M = 1e-3;
-  const solids = lunaparkObstacles().filter((o) => /^lunapark:(arch|stall|bin|queue)/.test(o.id));
-  const batches = createLunaparkBatches();
-  addArch(batches);
-  addStalls(batches);
-  const positions = batches.flat
-    .toMesh("fallback", new MeshBasicMaterial())
-    .geometry.getAttribute("position");
-
-  const hasVertexAt = (x: number, z: number): boolean => {
-    for (let i = 0; i < positions.count; i += 1) {
-      if (
-        Math.abs(positions.getX(i) - x) < CORNER_TOLERANCE_M &&
-        Math.abs(positions.getZ(i) - z) < CORNER_TOLERANCE_M
-      ) {
-        return true;
-      }
-    }
-    return false;
-  };
-
-  it("has an obstacle for each of the four kinds", () => {
-    for (const kind of ["arch", "stall", "bin", "queue"]) {
-      expect(
-        solids.some((o) => o.id.startsWith(`lunapark:${kind}`)),
-        kind,
-      ).toBe(true);
-    }
-  });
-
-  it("draws a box on every one of their obstacles, so none is an invisible wall", () => {
-    for (const obstacle of solids) {
-      const box = boxOf(obstacle);
-      expect(hasVertexAt(box.minX, box.minZ), obstacle.id).toBe(true);
-      expect(hasVertexAt(box.maxX, box.maxZ), obstacle.id).toBe(true);
-    }
-  });
-});
-
 describe("the fun fair's build cost", () => {
   const full = countStats(createLunapark(mats));
   const medium = countStats(createLunapark(mats, 1));
@@ -299,11 +261,11 @@ describe("the fun fair's build cost", () => {
     ] as const) {
       expect(stats.meshes + SHELL_CALLS, tier).toBeLessThanOrEqual(lunapark.budget.drawCalls);
       expect(stats.triangles, tier).toBeLessThanOrEqual(lunapark.budget.triangles);
-      expect(stats.triangles, tier).toBeLessThan(TRIANGLE_TARGET);
+      expect(stats.triangles, tier).toBeLessThan(PLAIN_TRIANGLES);
     }
   });
 
-  it("is fourteen meshes on every tier (the thinning leaves out parts, not calls)", () => {
+  it("is the same meshes on every tier (the thinning leaves out parts, not calls)", () => {
     expect(full.meshes).toBe(MESH_NAMES.length);
     expect(medium.meshes).toBe(MESH_NAMES.length);
     expect(low.meshes).toBe(MESH_NAMES.length);
@@ -319,7 +281,7 @@ describe("the fun fair's meshes", () => {
   const fullGroup = createLunapark(mats);
   const lowGroup = createLunapark(mats, LOW_TIER_SCALE);
 
-  it("are named and counted: fourteen, each once", () => {
+  it("are named and counted, each once", () => {
     for (const group of [fullGroup, lowGroup]) {
       expect(group.name).toBe(LUNAPARK_NAMES.group);
       const names: string[] = [];
@@ -332,7 +294,7 @@ describe("the fun fair's meshes", () => {
 
   it("draw the cabins and the horses as twelve instances each, on every tier", () => {
     for (const group of [fullGroup, lowGroup]) {
-      for (const name of [LUNAPARK_NAMES.cabins, LUNAPARK_NAMES.horses]) {
+      for (const name of [LUNAPARK_NAMES.cabins, horseMeshName(0)]) {
         const mesh = group.getObjectByName(name);
         expect(mesh, name).toBeInstanceOf(InstancedMesh);
         expect((mesh as InstancedMesh).count, name).toBe(12);
@@ -359,8 +321,9 @@ describe("the fun fair's meshes", () => {
     expect(flat.castShadow).toBe(true);
     for (const name of [
       LUNAPARK_NAMES.bulbs,
-      LUNAPARK_NAMES.wheelBulbs,
-      LUNAPARK_NAMES.carouselBulbs,
+      rideMeshName("wheel", "bulbs"),
+      rideMeshName("carousel", "bulbs"),
+      rideMeshName("ship", "bulbs"),
     ]) {
       const bulbs = fullGroup.getObjectByName(name) as Mesh;
       expect(bulbs.castShadow, name).toBe(false);
@@ -380,7 +343,7 @@ describe("the fun fair's staged build (docs/adr/0019)", () => {
     expect(stages[stages.length - 1]?.name).toBe("district:lunapark:content");
   });
 
-  it("adds only the shell to the scene until its last stage, then its fourteen meshes", () => {
+  it("adds only the shell to the scene until its last stage, then its meshes", () => {
     const target = createDistrictsGroup();
     const stages = districtBuildStages(mats, undefined, [lunapark]);
     for (const stage of stages.slice(0, -1)) {
@@ -423,104 +386,74 @@ describe("the fun fair's staged build (docs/adr/0019)", () => {
   });
 });
 
-describe("the fun fair with its baked models (stage 15E)", () => {
-  /** How far a hand-written footprint may be from the baked model's own bounds (metres). */
-  const FOOTPRINT_TOLERANCE_M = 0.15;
-  /** Vertices this low stand on the ground: the footing of a building (the bridge of the gatehouse is higher). */
-  const FOOTING_Y_M = 0.05;
-  const ids = DISTRICT_MODELS.lunapark;
+describe("the fun fair with its baked models (stage 18)", () => {
+  /** How far a hand-written footprint may be from the model's own bounds (metres). */
+  const FOOTPRINT_TOLERANCE_M = 0.45;
   const full = createLunapark(mats, 1, models);
-  const stats = countStats(full);
+  const low = createLunapark(mats, LOW_TIER_SCALE, lowModels);
 
-  /** The size of a model's bounds along x and z once it is turned by `yawDeg` (a quarter turn swaps them). */
-  const footprintOf = (id: string, yawDeg: number) => {
-    const size = models.boundsOf(id).getSize(new Vector3());
-    const turned = Math.abs(Math.sin(degToRad(yawDeg))) > HALF;
-    return turned ? { alongX: size.z, alongZ: size.x } : { alongX: size.x, alongZ: size.z };
-  };
+  it("draws what stands and each ride's model with the one atlas material of the group", () => {
+    const material = models.atlasMaterial(FAIR_ATLAS_GROUP);
+    for (const name of [
+      LUNAPARK_NAMES.atlas,
+      rideMeshName("carousel", "atlas"),
+      rideMeshName("ship", "atlas"),
+      horseMeshName(0),
+      horseMeshName(1),
+    ]) {
+      const mesh = full.getObjectByName(name);
+      expect(mesh, name).toBeInstanceOf(Mesh);
+      expect((mesh as Mesh).material, name).toBe(material);
+    }
+  });
 
-  it("builds the same named meshes as without them and the atlas mesh of the props", () => {
-    const names: string[] = [];
-    full.traverse((object) => {
-      if (object instanceof Mesh) names.push(object.name);
-    });
-    expect(names.sort()).toEqual([...MESH_NAMES_WITH_MODELS].sort());
+  it("shares the twelve horses between the two rings", () => {
+    for (const kind of [0, 1]) {
+      expect((full.getObjectByName(horseMeshName(kind)) as InstancedMesh).count).toBe(6);
+    }
   });
 
   it("stays within the district's draw-call and triangle budget, shell included", () => {
+    const stats = countStats(full);
     expect(stats.meshes + SHELL_CALLS).toBeLessThanOrEqual(lunapark.budget.drawCalls);
     expect(stats.triangles).toBeLessThanOrEqual(lunapark.budget.triangles);
   });
 
-  it("stays within the budget on the low tier too", () => {
-    const low = countStats(createLunapark(mats, LOW_TIER_SCALE, models));
-    expect(low.meshes + SHELL_CALLS).toBeLessThanOrEqual(lunapark.budget.drawCalls);
-    expect(low.triangles).toBeLessThanOrEqual(lunapark.budget.triangles);
+  it("keeps the low tier's version far lighter", () => {
+    const stats = countStats(low);
+    expect(stats.meshes + SHELL_CALLS).toBeLessThanOrEqual(lunapark.budget.drawCalls);
+    expect(stats.triangles).toBeLessThanOrEqual(LUNAPARK_LOW_TRIANGLES);
   });
 
-  it("has every model it draws", () => {
-    for (const id of Object.values(ids)) expect(models.has(id), id).toBe(true);
-    expect(models.has(DISTRICT_MODELS.bin)).toBe(true);
-  });
-
-  it("has stall footprints that match the baked stalls", () => {
-    for (const stall of LUNAPARK_STALLS) {
-      const id = stall.kind === "food" ? ids.stallFood : ids.stallDrinks;
-      const { alongX, alongZ } = footprintOf(id, stall.yawDeg);
-      expect(Math.abs(alongX - LUNAPARK_STALL_FOOTPRINT.alongX), stall.id).toBeLessThanOrEqual(
-        FOOTPRINT_TOLERANCE_M,
-      );
-      expect(Math.abs(alongZ - LUNAPARK_STALL_FOOTPRINT.alongZ), stall.id).toBeLessThanOrEqual(
-        FOOTPRINT_TOLERANCE_M,
-      );
+  it("has a model for every placed thing, and a footprint of the model's own size", () => {
+    for (const place of FAIR_PLACES) {
+      expect(models.has(place.model), place.id).toBe(true);
+      const size = models.boundsOf(place.model).getSize(new Vector3()).multiplyScalar(place.scale);
+      // A tent's guy ropes and a balloon's strings reach past what a walker bumps into.
+      expect(place.footprint.width, place.id).toBeLessThanOrEqual(size.x + FOOTPRINT_TOLERANCE_M);
+      expect(place.footprint.depth, place.id).toBeLessThanOrEqual(size.z + FOOTPRINT_TOLERANCE_M);
+      expect(place.footprint.width, place.id).toBeGreaterThan(size.x * HALF);
+      expect(place.footprint.depth, place.id).toBeGreaterThan(size.z * HALF);
+      expect(Math.abs(place.heightM - size.y), place.id).toBeLessThanOrEqual(FOOTPRINT_TOLERANCE_M);
     }
   });
 
-  it("has a queue footprint that matches the baked queue piece", () => {
-    const { alongX, alongZ } = footprintOf(ids.queueStraight, 0);
-    expect(Math.abs(alongX - LUNAPARK_QUEUE_FOOTPRINT.length)).toBeLessThanOrEqual(
-      FOOTPRINT_TOLERANCE_M,
-    );
-    expect(Math.abs(alongZ - LUNAPARK_QUEUE_FOOTPRINT.width)).toBeLessThanOrEqual(
-      FOOTPRINT_TOLERANCE_M,
-    );
+  it("keeps the carousel's garden inside its solid ring and its platform off the ring", () => {
+    const { garden, solidRadiusM, platformRadiusM } = CAROUSEL;
+    const { max } = models.boundsOf(FAIR_MODELS.carousel.garden);
+    expect(Math.abs(max.x - garden.outerM)).toBeLessThan(FOOTPRINT_TOLERANCE_M);
+    expect(solidRadiusM).toBeGreaterThan(platformRadiusM);
+    expect(solidRadiusM).toBeLessThan(garden.innerM);
   });
 
-  it("has a bin radius that matches the baked bin", () => {
-    const size = models.boundsOf(DISTRICT_MODELS.bin).getSize(new Vector3());
-    expect(Math.abs(size.x / 2 - LUNAPARK_BIN_SOLID_M)).toBeLessThanOrEqual(FOOTPRINT_TOLERANCE_M);
-    expect(Math.abs(size.z / 2 - LUNAPARK_BIN_SOLID_M)).toBeLessThanOrEqual(FOOTPRINT_TOLERANCE_M);
-  });
-
-  it("has a booth footprint (its width and depth turned by its yaw) that matches the baked booth", () => {
-    const { alongX, alongZ } = footprintOf(ids.booth, TICKET_BOOTH.yawDeg);
-    expect(Math.abs(alongX - TICKET_BOOTH.footprint.alongX)).toBeLessThanOrEqual(
-      FOOTPRINT_TOLERANCE_M,
-    );
-    expect(Math.abs(alongZ - TICKET_BOOTH.footprint.alongZ)).toBeLessThanOrEqual(
-      FOOTPRINT_TOLERANCE_M,
-    );
-  });
-
-  it("has gatehouse buildings that match the baked gatehouse's footings", () => {
-    const position = models.geometryOf(ids.entrance).getAttribute("position");
-    let inner = Infinity;
-    let outer = -Infinity;
-    for (let i = 0; i < position.count; i += 1) {
-      const x = position.getX(i);
-      if (position.getY(i) > FOOTING_Y_M || x <= 0) continue;
-      inner = Math.min(inner, x);
-      outer = Math.max(outer, x);
+  it("runs the roller coaster's rails inside its closed ground", () => {
+    const { minX, maxX, minZ, maxZ } = COASTER.solid;
+    for (const { x, y, z } of COASTER_LINE.points) {
+      expect(x).toBeGreaterThan(minX);
+      expect(x).toBeLessThan(maxX);
+      expect(z).toBeGreaterThan(minZ);
+      expect(z).toBeLessThan(maxZ);
+      expect(y).toBeGreaterThan(0);
     }
-    const { buildingOffsetX, buildingWidthM, buildingDepthM } = LUNAPARK_ARCH_MODEL;
-    expect(Math.abs(inner - (buildingOffsetX - buildingWidthM / 2))).toBeLessThanOrEqual(
-      FOOTPRINT_TOLERANCE_M,
-    );
-    expect(Math.abs(outer - (buildingOffsetX + buildingWidthM / 2))).toBeLessThanOrEqual(
-      FOOTPRINT_TOLERANCE_M,
-    );
-    expect(Math.abs(footprintOf(ids.entrance, 0).alongZ - buildingDepthM)).toBeLessThanOrEqual(
-      FOOTPRINT_TOLERANCE_M,
-    );
   });
 });

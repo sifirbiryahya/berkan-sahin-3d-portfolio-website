@@ -1,4 +1,4 @@
-import { Matrix4 } from "three";
+import { Matrix4, type InstancedMesh } from "three";
 
 import { CAROUSEL } from "@/config/lunapark/carousel";
 import { WHEEL } from "@/config/lunapark/wheel";
@@ -19,6 +19,20 @@ const scratch = new Matrix4();
 /** The angle last written to the scene, per ride runtime (so an unchanged ride writes nothing). */
 const drawn = new WeakMap<RideRuntime, number>();
 
+/** Places the instance of every slot (`rideRuntime.ts`: the slots go to the meshes in turn). */
+function placeInstances(
+  meshes: readonly InstancedMesh[],
+  slots: number,
+  angle: number,
+  matrixOf: (angle: number, slot: number, out: Matrix4) => Matrix4,
+): void {
+  for (let slot = 0; slot < slots; slot += 1) {
+    const mesh = meshes[slot % meshes.length];
+    mesh?.setMatrixAt(Math.floor(slot / meshes.length), matrixOf(angle, slot, scratch));
+  }
+  for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
+}
+
 /** Draws the ride where it is. Returns true when something was written. */
 export function applyRidePose(runtime: RideRuntime, force = false): boolean {
   const { pivot, instances } = runtime;
@@ -28,21 +42,11 @@ export function applyRidePose(runtime: RideRuntime, force = false): boolean {
   drawn.set(runtime, angle);
   if (runtime.id === "carousel") {
     pivot.rotation.y = angle;
-    if (instances) {
-      for (let slot = 0; slot < CAROUSEL.horseCount; slot += 1) {
-        instances.setMatrixAt(slot, horseMatrix(angle, slot, scratch));
-      }
-      instances.instanceMatrix.needsUpdate = true;
-    }
+    placeInstances(instances, CAROUSEL.horseCount, angle, horseMatrix);
     return true;
   }
   pivot.rotation.z = angle;
-  if (runtime.id === "wheel" && instances) {
-    for (let slot = 0; slot < WHEEL.cabinCount; slot += 1) {
-      instances.setMatrixAt(slot, cabinMatrix(angle, slot, scratch));
-    }
-    instances.instanceMatrix.needsUpdate = true;
-  }
+  if (runtime.id === "wheel") placeInstances(instances, WHEEL.cabinCount, angle, cabinMatrix);
   return true;
 }
 

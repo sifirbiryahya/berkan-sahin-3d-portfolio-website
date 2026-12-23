@@ -2,7 +2,7 @@ import { Matrix4, Quaternion, Vector3, type Object3D } from "three";
 
 import { CHARACTER } from "@/config/character";
 import { GYM_STATIONS, type Station } from "@/config/gym";
-import { RIDES, RIDE_SIM } from "@/config/lunapark/rides";
+import { RIDES, RIDE_SIM, type RideSpec } from "@/config/lunapark/rides";
 import type { RideId } from "@/config/lunapark/names";
 import type { ClickVolume } from "@/config/navigation";
 import { PARK_MOTION, SEESAW_REST_TILT } from "@/config/park";
@@ -45,6 +45,7 @@ import {
   type RideMode,
   type RideRuntimes,
 } from "../rides/rideRuntime";
+import { walkwaySpot, type WalkwaySpot } from "../rides/walkway";
 import {
   createBoatRuntime,
   distanceToDock,
@@ -799,18 +800,25 @@ function rideHipM(posture: Posture): number {
 }
 
 const rideSeatScratch = new Matrix4();
+const Y_AXIS = new Vector3(0, 1, 0);
 
 /**
  * Where the body of a rider is: on the ride's seat, worked out from the ride's motion state (the
  * ride has been stepped this frame; the cabins and horses are instances with no object to ask), the
- * hips sunk onto it. Over the first `sitDownS` of boarding it slides and turns there from where the
- * character stood (`from`).
+ * hips sunk onto it. Over the first `sitDownS` (of `settledS`) it slides and turns there from where
+ * the character stood (`from`); getting off onto a walkway runs the same way back.
  */
-function placeRideMount(sim: PlayerSim, life: SquareLife, activity: RidingActivity): void {
+function placeRideMount(
+  sim: PlayerSim,
+  life: SquareLife,
+  activity: RidingActivity,
+  settledS = activity.elapsedS,
+): void {
   sim.mount ??= { position: new Vector3(), quaternion: new Quaternion() };
   rideSeatMatrix(life.rides[activity.rideId], activity.slot, rideSeatScratch);
-  mountOnSeat(sim.mount, rideSeatScratch, 0, rideHipM(activity.posture));
-  settleMount(sim.mount, activity.from, activity.elapsedS);
+  const { posture } = life.rides[activity.rideId].spec;
+  mountOnSeat(sim.mount, rideSeatScratch, 0, rideHipM(posture));
+  settleMount(sim.mount, activity.from, settledS);
 }
 
 /** The character is the rider's place: the camera and what follows the follower go with it. */
@@ -839,7 +847,7 @@ function startRiding(
 ): void {
   const runtime = life.rides[rideId];
   const { boarding } = runtime.spec;
-  const from = { x: sim.follower.x, z: sim.follower.z, yaw: sim.follower.yaw };
+  const from = { x: sim.follower.x, z: sim.follower.z };
   sim.follower.yaw = degToRad(boarding.yawDeg);
   sim.activity = {
     kind: "riding",
@@ -850,8 +858,9 @@ function startRiding(
     version: versionOf(sim),
     elapsedS: 0,
     phaseS: 0,
-    from: { ...from, yaw: sim.follower.yaw },
+    from: { x: from.x, y: 0, z: from.z, yaw: sim.follower.yaw },
     phase: "waiting",
+    walkedM: 0,
     still: reducedMotion,
     motionChanges: 0,
   };
@@ -879,6 +888,67 @@ function beginBoarding(
   activity.phaseS = 0;
   placeRideMount(sim, life, activity);
   followRide(sim);
+}
+
+const walkSpot: WalkwaySpot = { x: 0, y: 0, z: 0, yaw: 0, done: false };
+
+/** The body stands on the ride's walkway, `walkedM` from the boarding point, facing the way it goes. */
+function placeOnWalkway(
+  sim: PlayerSim,
+  activity: RidingActivity,
+  spec: RideSpec,
+  down: boolean,
+): WalkwaySpot {
+  walkwaySpot(spec, activity.walkedM, down, walkSpot);
+  sim.mount ??= { position: new Vector3(), quaternion: new Quaternion() };
+  sim.mount.position.set(walkSpot.x, walkSpot.y, walkSpot.z);
+  sim.mount.quaternion.setFromAxisAngle(Y_AXIS, walkSpot.yaw);
+  followRide(sim);
+  sim.follower.yaw = walkSpot.yaw;
+  sim.follower.speed = RIDE_SIM.walkMps;
+  return walkSpot;
+}
+
+/** Up the stairs to beside the seat; there the character takes it (`beginBoarding`). */
+function stepClimbing(
+  sim: PlayerSim,
+  life: SquareLife,
+  activity: RidingActivity,
+  dt: number,
+): void {
+  const { spec } = life.rides[activity.rideId];
+  activity.walkedM += RIDE_SIM.walkMps * dt;
+  const spot = placeOnWalkway(sim, activity, spec, false);
+  if (!spot.done) return;
+  activity.from.x = spot.x;
+  activity.from.y = spot.y;
+  activity.from.z = spot.z;
+  activity.from.yaw = spot.yaw;
+  beginBoarding(sim, life, activity, activity.rideId, false);
+}
+
+/**
+ * Off the seat onto the platform (over `sitDownS`) and back down to the boarding point, where the
+ * activity ends.
+ */
+function stepLeaving(
+  sim: PlayerSim,
+  life: SquareLife,
+  activity: RidingActivity,
+  dt: number,
+  reducedMotion: boolean,
+): void {
+  const { spec } = life.rides[activity.rideId];
+  if (activity.phaseS < SEATING.sitDownS) {
+    placeRideMount(sim, life, activity, SEATING.sitDownS - activity.phaseS);
+    followRide(sim);
+    return;
+  }
+  activity.walkedM -= RIDE_SIM.walkMps * dt;
+  const { done, yaw } = placeOnWalkway(sim, activity, spec, true);
+  if (!done) return;
+  endActivity(sim, life, reducedMotion);
+  sim.follower.yaw = yaw;
 }
 
 /**
@@ -920,11 +990,18 @@ export function stepRides(
 /**
  * "İn": a ride that runs is asked to stop and to bring the rider's slot to the entrance (`stopping`,
  * "Dolap durduruluyor."); while it does, or before the ride has started, or under reduced motion
- * (which animates nothing), the character gets off at once ("Hemen in").
+ * (which animates nothing), the character gets off at once ("Hemen in"). On its way up a ride's
+ * stairs it turns round and walks back down.
  */
 function leaveRide(sim: PlayerSim, life: SquareLife, reducedMotion: boolean): void {
   const { activity } = sim;
   if (activity.kind !== "riding") return;
+  if (!reducedMotion && activity.phase === "climbing") {
+    activity.phase = "leaving";
+    // It stands already: straight to the walk down.
+    activity.phaseS = SEATING.sitDownS;
+    return;
+  }
   if (reducedMotion || activity.phase !== "running") {
     endActivity(sim, life, reducedMotion);
     return;
@@ -953,8 +1030,20 @@ function stepRiding(
     if (activity.phase !== "waiting") activity.motionChanges += 1;
   }
   if (activity.phase === "waiting") {
-    if (rideReadyToBoard(runtime))
-      beginBoarding(sim, life, activity, activity.rideId, reducedMotion);
+    if (!rideReadyToBoard(runtime)) return;
+    if (runtime.spec.walkway && !reducedMotion) activity.phase = "climbing";
+    else beginBoarding(sim, life, activity, activity.rideId, reducedMotion);
+    return;
+  }
+  if (activity.phase === "climbing") {
+    // Reduced motion turned on on the stairs: the seat is taken at once.
+    if (reducedMotion) beginBoarding(sim, life, activity, activity.rideId, true);
+    else stepClimbing(sim, life, activity, dt);
+    return;
+  }
+  if (activity.phase === "leaving") {
+    if (reducedMotion) endActivity(sim, life, true);
+    else stepLeaving(sim, life, activity, dt, reducedMotion);
     return;
   }
   if (activity.phase === "boarding" && activity.elapsedS >= SEATING.sitDownS) {
@@ -965,6 +1054,12 @@ function stepRiding(
     activity.phase === "stopping" &&
     (rideStoppedForRider(runtime, activity.slot) || activity.phaseS >= RIDE_SIM.stopTimeoutS)
   ) {
+    if (runtime.spec.walkway && !reducedMotion && rideStoppedForRider(runtime, activity.slot)) {
+      activity.phase = "leaving";
+      activity.phaseS = 0;
+      activity.posture = "stand";
+      return;
+    }
     endActivity(sim, life, reducedMotion);
     return;
   }

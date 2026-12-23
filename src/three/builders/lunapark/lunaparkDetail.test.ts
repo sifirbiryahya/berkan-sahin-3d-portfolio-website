@@ -3,15 +3,14 @@ import { describe, expect, it } from "vitest";
 
 import {
   CAROUSEL,
-  COASTER_WALK,
-  DART_STALL,
+  FAIR_PLACES,
+  LUNAPARK_BINS,
   LUNAPARK_LANTERNS,
   LUNAPARK_NAMES,
-  LUNAPARK_PROPS,
-  LUNAPARK_SIGN_BOARDS,
   WHEEL,
   carouselBulbCounts,
   lunaparkObstacles,
+  rideMeshName,
   shipBulbSpots,
   wheelBulbCounts,
   type LunaparkObstacle,
@@ -88,47 +87,6 @@ function isDrawnOn(points: { x: number; y: number; z: number }[], obstacle: Luna
   });
 }
 
-describe("the rides' metalwork (stage 15E')", () => {
-  const group = createLunapark(mats, 1, models);
-  const lowGroup = createLunapark(mats, LOW_TIER_SCALE, models);
-
-  it("draws the wheel's frame and the standing, carousel and ship steel with the metal material", () => {
-    for (const g of [group, lowGroup]) {
-      for (const name of [
-        LUNAPARK_NAMES.wheel,
-        LUNAPARK_NAMES.metal,
-        LUNAPARK_NAMES.carouselMetal,
-        LUNAPARK_NAMES.shipMetal,
-      ]) {
-        expect(mesh(g, name).material, name).toBe(mats.metal);
-      }
-    }
-  });
-
-  it("keeps the moving metal on the rides' pivots (casting no shadow) and the standing metal casting one", () => {
-    expect(mesh(group, LUNAPARK_NAMES.metal).castShadow).toBe(true);
-    const pivots = LUNAPARK_NAMES.pivot;
-    expect(
-      group.getObjectByName(pivots.carousel)?.getObjectByName(LUNAPARK_NAMES.carouselMetal),
-    ).toBeDefined();
-    expect(
-      group.getObjectByName(pivots.ship)?.getObjectByName(LUNAPARK_NAMES.shipMetal),
-    ).toBeDefined();
-    expect(
-      group.getObjectByName(pivots.wheel)?.getObjectByName(LUNAPARK_NAMES.wheel),
-    ).toBeDefined();
-    for (const name of [LUNAPARK_NAMES.carouselMetal, LUNAPARK_NAMES.shipMetal]) {
-      expect(mesh(group, name).castShadow, name).toBe(false);
-    }
-  });
-
-  it("draws the props with the atlas material of the set and as one mesh", () => {
-    const atlas = mesh(group, LUNAPARK_NAMES.atlas);
-    expect(atlas.material).toBe(models.atlasMaterial("lunapark"));
-    expect(trianglesOf(atlas.geometry)).toBeGreaterThan(0);
-  });
-});
-
 describe("the bulbs of the wheel and the carousel (stage 15E')", () => {
   const full = createLunapark(mats, 1, models);
   const low = createLunapark(mats, LOW_TIER_SCALE, models);
@@ -143,11 +101,11 @@ describe("the bulbs of the wheel and the carousel (stage 15E')", () => {
       [full, 1],
       [low, LOW_TIER_SCALE],
     ] as const) {
-      const wheel = mesh(group, LUNAPARK_NAMES.wheelBulbs);
+      const wheel = mesh(group, rideMeshName("wheel", "bulbs"));
       expect(trianglesOf(wheel.geometry) / BULB_TRIANGLES, `wheel ${scale}`).toBe(
         wheelBulbCounts(scale).total,
       );
-      const carousel = mesh(group, LUNAPARK_NAMES.carouselBulbs);
+      const carousel = mesh(group, rideMeshName("carousel", "bulbs"));
       expect(trianglesOf(carousel.geometry) / BULB_TRIANGLES, `carousel ${scale}`).toBe(
         carouselBulbCounts(scale).total,
       );
@@ -173,10 +131,9 @@ describe("the bulbs of the wheel and the carousel (stage 15E')", () => {
     expect(names.sort()).toEqual(
       [
         LUNAPARK_NAMES.bulbs,
-        LUNAPARK_NAMES.wheelBulbs,
-        LUNAPARK_NAMES.carouselBulbs,
-        // Stage 15F: the ship's gunwale bulbs left the flat ship mesh for a glass mesh of their own.
-        LUNAPARK_NAMES.shipBulbs,
+        rideMeshName("wheel", "bulbs"),
+        rideMeshName("carousel", "bulbs"),
+        rideMeshName("ship", "bulbs"),
       ].sort(),
     );
   });
@@ -188,25 +145,25 @@ describe("the ship's bulbs (stage 15F)", () => {
 
   it("are drawn with the glowing glass material, not the flat one, on every tier", () => {
     for (const g of [group, lowGroup]) {
-      expect(mesh(g, LUNAPARK_NAMES.shipBulbs).material).toBe(mats.glass);
-      expect(mesh(g, LUNAPARK_NAMES.ship).material).toBe(mats.flat);
+      expect(mesh(g, rideMeshName("ship", "bulbs")).material).toBe(mats.glass);
+      expect(mesh(g, rideMeshName("ship", "metal")).material).toBe(mats.metal);
     }
   });
 
   it("swing with the ship: they hang on its pivot, beside the hull, casting and receiving no shadow", () => {
     const pivot = group.getObjectByName(LUNAPARK_NAMES.pivot.ship);
-    const lights = pivot?.getObjectByName(LUNAPARK_NAMES.shipBulbs);
+    const lights = pivot?.getObjectByName(rideMeshName("ship", "bulbs"));
     expect(lights).toBeInstanceOf(Mesh);
     expect(lights?.parent).toBe(pivot);
-    expect(pivot?.getObjectByName(LUNAPARK_NAMES.ship)).toBeDefined();
-    const bulbs = mesh(group, LUNAPARK_NAMES.shipBulbs);
+    expect(pivot?.getObjectByName(rideMeshName("ship", "atlas"))).toBeDefined();
+    const bulbs = mesh(group, rideMeshName("ship", "bulbs"));
     expect(bulbs.castShadow).toBe(false);
     expect(bulbs.receiveShadow).toBe(false);
   });
 
-  it("are one bulb for each gunwale spot, and no longer part of the hull's flat mesh", () => {
+  it("are one bulb for each spot down its arms", () => {
     const count = shipBulbSpots().length;
-    expect(trianglesOf(mesh(group, LUNAPARK_NAMES.shipBulbs).geometry)).toBe(
+    expect(trianglesOf(mesh(group, rideMeshName("ship", "bulbs")).geometry)).toBe(
       count * BULB_TRIANGLES,
     );
   });
@@ -224,82 +181,33 @@ describe("the ship's bulbs (stage 15F)", () => {
   });
 });
 
-describe("the props, the dart stall, the lanterns, the signs and the coaster without their models", () => {
-  const solids = lunaparkObstacles().filter((o) =>
-    /^lunapark:(prop|dart-stall|lantern|sign|coaster)/.test(o.id),
-  );
+describe("the fun fair's solids", () => {
+  // The wheel's lower part is closed because its cabins pass there: nothing stands on it.
+  const solids = lunaparkObstacles().filter((o) => o.id !== "lunapark:wheel:lower");
 
-  it("have an obstacle for each of them", () => {
+  it("have one for each thing that stands on the ground", () => {
     const count = (kind: string) =>
       solids.filter((o) => o.id.startsWith(`lunapark:${kind}`)).length;
-    expect(count("prop")).toBe(LUNAPARK_PROPS.length);
-    expect(count("dart-stall")).toBe(1);
+    expect(count("place")).toBe(FAIR_PLACES.length);
     expect(count("lantern")).toBe(LUNAPARK_LANTERNS.length);
-    expect(count("sign")).toBe(LUNAPARK_SIGN_BOARDS.length);
-    expect(count("coaster")).toBe(COASTER_WALK.supports.length);
+    expect(count("bin")).toBe(LUNAPARK_BINS.length);
+    expect(count("coaster")).toBe(1);
   });
 
   for (const [label, set] of [
     ["no model set", undefined],
     ["an empty model set", emptyModelSet()],
+    ["the models", models],
   ] as const) {
-    it(`draw something on every one of their obstacles with ${label}, so none is an invisible wall`, () => {
+    it(`have something drawn on every one of them with ${label}, so none is an invisible wall`, () => {
       const group = createLunapark(mats, 1, set);
       const points = standingVertices(group);
-      const missing = solids.filter((obstacle) => !isDrawnOn(points, obstacle));
+      const missing = solids.filter(
+        // The hull and the carousel's platform are moving parts: they hang on their pivots.
+        (o) => !/ship:hull|:carousel$/.test(o.id) && !isDrawnOn(points, o),
+      );
       expect(missing.map((o) => o.id)).toEqual([]);
-      // There is no atlas mesh without the models, and no extra draw call for the stand-ins.
-      expect(group.getObjectByName(LUNAPARK_NAMES.atlas)).toBeUndefined();
+      if (set !== models) expect(group.getObjectByName(LUNAPARK_NAMES.atlas)).toBeUndefined();
     });
   }
-
-  it("draw something on every one of their obstacles with the models too", () => {
-    const group = createLunapark(mats, 1, models);
-    const points = standingVertices(group);
-    const missing = solids.filter((obstacle) => !isDrawnOn(points, obstacle));
-    expect(missing.map((o) => o.id)).toEqual([]);
-  });
-
-  it("light the inside of the dart stall at night: glowing bulbs under the roof and a glowing plate behind each board (stage 15 QA)", () => {
-    const group = createLunapark(mats, 1, models);
-    const stall = DART_STALL;
-    const glass = mesh(group, LUNAPARK_NAMES.bulbs);
-    expect((glass.material as MeshBasicMaterial).name).toBe("glass");
-    const position = glass.geometry.getAttribute("position");
-    const backZ = stall.z - stall.depthM * HALF + stall.wallM;
-    const insideBulbs = new Set<string>();
-    const plateVertices: number[] = [];
-    for (let i = 0; i < position.count; i += 1) {
-      const x = position.getX(i);
-      const y = position.getY(i);
-      const z = position.getZ(i);
-      const inX = Math.abs(x - stall.x) <= stall.widthM * HALF - stall.wallM;
-      // Under the roof, between the walls and in front of the back wall: the inner bulbs.
-      if (inX && z > backZ + stall.inner.bulbs.fromBackM / 2 && z < stall.z + stall.depthM * HALF) {
-        if (y > stall.wallHeightM - stall.inner.bulbs.belowRoofM * 2 && y < stall.wallHeightM) {
-          insideBulbs.add(`${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}`);
-        }
-      }
-      // A plate lies flat against the back wall.
-      if (inX && Math.abs(z - backZ) < stall.inner.plate.thicknessM * 2) plateVertices.push(y);
-    }
-    expect(insideBulbs.size).toBeGreaterThanOrEqual(stall.inner.bulbs.count);
-    expect(plateVertices.length).toBeGreaterThan(0);
-  });
-
-  it("keep the dart stall's boards inside its walls and its sign on the roof", () => {
-    const group = createLunapark(mats, 1, models);
-    const points = standingVertices(group);
-    const stall = DART_STALL;
-    const roofTop = stall.wallHeightM + stall.roof.thicknessM;
-    const signTop = roofTop + stall.signBoard.height;
-    const onSign = points.filter(
-      (p) =>
-        Math.abs(p.x - stall.x) <= stall.signBoard.width * HALF &&
-        Math.abs(p.z - (stall.z + stall.depthM * HALF)) <= stall.signBoard.thickness &&
-        p.y > roofTop &&
-        p.y <= signTop + REACH_TOLERANCE_M,
-    );
-    expect(onSign.length).toBeGreaterThan(0);
-  });
 });

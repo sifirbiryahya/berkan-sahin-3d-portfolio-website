@@ -239,3 +239,6 @@ export const NIGHT_SURFACES = {
 } as const;
 
 export type NightSurfaceName = keyof typeof NIGHT_SURFACES;
+
+/** How much of their own colour the fun fair's pictured models give off at full night (`nightGlow.ts`). */
+export const NIGHT_GLOW = { picture: 0.3 } as const;

@@ -16,7 +16,7 @@ export interface RideCameraSpec {
  */
 const RIDE_CAMERA: Record<RideId, RideCameraSpec> = {
   wheel: { liftShare: 0.7, followShare: 0.3, extraDistanceM: 2 },
-  carousel: { liftShare: 0, followShare: 0.3, extraDistanceM: 4, elevationDeg: 8 },
+  carousel: { liftShare: 0, followShare: 0.3, extraDistanceM: -9, elevationDeg: 13 },
   ship: { liftShare: 0, followShare: 0, extraDistanceM: 8 },
 };
 

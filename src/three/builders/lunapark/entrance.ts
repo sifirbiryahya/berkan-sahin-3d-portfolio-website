@@ -1,21 +1,17 @@
-import { DISTRICT_MODELS } from "@/config/models";
 import {
   BULB_COLORS,
+  LANTERN,
   LIGHT_POSTS,
   LIGHT_STRING,
   LIGHT_STRINGS,
   LUNAPARK_ARCH,
-  LUNAPARK_ARCH_MODEL,
   LUNAPARK_BENCHES,
   LUNAPARK_BIN_SOLID_M,
+  LUNAPARK_BIN_STAND_IN,
   LUNAPARK_BINS,
-  LUNAPARK_FALLBACK,
-  LUNAPARK_QUEUE,
-  LUNAPARK_QUEUE_FOOTPRINT,
-  LUNAPARK_STALL_FOOTPRINT,
-  LUNAPARK_STALLS,
-  TICKET_BOOTH,
+  LUNAPARK_LANTERNS,
 } from "@/config/lunapark/decor";
+import { DISTRICT_MODELS } from "@/config/models";
 import { GROUND_Y } from "@/config/world";
 
 import { instanceMatrix } from "@/three/geometry/instantiate";
@@ -25,275 +21,152 @@ import { isBuilt } from "../park/decor";
 import { addBench, addModel } from "../parts/districtModels";
 import { block } from "../parts/style";
 import type { LunaparkBatches } from "./batches";
-import { beam, bulb, signBulbs } from "./parts";
+import { beam, bulb, signBulbs, wire } from "./parts";
 
 const HALF = 1 / 2;
 /** A parabola `4 t (1 - t)` is 1 at its middle: the sag of a string is `sagM` there. */
 const PARABOLA_PEAK = 4;
 
+function bulbColor(index: number): string {
+  return BULB_COLORS[index % BULB_COLORS.length] ?? BULB_COLORS[0];
+}
+
 /**
- * The entrance arch on the north gate and the sign "LUNAPARK" in bulbs on a dark board. With the
- * baked gatehouse (`models`, stage 15E) the two posts are the gatehouse's buildings and the board
- * stands in front of it at the height of its bridge; without it the arch is two posts with gold caps
- * and the board between them, and a box of each building's footprint stands where its obstacle is. The sign faces south, a line of coloured bulbs frames the board.
+ * One lattice mast of the arch: a stone foot, four legs, rungs and slanted braces, a brass cap, a
+ * line of bulbs. The low tier has the rungs only, as wires.
  */
-export function addArch(batches: LunaparkBatches, models?: ModelSet): void {
-  const { x, z, postOffsetX, postSizeM, postHeightM, board, cap, colors, frame } = LUNAPARK_ARCH;
-  const entrance = DISTRICT_MODELS.lunapark.entrance;
-  const modelled = models?.has(entrance) === true;
-  if (models && modelled) {
-    addModel(
-      batches.flat,
-      models,
-      entrance,
-      instanceMatrix({ x, y: GROUND_Y, z: LUNAPARK_ARCH_MODEL.z }),
-    );
-  } else {
-    const building = LUNAPARK_ARCH_MODEL;
-    for (const side of [-1, 1]) {
-      // The gatehouse's two buildings are solid obstacles whether or not the model is there: without
-      // it a box of their footprint stands in their place, the posts of the arch inside it.
-      batches.flat.add(
-        block({
-          size: {
-            x: building.buildingWidthM,
-            y: LUNAPARK_FALLBACK.arch.heightM,
-            z: building.buildingDepthM,
-          },
-          at: {
-            x: x + side * building.buildingOffsetX,
-            y: GROUND_Y + LUNAPARK_FALLBACK.arch.heightM * HALF,
-            z: building.z,
-          },
-          surface: null,
-          color: LUNAPARK_FALLBACK.arch.color,
-          omit: ["ny"],
-        }),
-      );
-      batches.flat.add(
-        block({
-          size: { x: postSizeM, y: postHeightM, z: postSizeM },
-          at: { x: x + side * postOffsetX, y: GROUND_Y + postHeightM * HALF, z },
-          surface: null,
-          color: colors.post,
-          omit: ["ny"],
-        }),
-      );
-      batches.flat.add(
-        block({
-          size: { x: cap.sizeM, y: cap.heightM, z: cap.sizeM },
-          at: { x: x + side * postOffsetX, y: GROUND_Y + postHeightM + cap.heightM * HALF, z },
-          surface: null,
-          color: colors.cap,
-        }),
-      );
-    }
+function addMast(batches: LunaparkBatches, x: number, z: number, foliageScale: number): void {
+  const { postHeightM, mast, foot, cap, colors, mastBulbs } = LUNAPARK_ARCH;
+  const half = mast.mastM * HALF;
+  const bottom = GROUND_Y + foot.heightM;
+  const top = GROUND_Y + postHeightM;
+  batches.flat.add(
+    block({
+      size: { x: foot.sizeM, y: foot.heightM, z: foot.sizeM },
+      at: { x, y: GROUND_Y + foot.heightM * HALF, z },
+      surface: null,
+      color: colors.foot,
+      omit: ["ny"],
+    }),
+  );
+  const corners = [
+    { x: x - half, z: z + half },
+    { x: x + half, z: z + half },
+    { x: x + half, z: z - half },
+    { x: x - half, z: z - half },
+  ] as const;
+  for (const corner of corners) {
+    batches.flat.add(beam({ ...corner, y: bottom }, { ...corner, y: top }, mast.legM, colors.post));
   }
-  const boardZ = modelled ? LUNAPARK_ARCH_MODEL.board.z : z;
-  const boardBottom = modelled ? LUNAPARK_ARCH_MODEL.board.bottomY : board.bottomY;
-  const boardY = boardBottom + board.height * HALF;
+  const bays = Math.round((top - bottom) / mast.bayM);
+  const bayM = (top - bottom) / bays;
+  const full = isBuilt(false, foliageScale);
+  const rung = full ? beam : wire;
+  for (let bay = 0; bay < bays; bay += 1) {
+    const low = bottom + bay * bayM;
+    corners.forEach((corner, index) => {
+      const next = corners[(index + 1) % corners.length] ?? corner;
+      if (full) {
+        // The braces zigzag: each bay leans the other way.
+        const [from, to] = bay % 2 === 0 ? [corner, next] : [next, corner];
+        batches.flat.add(
+          beam({ ...from, y: low }, { ...to, y: low + bayM }, mast.braceM, colors.brace),
+        );
+      }
+      batches.flat.add(
+        rung({ ...corner, y: low + bayM }, { ...next, y: low + bayM }, mast.braceM, colors.post),
+      );
+    });
+  }
+  batches.metal.add(
+    block({
+      size: { x: cap.sizeM, y: cap.heightM, z: cap.sizeM },
+      at: { x, y: top + cap.heightM * HALF, z },
+      surface: null,
+      color: colors.cap,
+    }),
+  );
+  const count = Math.floor((top - bottom) / mastBulbs.spacingM);
+  for (let i = 1; i <= count; i += 1) {
+    const at = { x, y: bottom + i * mastBulbs.spacingM, z: z + half + mastBulbs.liftM };
+    batches.bulbs.add(bulb(at, mastBulbs.radiusM, bulbColor(i)));
+  }
+}
+
+/**
+ * The entrance arch on the north gate: two tall lattice masts, the dark board between them and
+ * "LUNAPARK" in bulbs with a frame of bulbs round it, on the board's south face; on its north face
+ * too, except on the low tier.
+ */
+export function addArch(batches: LunaparkBatches, foliageScale: number): void {
+  const { x, z, postOffsetX, board, colors, frame, sign } = LUNAPARK_ARCH;
+  for (const side of [-1, 1]) addMast(batches, x + side * postOffsetX, z, foliageScale);
+  const boardY = GROUND_Y + board.bottomY + board.height * HALF;
   batches.flat.add(
     block({
       size: { x: board.width, y: board.height, z: board.thickness },
-      at: { x, y: boardY, z: boardZ },
+      at: { x, y: boardY, z },
       surface: null,
       color: colors.board,
     }),
   );
-  const faceZ = boardZ + board.thickness * HALF + LUNAPARK_ARCH.bulbLiftM;
-  for (const part of signBulbs(LUNAPARK_ARCH.sign, { x, y: boardY, z: faceZ })) {
-    batches.bulbs.add(part);
-  }
-  // The frame of bulbs along the board's four edges.
+  const lift = board.thickness * HALF + LUNAPARK_ARCH.bulbLiftM;
+  const faces = isBuilt(false, foliageScale) ? ([1, -1] as const) : ([1] as const);
   const halfWidth = board.width * HALF - frame.insetM;
   const halfHeight = board.height * HALF - frame.insetM;
   const across = Math.max(1, Math.round((halfWidth * 2) / frame.spacingM));
   const up = Math.max(1, Math.round((halfHeight * 2) / frame.spacingM));
-  let counter = 0;
-  const frameBulb = (bx: number, by: number) => {
-    batches.bulbs.add(
-      bulb(
-        { x: bx, y: by, z: faceZ },
-        frame.radiusM,
-        BULB_COLORS[counter % BULB_COLORS.length] ?? BULB_COLORS[0],
-      ),
-    );
-    counter += 1;
-  };
-  for (let i = 0; i <= across; i += 1) {
-    const bx = x - halfWidth + (i * halfWidth * 2) / across;
-    frameBulb(bx, boardY + halfHeight);
-    frameBulb(bx, boardY - halfHeight);
-  }
-  for (let i = 1; i < up; i += 1) {
-    const by = boardY - halfHeight + (i * halfHeight * 2) / up;
-    frameBulb(x - halfWidth, by);
-    frameBulb(x + halfWidth, by);
-  }
-}
-
-/**
- * The ticket booth just inside the gate. With the baked information stall (`models`) it is that
- * model, its counter towards the path; without it a box with a red roof, a counter and a window on
- * the side that faces the path, and "BİLET" in bulbs on a board on the roof.
- */
-export function addBooth(batches: LunaparkBatches, models?: ModelSet): void {
-  const { x, z, footprint, wallHeightM, roofOverhangM, roofM, counter, board, colors } =
-    TICKET_BOOTH;
-  const booth = DISTRICT_MODELS.lunapark.booth;
-  if (models?.has(booth)) {
-    addModel(
-      batches.flat,
-      models,
-      booth,
-      instanceMatrix({ x, y: GROUND_Y, z }, TICKET_BOOTH.yawDeg),
-    );
-    return;
-  }
-  batches.flat.add(
-    block({
-      size: { x: footprint.alongX, y: wallHeightM, z: footprint.alongZ },
-      at: { x, y: GROUND_Y + wallHeightM * HALF, z },
-      surface: null,
-      color: colors.wall,
-      omit: ["ny"],
-    }),
-  );
-  batches.flat.add(
-    block({
-      size: {
-        x: footprint.alongX + roofOverhangM * 2,
-        y: roofM,
-        z: footprint.alongZ + roofOverhangM * 2,
-      },
-      at: { x, y: GROUND_Y + wallHeightM + roofM * HALF, z },
-      surface: null,
-      color: colors.roof,
-    }),
-  );
-  const side = x + TICKET_BOOTH.facing * footprint.alongX * HALF;
-  batches.flat.add(
-    block({
-      size: {
-        x: TICKET_BOOTH.window.thickness,
-        y: TICKET_BOOTH.window.height,
-        z: TICKET_BOOTH.window.length,
-      },
-      at: { x: side, y: GROUND_Y + counter.height + TICKET_BOOTH.window.offsetY, z },
-      surface: null,
-      color: TICKET_BOOTH.window.color,
-    }),
-  );
-  batches.timber.add(
-    block({
-      size: { x: counter.depth, y: counter.thickness, z: counter.length },
-      at: {
-        x: side + TICKET_BOOTH.facing * counter.depth * HALF,
-        y: GROUND_Y + counter.height,
-        z,
-      },
-      surface: "timber",
-      color: colors.counter,
-    }),
-  );
-  const boardY = GROUND_Y + wallHeightM + roofM + board.height * HALF;
-  const boardZ = z + footprint.alongZ * HALF + roofOverhangM - board.thickness * HALF;
-  batches.flat.add(
-    block({
-      size: { x: board.width, y: board.height, z: board.thickness },
-      at: { x, y: boardY, z: boardZ },
-      surface: null,
-      color: colors.board,
-    }),
-  );
-  const faceZ = boardZ + board.thickness * HALF + TICKET_BOOTH.bulbLiftM;
-  for (const part of signBulbs(TICKET_BOOTH.sign, { x, y: boardY, z: faceZ })) {
-    batches.bulbs.add(part);
-  }
-}
-
-/**
- * The food and drinks stalls, the litter bins and the queue barriers that fill the south half (the
- * Coaster Kit models of stage 15E, `models`). Each one that has no model is drawn as a plain box of
- * its solid footprint (`LUNAPARK_FALLBACK`), so its obstacle on the navigation grid is always visible.
- */
-export function addStalls(batches: LunaparkBatches, models?: ModelSet): void {
-  const ids = DISTRICT_MODELS.lunapark;
-  const fallback = LUNAPARK_FALLBACK;
-  for (const stall of LUNAPARK_STALLS) {
-    const id = stall.kind === "food" ? ids.stallFood : ids.stallDrinks;
-    if (models?.has(id)) {
-      addModel(
-        batches.flat,
-        models,
-        id,
-        instanceMatrix({ x: stall.x, y: GROUND_Y, z: stall.z }, stall.yawDeg),
-      );
-    } else {
-      // A stall faces east or west, so its footprint is wider along x than along z.
-      batches.flat.add(
-        block({
-          size: {
-            x: LUNAPARK_STALL_FOOTPRINT.alongX,
-            y: fallback.stall.heightM,
-            z: LUNAPARK_STALL_FOOTPRINT.alongZ,
-          },
-          at: { x: stall.x, y: GROUND_Y + fallback.stall.heightM * HALF, z: stall.z },
-          surface: null,
-          color: fallback.stall.colors[stall.kind],
-          omit: ["ny"],
-        }),
-      );
+  for (const face of faces) {
+    const facing = face > 0 ? "south" : "north";
+    const faceZ = z + face * lift;
+    for (const part of signBulbs(sign, { x, y: boardY, z: faceZ }, facing)) {
+      batches.bulbs.add(part);
+    }
+    let counter = 0;
+    const frameBulb = (bx: number, by: number) => {
+      batches.bulbs.add(bulb({ x: bx, y: by, z: faceZ }, frame.radiusM, bulbColor(counter)));
+      counter += 1;
+    };
+    for (let i = 0; i <= across; i += 1) {
+      const bx = x - halfWidth + (i * halfWidth * 2) / across;
+      frameBulb(bx, boardY + halfHeight);
+      frameBulb(bx, boardY - halfHeight);
+    }
+    for (let i = 1; i < up; i += 1) {
+      const by = boardY - halfHeight + (i * halfHeight * 2) / up;
+      frameBulb(x - halfWidth, by);
+      frameBulb(x + halfWidth, by);
     }
   }
+}
+
+/** The litter bins (the Coaster Kit's bin; without it a square post, so its obstacle is visible). */
+export function addBins(batches: LunaparkBatches, models?: ModelSet): void {
+  // The square that fits in the bin's solid circle.
+  const side = LUNAPARK_BIN_SOLID_M * Math.SQRT2;
+  const { heightM, color } = LUNAPARK_BIN_STAND_IN;
   for (const bin of LUNAPARK_BINS) {
     if (models?.has(DISTRICT_MODELS.bin)) {
-      addModel(
-        batches.flat,
-        models,
-        DISTRICT_MODELS.bin,
-        instanceMatrix({ x: bin.x, y: GROUND_Y, z: bin.z }),
-      );
-    } else {
-      const side = LUNAPARK_BIN_SOLID_M * 2;
-      batches.flat.add(
-        block({
-          size: { x: side, y: fallback.bin.heightM, z: side },
-          at: { x: bin.x, y: GROUND_Y + fallback.bin.heightM * HALF, z: bin.z },
-          surface: null,
-          color: fallback.bin.color,
-          omit: ["ny"],
-        }),
-      );
+      const matrix = instanceMatrix({ x: bin.x, y: GROUND_Y, z: bin.z });
+      addModel(batches.flat, models, DISTRICT_MODELS.bin, matrix);
+      continue;
     }
-  }
-  for (const piece of LUNAPARK_QUEUE) {
-    if (models?.has(ids.queueStraight)) {
-      addModel(
-        batches.flat,
-        models,
-        ids.queueStraight,
-        instanceMatrix({ x: piece.x, y: GROUND_Y, z: piece.z }),
-      );
-    } else {
-      batches.flat.add(
-        block({
-          size: {
-            x: LUNAPARK_QUEUE_FOOTPRINT.length,
-            y: fallback.queue.heightM,
-            z: LUNAPARK_QUEUE_FOOTPRINT.width,
-          },
-          at: { x: piece.x, y: GROUND_Y + fallback.queue.heightM * HALF, z: piece.z },
-          surface: null,
-          color: fallback.queue.color,
-          omit: ["ny"],
-        }),
-      );
-    }
+    batches.flat.add(
+      block({
+        size: { x: side, y: heightM, z: side },
+        at: { x: bin.x, y: GROUND_Y + heightM * HALF, z: bin.z },
+        surface: null,
+        color,
+        omit: ["ny"],
+      }),
+    );
   }
 }
 
-/** The posts and the strings of bulbs between them (the low tier hangs only the essential strings). */
+/**
+ * The posts and the strings of bulbs between them (the low tier hangs only the essential strings, on
+ * a wire with fewer bends).
+ */
 export function addLightStrings(batches: LunaparkBatches, foliageScale: number): void {
   const { postSizeM, postHeightM, capM, postColor, capColor, attachY, sagM } = LIGHT_STRING;
   for (const post of LIGHT_POSTS) {
@@ -331,8 +204,12 @@ export function addLightStrings(batches: LunaparkBatches, foliageScale: number):
         z: from.z + (to.z - from.z) * t,
       };
     };
-    for (let i = 0; i < steps; i += 1) {
-      batches.flat.add(beam(point(i), point(i + 1), LIGHT_STRING.wireM, LIGHT_STRING.wireColor));
+    const full = isBuilt(false, foliageScale);
+    const line = full ? beam : wire;
+    const stride = full ? 1 : LIGHT_STRING.lowBulbsPerBend;
+    for (let i = 0; i < steps; i += stride) {
+      const end = Math.min(i + stride, steps);
+      batches.flat.add(line(point(i), point(end), LIGHT_STRING.wireM, LIGHT_STRING.wireColor));
     }
     for (let i = 1; i < steps; i += 1) {
       const at = point(i);
@@ -340,7 +217,7 @@ export function addLightStrings(batches: LunaparkBatches, foliageScale: number):
         bulb(
           { x: at.x, y: at.y - LIGHT_STRING.bulbRadiusM, z: at.z },
           LIGHT_STRING.bulbRadiusM,
-          BULB_COLORS[counter % BULB_COLORS.length] ?? BULB_COLORS[0],
+          bulbColor(counter),
         ),
       );
       counter += 1;
@@ -355,6 +232,55 @@ export function addBenches(batches: LunaparkBatches, models?: ModelSet): void {
       batches,
       models,
       instanceMatrix({ x: bench.x, y: GROUND_Y, z: bench.z }, bench.yawDeg),
+    );
+  }
+}
+
+/**
+ * The standing lanterns: a brass foot, a chrome post, a cage of four brass rods under a brass cap
+ * and an amber bulb inside (it glows at night with the other bulbs).
+ */
+export function addLanterns(batches: LunaparkBatches): void {
+  const { footM, footHeightM, postM, postHeightM, cageM, cageHeightM, capM, capHeightM, colors } =
+    LANTERN;
+  for (const { x, z } of LUNAPARK_LANTERNS) {
+    const postTop = GROUND_Y + footHeightM + postHeightM;
+    batches.metal.add(
+      block({
+        size: { x: footM, y: footHeightM, z: footM },
+        at: { x, y: GROUND_Y + footHeightM * HALF, z },
+        surface: null,
+        color: colors.foot,
+        omit: ["ny"],
+      }),
+    );
+    batches.metal.add(
+      beam({ x, y: GROUND_Y + footHeightM, z }, { x, y: postTop, z }, postM, colors.post),
+    );
+    for (const dx of [-1, 1]) {
+      for (const dz of [-1, 1]) {
+        const rodX = x + dx * cageM * HALF;
+        const rodZ = z + dz * cageM * HALF;
+        batches.metal.add(
+          beam(
+            { x: rodX, y: postTop, z: rodZ },
+            { x: rodX, y: postTop + cageHeightM, z: rodZ },
+            LANTERN.rodM,
+            colors.cage,
+          ),
+        );
+      }
+    }
+    batches.metal.add(
+      block({
+        size: { x: capM, y: capHeightM, z: capM },
+        at: { x, y: postTop + cageHeightM + capHeightM * HALF, z },
+        surface: null,
+        color: colors.cap,
+      }),
+    );
+    batches.bulbs.add(
+      bulb({ x, y: postTop + cageHeightM * HALF, z }, LANTERN.bulbRadiusM, LANTERN.bulbColor),
     );
   }
 }

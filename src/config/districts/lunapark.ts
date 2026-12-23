@@ -1,18 +1,25 @@
 import { PROMENADE_BOX } from "./paths";
-import { CONNECTOR_OVERLAP_M, DISTRICT_BUDGET, gateConnector } from "./shared";
+import { CONNECTOR_OVERLAP_M, gateConnector } from "./shared";
 import type { District, GroundBox } from "./types";
 
 /**
- * The fun fair, south of the promenade between the park and the gym (stage 12F, docs/adr/0019 and
- * 0020): a fenced, paved area with an entrance arch on its north gate, a ticket booth, light
- * strings, a ferris wheel, a carousel and a swinging ship. Its ground plan is `config/lunapark/`.
- * The south strip (z 100 to 124) and the east edge are kept free for stage 12G.
+ * The fun fair, south of the promenade between the park and the gym (stages 12F and 18, docs/adr/0019,
+ * 0020 and 0024): a fenced, paved area with an entrance arch on its north gate, a ferris wheel, a
+ * carousel in its garden, a swinging ship, a roller coaster, a tent, a fun house, stalls and carts.
+ * Its ground plan is `config/lunapark/`.
  */
 const BOUNDS: GroundBox = { minX: -72, maxX: -8, minZ: 50, maxZ: 124 };
 const GATE_WIDTH_M = 6;
 const GATE_X = -40;
-/** 4 m south of where it was first put (z 96): the camera then shows the wheel's top at 1440 x 900. */
-const ARRIVAL_Z = 100;
+/** Far enough south for the camera to show the carousel's garden, the wheel and the roller coaster at once. */
+const ARRIVAL_Z = 112;
+/**
+ * The fun fair's own share of the scene (stage 18): it is the one district made of large models. The
+ * limit is of its full version (medium and high tiers); the low tier's is `LUNAPARK_LOW_TRIANGLES`.
+ * The whole view still keeps to `BUDGET` (`scripts/measure-scene-budget.mjs`).
+ */
+const LUNAPARK_BUDGET: District["budget"] = { drawCalls: 25, triangles: 170_000 };
+export const LUNAPARK_LOW_TRIANGLES = 60_000;
 
 export const LUNAPARK_DISTRICT: District = {
   id: "lunapark",
@@ -38,5 +45,5 @@ export const LUNAPARK_DISTRICT: District = {
   arrival: { x: GATE_X, z: ARRIVAL_Z },
   overWater: false,
   shell: { floor: { color: "#d9c9a3", surface: "paving" }, fence: true },
-  budget: DISTRICT_BUDGET,
+  budget: LUNAPARK_BUDGET,
 };

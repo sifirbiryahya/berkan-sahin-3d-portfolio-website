@@ -160,8 +160,14 @@ export type PlayerActivity =
       /** Seconds in the current phase (stopping gives up after a while). */
       phaseS: number;
       /** Where the character stood and faced before it boarded (the body slides from there). */
-      from: { x: number; z: number; yaw: number };
-      phase: "waiting" | "boarding" | "running" | "stopping";
+      from: { x: number; y: number; z: number; yaw: number };
+      /**
+       * `climbing` and `leaving` are the walk up to the seat and back down on a ride with a walkway
+       * (`RideSpec.walkway`); the other rides are boarded straight from the ground.
+       */
+      phase: "waiting" | "climbing" | "boarding" | "running" | "stopping" | "leaving";
+      /** How far along the walkway the character is (metres from the boarding point). */
+      walkedM: number;
       /** The ride does not move (reduced motion): the character only sits, and is told so. */
       still: boolean;
       /**

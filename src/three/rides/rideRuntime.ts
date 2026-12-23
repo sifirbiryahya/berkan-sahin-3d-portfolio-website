@@ -54,8 +54,11 @@ export interface RideRuntime {
   pendulumParams: PendulumParams | null;
   /** The pivot the ride's mesh hangs on (the driver turns it), or null while the fun fair is not built. */
   pivot: Object3D | null;
-  /** The cabins or the horses, or null (the ship has none, and nothing before the build). */
-  instances: InstancedMesh | null;
+  /**
+   * The cabins or the horses (none on the ship, and nothing before the build). The slots go to the
+   * meshes in turn: slot `s` of `n` meshes is instance `floor(s / n)` of mesh `s % n`.
+   */
+  instances: readonly InstancedMesh[];
 }
 
 export type RideRuntimes = Record<RideId, RideRuntime>;
@@ -76,7 +79,7 @@ function createRuntime(id: RideId): RideRuntime {
     pendulum: createPendulum(),
     pendulumParams: id === "ship" ? pendulumParams(SHIP.armM, SHIP.gravityMps2, SHIP.motion) : null,
     pivot: null,
-    instances: null,
+    instances: [],
   };
 }
 

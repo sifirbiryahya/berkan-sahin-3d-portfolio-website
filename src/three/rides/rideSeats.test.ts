@@ -1,14 +1,13 @@
 import { Matrix4, Quaternion, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 
-import { CAROUSEL } from "@/config/lunapark/carousel";
-import { SHIP } from "@/config/lunapark/ship";
+import { CAROUSEL, horseRingM } from "@/config/lunapark/carousel";
+import { SHIP, benchXOf } from "@/config/lunapark/ship";
 import { WHEEL } from "@/config/lunapark/wheel";
 import { FULL_TURN, degToRad } from "@/lib/geometry";
 
 import {
   benchSeatMatrix,
-  benchX,
   cabinMatrix,
   cabinSeatMatrix,
   horseBob,
@@ -51,16 +50,17 @@ describe("the wheel's cabins", () => {
     }
   });
 
-  it("put the lowest cabin's floor at the loading platform's height, and the topmost near 26 m", () => {
+  it("hang the lowest cabin's floor a step over the deck, and the topmost near 26 m", () => {
     // Slot 0 at the entrance (wheel angle 0) is at the bottom.
     const { position: seat } = decompose(cabinSeatMatrix(0, 0, matrix));
     const floorTop = WHEEL.hubY - WHEEL.radiusM - WHEEL.cabin.hangM + WHEEL.cabin.floorM;
-    expect(floorTop).toBeCloseTo(WHEEL.platform.height, 6);
+    expect(floorTop).toBeGreaterThan(WHEEL.deck.topM);
+    expect(floorTop).toBeLessThan(WHEEL.deck.topM + 0.8);
     expect(seat.y).toBeCloseTo(floorTop + WHEEL.cabin.benchHeightM, 6);
     // Half a turn on, the same cabin is at the top.
     const { position: top } = decompose(cabinSeatMatrix(Math.PI, 0, matrix));
     expect(top.y).toBeGreaterThan(WHEEL.hubY + WHEEL.radiusM - WHEEL.cabin.hangM);
-    expect(WHEEL.hubY + WHEEL.radiusM).toBeGreaterThan(25);
+    expect(WHEEL.hubY + WHEEL.radiusM).toBeGreaterThan(24);
     expect(WHEEL.hubY + WHEEL.radiusM).toBeLessThan(27);
   });
 
@@ -107,8 +107,9 @@ describe("the carousel's horses", () => {
     for (let angle = 0; angle < FULL_TURN; angle += STEP_RAD) {
       for (let slot = 0; slot < CAROUSEL.horseCount; slot += 1) {
         const { position: seat } = decompose(horseSeatMatrix(angle, slot, matrix));
+        // The saddle is a little behind the pole, along the ring.
         expect(Math.hypot(seat.x - CAROUSEL.center.x, seat.z - CAROUSEL.center.z)).toBeCloseTo(
-          CAROUSEL.ringRadiusM,
+          Math.hypot(horseRingM(slot), CAROUSEL.horse.seatZ),
           9,
         );
         expect(Number.isFinite(seat.y)).toBe(true);
@@ -117,7 +118,7 @@ describe("the carousel's horses", () => {
     // The instance matrix (in the pivot's frame) and the seat (in the world) agree at angle 0.
     const local = decompose(horseMatrix(0, 0, matrix)).position.clone();
     const seat = decompose(horseSeatMatrix(0, 0, matrix)).position;
-    expect(seat.x).toBeCloseTo(CAROUSEL.center.x + local.x, 9);
+    expect(seat.x).toBeCloseTo(CAROUSEL.center.x + local.x + CAROUSEL.horse.seatZ, 9);
     expect(seat.z).toBeCloseTo(CAROUSEL.center.z + local.z, 9);
     expect(seat.y).toBeCloseTo(local.y + CAROUSEL.horse.seatM, 9);
   });
@@ -125,32 +126,33 @@ describe("the carousel's horses", () => {
   it("stands the horse at the entrance (angle 0, the +z side) at the camera's side of the platform", () => {
     const { position: seat } = decompose(horseSeatMatrix(0, 0, matrix));
     expect(seat.z).toBeGreaterThan(CAROUSEL.center.z);
-    expect(seat.x).toBeCloseTo(CAROUSEL.center.x, 9);
+    expect(seat.x).toBeCloseTo(CAROUSEL.center.x + CAROUSEL.horse.seatZ, 9);
   });
 });
 
 describe("the ship's benches", () => {
-  it("are spread along the hull, the middle one at its middle", () => {
-    expect(benchX(2)).toBe(0);
-    expect(benchX(0)).toBeCloseTo(-benchX(4), 9);
-    expect(SHIP.benches.count).toBe(5);
-    for (let slot = 0; slot < SHIP.benches.count; slot += 1) {
-      expect(Math.abs(benchX(slot))).toBeLessThan(SHIP.hull.lengthM / 2);
+  it("are spread along the hull, inside it", () => {
+    for (let slot = 0; slot < SHIP.benches.xs.length; slot += 1) {
+      expect(Math.abs(benchXOf(slot))).toBeLessThan(SHIP.hull.lengthM / 2);
+      if (slot > 0) {
+        expect(benchXOf(slot) - benchXOf(slot - 1)).toBeGreaterThanOrEqual(SHIP.benches.lengthM);
+      }
     }
   });
 
   it("hang from the axle: at rest straight below it, swung they stay one arm's length from it", () => {
-    const rest = decompose(benchSeatMatrix(0, 2, matrix)).position;
-    expect(rest.x).toBeCloseTo(SHIP.center.x, 9);
+    const slot = SHIP.boardingBench;
+    // `position` is shared: keep the numbers of the rest pose.
+    const rest = decompose(benchSeatMatrix(0, slot, matrix)).position.clone();
+    const armM = Math.hypot(rest.x - SHIP.center.x, rest.y - SHIP.apexY);
+    expect(rest.x).toBeCloseTo(SHIP.center.x + benchXOf(slot), 9);
     expect(rest.y).toBeCloseTo(SHIP.apexY - SHIP.armM + SHIP.hull.keelM + SHIP.benches.seatM, 9);
     const maxSwing = degToRad(SHIP.motion.maxAmplitudeDeg);
     for (let swing = -maxSwing; swing <= maxSwing; swing += 0.05) {
-      const seat = decompose(benchSeatMatrix(swing, 2, matrix)).position;
+      const seat = decompose(benchSeatMatrix(swing, slot, matrix)).position;
       const dx = seat.x - SHIP.center.x;
       const dy = seat.y - SHIP.apexY;
-      expect(Math.hypot(dx, dy)).toBeCloseTo(SHIP.armM - SHIP.hull.keelM - SHIP.benches.seatM, 6);
-      // Swung towards +x lifts the seat; it stays above the rest height and under the axle.
-      expect(seat.y).toBeGreaterThanOrEqual(rest.y - 1e-9);
+      expect(Math.hypot(dx, dy)).toBeCloseTo(armM, 6);
       expect(seat.y).toBeLessThan(SHIP.apexY);
     }
   });
@@ -165,7 +167,7 @@ describe("the ship's benches", () => {
 
   it("has no NaN anywhere on the ride", () => {
     for (let swing = -1; swing <= 1; swing += 0.1) {
-      for (let slot = 0; slot < SHIP.benches.count; slot += 1) {
+      for (let slot = 0; slot < SHIP.benches.xs.length; slot += 1) {
         for (const value of benchSeatMatrix(swing, slot, matrix).elements) {
           expect(Number.isFinite(value)).toBe(true);
         }

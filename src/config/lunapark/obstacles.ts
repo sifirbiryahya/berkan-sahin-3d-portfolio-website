@@ -3,42 +3,28 @@ import { degToRad } from "@/lib/geometry";
 import { CLUTTER } from "../props";
 import type { CircleObstacle, RectObstacle } from "../world";
 import { CAROUSEL } from "./carousel";
-import { COASTER_LAYOUT, COASTER_WALK } from "./coaster";
+import { COASTER } from "./coaster";
 import {
+  LANTERN,
   LIGHT_POSTS,
   LIGHT_STRING,
   LUNAPARK_ARCH,
-  LUNAPARK_ARCH_MODEL,
   LUNAPARK_BENCHES,
   LUNAPARK_BIN_SOLID_M,
   LUNAPARK_BINS,
-  LUNAPARK_QUEUE,
-  LUNAPARK_QUEUE_FOOTPRINT,
-  LUNAPARK_STALL_FOOTPRINT,
-  LUNAPARK_STALLS,
-  TICKET_BOOTH,
-} from "./decor";
-import {
-  DART_STALL,
-  LANTERN,
   LUNAPARK_LANTERNS,
-  LUNAPARK_PROPS,
-  LUNAPARK_PROP_SOLID_MARGIN_M,
-  LUNAPARK_SIGN_BOARDS,
-  SIGN_BOARD,
-  propFootprint,
-} from "./props";
-import { SHIP } from "./ship";
+} from "./decor";
+import { FAIR_PLACES } from "./places";
+import { SHIP, SHIP_PLATFORM } from "./ship";
 import { WHEEL } from "./wheel";
 
 /**
- * The fun fair's solid parts for the navigation grid (stage 12F), derived from the same data the
- * builders use: the arch posts, the ticket booth, the light posts, the benches, the wheel's legs,
- * loading platform and the lower part where its cabins pass at head height, the carousel's platform,
- * and the ship's A-frames, hull (it hangs over the ground) and platform. The main path, the
- * carousel's apron and the walks to the three boarding points stay open. Stage 15E' added the
- * drums and crates, the dart stall, the standing lanterns and signs and the supports of the roller
- * coaster (the track itself stands over head height; only its supports are in the way).
+ * The fun fair's solid parts for the navigation grid, derived from the same data the builders use:
+ * the arch's masts, the placed models, the light posts, the lanterns, the benches and bins; the
+ * wheel's legs, its deck's rails and the lower part where its cabins pass at head height; the
+ * carousel's platform and the garden round it (open to the south); the ship's A-frames, hull (it
+ * hangs over the ground), platform and stairs; and the ground under the roller coaster. The main
+ * path and the walks to the boarding points stay open.
  */
 
 export type LunaparkObstacle = RectObstacle | CircleObstacle;
@@ -47,169 +33,145 @@ export type LunaparkObstacle = RectObstacle | CircleObstacle;
 const BENCH_FOOTPRINT = { length: CLUTTER.bench.length, depth: CLUTTER.bench.seatDepth + 0.1 };
 
 const HALF = 1 / 2;
+const FULL_TURN_DEG = 360;
 
 function rect(
   id: string,
   center: { x: number; z: number },
   width: number,
   depth: number,
+  yawDeg = 0,
 ): RectObstacle {
-  return { kind: "rect", id, center: { ...center, y: 0 }, yawDeg: 0, width, depth };
+  return {
+    kind: "rect",
+    id,
+    center: { x: center.x, y: 0, z: center.z },
+    yawDeg,
+    width,
+    depth,
+  };
 }
 
 function circle(id: string, x: number, z: number, radius: number): CircleObstacle {
   return { kind: "circle", id, center: { x, y: 0, z }, radius };
 }
 
-function wheelObstacles(): LunaparkObstacle[] {
-  const { center, legs, platform, lowerSolid } = WHEEL;
-  const legObstacles = ([-1, 1] as const).flatMap((side) =>
+/** The four feet of a frame: `dx` to each side of its middle, `dz` to its front and back. */
+function feet(
+  id: string,
+  center: { x: number; z: number },
+  dx: number,
+  dz: number,
+  radius: number,
+): LunaparkObstacle[] {
+  return ([-1, 1] as const).flatMap((side) =>
     ([-1, 1] as const).map((end) =>
-      circle(
-        `lunapark:wheel:leg:${side}:${end}`,
-        center.x + side * legs.groundDx,
-        center.z + end * legs.groundDz,
-        legs.solidRadiusM,
-      ),
+      circle(`${id}:${side}:${end}`, center.x + side * dx, center.z + end * dz, radius),
     ),
   );
+}
+
+function wheelObstacles(): LunaparkObstacle[] {
+  const { center, legs, deck, lowerSolid } = WHEEL;
   return [
-    ...legObstacles,
-    rect(
-      "lunapark:wheel:platform",
-      { x: center.x, z: center.z + platform.offsetZ },
-      platform.width,
-      platform.depth,
+    ...feet("lunapark:wheel:leg", center, legs.groundDx, legs.groundDz, legs.solidRadiusM),
+    ...deck.rails.map(({ id, from, to }) =>
+      rect(
+        `lunapark:wheel:rail:${id}`,
+        { x: center.x + (from.x + to.x) * HALF, z: center.z + (from.z + to.z) * HALF },
+        Math.abs(to.x - from.x) + deck.railSolidM,
+        Math.abs(to.z - from.z) + deck.railSolidM,
+      ),
     ),
-    rect(
-      "lunapark:wheel:lower",
-      { x: center.x, z: center.z },
-      lowerSolid.halfWidth * 2,
-      lowerSolid.depth,
-    ),
+    rect("lunapark:wheel:lower", center, lowerSolid.halfWidth * 2, lowerSolid.depth),
   ];
+}
+
+/** The carousel's platform, and the garden round it as a ring of circles with a gap to the south. */
+function carouselObstacles(): LunaparkObstacle[] {
+  const { center, solidRadiusM, garden } = CAROUSEL;
+  const ringM = (garden.innerM + garden.outerM) * HALF;
+  const ring: LunaparkObstacle[] = [];
+  for (let k = 0; k < garden.count; k += 1) {
+    const deg = (k * FULL_TURN_DEG) / garden.count;
+    // Degrees from south, whichever way round.
+    if (Math.min(deg, FULL_TURN_DEG - deg) < garden.openingDeg) continue;
+    const rad = degToRad(deg);
+    ring.push(
+      circle(
+        `lunapark:garden:${k}`,
+        center.x + ringM * Math.sin(rad),
+        center.z + ringM * Math.cos(rad),
+        garden.solidM,
+      ),
+    );
+  }
+  return [circle("lunapark:carousel", center.x, center.z, solidRadiusM), ...ring];
 }
 
 function shipObstacles(): LunaparkObstacle[] {
-  const { center, frames, platform, solid } = SHIP;
-  const legObstacles = ([-1, 1] as const).flatMap((side) =>
-    ([-1, 1] as const).map((end) =>
-      circle(
-        `lunapark:ship:leg:${side}:${end}`,
-        center.x + side * frames.groundDx,
-        center.z + end * frames.dz,
-        frames.solidRadiusM,
-      ),
-    ),
-  );
+  const { center, frames, solid } = SHIP;
+  const { minX, stairsFootX, z, depthM } = SHIP_PLATFORM;
   return [
-    ...legObstacles,
+    ...feet("lunapark:ship:leg", center, frames.groundDx, frames.dz, frames.solidRadiusM),
     rect("lunapark:ship:hull", center, solid.halfWidth * 2, solid.halfDepth * 2),
     rect(
       "lunapark:ship:platform",
-      { x: center.x, z: center.z + platform.offsetZ },
-      platform.width,
-      platform.depth,
+      { x: (minX + stairsFootX) * HALF, z },
+      stairsFootX - minX,
+      depthM,
     ),
   ];
 }
 
-/** The props' solids: a drum is a circle of its width, a crate a box of its size turned by its yaw. */
-function propObstacles(): LunaparkObstacle[] {
-  return LUNAPARK_PROPS.map((prop) => {
-    const { width, depth } = propFootprint(prop.kind);
-    if (prop.kind === "drum") {
-      return circle(
-        `lunapark:prop:${prop.id}`,
-        prop.x,
-        prop.z,
-        Math.max(width, depth) * HALF + LUNAPARK_PROP_SOLID_MARGIN_M,
-      );
-    }
-    return {
-      ...rect(
-        `lunapark:prop:${prop.id}`,
-        prop,
-        width + LUNAPARK_PROP_SOLID_MARGIN_M * 2,
-        depth + LUNAPARK_PROP_SOLID_MARGIN_M * 2,
-      ),
-      yawDeg: prop.yawDeg,
-    };
-  });
-}
-
-/** The roller coaster's supports: one circle under each (the track overhead is out of the way). */
-export function coasterObstacles(): LunaparkObstacle[] {
-  return COASTER_WALK.supports.map((support) =>
-    circle(`lunapark:coaster:${support.id}`, support.x, support.z, COASTER_LAYOUT.support.solidM),
+function coasterObstacle(): LunaparkObstacle {
+  const { minX, maxX, minZ, maxZ } = COASTER.solid;
+  return rect(
+    "lunapark:coaster",
+    { x: (minX + maxX) * HALF, z: (minZ + maxZ) * HALF },
+    maxX - minX,
+    maxZ - minZ,
   );
 }
 
 export function lunaparkObstacles(): LunaparkObstacle[] {
   return [
-    rect(
-      "lunapark:dart-stall",
-      { x: DART_STALL.x, z: DART_STALL.z },
-      DART_STALL.widthM + DART_STALL.solidM * 2,
-      DART_STALL.depthM + DART_STALL.solidM * 2,
-    ),
-    ...propObstacles(),
-    ...LUNAPARK_LANTERNS.map((lantern) =>
-      circle(`lunapark:lantern:${lantern.id}`, lantern.x, lantern.z, LANTERN.solidM),
-    ),
-    ...LUNAPARK_SIGN_BOARDS.map((board) =>
-      circle(`lunapark:sign:${board.id}`, board.x, board.z, SIGN_BOARD.solidM),
-    ),
-    ...coasterObstacles(),
-    // The two buildings of the gatehouse (the procedural arch's posts stand inside them).
     ...([-1, 1] as const).map((side) =>
-      rect(
+      circle(
         `lunapark:arch:${side}`,
-        {
-          x: LUNAPARK_ARCH.x + side * LUNAPARK_ARCH_MODEL.buildingOffsetX,
-          z: LUNAPARK_ARCH_MODEL.z,
-        },
-        LUNAPARK_ARCH_MODEL.buildingWidthM,
-        LUNAPARK_ARCH_MODEL.buildingDepthM,
+        LUNAPARK_ARCH.x + side * LUNAPARK_ARCH.postOffsetX,
+        LUNAPARK_ARCH.z,
+        LUNAPARK_ARCH.solidM,
       ),
     ),
-    rect(
-      "lunapark:booth",
-      { x: TICKET_BOOTH.x, z: TICKET_BOOTH.z },
-      TICKET_BOOTH.footprint.alongX + TICKET_BOOTH.solidM * 2,
-      TICKET_BOOTH.footprint.alongZ + TICKET_BOOTH.solidM * 2,
-    ),
-    // A stall faces east or west, so it is wider along x than along z.
-    ...LUNAPARK_STALLS.map((stall) =>
+    ...FAIR_PLACES.map((place) =>
       rect(
-        `lunapark:stall:${stall.id}`,
-        stall,
-        LUNAPARK_STALL_FOOTPRINT.alongX,
-        LUNAPARK_STALL_FOOTPRINT.alongZ,
+        `lunapark:place:${place.id}`,
+        place,
+        place.footprint.width,
+        place.footprint.depth,
+        place.yawDeg,
       ),
     ),
     ...LUNAPARK_BINS.map((bin) => circle(`lunapark:${bin.id}`, bin.x, bin.z, LUNAPARK_BIN_SOLID_M)),
-    ...LUNAPARK_QUEUE.map((piece) =>
-      rect(
-        `lunapark:queue:${piece.id}`,
-        piece,
-        LUNAPARK_QUEUE_FOOTPRINT.length,
-        LUNAPARK_QUEUE_FOOTPRINT.width,
-      ),
+    ...LUNAPARK_LANTERNS.map((lantern) =>
+      circle(`lunapark:lantern:${lantern.id}`, lantern.x, lantern.z, LANTERN.solidM),
     ),
     ...LIGHT_POSTS.map((post) =>
       circle(`lunapark:light:${post.id}`, post.x, post.z, LIGHT_STRING.solidM),
     ),
-    ...LUNAPARK_BENCHES.map((bench) => {
-      // A bench turned a quarter stands across the other way.
-      const turned = Math.abs(Math.sin(degToRad(bench.yawDeg))) > 1 / 2;
-      const [width, depth] = turned
-        ? [BENCH_FOOTPRINT.depth, BENCH_FOOTPRINT.length]
-        : [BENCH_FOOTPRINT.length, BENCH_FOOTPRINT.depth];
-      return rect(`lunapark:bench:${bench.id}`, bench, width, depth);
-    }),
+    ...LUNAPARK_BENCHES.map((bench) =>
+      rect(
+        `lunapark:bench:${bench.id}`,
+        bench,
+        BENCH_FOOTPRINT.length,
+        BENCH_FOOTPRINT.depth,
+        bench.yawDeg,
+      ),
+    ),
     ...wheelObstacles(),
-    circle("lunapark:carousel", CAROUSEL.center.x, CAROUSEL.center.z, CAROUSEL.solidRadiusM),
+    ...carouselObstacles(),
     ...shipObstacles(),
+    coasterObstacle(),
   ];
 }

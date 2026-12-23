@@ -2,24 +2,26 @@ import { PALETTE } from "../palette";
 import { HALF, vec, type BeamPart, type BoxPart } from "./parts";
 
 /**
- * The swinging ship, "gondol" (stage 12F, docs/adr/0019 and 0020): a pirate ship hung from two
- * steel A-frames that swings to and fro like a pendulum (oxblood hull with brass trim, steel arms,
- * chrome lap bars; stage 15E' drew the metal parts with the shiny metal material). It lies along x, so the camera sees its side
+ * The swinging ship, "gondol": a pirate ship with three sails hung from two steel A-frames that
+ * swings to and fro like a pendulum. The ship is a Sketchfab model (stage 18, docs/adr/0024,
+ * `FAIR_MODELS.ship`); the A-frames, the arms, the benches with their lap bars and the stairs up to
+ * its deck are drawn here in every case, and a hull of boxes (stage 12F) when the model did not
+ * load. It lies along x, so the camera sees its side
  * swing. World coordinates, metres, sRGB hex colours. The swing angle is the turn about the axle
  * (z): positive swings the hull towards +x.
  */
 
 export const SHIP = {
-  center: { x: -22, z: 68 },
+  center: { x: -57.8, z: 99.6 },
   /** Height of the axle over the ground. */
-  apexY: 10,
+  apexY: 10.3,
   /** From the axle to the hull's keel (the pendulum's length). */
-  armM: 8.5,
+  armM: 9.5,
   gravityMps2: 9.81,
   /** The two A-frames stand at the ends of the axle (z) and splay along x. */
   frames: {
-    dz: 2.4,
-    groundDx: 3.6,
+    dz: 2.75,
+    groundDx: 4.4,
     beamM: 0.36,
     crossY: 5.2,
     axleBeamM: 0.3,
@@ -32,15 +34,16 @@ export const SHIP = {
     collar: { color: PALETTE.brass, sizeM: 0.62, lengthM: 0.5 },
   },
   hull: {
-    lengthM: 12,
-    widthM: 3.2,
-    keelLengthM: 8,
-    keelM: 0.4,
-    wallHeightM: 1.1,
+    lengthM: 11.2,
+    widthM: 3.6,
+    keelLengthM: 7,
+    /** The deck the riders sit on is this high over the keel. */
+    keelM: 2.2,
+    wallHeightM: 0.6,
     wallM: 0.22,
     /** The raised ends: how long they are, and how steeply they rise (degrees). */
-    endLengthM: 2.6,
-    endRiseDeg: 26,
+    endLengthM: 2.2,
+    endRiseDeg: 20,
     colors: {
       keel: PALETTE.walnut,
       wall: PALETTE.oxblood,
@@ -48,12 +51,19 @@ export const SHIP = {
       deck: PALETTE.leather,
     },
   },
-  /** Arms from the axle down to the hull: two beams, one each side of the middle seat. */
-  arms: { dz: 0.28, footDx: 1.3, beamM: 0.24, color: PALETTE.warmSteel },
-  /** Riders sit on benches along the hull, facing south (the camera). */
-  benches: { count: 5, spacingM: 2.1, seatM: 0.5, depthM: 0.55, lengthM: 1.5, z: 0.7 },
+  /** Arms from the axle down to the hull, a V on each side of it, with a string of bulbs down each. */
+  arms: {
+    dz: 0.62,
+    footDx: 2.6,
+    beamM: 0.24,
+    color: PALETTE.warmSteel,
+    /** The brass hub each V hangs from, round the axle. */
+    hub: { sizeM: 0.7, lengthM: 0.4, color: PALETTE.brass },
+  },
+  /** Riders sit on benches between the sails, facing south (the camera): the middle of each bench along x. */
+  benches: { xs: [-1.65, 0.45, 1.6], seatM: 0.45, depthM: 0.5, lengthM: 1, z: 0.75 },
   /** Index of the bench next to the boarding platform. */
-  boardingBench: 2,
+  boardingBench: 1,
   /** The bar in front of each bench. */
   bar: { beamM: 0.07, height: 0.62, z: 1.15 },
   colors: { bench: PALETTE.leather, bar: PALETTE.warmChrome },
@@ -68,7 +78,7 @@ export const SHIP = {
   },
   /**
    * The mast behind the benches and its two pennants (they fly towards the stern), and the bulbs
-   * along the gunwales (everything in the ship's own frame, so they swing with it).
+   * down its arms (everything in the ship's own frame, so they swing with it).
    */
   decor: {
     mast: {
@@ -83,19 +93,26 @@ export const SHIP = {
       { fromTopM: 0.3, lengthM: 1.7, heightM: 0.6, thicknessM: 0.05, color: PALETTE.scarlet },
       { fromTopM: 1.25, lengthM: 1.3, heightM: 0.5, thicknessM: 0.05, color: PALETTE.brass },
     ],
-    bulbs: { spacingM: 0.7, radiusM: 0.1, liftM: 0.2 },
+    /** Down each arm: how many, and the share of the arm they leave free at both ends. */
+    bulbs: { perArm: 9, radiusM: 0.1, fromShare: 0.08, toShare: 0.94, offM: 0.18 },
   },
-  /** The low platform the riders step from, beside the hull at rest (on the camera's side). */
+  /**
+   * The timber platform beside the ship's deck at rest and the stairs up to it (from the east, the
+   * side of the main path), relative to the ship's middle: the platform's box, its height and where
+   * the stairs end.
+   */
   platform: {
-    width: 2.6,
-    depth: 1.1,
-    height: 1.3,
-    offsetZ: 3.1,
-    color: "#9b6a45",
-    trim: PALETTE.oxblood,
+    minX: -1,
+    maxX: 2.1,
+    minZ: 3.1,
+    maxZ: 4.3,
+    height: 2.9,
+    stairs: { lengthM: 3.8, steps: 14 },
+    /** Where the visitor stands before the first step, past the stairs' foot. */
+    standOffM: 1.1,
   },
   /** The hull's footprint at rest for walkers (it hangs over the ground). */
-  solid: { halfWidth: 6.8, halfDepth: 2.1 },
+  solid: { halfWidth: 5.7, halfDepth: 2.3 },
   motion: {
     maxAmplitudeDeg: 50,
     /** Seconds from rest to the full swing while someone rides. */
@@ -111,18 +128,18 @@ export const SHIP = {
 const END_RISE_RAD = (SHIP.hull.endRiseDeg * Math.PI) / 180;
 const KEEL_TOP_Y = -SHIP.armM + SHIP.hull.keelM;
 
-/** The x of the bench in `slot` along the hull (the middle bench is at 0). */
+/** The x of the bench in `slot` along the hull. */
 export function benchXOf(slot: number): number {
-  return (slot - (SHIP.benches.count - 1) / 2) * SHIP.benches.spacingM;
+  return SHIP.benches.xs[slot] ?? 0;
 }
 
 /**
  * The ship as boxes (in the frame of its pivot, the axle: the keel is `armM` below it): a keel
- * plank and raised ends, the two side walls along it, a bench with a back and a lap bar for each
- * seat, and a figurehead at the bow.
+ * block and raised ends, the two side walls along it and a figurehead at the bow (drawn when the
+ * ship's model did not load).
  */
 function shipBoxes(): BoxPart[] {
-  const { hull, benches, bar, colors } = SHIP;
+  const { hull } = SHIP;
   const innerWidth = hull.widthM - hull.wallM * 2;
   const keelY = -SHIP.armM + hull.keelM * HALF;
   const boxes: BoxPart[] = [
@@ -168,33 +185,6 @@ function shipBoxes(): BoxPart[] {
       color: hull.colors.trim,
       metal: true,
     });
-  }
-  for (let slot = 0; slot < benches.count; slot += 1) {
-    const x = benchXOf(slot);
-    const seatTop = KEEL_TOP_Y + benches.seatM;
-    boxes.push(
-      {
-        size: vec(benches.lengthM, benches.seatM, benches.depthM * 0.7),
-        at: vec(x, KEEL_TOP_Y + benches.seatM * HALF, benches.z - benches.depthM * 0.1),
-        color: colors.bench,
-      },
-      {
-        size: vec(benches.lengthM, benches.seatM * 0.2, benches.depthM),
-        at: vec(x, seatTop - benches.seatM * 0.1, benches.z),
-        color: colors.bench,
-      },
-      {
-        size: vec(benches.lengthM, benches.seatM, benches.depthM * 0.2),
-        at: vec(x, seatTop + benches.seatM * HALF, benches.z - benches.depthM * HALF),
-        color: colors.bench,
-      },
-      {
-        size: vec(benches.lengthM, bar.beamM, bar.beamM),
-        at: vec(x, seatTop + bar.height, bar.z),
-        color: colors.bar,
-        metal: true,
-      },
-    );
   }
   boxes.push({
     size: vec(SHIP.figurehead.radiusM, SHIP.figurehead.heightM, SHIP.figurehead.radiusM),
@@ -257,6 +247,40 @@ function shipBoxes(): BoxPart[] {
   return boxes;
 }
 
+/** The riders' benches in the ship's pivot frame: a seat with a back and a lap bar for each slot. */
+function shipBenchBoxes(): BoxPart[] {
+  const { benches, bar, colors } = SHIP;
+  const boxes: BoxPart[] = [];
+  for (let slot = 0; slot < benches.xs.length; slot += 1) {
+    const x = benchXOf(slot);
+    const seatTop = KEEL_TOP_Y + benches.seatM;
+    boxes.push(
+      {
+        size: vec(benches.lengthM, benches.seatM, benches.depthM * 0.7),
+        at: vec(x, KEEL_TOP_Y + benches.seatM * HALF, benches.z - benches.depthM * 0.1),
+        color: colors.bench,
+      },
+      {
+        size: vec(benches.lengthM, benches.seatM * 0.2, benches.depthM),
+        at: vec(x, seatTop - benches.seatM * 0.1, benches.z),
+        color: colors.bench,
+      },
+      {
+        size: vec(benches.lengthM, benches.seatM, benches.depthM * 0.2),
+        at: vec(x, seatTop + benches.seatM * HALF, benches.z - benches.depthM * HALF),
+        color: colors.bench,
+      },
+      {
+        size: vec(benches.lengthM, bar.beamM, bar.beamM),
+        at: vec(x, seatTop + bar.height, bar.z),
+        color: colors.bar,
+        metal: true,
+      },
+    );
+  }
+  return boxes;
+}
+
 /** The ship's beams in its pivot frame: the arms (a V on each side of the hull) and the lap bars' posts. */
 function shipBeams(): BeamPart[] {
   const { arms, hull, benches, bar } = SHIP;
@@ -273,7 +297,7 @@ function shipBeams(): BeamPart[] {
       });
     }
   }
-  for (let slot = 0; slot < benches.count; slot += 1) {
+  for (let slot = 0; slot < benches.xs.length; slot += 1) {
     const x = benchXOf(slot);
     for (const end of [-1, 1]) {
       beams.push({
@@ -289,6 +313,7 @@ function shipBeams(): BeamPart[] {
 }
 
 export const SHIP_BOXES: readonly BoxPart[] = shipBoxes();
+export const SHIP_BENCH_BOXES: readonly BoxPart[] = shipBenchBoxes();
 export const SHIP_BEAMS: readonly BeamPart[] = shipBeams();
 
 /**
@@ -337,17 +362,29 @@ function shipStandingBeams(): BeamPart[] {
 
 export const SHIP_STANDING_BEAMS: readonly BeamPart[] = shipStandingBeams();
 
-/** Where the bulbs on the gunwales are, in the ship's frame: along both side walls, evenly spaced. */
+/** Where the bulbs on the arms are, in the ship's frame: down the outer side of each arm, evenly spaced. */
 export function shipBulbSpots(): { x: number; y: number; z: number }[] {
-  const { hull, decor } = SHIP;
-  const count = Math.round(hull.keelLengthM / decor.bulbs.spacingM);
-  const y = KEEL_TOP_Y + hull.wallHeightM + decor.bulbs.liftM;
-  const z = hull.widthM * HALF - hull.wallM * HALF;
+  const { arms, hull, decor } = SHIP;
+  const { perArm, fromShare, toShare, offM } = decor.bulbs;
+  const footY = KEEL_TOP_Y + hull.wallHeightM;
+  const z = hull.widthM * HALF + arms.dz + offM;
   const spots: { x: number; y: number; z: number }[] = [];
   for (const side of [-1, 1]) {
-    for (let i = 0; i <= count; i += 1) {
-      spots.push({ x: -hull.keelLengthM * HALF + (hull.keelLengthM * i) / count, y, z: side * z });
+    for (const lean of [-1, 1]) {
+      for (let i = 0; i < perArm; i += 1) {
+        const t = fromShare + ((toShare - fromShare) * i) / (perArm - 1);
+        spots.push({ x: lean * arms.footDx * t, y: footY * t, z: side * z });
+      }
     }
   }
   return spots;
 }
+
+/** The ship's platform in the world, the stairs' foot and the point the visitor boards from. */
+export const SHIP_PLATFORM = {
+  minX: SHIP.center.x + SHIP.platform.minX,
+  maxX: SHIP.center.x + SHIP.platform.maxX,
+  z: SHIP.center.z + (SHIP.platform.minZ + SHIP.platform.maxZ) * HALF,
+  depthM: SHIP.platform.maxZ - SHIP.platform.minZ,
+  stairsFootX: SHIP.center.x + SHIP.platform.maxX + SHIP.platform.stairs.lengthM,
+} as const;

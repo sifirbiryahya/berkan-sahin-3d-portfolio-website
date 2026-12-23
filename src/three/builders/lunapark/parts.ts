@@ -1,4 +1,11 @@
-import { OctahedronGeometry, Quaternion, Vector3, Matrix4, type BufferGeometry } from "three";
+import {
+  CylinderGeometry,
+  Matrix4,
+  OctahedronGeometry,
+  Quaternion,
+  Vector3,
+  type BufferGeometry,
+} from "three";
 
 import { DOT_FONT, DOT_GLYPH, type BulbSign } from "@/config/lunapark/decor";
 import type { Vec3 } from "@/lib/geometry";
@@ -31,6 +38,24 @@ export function beam(from: Vec3, to: Vec3, size: number, color: string): BufferG
   return paint(geometry, color);
 }
 
+const WIRE_SIDES = 3;
+
+/**
+ * A wire of thickness `size` from `from` to `to`: three sides and open ends (6 triangles, half of a
+ * beam's 12), for the low tier's many thin lines whose ends are hidden in what they join.
+ */
+export function wire(from: Vec3, to: Vec3, size: number, color: string): BufferGeometry {
+  beamDirection.set(to.x - from.x, to.y - from.y, to.z - from.z);
+  const length = beamDirection.length();
+  beamMiddle.set((from.x + to.x) * HALF, (from.y + to.y) * HALF, (from.z + to.z) * HALF);
+  beamTurn.setFromUnitVectors(UP, beamDirection.normalize());
+  const geometry = prepare(
+    new CylinderGeometry(size * HALF, size * HALF, length, WIRE_SIDES, 1, true),
+  );
+  geometry.applyMatrix4(beamMatrix.compose(beamMiddle, beamTurn, beamUnit));
+  return paint(geometry, color);
+}
+
 /** A box of `size` turned by `rotation` (radians, about x, y, z) about its own middle, then put at `at`. */
 export function turnedBox(size: Vec3, at: Vec3, rotation: Vec3, color: string): BufferGeometry {
   const geometry = boxGeometry(size);
@@ -52,13 +77,20 @@ export function signColumns(text: string): number {
 }
 
 /**
- * A sign written with bulbs in the x-y plane, facing +z (south): `center` is the middle of the
- * block of text, a bulb stands at every `X` cell of the glyphs. A letter the font lacks is left blank.
+ * A sign written with bulbs in the x-y plane, read from the south (+z) or from the north: `center`
+ * is the middle of the block of text, a bulb stands at every `X` cell of the glyphs. A letter the
+ * font lacks is left blank.
  */
-export function signBulbs(sign: BulbSign, center: Vec3): BufferGeometry[] {
+export function signBulbs(
+  sign: BulbSign,
+  center: Vec3,
+  facing: "south" | "north" = "south",
+): BufferGeometry[] {
   const { dotSpacingM, dotRadiusM, color } = sign;
   const columns = signColumns(sign.text);
-  const left = center.x - ((columns - 1) * dotSpacingM) / 2;
+  // The first column stands at the reader's left: west seen from the south, east from the north.
+  const along = facing === "south" ? 1 : -1;
+  const left = center.x - (along * ((columns - 1) * dotSpacingM)) / 2;
   const top = center.y + ((DOT_GLYPH.rows - 1) * dotSpacingM) / 2;
   const bulbs: BufferGeometry[] = [];
   [...sign.text].forEach((letter, index) => {
@@ -71,7 +103,7 @@ export function signBulbs(sign: BulbSign, center: Vec3): BufferGeometry[] {
         bulbs.push(
           bulb(
             {
-              x: left + (firstColumn + columnIndex) * dotSpacingM,
+              x: left + along * (firstColumn + columnIndex) * dotSpacingM,
               y: top - rowIndex * dotSpacingM,
               z: center.z,
             },

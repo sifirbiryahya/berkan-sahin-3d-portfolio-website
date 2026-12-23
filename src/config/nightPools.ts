@@ -1,3 +1,5 @@
+import { pointAhead } from "@/lib/geometry";
+
 import { GYM_DISTRICT } from "./districts/gym";
 import { LUNAPARK_DISTRICT } from "./districts/lunapark";
 import { PARK_DISTRICT } from "./districts/park";
@@ -10,15 +12,9 @@ import { gymFloodlightSpots, hallFloodlightSpots, type GymFloodlightSpot } from 
 import { GYM_HALL, awningBulbs } from "./gym/hall";
 import { GYM_PLATFORM } from "./gym/layout";
 import { CAROUSEL } from "./lunapark/carousel";
-import {
-  LIGHT_POSTS,
-  LIGHT_STRINGS,
-  LUNAPARK_ARCH,
-  LUNAPARK_ARCH_MODEL,
-  TICKET_BOOTH,
-} from "./lunapark/decor";
-import { DART_STALL, LUNAPARK_LANTERNS } from "./lunapark/props";
-import { SHIP } from "./lunapark/ship";
+import { LIGHT_POSTS, LIGHT_STRINGS, LUNAPARK_ARCH, LUNAPARK_LANTERNS } from "./lunapark/decor";
+import { FAIR_PLACES } from "./lunapark/places";
+import { SHIP, SHIP_PLATFORM } from "./lunapark/ship";
 import { WHEEL } from "./lunapark/wheel";
 import { PALETTE } from "./palette";
 import { PARK_LAMPS } from "./park/decor";
@@ -94,15 +90,15 @@ export const NIGHT_POOLS = {
     /** Under each standing lantern. */
     lantern: { radius: 3, strength: 0.5 },
     /** The ride bases: the wheel's (long along its face), the carousel's and the ship's platform. */
-    wheel: { radiusX: 9, radiusZ: 4.5, strength: 0.26, frontM: 2.5 },
-    carousel: { radius: 8.5, strength: 0.3 },
-    ship: { radiusX: 6, radiusZ: 3.2, strength: 0.28 },
-    /** In front of the entrance sign, the ticket booth and the dart stall. */
-    entrance: { radiusX: 7, radiusZ: 3.6, strength: 0.3, frontM: 3.6 },
-    booth: { radius: 2.6, strength: 0.4, frontM: 1.9 },
-    dart: { radiusX: 3.6, radiusZ: 2.4, strength: 0.42, frontM: 1.7 },
-    /** Inside the dart stall: under its awning, where the front pool does not reach (stage 15 QA). */
-    dartInside: { radiusX: 1.9, radiusZ: 1.5, strength: 0.4 },
+    wheel: { radiusX: 9.5, radiusZ: 5.5, strength: 0.3, frontM: 3 },
+    carousel: { radius: 12.5, strength: 0.34 },
+    ship: { radiusX: 7.5, radiusZ: 4.6, strength: 0.32 },
+    /** Under the entrance sign, on the gate's inner side. */
+    entrance: { radiusX: 8, radiusZ: 4.4, strength: 0.34, frontM: 3.6 },
+    /** Round the point where the visitor arrives. */
+    arrival: { radius: 7, strength: 0.34 },
+    /** In front of the tent, the fun house, the booths, stalls and carts (their `light` in `FAIR_PLACES`). */
+    place: { strength: 0.42 },
     clip: LUNAPARK_DISTRICT.bounds,
   },
 
@@ -167,11 +163,11 @@ export function pierPoolSpots(foliageScale = 1): PoolSpot[] {
 
 /**
  * The fun fair's pools: under the strings of bulbs (the same strings the builder hangs, so the low
- * tier's half of them lights half the path), under the lanterns, and at the ride bases, the
- * entrance sign, the ticket booth and the dart stall.
+ * tier's half of them lights half the path), under the lanterns, at the ride bases and the entrance
+ * sign, and in front of the placed models that have a light.
  */
 export function lunaparkPoolSpots(foliageScale = 1): PoolSpot[] {
-  const { lift, strings, lantern, wheel, carousel, ship, entrance, booth, dart, dartInside, clip } =
+  const { lift, strings, lantern, wheel, carousel, ship, entrance, arrival, place, clip } =
     NIGHT_POOLS.lunapark;
   const y = GROUND_Y + lift;
   const spots: PoolSpot[] = [];
@@ -204,7 +200,7 @@ export function lunaparkPoolSpots(foliageScale = 1): PoolSpot[] {
   spots.push({
     x: SHIP.center.x,
     y,
-    z: SHIP.center.z + SHIP.platform.offsetZ,
+    z: SHIP_PLATFORM.z,
     radiusX: ship.radiusX,
     radiusZ: ship.radiusZ,
     strength: ship.strength,
@@ -213,32 +209,18 @@ export function lunaparkPoolSpots(foliageScale = 1): PoolSpot[] {
   spots.push({
     x: LUNAPARK_ARCH.x,
     y,
-    z: LUNAPARK_ARCH_MODEL.board.z + entrance.frontM,
+    z: LUNAPARK_ARCH.z + entrance.frontM,
     radiusX: entrance.radiusX,
     radiusZ: entrance.radiusZ,
     strength: entrance.strength,
     clip,
   });
-  const boothAt = { x: TICKET_BOOTH.x + TICKET_BOOTH.facing * booth.frontM, z: TICKET_BOOTH.z };
-  spots.push(round(boothAt, y, booth.radius, booth.strength, clip));
-  spots.push({
-    x: DART_STALL.x,
-    y,
-    z: DART_STALL.z + DART_STALL.depthM / 2 + dart.frontM,
-    radiusX: dart.radiusX,
-    radiusZ: dart.radiusZ,
-    strength: dart.strength,
-    clip,
-  });
-  spots.push({
-    x: DART_STALL.x,
-    y,
-    z: DART_STALL.z,
-    radiusX: dartInside.radiusX,
-    radiusZ: dartInside.radiusZ,
-    strength: dartInside.strength,
-    clip,
-  });
+  spots.push(round(LUNAPARK_DISTRICT.arrival, y, arrival.radius, arrival.strength, clip));
+  for (const { x, z, yawDeg, light } of FAIR_PLACES) {
+    if (!light) continue;
+    const at = pointAhead({ x, y, z }, yawDeg, light.frontM);
+    spots.push(round(at, y, light.radiusM, place.strength, clip));
+  }
   return spots;
 }
 

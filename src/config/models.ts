@@ -328,13 +328,6 @@ export const DISTRICT_MODELS = {
   pier: { boat: "boat-speed", chest: "pier-chest", barrel: "barrel", crate: "crate" },
   /** The gym: the palms, and the Sketchfab machines and the 45 lb plate (stage 16, docs/adr/0023). */
   gym: { palms: ["palm-tall", "palm-bend"], machines: GYM_MODEL_IDS },
-  lunapark: {
-    entrance: "lunapark-entrance",
-    booth: "lunapark-booth",
-    stallFood: "lunapark-stall-food",
-    stallDrinks: "lunapark-stall-drinks",
-    queueStraight: "queue-straight",
-  },
   /**
    * The garden's textured Poly Haven models (stage 15E', docs/adr/0022), all in the atlas group
    * `garden`: the fire pit with its benches, two planter boxes and the tool corner's pieces.
@@ -358,31 +351,6 @@ export const DISTRICT_MODELS = {
       cypress: SQUARE_MODELS.tree.cypress,
       slender: SQUARE_MODELS.farTree.pine,
     },
-  },
-  /**
-   * The fun fair's textured Poly Haven props (stage 15E', docs/adr/0022), in the atlas group
-   * `lunapark`: a painted drum for a barrel, a wooden crate and a dartboard. The wine barrel and the
-   * standing chalkboard were left out: the barrel's simplifier run empties it below 2 500 triangles,
-   * and the chalkboard has two texture sets (the atlas takes one), so the sign is drawn by code.
-   */
-  lunaparkProps: {
-    atlasGroup: "lunapark",
-    drum: "lunapark-drum",
-    crate: "lunapark-crate",
-    dartboard: "lunapark-dartboard",
-  },
-  /**
-   * The Coaster Kit's steel track pieces (stage 15E'), baked at twice the kit's size (a tile is 8 m
-   * long) and remapped to steel grey with dark supports: the standing roller coaster of the
-   * background (`config/lunapark/coaster.ts`). A `ramp` climbs one unit (2 m), a `bump` is a level
-   * piece with a hump, a `corner` turns a quarter circle of 4 m radius to the left.
-   */
-  lunaparkCoaster: {
-    straight: "coaster-straight",
-    corner: "coaster-corner",
-    ramp: "coaster-ramp",
-    bump: "coaster-bump",
-    support: "coaster-support",
   },
   /** The park's textured Poly Haven models, in the atlas group `park`: benches, crates, a drum for a bin, a utility cabinet. */
   park: {
@@ -455,7 +423,6 @@ export const MODEL_STALL = { checkEveryMs: 5000, checks: 4 } as const;
 export const DISTRICT_ATLAS_GROUPS: readonly string[] = [
   DISTRICT_MODELS.garden.atlasGroup,
   DISTRICT_MODELS.park.atlasGroup,
-  DISTRICT_MODELS.lunaparkProps.atlasGroup,
   FAIR_ATLAS_GROUP,
 ];
 
@@ -470,7 +437,6 @@ export const DISTRICT_MODEL_IDS: readonly string[] = [
   DISTRICT_MODELS.pier.crate,
   ...DISTRICT_MODELS.gym.palms,
   ...DISTRICT_MODELS.gym.machines,
-  ...Object.values(DISTRICT_MODELS.lunapark),
   DISTRICT_MODELS.garden.firePit,
   DISTRICT_MODELS.garden.bench,
   ...DISTRICT_MODELS.garden.planters,
@@ -481,10 +447,7 @@ export const DISTRICT_MODEL_IDS: readonly string[] = [
   ...DISTRICT_MODELS.park.crates,
   DISTRICT_MODELS.park.drum,
   DISTRICT_MODELS.park.utilityBox,
-  DISTRICT_MODELS.lunaparkProps.drum,
-  DISTRICT_MODELS.lunaparkProps.crate,
-  DISTRICT_MODELS.lunaparkProps.dartboard,
-  ...Object.values(DISTRICT_MODELS.lunaparkCoaster),
+  ...FAIR_MODEL_IDS,
 ];
 
 /**

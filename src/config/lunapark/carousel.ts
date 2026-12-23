@@ -2,31 +2,49 @@ import { PALETTE } from "../palette";
 import { HALF, vec, type BoxPart } from "./parts";
 
 /**
- * The carousel (stage 12F, docs/adr/0019 and 0020): a turning platform with a ring of horses that
- * rise and fall, brass poles and a conical canopy of bone and oxblood stripes with a scalloped edge.
- * The poles, the hub column, the rings and the finial are brass and chrome, drawn with the shiny
- * metal material (stage 15E'). World coordinates, metres, sRGB
+ * The carousel: a turning platform with two rings of horses that rise and fall under a tall striped
+ * canopy, in the middle of a round garden with lamps, benches and one opening, to the south. It is
+ * the Sketchfab carousel (stage 18, docs/adr/0024, `FAIR_MODELS.carousel`), and the measures here are
+ * that model's; the carousel of cylinders and boxes (stage 12F) is drawn to the same measures when
+ * the model did not load. World coordinates, metres, sRGB
  * hex colours. Angles measured on the platform: 0 faces +z (south, the camera's side, where the
  * visitor gets on) and positive turns towards +x.
  */
 
 export const CAROUSEL = {
-  center: { x: -40, z: 80 },
-  platformRadiusM: 6,
-  platformHeightM: 0.5,
+  center: { x: -40, z: 84 },
+  platformRadiusM: 4.94,
+  platformHeightM: 0.65,
   platformSegments: 18,
   trimHeightM: 0.12,
   trimOverhangM: 0.05,
-  /** Horses on one ring, and slots to board: one per horse. */
+  /** Horses, and slots to board: one per horse. */
   horseCount: 12,
-  ringRadiusM: 4.6,
-  /** The paved apron round the carousel (decoration, flat on the ground). */
-  apron: { radiusM: 9.2, segments: 20, color: "#e9d6a6" },
+  /** The rings the horses stand on, by slot in turn: the outer one (white horses), then the inner (black). */
+  ringRadiiM: [3.911, 2.408],
+  /** The paved apron round the garden (decoration, flat on the ground). */
+  apron: { radiusM: 12.2, segments: 32, color: "#e9d6a6" },
   /** The solid footprint for walkers (the platform and a margin). */
-  solidRadiusM: 6.3,
-  hub: { radiusM: 0.55, heightM: 4.8, segments: 8 },
-  /** A pole stands `aheadM` in front of each horse's seat (along the way it goes), where the hands hold on. */
-  pole: { beamM: 0.09, color: PALETTE.brass, aheadM: 0.42 },
+  solidRadiusM: 5.2,
+  /** The visitor gets on from this far outside it, in the garden's opening. */
+  boardingOffM: 1.1,
+  /**
+   * The garden round it: a ring of flower beds, benches and lamps between two radii, solid all round
+   * but for the opening (`openingDeg` to each side of south). The ring is made solid with circles
+   * of `solidM`, `count` of them for a whole turn.
+   */
+  garden: {
+    innerM: 7.2,
+    outerM: 9.85,
+    openingDeg: 19,
+    solidM: 1.35,
+    count: 40,
+    /** Drawn when the garden's model did not load: a low hedge of blocks round the same ring. */
+    standIn: { blocks: 24, heightM: 0.7, color: "#5f7a4a" },
+  },
+  hub: { radiusM: 0.75, heightM: 4, segments: 8 },
+  /** Each horse stands on its pole. */
+  pole: { beamM: 0.09, color: PALETTE.brass },
   /** Brass bands: on the platform's edge, round the canopy's rim and round the hub column at its foot and its top. */
   trim: {
     edgeRing: { heightM: 0.06, overM: 0.09 },
@@ -34,40 +52,40 @@ export const CAROUSEL = {
     collar: { radiusOverM: 0.14, heightM: 0.28, footM: 0.25 },
   },
   canopy: {
-    rimY: 5,
-    /** The band under the cone's rim, and the finial on its apex. */
-    rimBandM: 0.35,
-    finial: { radiusM: 0.3, heightM: 0.8, segments: 6 },
-    apexY: 7.6,
-    radiusM: 6.5,
+    /** The canopy's side, from the rim to the finial: how wide it is (metres) at each height. */
+    profile: [
+      { radiusM: 5.28, y: 5.9 },
+      { radiusM: 2.5, y: 6.4 },
+      { radiusM: 1.7, y: 6.9 },
+      { radiusM: 1.25, y: 7.7 },
+      { radiusM: 0.87, y: 8.5 },
+      { radiusM: 0.25, y: 9.8 },
+    ],
+    /** The painted band that hangs under the rim, and the finial on the top. */
+    rimBandM: 1.4,
+    finial: { radiusM: 0.3, heightM: 1.6, segments: 6 },
     segments: 16,
     /** Scalloped hem: a small downward cone per segment (not built on the low tier). */
-    scallops: { count: 16, radiusM: 0.78, heightM: 0.7, segments: 5 },
+    scallops: { count: 16, radiusM: 0.6, heightM: 0.5, segments: 5 },
     colors: { cone: PALETTE.bone, hem: PALETTE.oxblood, apex: PALETTE.brass },
   },
   colors: { platform: PALETTE.walnut, trim: PALETTE.oxblood, hub: PALETTE.warmChrome },
   /**
-   * The canopy's bulbs, all in the carousel's one bulb mesh: a ring round the rim (`rimCount`), one at
-   * each scallop's tip and `perSeam` along each seam of the cone (from `fromShare` to `toShare` of the
-   * way up). The low tier (`foliageScale` below 1) hangs that share of the ring and the seams.
+   * The canopy's bulbs, all in the carousel's one bulb mesh: a ring round the rim (`rimCount`), and
+   * one on each of `seams` seams at every height of the canopy's side but the first and the last. The
+   * low tier (`foliageScale` below 1) hangs that share of the ring and the seams.
    */
-  bulbs: {
-    rimCount: 72,
-    radiusM: 0.12,
-    y: 4.88,
-    perSeam: 5,
-    seamFromShare: 0.14,
-    seamToShare: 0.82,
-    seamRadiusM: 0.09,
-  },
+  bulbs: { rimCount: 72, radiusM: 0.12, y: 5.6, rimM: 5.36, seams: 16, seamRadiusM: 0.08 },
   /** Horse: its origin is on the pole's axis at the level of the saddle's seat; +z is forward. */
   horse: {
-    seatM: 1.35,
+    seatM: 0.9,
+    /** The saddle is this far behind the pole. */
+    seatZ: -0.24,
     bodyLengthM: 1.35,
     bodyWidthM: 0.5,
     bodyHeightM: 0.55,
     legM: 0.12,
-    legHeightM: 0.6,
+    legHeightM: 0.42,
     neckLengthM: 0.55,
     neckM: 0.28,
     headLengthM: 0.55,
@@ -105,25 +123,24 @@ export const CAROUSEL = {
   },
 } as const;
 
-/** The bulbs of the canopy: its rim ring, the scallop tips (as many as there are scallops) and the seams. */
+/** The bulbs of the canopy: its rim ring and the strings up its seams. */
 export function carouselBulbCounts(foliageScale: number): {
   rim: number;
-  tips: number;
   perSeam: number;
   seams: number;
   total: number;
 } {
   const { bulbs, canopy } = CAROUSEL;
   const rim = Math.max(CAROUSEL.horseCount, Math.round(bulbs.rimCount * foliageScale));
-  const perSeam = Math.max(2, Math.round(bulbs.perSeam * foliageScale));
-  const tips = foliageScale < 1 ? 0 : canopy.scallops.count;
-  return {
-    rim,
-    tips,
-    perSeam,
-    seams: canopy.segments,
-    total: rim + tips + perSeam * canopy.segments,
-  };
+  const seams = Math.round(bulbs.seams * foliageScale);
+  const perSeam = canopy.profile.length - 2;
+  return { rim, perSeam, seams, total: rim + perSeam * seams };
+}
+
+/** The radius of the ring the horse of `slot` stands on. */
+export function horseRingM(slot: number): number {
+  const { ringRadiiM } = CAROUSEL;
+  return ringRadiiM[slot % ringRadiiM.length] ?? ringRadiiM[0];
 }
 
 /** How far the horse's neck leans forward, its head dips and its tail hangs back (radians). */
@@ -139,7 +156,7 @@ function horseBoxes(): BoxPart[] {
   const { colors, seatM, bodyLengthM, bodyWidthM, bodyHeightM, legM, legHeightM } = horse;
   const bodyTop = seatM - horse.saddleM;
   const bodyY = bodyTop - bodyHeightM * HALF;
-  const bodyZ = -0.05;
+  const bodyZ = horse.seatZ;
   const neckLength = horse.neckLengthM * 1.3;
   const neck = vec(0, bodyTop + horse.neckLengthM * 0.4, bodyLengthM * HALF - 0.1);
   const head = vec(0, neck.y + horse.neckLengthM * 0.7, neck.z + horse.neckLengthM * 0.55);

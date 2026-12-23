@@ -1,70 +1,60 @@
-import type { Matrix4 } from "three";
+import { Matrix4, Vector3 } from "three";
 
-import { COASTER_LAYOUT, COASTER_STAND_IN, COASTER_WALK } from "@/config/lunapark/coaster";
-import { DISTRICT_MODELS } from "@/config/models";
+import { COASTER, COASTER_LINE } from "@/config/lunapark/coaster";
+import { FAIR_MODELS } from "@/config/models";
 import { GROUND_Y } from "@/config/world";
+import type { Vec3 } from "@/lib/geometry";
 
-import { instanceMatrix } from "@/three/geometry/instantiate";
-import { placementMatrix } from "@/three/geometry/shapes";
 import type { ModelSet } from "@/three/models/modelSet";
 
-import { addModel } from "../parts/districtModels";
 import type { LunaparkBatches } from "./batches";
+import { addFairModel } from "./fairModels";
 import { beam } from "./parts";
 
-const HALF = 1 / 2;
+const along = new Vector3();
+const up = new Vector3();
+const aside = new Vector3();
 
-/**
- * The standing roller coaster (`config/lunapark/coaster.ts`): the steel track pieces of the Coaster Kit laid
- * along the layout's walk, with a support under every piece's start and the middle of every corner,
- * stretched to the track's height. It is static, on the standing metal mesh: no train, nobody rides it.
- */
+/** The two rails' places at a point of the line: half the gauge to each side of it. */
+function railPoints(index: number): [Vec3, Vec3] {
+  const { points, ups } = COASTER_LINE;
+  const count = points.length;
+  const here = points[index % count];
+  const next = points[(index + 1) % count];
+  const lift = ups[index % count];
+  if (!here || !next || !lift) throw new Error("The coaster's line is empty");
+  along.set(next.x - here.x, next.y - here.y, next.z - here.z);
+  up.set(lift.x, lift.y, lift.z);
+  aside.crossVectors(along, up).normalize().multiplyScalar(COASTER.halfGaugeM);
+  return [
+    { x: here.x + aside.x, y: here.y + aside.y, z: here.z + aside.z },
+    { x: here.x - aside.x, y: here.y - aside.y, z: here.z - aside.z },
+  ];
+}
+
+/** Two rails of beams along the train's line and posts under them, in place of the track's model. */
+function addStandInTrack(batches: LunaparkBatches): void {
+  const { everyPoints, railM, postEvery, postM, postMinUpY, color } = COASTER.standIn;
+  const { points, ups } = COASTER_LINE;
+  let step = 0;
+  for (let index = 0; index < points.length; index += everyPoints) {
+    const [left, right] = railPoints(index);
+    const [nextLeft, nextRight] = railPoints(index + everyPoints);
+    batches.metal.add(beam(left, nextLeft, railM, color));
+    batches.metal.add(beam(right, nextRight, railM, color));
+    batches.metal.add(beam(left, right, railM, color));
+    const point = points[index];
+    const lift = ups[index];
+    if (step % postEvery === 0 && point && lift && lift.y > postMinUpY && point.y > railM) {
+      batches.metal.add(beam({ ...point, y: GROUND_Y }, { ...point }, postM, color));
+    }
+    step += 1;
+  }
+}
+
+/** The roller coaster's track (`config/lunapark/coaster.ts`): the model, or rails and posts drawn by code. */
 export function addCoaster(batches: LunaparkBatches, models?: ModelSet): void {
-  const ids = DISTRICT_MODELS.lunaparkCoaster;
-  const { support } = COASTER_LAYOUT;
-  const supportReady = models?.has(ids.support) === true;
-  for (const placement of COASTER_WALK.placements) {
-    if (models?.has(placement.model)) {
-      addModel(
-        batches.metal,
-        models,
-        placement.model,
-        instanceMatrix(
-          { x: placement.x, y: GROUND_Y + placement.y, z: placement.z },
-          placement.yawDeg,
-        ),
-      );
-    } else {
-      // The stand-in beam runs from the start to the end of the step, half its width over the underside.
-      const lift = GROUND_Y + COASTER_STAND_IN.trackM * HALF;
-      batches.metal.add(
-        beam(
-          { x: placement.from.x, y: lift + placement.from.y, z: placement.from.z },
-          { x: placement.to.x, y: lift + placement.to.y, z: placement.to.z },
-          COASTER_STAND_IN.trackM,
-          COASTER_STAND_IN.color,
-        ),
-      );
-    }
-  }
-  for (const stand of COASTER_WALK.supports) {
-    const height = stand.trackY + support.sinkIntoTrackM;
-    if (supportReady && models) {
-      // The kit's support is `bakedHeightM` tall: stretch it so its top reaches the track.
-      const matrix: Matrix4 = placementMatrix({
-        position: { x: stand.x, y: GROUND_Y, z: stand.z },
-        scale: { x: support.widthScale, y: height / support.bakedHeightM, z: support.widthScale },
-      });
-      addModel(batches.metal, models, ids.support, matrix);
-    } else {
-      batches.metal.add(
-        beam(
-          { x: stand.x, y: GROUND_Y, z: stand.z },
-          { x: stand.x, y: GROUND_Y + height, z: stand.z },
-          COASTER_STAND_IN.supportM,
-          COASTER_STAND_IN.color,
-        ),
-      );
-    }
-  }
+  const { x, y, z } = COASTER.center;
+  const matrix = new Matrix4().makeTranslation(x, y, z);
+  if (!addFairModel(batches, models, FAIR_MODELS.coaster.track, matrix)) addStandInTrack(batches);
 }
