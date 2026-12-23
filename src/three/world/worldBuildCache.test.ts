@@ -49,7 +49,8 @@ afterEach(() => {
 });
 
 describe("worldBuildKey", () => {
-  it("depends on the files and the anisotropy", () => {
+  it("depends on the files, the anisotropy and the tier", () => {
+    expect(worldBuildKey(["a"], 4, 1, "medium")).not.toBe(worldBuildKey(["a"], 4, 1, "high"));
     expect(worldBuildKey(["a", "b"], 4)).not.toBe(worldBuildKey(["a", "b"], 8));
     expect(worldBuildKey(["a", "b"], 4)).not.toBe(worldBuildKey(["a"], 4));
     expect(worldBuildKey(["a", "b"], 4)).toBe(worldBuildKey(["a", "b"], 4));

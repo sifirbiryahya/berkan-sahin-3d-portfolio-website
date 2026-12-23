@@ -154,11 +154,19 @@ describe("yieldToMain", () => {
 
   it("falls back to a MessageChannel, then to setTimeout", async () => {
     vi.stubGlobal("scheduler", undefined);
+    const post = vi.spyOn(MessagePort.prototype, "postMessage");
+    const timeout = vi.spyOn(globalThis, "setTimeout");
     try {
       await yieldToMain();
+      expect(post).toHaveBeenCalledTimes(1);
+      expect(timeout).not.toHaveBeenCalled();
       vi.stubGlobal("MessageChannel", undefined);
       await yieldToMain();
+      expect(post).toHaveBeenCalledTimes(1);
+      expect(timeout).toHaveBeenCalledTimes(1);
     } finally {
+      post.mockRestore();
+      timeout.mockRestore();
       vi.unstubAllGlobals();
     }
   });

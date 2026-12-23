@@ -384,7 +384,7 @@ export const DISTRICT_MODELS = {
 
 /**
  * When a load counts as stuck: this many checks in a row, this far apart, in which not one byte of
- * its models arrived. What is still missing is then drawn procedurally.
+ * its models and not one of their pictures arrived. What is still missing is then drawn procedurally.
  */
 export const MODEL_STALL = { checkEveryMs: 5000, checks: 4 } as const;
 

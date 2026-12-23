@@ -1,5 +1,6 @@
 import type { Group, Texture } from "three";
 
+import { DEFAULT_QUALITY, type QualityTier } from "@/config/quality";
 import { WORLD_BUILD_UNCLAIMED_TTL_MS } from "@/config/scene";
 
 import { worldBuildStages, createWorldGroup } from "../builders/buildWorld";
@@ -84,13 +85,18 @@ function releaseTextures(textures: readonly Texture[]): void {
   }
 }
 
-/** Cache key: the texture files and the anisotropy decide the materials, the foliage share the trees. */
+/**
+ * Cache key: the texture files and the anisotropy decide the materials, the foliage share the trees
+ * and the tier the models. Two tiers can agree on all the rest (a graphics card with little
+ * anisotropy): without the tier the newly loaded models would belong to no build and never be freed.
+ */
 export function worldBuildKey(
   urls: readonly string[],
   anisotropy: number,
   foliageScale = 1,
+  tier: QualityTier = DEFAULT_QUALITY,
 ): string {
-  return `${urls.join("|")}@${anisotropy}:${foliageScale}`;
+  return `${urls.join("|")}@${anisotropy}:${foliageScale}:${tier}`;
 }
 
 /** Number of builds currently cached (tests and diagnostics). */

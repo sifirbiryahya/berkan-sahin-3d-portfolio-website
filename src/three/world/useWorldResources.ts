@@ -83,6 +83,7 @@ export function useWorldResources(buildTier: QualityTier, liveTier: QualityTier)
       files.map((file) => file.url),
       anisotropy,
       foliageScale,
+      buildTier,
     ),
     () => {
       const loaded: Partial<Record<TextureName, TextureMaps>> = {};

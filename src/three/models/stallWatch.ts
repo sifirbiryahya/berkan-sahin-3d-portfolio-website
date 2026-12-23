@@ -13,7 +13,8 @@ export interface StallWatch {
 /**
  * A request can hang without ever failing (a phone that changes networks). The watch counts quiet
  * checks instead of running one long timer: a phone that was asleep wakes up to one late check, not
- * to an expired limit, and a slow connection that still delivers is never taken for a dead one.
+ * to an expired limit. A model's download reports every piece, a picture only its arrival: one picture
+ * that takes longer than the whole limit still counts as stuck.
  */
 export function watchForStall(): StallWatch {
   let quietChecks = 0;

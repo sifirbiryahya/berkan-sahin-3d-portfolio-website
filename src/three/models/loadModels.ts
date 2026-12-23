@@ -1,9 +1,15 @@
+import { LoadingManager } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 import { DEFAULT_QUALITY, type QualityTier } from "@/config/quality";
 import { modelEntry, modelUrl } from "@/config/models";
 
-import { acquireAtlasTextures, releaseAtlasTextures, type AtlasTextures } from "./atlasTextures";
+import {
+  acquireAtlasTextures,
+  forgetPendingAtlas,
+  releaseAtlasTextures,
+  type AtlasTextures,
+} from "./atlasTextures";
 import { createModelSet, modelFromScene, type ModelSet, type ModelSource } from "./modelSet";
 import { watchForStall } from "./stallWatch";
 
@@ -19,7 +25,8 @@ import { watchForStall } from "./stallWatch";
  *
  * A download that hangs counts as failed too: when nothing at all has arrived for a while
  * (`watchForStall`) the load ends with what it has. Otherwise one stuck request would keep every
- * district empty for the whole visit.
+ * district empty for the whole visit. What hangs is cancelled and forgotten: three joins a new
+ * request to one that is still open, so the next load would wait for the same dead one.
  *
  * `onProgress` gets the finished share, 0..1, after every file.
  */
@@ -28,7 +35,9 @@ export async function loadModels(
   onProgress?: (fraction: number) => void,
   tier: QualityTier = DEFAULT_QUALITY,
 ): Promise<ModelSet> {
-  const loader = new GLTFLoader();
+  // A manager of its own, so a stall cancels these downloads and no others.
+  const manager = new LoadingManager();
+  const loader = new GLTFLoader(manager);
   const sources = new Map<string, ModelSource>();
   const watch = watchForStall();
   /** The load is over: what arrives from now on is not used any more. */
@@ -48,7 +57,7 @@ export async function loadModels(
   }
   const atlases = new Map<string, AtlasTextures>();
   const atlasLoads = [...groups].map(async (group) => {
-    const textures = await acquireAtlasTextures(group, tier);
+    const textures = await acquireAtlasTextures(group, tier, undefined, watch.touch);
     watch.touch();
     if (!textures) return;
     if (closed) releaseAtlasTextures(textures);
@@ -73,6 +82,8 @@ export async function loadModels(
   await Promise.race([everything, watch.stalled]);
   closed = true;
   watch.stop();
+  if (finished < ids.length) manager.abort();
+  for (const group of groups) forgetPendingAtlas(group, tier);
 
   // A textured model is useless without its group's pictures.
   for (const id of [...sources.keys()]) {

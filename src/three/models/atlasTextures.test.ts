@@ -6,6 +6,7 @@ import { QUALITY } from "@/config/quality";
 import {
   acquireAtlasTextures,
   cachedAtlasLoads,
+  forgetPendingAtlas,
   loadAtlasTextures,
   releaseAtlasTextures,
   type AtlasTextures,
@@ -102,6 +103,49 @@ describe("acquireAtlasTextures", () => {
     await expect(
       acquireAtlasTextures("room-about", "high", vi.fn().mockResolvedValue(loaded)),
     ).resolves.toBe(loaded);
+    releaseAtlasTextures(loaded);
+  });
+});
+
+describe("forgetPendingAtlas", () => {
+  it("lets the next call download again, and still frees the late pictures", async () => {
+    const late = textures("room-about", "medium");
+    const dispose = vi.spyOn(late.color, "dispose");
+    let arrive: (value: AtlasTextures) => void = () => undefined;
+    const hanging = new Promise<AtlasTextures>((resolve) => (arrive = resolve));
+    const first = acquireAtlasTextures("room-about", "medium", () => hanging);
+    forgetPendingAtlas("room-about", "medium");
+
+    const fresh = textures("room-about", "medium");
+    const again = vi.fn().mockResolvedValue(fresh);
+    await expect(acquireAtlasTextures("room-about", "medium", again)).resolves.toBe(fresh);
+    expect(again).toHaveBeenCalledTimes(1);
+
+    arrive(late);
+    await first;
+    releaseAtlasTextures(late);
+    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(cachedAtlasLoads()).toBe(1);
+    // Pictures that have arrived are not forgotten: somebody holds them.
+    forgetPendingAtlas("room-about", "medium");
+    expect(cachedAtlasLoads()).toBe(1);
+    releaseAtlasTextures(fresh);
+    expect(cachedAtlasLoads()).toBe(0);
+  });
+
+  it("tells every caller about each picture that arrives", async () => {
+    const loaded = textures("room-about", "medium");
+    const seen = [vi.fn(), vi.fn()];
+    const load: typeof loadAtlasTextures = async (_group, _tier, _loader, onPicture) => {
+      await Promise.resolve();
+      onPicture?.();
+      return loaded;
+    };
+    await Promise.all(
+      seen.map((watch) => acquireAtlasTextures("room-about", "medium", load, watch)),
+    );
+    for (const watch of seen) expect(watch).toHaveBeenCalledTimes(1);
+    releaseAtlasTextures(loaded);
     releaseAtlasTextures(loaded);
   });
 });

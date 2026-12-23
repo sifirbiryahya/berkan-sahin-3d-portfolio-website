@@ -28,20 +28,29 @@ function configure(texture: Texture, srgb: boolean, anisotropy: number): Texture
   return texture;
 }
 
-/** Download and set up the pictures of a group for a tier. Rejects when one of them fails. */
+/**
+ * Download and set up the pictures of a group for a tier. Rejects when one of them fails.
+ * `onPicture` is called as each one arrives.
+ */
 export async function loadAtlasTextures(
   group: string,
   tier: QualityTier,
   loader: TextureLoader = new TextureLoader(),
+  onPicture?: () => void,
 ): Promise<AtlasTextures> {
   const urls = atlasUrls(group, tier);
   const { anisotropy } = QUALITY[tier];
+  const picture = async (url: string) => {
+    const texture = await loader.loadAsync(url);
+    onPicture?.();
+    return texture;
+  };
   // allSettled, not all: when one picture fails the others keep loading, and the ones that did
   // arrive must be freed (nobody else holds them) before the failure is passed on.
   const [colorResult, normalResult, ormResult] = await Promise.allSettled([
-    loader.loadAsync(urls.color),
-    urls.normal === null ? Promise.resolve(null) : loader.loadAsync(urls.normal),
-    loader.loadAsync(urls.orm),
+    picture(urls.color),
+    urls.normal === null ? Promise.resolve(null) : picture(urls.normal),
+    picture(urls.orm),
   ]);
   if (
     colorResult.status === "rejected" ||
@@ -71,10 +80,15 @@ export async function loadAtlasTextures(
 interface CacheEntry {
   load: Promise<AtlasTextures | undefined>;
   holders: number;
-  textures?: AtlasTextures;
+  /** The pictures are here (or have failed): nothing is pending any more. */
+  settled: boolean;
+  /** Told about every picture that arrives while the load is under way. */
+  watchers: Set<() => void>;
 }
 
 const cache = new Map<string, CacheEntry>();
+/** The load each set of pictures came from, also when the cache has forgotten it (`forgetPendingAtlas`). */
+const loadOf = new WeakMap<AtlasTextures, CacheEntry>();
 
 function keyOf(group: string, tier: QualityTier): string {
   return `${group}|${tier}`;
@@ -84,21 +98,27 @@ function keyOf(group: string, tier: QualityTier): string {
  * The pictures of a group for a tier, one download per group and tier however many callers ask.
  * Every call that got textures must `releaseAtlasTextures` them. Never rejects: a failed download
  * resolves to undefined (callers fall back to the procedural versions) and is forgotten, so the
- * next call tries again.
+ * next call tries again. `onPicture` is called for every picture that arrives from now on.
  */
 export function acquireAtlasTextures(
   group: string,
   tier: QualityTier,
   load: typeof loadAtlasTextures = loadAtlasTextures,
+  onPicture?: () => void,
 ): Promise<AtlasTextures | undefined> {
   const key = keyOf(group, tier);
   let entry = cache.get(key);
   if (!entry) {
+    const watchers = new Set<() => void>();
+    const arrived = () => watchers.forEach((watcher) => watcher());
     const created: CacheEntry = {
       holders: 0,
-      load: load(group, tier).then(
+      settled: false,
+      watchers,
+      load: load(group, tier, undefined, arrived).then(
         (textures) => {
-          created.textures = textures;
+          created.settled = true;
+          loadOf.set(textures, created);
           return textures;
         },
         () => {
@@ -112,20 +132,31 @@ export function acquireAtlasTextures(
   }
   const holding = entry;
   holding.holders += 1;
+  if (onPicture) holding.watchers.add(onPicture);
   return holding.load.then((textures) => {
+    if (onPicture) holding.watchers.delete(onPicture);
     if (!textures) holding.holders -= 1;
     return textures;
   });
 }
 
+/**
+ * Forgets a load that has not arrived (it hangs), so the next call downloads the pictures again
+ * instead of waiting for the same dead request. Whoever still waits for it gets it if it does come.
+ */
+export function forgetPendingAtlas(group: string, tier: QualityTier): void {
+  const key = keyOf(group, tier);
+  if (cache.get(key)?.settled === false) cache.delete(key);
+}
+
 /** Gives one hold back; the last release frees the pictures and forgets the load. */
 export function releaseAtlasTextures(textures: AtlasTextures): void {
-  const key = keyOf(textures.group, textures.tier);
-  const entry = cache.get(key);
-  if (entry?.textures !== textures) return;
+  const entry = loadOf.get(textures);
+  if (!entry || entry.holders === 0) return;
   entry.holders -= 1;
   if (entry.holders > 0) return;
-  cache.delete(key);
+  const key = keyOf(textures.group, textures.tier);
+  if (cache.get(key) === entry) cache.delete(key);
   textures.color.dispose();
   textures.normal?.dispose();
   textures.orm.dispose();
