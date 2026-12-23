@@ -38,6 +38,9 @@ export const BUMPER = {
 /** The test probe clicks the arena this high over the visitor's car (metres). */
 export const BUMPER_PROBE_HEIGHT_M = 0.6;
 
+/** The test probe clicks the balloon game's stall this high over the ground (metres). */
+export const BALLOON_PROBE_HEIGHT_M = 1.4;
+
 /** Names of the fun fair's objects in the built scene (the groups and meshes tests and the driver look up). */
 export const LUNAPARK_NAMES = {
   group: "lunapark:group",
@@ -55,6 +58,10 @@ export const LUNAPARK_NAMES = {
   cars: "lunapark:coaster-cars",
   /** The bumper cars: one mesh for each colour (`bumperMeshName`). */
   bumpers: "lunapark:bumper-cars",
+  /** The balloon game: the balloons on the wall, the dart in the air and the bears that were won. */
+  balloons: "lunapark:balloons",
+  dart: "lunapark:dart",
+  prizes: "lunapark:prizes",
   /** The pivots the moving meshes hang on (the ride driver turns them). */
   pivot: {
     wheel: "lunapark:wheel:pivot",

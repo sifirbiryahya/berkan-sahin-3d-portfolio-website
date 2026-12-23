@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { CAMERA } from "@/config/camera";
 import { WALK_BOUNDS, type WalkBounds } from "@/config/navigation";
 import { districtAt } from "@/config/districts";
+import { BALLOON_CAMERA } from "@/config/lunapark/balloonStall";
 import { RIDES } from "@/config/lunapark/rides";
 import { SEA_AREA } from "@/config/pier";
 import { FRAME_PRIORITY, MAX_FRAME_DT_S } from "@/config/scene";
@@ -24,6 +25,7 @@ import {
   stepLookNearer,
 } from "./closeUp";
 import { fitScaleForAspect } from "./framing";
+import { gamePose, mixPose } from "./gameView";
 import { setReferenceEye } from "./referenceEye";
 import {
   applyDolly,
@@ -39,6 +41,11 @@ import { ZoomControl } from "./zoomControl";
 
 // Module-level temporaries: nothing is allocated per frame.
 const pose: RigPose = {
+  position: { x: 0, y: 0, z: 0 },
+  lookAt: { x: 0, y: 0, z: 0 },
+};
+/** The balloon game's view. */
+const game: RigPose = {
   position: { x: 0, y: 0, z: 0 },
   lookAt: { x: 0, y: 0, z: 0 },
 };
@@ -100,6 +107,8 @@ export function CameraRig({
   const lookNearer = useRef(0);
   /** The share of the look to the side that is left (a vehicle seen from above has none). */
   const lookAside = useRef(1);
+  /** How far the camera has gone over to the balloon game's view, 0..1. */
+  const gameShare = useRef(0);
   /** The closer camera of a narrow screen: how far it is blended in and the cap it goes to. */
   const [closeUp] = useState(createCloseUp);
   const aspect = useRef(CAMERA.referenceAspect);
@@ -219,6 +228,12 @@ export function CameraRig({
     if (transition.dolly > 0 && transition.houseId !== null) {
       applyDolly(pose, transition.dolly, DOLLY_GOALS[transition.houseId]);
     }
+    // At the balloon stall: over to the game's own view of the board (and back again).
+    const gameGoal = activity.kind === "playing" ? 1 : 0;
+    gameShare.current = snap
+      ? gameGoal
+      : damp(gameShare.current, gameGoal, BALLOON_CAMERA.smoothing, dt);
+    if (gameShare.current > 0) mixPose(pose, gamePose(aspect.current, game), gameShare.current);
     camera.position.set(pose.position.x, pose.position.y, pose.position.z);
     camera.lookAt(pose.lookAt.x, pose.lookAt.y, pose.lookAt.z);
     if (probe.current) {

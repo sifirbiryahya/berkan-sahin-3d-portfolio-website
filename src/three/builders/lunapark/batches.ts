@@ -71,6 +71,10 @@ export interface LunaparkBatches extends ModelBatches {
   horses: ModelBatches[];
   /** A car of the roller coaster's train (one): drawn once per car as instances. */
   car: ModelBatches;
+  /** A balloon and a prize bear of the balloon game (one each, drawn as instances), and its dart. */
+  balloon: ModelBatches;
+  prize: ModelBatches;
+  dart: ModelBatches;
   /** A bumper car of each colour (one): drawn once per car of that colour as instances. */
   bumpers: Record<BumperColor, ModelBatches>;
 }
@@ -93,6 +97,9 @@ export function createLunaparkBatches(): LunaparkBatches {
     cabin: createModelBatches(),
     horses: [],
     car: createModelBatches(),
+    balloon: createModelBatches(),
+    prize: createModelBatches(),
+    dart: createModelBatches(),
     bumpers: {
       red: createModelBatches(),
       navy: createModelBatches(),

@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { PersonStanding } from "@/components/ui/icons";
-import { MAIN_CONTENT_ID } from "@/config/site";
 import {
   ACTIVITY_TEXT,
   NOTICE_SHOWN_MS,
@@ -16,7 +15,8 @@ import { useActivityStore, type ActivityState } from "@/store/activity";
 import { useBarMenuStore } from "@/store/barMenu";
 import { useSceneStore } from "@/store/scene";
 
-import { ACTIVITY_MENU_ATTRIBUTE, ActivityMenu } from "./ActivityControls";
+import { ACTIVITY_MENU_ATTRIBUTE, ActivityMenu, activityMenuOrPage } from "./ActivityControls";
+import { BalloonGameHud } from "./BalloonGameHud";
 import { useFocusHandOff } from "./useFocusHandOff";
 
 type Announced = Pick<ActivityState, "active" | "completed"> &
@@ -55,14 +55,6 @@ function useNotice(ready: boolean): string | null {
   return ready && notice !== null && over !== notice.count ? notice.text : null;
 }
 
-/** Where the keyboard goes when the stand-up button goes away: "Aletler", or the page. */
-function menuOrPage(): HTMLElement | null {
-  return (
-    document.querySelector<HTMLElement>(`[${ACTIVITY_MENU_ATTRIBUTE}]`) ??
-    document.getElementById(MAIN_CONTENT_ID)
-  );
-}
-
 function standUp(): void {
   useActivityStore.getState().requestStand();
 }
@@ -86,7 +78,7 @@ export function ActivityStatus() {
   const focusLeave = active?.focusLeave === true;
   // Gone while it had the focus (stood up, or a route ran to its end): the focus goes to "Aletler".
   // Only once it is really gone: a refused request (a dialog, a transition) leaves it where it is.
-  useFocusHandOff(shown, standUpPanel, menuOrPage);
+  useFocusHandOff(shown, standUpPanel, activityMenuOrPage);
 
   // A ride of the fun fair boarded from the "Aletler" menu (which stays, the character is still in the
   // district): the focus goes on to the ride's "İn" button, as it does for the boat.
@@ -145,6 +137,7 @@ export function ActivityStatus() {
             {notice}
           </GlassPanel>
         ) : null}
+        <BalloonGameHud />
         <ActivityMenu />
         {shown ? (
           <GlassPanel

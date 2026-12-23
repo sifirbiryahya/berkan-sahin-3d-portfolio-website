@@ -73,7 +73,15 @@ export interface SceneProbe {
    */
   life: {
     activity:
-      "none" | "heading" | "seated" | "using" | "exercising" | "driving" | "riding" | "petting";
+      | "none"
+      | "heading"
+      | "seated"
+      | "using"
+      | "exercising"
+      | "driving"
+      | "riding"
+      | "playing"
+      | "petting";
     seat: string | null;
     animal: string | null;
     apparatus: string | null;
@@ -96,6 +104,8 @@ export interface SceneProbe {
     };
     /** The bumper cars (18): where each is (the visitor's first), and how many times two have met. */
     bumper: { cars: { x: number; z: number }[]; bumps: number };
+    /** Where each balloon of the balloon game is on the canvas (18), while it is played. */
+    balloonScreen: { x: number; y: number; visible: boolean }[];
     /**
      * The fun-fair ride the character rides (12F): which, its place on it, how far it is (`waiting`,
      * `boarding`, `running`, `stopping`), the ride's turn in radians (the swing angle for the ship) and
@@ -193,6 +203,7 @@ export function getProbe(): SceneProbe {
       posture: "stand",
       vehicle: { id: "boat", x: 0, z: 0, yaw: 0, speed: 0, phase: "none", docked: true },
       bumper: { cars: [], bumps: 0 },
+      balloonScreen: [],
       ride: { id: "none", slot: -1, phase: "none", angle: 0, seatY: 0 },
       swingScreen: { x: 0, y: 0, visible: false },
       usableScreen: {},

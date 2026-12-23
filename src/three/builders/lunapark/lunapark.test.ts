@@ -20,6 +20,7 @@ import {
   rideMeshName,
   type LunaparkObstacle,
 } from "@/config/lunapark";
+import { BALLOON_SPOT } from "@/config/lunapark/balloonStall";
 import { BUMPER_COLORS } from "@/config/lunapark/bumper";
 import { NIGHT_POOL_NAMES } from "@/config/nightPools";
 import { LUNAPARK_LOW_TRIANGLES } from "@/config/districts/lunapark";
@@ -74,6 +75,9 @@ const MESH_NAMES = [
   rideMeshName("ship", "bulbs"),
   LUNAPARK_NAMES.cars,
   ...BUMPER_COLORS.map(bumperMeshName),
+  LUNAPARK_NAMES.balloons,
+  LUNAPARK_NAMES.prizes,
+  LUNAPARK_NAMES.dart,
   NIGHT_POOL_NAMES.lunapark,
 ];
 
@@ -189,6 +193,7 @@ describe("the fun fair's layout", () => {
       "ship",
       "coaster",
       "bumper",
+      "balloon",
       "lunapark-bench",
     ]);
   });
@@ -216,6 +221,13 @@ describe("the fun fair on the navigation grid", () => {
       for (const from of [SPAWN_POINT, gate, lunapark.arrival]) {
         expect(planRoute(grid, from, boarding)?.exact, id).toBe(true);
       }
+    }
+  });
+
+  it("reaches the very spot the balloon game is played from", () => {
+    expect(isWalkable(grid, BALLOON_SPOT)).toBe(true);
+    for (const from of [SPAWN_POINT, gate, lunapark.arrival]) {
+      expect(planRoute(grid, from, BALLOON_SPOT)?.exact).toBe(true);
     }
   });
 
@@ -275,9 +287,11 @@ describe("the fun fair's build cost", () => {
   });
 
   it("is the same meshes on every tier (the thinning leaves out parts, not calls)", () => {
-    expect(full.meshes).toBe(MESH_NAMES.length);
-    expect(medium.meshes).toBe(MESH_NAMES.length);
-    expect(low.meshes).toBe(MESH_NAMES.length);
+    // `countStats` leaves out what is not shown: the dart in the air and the bears not won yet.
+    const shown = MESH_NAMES.length - 2;
+    expect(full.meshes).toBe(shown);
+    expect(medium.meshes).toBe(shown);
+    expect(low.meshes).toBe(shown);
   });
 
   it("thins the light strings, the wheel's lattice and the canopy's scallops on the low tier", () => {

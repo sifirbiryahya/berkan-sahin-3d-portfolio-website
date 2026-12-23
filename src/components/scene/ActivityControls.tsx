@@ -37,6 +37,14 @@ const LIST_PANEL_CLASS =
 /** The attribute that marks the menu's button (the stand-up button hands the focus to it). */
 export const ACTIVITY_MENU_ATTRIBUTE = "data-activity-menu";
 
+/** Where the keyboard goes when the controls of an activity go away: "Aletler", or the page. */
+export function activityMenuOrPage(): HTMLElement | null {
+  return (
+    document.querySelector<HTMLElement>(`[${ACTIVITY_MENU_ATTRIBUTE}]`) ??
+    document.getElementById(MAIN_CONTENT_ID)
+  );
+}
+
 /** An entry of the list: its icon, its name (marked when English) and, for screen readers, what happens. */
 function UsableOption({
   usable,

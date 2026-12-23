@@ -67,6 +67,11 @@ export interface MaterialSet {
   backdrop: MeshBasicMaterial;
   /** Unlit, fogged vertex colours, brightened to survive the fog (clouds). */
   cloud: MeshBasicMaterial;
+  /**
+   * Unlit vertex colours, the same by day and by night: what hangs in its own lamplight in the shade
+   * of an awning (the balloon game's balloons; their form is painted into the vertex colours).
+   */
+  lamplit: MeshBasicMaterial;
   /** The night light pools of the districts (additive, hidden by day: `updateNightPool`). */
   nightPool: ShaderMaterial;
 }
@@ -166,6 +171,7 @@ export function createMaterialSet(textures: LoadedTextures = {}): MaterialSet {
     }),
     backdrop: new MeshBasicMaterial({ name: "backdrop", vertexColors: true }),
     cloud: cloudMaterial(),
+    lamplit: new MeshBasicMaterial({ name: "lamplit", vertexColors: true }),
     nightPool: createNightPoolMaterial(),
   };
 }

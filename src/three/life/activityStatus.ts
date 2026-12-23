@@ -1,4 +1,5 @@
 import { districtAt } from "@/config/districts";
+import { BALLOON_GAME, BALLOON_TEXT } from "@/config/lunapark/balloonRules";
 import { RIDE_LABELS } from "@/config/lunapark/names";
 import {
   RIDE_BUTTON_TEXT,
@@ -67,6 +68,7 @@ function activeId(sim: PlayerSim): string | null {
     return activity.phase === "leaving" ? null : activity.stationId;
   }
   if (activity.kind === "driving") return rideOf(activity).id;
+  if (activity.kind === "playing") return activity.gameId;
   // Waiting at the ride's entrance is not yet riding: nothing is said or shown until it is boarded.
   if (activity.kind === "riding" && activity.phase !== "waiting") {
     return rideActivityId(activity);
@@ -131,6 +133,15 @@ export function describeActivity(sim: PlayerSim, life: SquareLife): ActiveUse | 
       endText: RIDE_TEXT[activity.rideId].left,
       leave,
       focusLeave: true,
+    };
+  }
+  if (activity.kind === "playing") {
+    return {
+      id: activity.gameId,
+      label: BALLOON_GAME.label,
+      startText: BALLOON_TEXT.started,
+      endText: BALLOON_TEXT.left,
+      leave: { text: BALLOON_TEXT.leave, label: BALLOON_TEXT.leaveLabel },
     };
   }
   if (activity.kind === "using") {

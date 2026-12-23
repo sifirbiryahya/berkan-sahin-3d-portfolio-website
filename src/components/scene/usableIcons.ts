@@ -4,6 +4,7 @@ import {
   ArrowDownToLine,
   ArrowUpDown,
   ArrowUpFromLine,
+  Balloon,
   BicepsFlexed,
   Bike,
   CarFront,
@@ -73,6 +74,7 @@ export const USABLE_ICONS: Readonly<Record<string, LucideIcon>> = {
   ship: Sailboat,
   coaster: RollerCoaster,
   bumper: CarFront,
+  balloon: Balloon,
   "lunapark-bench": Armchair,
 };
 

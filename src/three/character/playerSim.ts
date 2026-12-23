@@ -1,6 +1,7 @@
 import type { Quaternion, Vector3 } from "three";
 
 import { CHARACTER } from "@/config/character";
+import type { GameId } from "@/config/lunapark/balloonRules";
 import type { RideId } from "@/config/lunapark/names";
 import { RIDES } from "@/config/lunapark/rides";
 import type { SquareTarget } from "@/config/squareLife";
@@ -141,6 +142,16 @@ export type PlayerActivity =
       phase: "boarding" | "driving" | "returning";
       /** The way back was broken off (a click on the water or a key) and the ride goes on: said once. */
       resumed: boolean;
+    }
+  | {
+      /**
+       * Playing a game of the fun fair (the balloon stall, 18): the character stands at the stall. The
+       * game itself is in its store (`store/balloonGame.ts`).
+       */
+      kind: "playing";
+      gameId: GameId;
+      version: ActivityVersion;
+      elapsedS: number;
     }
   | {
       /**

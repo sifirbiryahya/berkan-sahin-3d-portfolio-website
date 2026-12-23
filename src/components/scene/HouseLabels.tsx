@@ -14,6 +14,7 @@ import {
   type PlaqueSize,
   type PlaqueSpot,
 } from "@/lib/labelLayout";
+import { useBalloonGameStore } from "@/store/balloonGame";
 import { useNavigationStore } from "@/store/navigation";
 import { getLabelFrame, subscribeLabelFrame, type LabelFrame } from "@/store/labelScreen";
 import { useSceneStore } from "@/store/scene";
@@ -175,7 +176,9 @@ export function HouseLabels() {
   const ready = useSceneStore((state) => state.status === "ready");
   // The plaques give way to the door transition (the camera is at the door, they would only slide about).
   const phase = useNavigationStore((state) => state.phase);
-  const covered = phase === "entering" || phase === "exiting";
+  // Nor do they hang over the balloons of the game at the stall.
+  const atGame = useBalloonGameStore((state) => state.open);
+  const covered = phase === "entering" || phase === "exiting" || atGame;
   const elements = useRef(new Map<string, HTMLAnchorElement>());
   const sizes = useRef(new Map<string, { width: number; height: number }>());
   const geometry = useRef<PageGeometry>(createGeometry());

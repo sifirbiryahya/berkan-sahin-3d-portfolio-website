@@ -5,7 +5,7 @@ import { CHARACTER } from "@/config/character";
  * is the wall clock (`performance.now()`), like the door choreography that starts it.
  */
 
-export type GestureKind = "closeDoor";
+export type GestureKind = "closeDoor" | "throw";
 
 export interface GestureState {
   /** What is (or was last) being played; null when nothing has been started since the last reset. */

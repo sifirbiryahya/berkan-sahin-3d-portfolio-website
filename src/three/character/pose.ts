@@ -151,6 +151,7 @@ export function createPoseParams(): PoseParams {
 
 const { idle: IDLE_DEG, walk: WALK_DEG, run: RUN_DEG, reduced: REDUCED, gestures } = CHARACTER.pose;
 const CLOSE_DEG = gestures.closeDoor;
+const THROW_DEG = gestures.throw;
 const POSTURE_DEG = CHARACTER.pose.postures;
 const MAX_SPEED_MPS = CHARACTER.motion.maxSpeedMps;
 const RUN_SPEED_MPS = CHARACTER.motion.run.speedMps;
@@ -207,6 +208,13 @@ const CLOSE = {
   lungeFront: degToRad(CLOSE_DEG.lungeFrontDeg),
   lungeBack: degToRad(CLOSE_DEG.lungeBackDeg),
   lungeKnee: degToRad(CLOSE_DEG.lungeKneeDeg),
+};
+
+const THROW = {
+  arm: degToRad(THROW_DEG.armRaiseDeg),
+  elbowDrawn: degToRad(THROW_DEG.elbowDrawnDeg),
+  elbowOut: degToRad(THROW_DEG.elbowOutDeg),
+  lean: degToRad(THROW_DEG.leanDeg),
 };
 
 /** Distance covered by one full walk cycle at a ground speed: longer strides when faster (running too). */
@@ -352,6 +360,17 @@ export function poseAt(params: PoseParams, out: Pose = createPose()): Pose {
     out.thighL.x -= CLOSE.lungeFront * raised;
     out.thighR.x += CLOSE.lungeBack * raised;
     out.shinL.x += CLOSE.lungeKnee * raised;
+  }
+
+  if (params.gesture === "throw") {
+    const { drawnAt, releaseAt } = THROW_DEG;
+    const raised =
+      ease("easeInOutSine", clamp01(params.gestureProgress / drawnAt)) *
+      (1 - ease("easeInOutSine", clamp01((params.gestureProgress - releaseAt) / (1 - releaseAt))));
+    const out01 = clamp01((params.gestureProgress - drawnAt) / (releaseAt - drawnAt));
+    out.upperArmR.x -= THROW.arm * raised;
+    out.forearmR.x -= mix(THROW.elbowDrawn, THROW.elbowOut, out01) * raised;
+    out.torso.x += THROW.lean * raised * out01;
   }
 
   // Straight from one posture into the next: the old one, then the new one mixed over it.

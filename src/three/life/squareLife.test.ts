@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { ANIMALS } from "@/config/animals";
 import { CHARACTER } from "@/config/character";
 import { BOAT_DOCK, BOAT_RETURN, PIER_BOAT } from "@/config/pier";
+import { DISTRICTS } from "@/config/districts";
+import { BALLOON_SPOT } from "@/config/lunapark/balloonStall";
 import type { RideId } from "@/config/lunapark/names";
 import { RIDES, RIDE_SIM } from "@/config/lunapark/rides";
 import { PARK_MOTION, SEESAW, SEESAW_REST_TILT } from "@/config/park";
@@ -437,6 +439,37 @@ describe("the Aletler list (docs/adr/0019, 12C)", () => {
     stepActivity(sim, life, DT, true);
     expect(sim.activity.kind).toBe("none");
     expect(life.notice?.count).toBe(3);
+  });
+});
+
+describe("the balloon stall (stage 18)", () => {
+  const target = { kind: "game", gameId: "balloon" } as const;
+
+  it.each([false, true])(
+    "stands at the stall, facing the board (reduced motion: %s)",
+    (reduced) => {
+      const { sim, life } = freshSquare();
+      placePlayer(sim, DISTRICTS.lunapark.arrival, 0);
+      expect(visit(sim, life, target, getWorldGrid(), reduced)).toBe(true);
+      walkUntilThere(sim, life, reduced);
+      expect(sim.activity).toMatchObject({ kind: "playing", gameId: "balloon" });
+      expect(sim.follower.x).toBeCloseTo(BALLOON_SPOT.x, 1);
+      expect(sim.follower.z).toBeCloseTo(BALLOON_SPOT.z, 1);
+      expect(sim.follower.yaw).toBe(BALLOON_SPOT.yaw);
+    },
+  );
+
+  it("is left by standing up or by walking off, where the character stands", () => {
+    for (const leave of ["stand", "walk"] as const) {
+      const { sim, life } = freshSquare();
+      visit(sim, life, target, getWorldGrid(), true);
+      walkUntilThere(sim, life, true);
+      if (leave === "stand") standUp(sim, life, true);
+      else requestMove(sim, getWorldGrid(), DISTRICTS.lunapark.arrival);
+      stepActivity(sim, life, DT, false);
+      expect(sim.activity.kind, leave).toBe("none");
+      expect(sim.follower.x, leave).toBeCloseTo(BALLOON_SPOT.x, 0);
+    }
   });
 });
 

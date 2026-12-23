@@ -1,5 +1,7 @@
 import type { Usable } from "../usables";
+import { BALLOON_GAME } from "./balloonRules";
 import {
+  BALLOON_PROBE_HEIGHT_M,
   BUMPER,
   BUMPER_PROBE_HEIGHT_M,
   lunaparkBenchSeatId,
@@ -45,6 +47,13 @@ export const LUNAPARK_USABLES: readonly Usable[] = [
     hint: "karakter arabaya biner ve pistte sürer",
     target: { kind: "vehicle", vehicleId: BUMPER.id },
     probeHeightM: BUMPER_PROBE_HEIGHT_M,
+  },
+  {
+    id: BALLOON_GAME.id,
+    label: BALLOON_GAME.label,
+    hint: "karakter tezgâha gider, ok atarak balon patlatılır",
+    target: { kind: "game", gameId: BALLOON_GAME.id },
+    probeHeightM: BALLOON_PROBE_HEIGHT_M,
   },
   {
     id: "lunapark-bench",

@@ -9,6 +9,7 @@ import type { HouseId } from "@/config/routes";
 import type { SquareTarget } from "@/config/squareLife";
 import { GROUND_Y, SEA_LEVEL } from "@/config/world";
 import { prefersReducedMotion } from "@/lib/reducedMotion";
+import { useBalloonGameStore } from "@/store/balloonGame";
 import { useInteractionStore } from "@/store/interaction";
 import { canWalk, useNavigationStore } from "@/store/navigation";
 
@@ -22,6 +23,7 @@ import {
   visit,
   type SquareLife,
 } from "../life/squareLife";
+import { pickBalloon } from "../games/balloonWall";
 import { driveVehicleTo } from "../life/driving";
 import { isOnArenaFloor } from "../vehicles/arena/bumperArena";
 import { whenIdle } from "../core/whenIdle";
@@ -62,6 +64,7 @@ const CURSOR_DEFAULT = "";
  *   there by itself (a plain left click too: the sea has no other meaning); a click on a house, on
  *   another thing or on land gets the character off the boat first and then does what it always does;
  * - while it drives a bumper car (stage 18) the same goes for the arena's floor;
+ * - while it plays the balloon game (stage 18) a click on the board throws a dart;
  * - while the exit sequence is still running the same clicks are queued in the machine and carried
  *   out when it ends (the character cannot walk before then).
  *
@@ -111,6 +114,28 @@ export function PointerInput({
         CHARACTER.input.maxPickDistanceM,
         [...CLICK_VOLUMES, ...squareClickVolumes(life)],
       );
+    };
+
+    /** The balloon the pointer's ray goes through while the character plays (`pickBalloon`). */
+    const balloonUnderRay = () =>
+      pickBalloon(
+        life.balloons,
+        useBalloonGameStore.getState().game.popped,
+        raycaster.ray.origin,
+        raycaster.ray.direction,
+      );
+
+    /**
+     * A click or tap while playing the balloon game: on the board it throws a dart. Beside the board
+     * it does nothing while a game is on (a dart thrown a little wide must not end it); before the
+     * first dart and after the last it is an ordinary click. Returns true when it was dealt with.
+     */
+    const commandAtStall = (): boolean => {
+      const { game, shoot } = useBalloonGameStore.getState();
+      const balloon = balloonUnderRay();
+      if (balloon === null) return game.phase === "playing";
+      shoot(balloon === "miss" ? null : balloon);
+      return true;
     };
 
     /**
@@ -174,6 +199,7 @@ export function PointerInput({
 
     /** Carries out what a click or tap asks for (the decision itself is `decideCommand`). */
     const command = (result: PickResult | null, allowGround: boolean) => {
+      if (sim.activity.kind === "playing" && commandAtStall()) return;
       if (sim.activity.kind === "driving") {
         const dealtWith =
           sim.activity.vehicleId === "boat" ? commandAtSea(result) : commandInArena(result);
@@ -297,6 +323,10 @@ export function PointerInput({
       hasQueued = false;
       const result = pick(queued.x, queued.y);
       const { phase } = useNavigationStore.getState();
+      if (sim.activity.kind === "playing") {
+        setHover(null, typeof balloonUnderRay() === "number");
+        return;
+      }
       setHover(hoverTarget(result, phase), hoversTarget(result, phase));
     };
     canvas.addEventListener(

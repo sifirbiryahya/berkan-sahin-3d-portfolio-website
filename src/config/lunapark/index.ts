@@ -7,6 +7,8 @@
  * strings, lanterns, benches, bins, the bulb font), `usables` (the "Aletler" menu) and `obstacles`
  * (the solid parts for the navigation grid).
  */
+export * from "./balloonRules";
+export * from "./balloonStall";
 export * from "./bumper";
 export * from "./carousel";
 export * from "./coaster";

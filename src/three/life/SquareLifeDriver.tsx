@@ -12,6 +12,8 @@ import {
   type Object3D,
 } from "three";
 
+import { BALLOON_COUNT } from "@/config/lunapark/balloonRules";
+import { stallPoint } from "@/config/lunapark/balloonStall";
 import { FRAME_PRIORITY, MAX_FRAME_DT_S } from "@/config/scene";
 import { LIFE_PROBE_HEIGHT_M, PETTING } from "@/config/squareLife";
 import { ALL_USABLES } from "@/config/usables";
@@ -19,6 +21,7 @@ import { ALL_USABLES } from "@/config/usables";
 import type { PlayerSim } from "../character/playerSim";
 import { useReducedMotion } from "../core/useReducedMotion";
 import { getProbe, type SceneProbe } from "../core/probe";
+import { balloonMiddle } from "../games/balloonWall";
 import type { DistrictState } from "../world/districtState";
 import { publishActivityState } from "./activityStatus";
 import { vehicleOf } from "./driving";
@@ -127,6 +130,7 @@ function publishLife(
   vehicle.phase = activity.kind === "driving" ? activity.phase : "none";
   vehicle.docked = isDocked(driven);
   publishBumperCars(probe, life);
+  if (activity.kind === "playing") publishBalloons(probe, life, camera, size);
   publishRide(probe, sim, life);
   probe.life.animal =
     activity.kind === "petting"
@@ -170,6 +174,23 @@ function publishBumperCars(probe: SceneProbe, life: SquareLife): void {
     car.x = state.x;
     car.z = state.z;
   });
+}
+
+const balloonAt = { x: 0, y: 0, z: 0 };
+
+/** Where the balloons of the balloon game are on the canvas (for the tests). */
+function publishBalloons(
+  probe: SceneProbe,
+  life: SquareLife,
+  camera: Camera,
+  size: { width: number; height: number },
+): void {
+  for (let index = 0; index < BALLOON_COUNT; index += 1) {
+    const { x, y, z } = balloonMiddle(index, life.balloons, balloonAt);
+    stallPoint(x, y, z, balloonAt);
+    const screen = (probe.life.balloonScreen[index] ??= { x: 0, y: 0, visible: false });
+    screenOf(balloonAt.x, balloonAt.y, balloonAt.z, camera, size, screen);
+  }
 }
 
 const rideSeat = new Matrix4();

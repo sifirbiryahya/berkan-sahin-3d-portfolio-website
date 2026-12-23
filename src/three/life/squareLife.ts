@@ -2,6 +2,8 @@ import { Matrix4, Quaternion, Vector3, type Object3D } from "three";
 
 import { CHARACTER } from "@/config/character";
 import { GYM_STATIONS, type Station } from "@/config/gym";
+import { BALLOON_GAME } from "@/config/lunapark/balloonRules";
+import { BALLOON_CLICK, BALLOON_SPOT, BALLOON_STALL } from "@/config/lunapark/balloonStall";
 import { BUMPER_AREA, BUMPER_ARENA } from "@/config/lunapark/bumper";
 import { BUMPER, type RideId } from "@/config/lunapark/names";
 import { RIDES, RIDE_SIM, type RideSpec } from "@/config/lunapark/rides";
@@ -57,6 +59,7 @@ import {
   type RideRuntimes,
 } from "../rides/rideRuntime";
 import { walkwaySpot, type WalkwaySpot } from "../rides/walkway";
+import { createBalloonWall, type BalloonWall } from "../games/balloonWall";
 import { createBumperArena } from "../vehicles/arena/bumperArena";
 import { createBoatRuntime } from "../vehicles/vehicleRuntime";
 
@@ -84,6 +87,8 @@ export interface SquareLife extends Vehicles {
    * moving parts by their names (found once the districts are built).
    */
   pivots: Map<string, Object3D>;
+  /** The wall of the balloon game (18): the sliding rows, the dart in the air. */
+  balloons: BalloonWall;
   /** The rides of the fun fair (12F): where each is in its motion. They turn or rest while nobody rides. */
   rides: RideRuntimes;
   /** The last route of an apparatus the character walked to its end, and how many have been (the status reads it). */
@@ -103,6 +108,7 @@ export function createSquareLife(): SquareLife {
     pivots: new Map(),
     boat: createBoatRuntime(),
     arena: createBumperArena(),
+    balloons: createBalloonWall(),
     rides: createRideRuntimes(),
     completed: null,
     notice: null,
@@ -186,7 +192,7 @@ export function squareClickVolumes(life: SquareLife): ClickVolume[] {
     ...apparatus,
     ...animals,
     ...(boatSeen ? [boat] : []),
-    ...(isArenaSeen(life) ? ARENA_CLICK_VOLUMES : []),
+    ...(isFairSeen(life) ? [...ARENA_CLICK_VOLUMES, BALLOON_CLICK_VOLUME] : []),
     ...rideClickVolumes(life),
   ];
 }
@@ -214,8 +220,20 @@ const ARENA_CLICK_VOLUMES: readonly ClickVolume[] = (() => {
   }));
 })();
 
-/** The bumper cars stand in the fun fair: they are seen when its rides are (the same district). */
-function isArenaSeen(life: SquareLife): boolean {
+const BALLOON_CLICK_VOLUME: ClickVolume = {
+  kind: "cylinder",
+  circle: {
+    kind: "circle",
+    id: BALLOON_GAME.id,
+    center: { x: BALLOON_STALL.x, y: 0, z: BALLOON_STALL.z },
+    radius: BALLOON_CLICK.radiusM,
+  },
+  heightM: BALLOON_CLICK.heightM,
+  target: { kind: "game", gameId: BALLOON_GAME.id },
+};
+
+/** Is the fun fair on the screen? The bumper cars and the balloon game are seen when its rides are. */
+function isFairSeen(life: SquareLife): boolean {
   const { pivot } = life.rides.wheel;
   return pivot !== null && isSeen(pivot);
 }
@@ -393,6 +411,7 @@ export function targetPoint(
     const { state } = vehicleOf(life, target.vehicleId);
     return writePoint(out, state.x, state.z);
   }
+  if (target.kind === "game") return writePoint(out, BALLOON_STALL.x, BALLOON_STALL.z);
   if (target.kind === "ride") {
     const [volume] = RIDES[target.rideId].click;
     return volume ? writePoint(out, volume.x, volume.z) : null;
@@ -419,6 +438,7 @@ function goalOf(sim: PlayerSim, life: SquareLife, target: SquareTarget): GroundP
     const { x, z } = VEHICLES[target.vehicleId].dock.boarding;
     return { x, z };
   }
+  if (target.kind === "game") return { x: BALLOON_SPOT.x, z: BALLOON_SPOT.z };
   if (target.kind === "ride") {
     const { boarding } = RIDES[target.rideId];
     return { x: boarding.x, z: boarding.z };
@@ -1000,6 +1020,17 @@ function arriveAt(
     else startRiding(sim, life, target.rideId, reducedMotion);
     return;
   }
+  if (target.kind === "game") {
+    // It stands beside the stall and faces the board; the game's driver opens the game.
+    sim.follower.yaw = BALLOON_SPOT.yaw;
+    sim.activity = {
+      kind: "playing",
+      gameId: target.gameId,
+      version: versionOf(sim),
+      elapsedS: 0,
+    };
+    return;
+  }
   const brain = life.animals.get(target.animalId);
   if (brain) startPetting(sim, life, brain);
   else endActivity(sim, life, reducedMotion);
@@ -1073,6 +1104,8 @@ export function stepActivity(
     stepRiding(sim, life, activity, dt, reducedMotion);
     return;
   }
+  // At a stall the character only stands; the game is stepped by its own driver.
+  if (activity.kind === "playing") return;
   const seat = seatOf(life, activity.seatId);
   if (!seat) return;
   const pivot = life.pivots.get(seat.id);

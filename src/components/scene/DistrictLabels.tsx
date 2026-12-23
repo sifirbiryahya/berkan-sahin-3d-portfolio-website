@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 
 import { OPEN_DISTRICTS, type DistrictId } from "@/config/districts";
 import { DISTRICT_TEXT, INTERACTION, districtLinkLabel } from "@/config/interaction";
+import { useBalloonGameStore } from "@/store/balloonGame";
 import {
   getDistrictLabelFrame,
   subscribeDistrictLabelFrame,
@@ -70,7 +71,8 @@ function place(
 export function DistrictLabels() {
   const ready = useSceneStore((state) => state.status === "ready");
   const phase = useNavigationStore((state) => state.phase);
-  const covered = phase === "entering" || phase === "exiting";
+  const atGame = useBalloonGameStore((state) => state.open);
+  const covered = phase === "entering" || phase === "exiting" || atGame;
   const shown = ready && !covered;
   const elements = useRef(new Map<DistrictId, HTMLButtonElement>());
   const widths = useRef(new Map<DistrictId, number>());

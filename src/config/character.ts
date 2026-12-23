@@ -137,6 +137,17 @@ export const CHARACTER = {
         lungeBackDeg: 8,
         lungeKneeDeg: 12,
       },
+      /** Throwing a dart with the right hand: the arm is drawn back, then snaps out at the board. */
+      throw: {
+        durationMs: 480,
+        /** The arm is drawn back by here and out by `releaseAt`, as fractions of the gesture's length. */
+        drawnAt: 0.22,
+        releaseAt: 0.45,
+        armRaiseDeg: 78,
+        elbowDrawnDeg: 105,
+        elbowOutDeg: 8,
+        leanDeg: 7,
+      },
     },
     /**
      * Postures (stage 11): sitting on a bench or a swing, crouching to pet an animal. The pose eases

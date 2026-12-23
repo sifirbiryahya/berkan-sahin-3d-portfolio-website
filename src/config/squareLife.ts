@@ -13,7 +13,7 @@ import {
   parkBenchSeatId,
   swingSeatOffsets,
 } from "./park";
-import { LUNAPARK_BENCHES, lunaparkBenchSeatId, type RideId } from "./lunapark";
+import { LUNAPARK_BENCHES, lunaparkBenchSeatId, type GameId, type RideId } from "./lunapark";
 import { PIER_BENCHES, pierBenchSeatId } from "./pier";
 import { BENCHES, CLUTTER } from "./props";
 import type { VehicleId } from "./vehicleTypes";
@@ -34,6 +34,8 @@ export type SquareTarget =
   | { kind: "station"; stationId: string }
   /** A vehicle to board and drive (the motor boat, stage 12E; the bumper car, stage 18). */
   | { kind: "vehicle"; vehicleId: VehicleId }
+  /** A game to play (the balloon stall, stage 18). */
+  | { kind: "game"; gameId: GameId }
   /** A ride of the fun fair to board (stage 12F): the ferris wheel, the carousel, the swinging ship. */
   | { kind: "ride"; rideId: RideId }
   | { kind: "animal"; animalId: string };

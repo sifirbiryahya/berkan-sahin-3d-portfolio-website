@@ -245,7 +245,7 @@ export const LUNAPARK_BENCHES: readonly LunaparkBench[] = [
   { id: "n-west", x: -44.9, z: 65, yawDeg: 90 },
   { id: "n-east", x: -35.1, z: 65, yawDeg: -90 },
   { id: "s-west", x: -45.1, z: 100.2, yawDeg: 90 },
-  { id: "s-east", x: -34.9, z: 101, yawDeg: -90 },
+  { id: "s-east", x: -34.9, z: 114.4, yawDeg: -90 },
 ];
 
 /** Litter bins beside the benches and the food. */

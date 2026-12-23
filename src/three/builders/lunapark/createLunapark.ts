@@ -7,6 +7,7 @@ import type { ModelSet } from "@/three/models/modelSet";
 
 import type { DistrictContent } from "../districtContent";
 import { createLightPools } from "../parts/lightPools";
+import { addBalloonMeshes, addBalloonStall } from "./balloonStall";
 import { createLunaparkBatches, mergeSteps } from "./batches";
 import { addBumperArena, addBumperCars } from "./bumper";
 import { addCarousel, addGarden, addHorses, addPaths } from "./carousel";
@@ -60,6 +61,7 @@ export function createLunaparkBuild(
         addBumperArena(batches, foliageScale);
         addBumperCars(batches, models);
       },
+      () => addBalloonStall(batches, models),
       () => {
         addWheelStanding(batches, models);
         addCabin(batches, models);
@@ -75,6 +77,7 @@ export function createLunaparkBuild(
         addShip(batches, models);
       },
       ...mergeSteps(batches, mats, group, models),
+      () => addBalloonMeshes(batches, mats, group),
       () => {
         const pools = createLightPools("lunapark", mats, foliageScale);
         if (pools) group.add(pools);
