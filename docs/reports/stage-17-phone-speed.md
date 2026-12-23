@@ -2,7 +2,7 @@
 
 Plan: `docs/plans/stage-17-phone-speed.md`. Karar: ADR-0021 eki (bölge modelleri meydandan sonra yüklenir). Dal `stage-17`. Push, birleştirme ve yayın yapılmadı.
 
-**Durum (2026-12-23): kod ve denetimler bitti; tam e2e koşusunun sonucu bekleniyor.**
+**Durum (2026-12-23): kod bitti, tam e2e koşusu temiz. Son denetimin düzeltmeleri yeni derlemede henüz denenmedi; tasarım denetimi yarıda kaldı (bkz. Doğrulama).**
 
 ## Ne yapıldı
 
@@ -12,6 +12,28 @@ Plan: `docs/plans/stage-17-phone-speed.md`. Karar: ADR-0021 eki (bölge modeller
 | 17B   | Dar ekranda kamera, alet kullanan karaktere yaklaşır ve karakter inene kadar yakın kalır. Kullanılan şeyin adı "Kalk" / "İn" düğmesinin üstünde yazar.        |
 | 17C   | Bütün minderler koyu antrasit (`#2b2f33`). `/kaynaklar` sayfasında lisans bağlantısı 19 yerine 1 kez; yazar, kaynak ve "değiştirildi" notu her satırda durur. |
 | 17D   | `targetPoint` her karede nesne ayırmaz. Aşama 16 notlarındaki push satırı düzeltildi.                                                                         |
+
+## Son kontrol ve güzelleştirme
+
+Aşamanın bütün kodu ve Aşama 16'nın spor alanı dosyaları yeniden okundu; kod, 3D, güvenlik ve erişilebilirlik denetçileri yeniden çalıştırıldı. Tasarım denetçisi yarıda kaldı.
+
+**Görünüm**
+
+- **Bahçe** gece neredeyse kapkaranlıktı. Yol kenarlarına 10 lamba direği kondu; hiçbiri yolu kapatmaz.
+- **Park**: iki yeni direk, daha geniş ışık halkaları.
+- **Spor alanı**: platformun ortası gece artık aydınlık.
+- **İskele**: somon ve lila görünen sandık ve fıçılar kahverengi ahşap ve çelik oldu. Sürat teknesi yeşil yerine lacivert, yelkenlinin gövdesi koyu kırmızı, elmalar gerçek kırmızı.
+
+Yeni eşyalar mevcut çizim gruplarına katıldı: çizim çağrıları telefonda aynı kaldı, masaüstünde en çok 2 arttı.
+
+**Düzeltilen hatalar**
+
+- **Kalite boş yere düşüyordu.** Güçlü bilgisayarda kalite 5. saniyede "yüksek"e çıkıp 13. saniyede "orta"ya iniyordu. Şimdi 45 saniyelik ölçümde yüksekte kaldı (ADR-0011 eki, madde 7).
+- **Işık eski kalıyordu.** Sayfa arka plandan dönünce ya da kalite kendiliğinden değişince gökyüzü ışığı yanlış saate ait kalabiliyordu.
+- **Takılan indirme** artık iptal edilir ve sonraki kurulumda yeniden denenir; resimler için de (`models/pictureLoader.ts`).
+- **Klavye odağı**: sahne parmakla sürüklendikten sonra kalkınca odak kaybolmuyor.
+- **İletişim formu**: ziyaretçinin IP adresi gizlilik sayfasında yazandan uzun süre bellekte kalıyordu; süresi dolan kayıtlar artık yeni istek gelmese de silinir.
+- Kullanılmayan `ComingSoon.tsx` silindi. Tekne testi sabit süre yerine teknenin gerçekten hareket etmesini bekler.
 
 ## Ölçümler
 
@@ -35,10 +57,10 @@ Bölgeler hızlı bağlantıda meydandan yaklaşık 3 saniye sonra hazır; önce
 | Görünüm  | Telefon (`low`, sınır 120 / 160 bin) | Masaüstü (`medium`, sınır 200 / 400 bin) |
 | -------- | ------------------------------------ | ---------------------------------------- |
 | spawn    | 101 / 148 bin                        | 96 / 133 bin                             |
-| garden   | 58 / 113 bin                         | 59 / 149 bin                             |
+| garden   | 58 / 114 bin                         | 60 / 149 bin                             |
 | park     | 46 / 79 bin                          | 68 / 135 bin                             |
 | lunapark | 82 / 136 bin                         | 102 / 229 bin                            |
-| gym      | 116 / 132 bin                        | 100 / 222 bin                            |
+| gym      | 116 / 132 bin                        | 102 / 222 bin                            |
 | pier     | 44 / 70 bin                          | 69 / 171 bin                             |
 
 Yakın kamera yükü artırmaz: istasyonlarda en çok 85 çağrı. En yüksek değer kamera yaklaşırken görülür (117).
@@ -68,14 +90,20 @@ Dört denetçi de kritik bulgu bildirmedi. Düzeltilenler:
 - `npm run lint`, `format:check`, `tsc`, `build` ve `check:three-chunks` temiz.
 - Vitest: 253 dosya, 3506 test. Tam koşuda 3505 geçti, 1 kaldı (iskele testi tekneyi eski listeden bekliyordu); test düzeltildi ve o dosya yeniden koşuldu, 23 testin hepsi geçti.
 - Aşama 17'nin yeni e2e testleri (bölge dosyalarının indirme zamanı, yakın kamera, "Aletler" listesinin yeri) geçti.
-- **Bekliyor:** tam e2e koşusu (790 test, GPU) son kodla henüz tamamlanmadı.
+- **Tam e2e koşusu** (790 test, GPU): 739 geçti, 50 atlandı, 1 kaldı. Kalan test sızıntı değildi: ölçüm sırasında kalite "yüksek"e çıkıyordu. Testte kalite sabitlendi, 4 tekrarda geçti.
+- **Bekliyor:** e2e koşusundan sonra yapılan düzeltmeler (takılan resim, klavye odağı, IP süresi) lint, tip kontrolü ve ilgili birim testlerinden geçti. Yeni derleme, tam Vitest koşusu, yeni "a picture that hangs" e2e testi ve tasarım denetimi yapılmadı.
 
 ## Açık kalanlar (sonraki plana)
 
 1. **Açılıştan 1,5 saniye sonra donma (önceden vardı).** Gökyüzü ışığı hesaplanırken ekran bir kare boyunca takılır; işlemci 4 kat yavaşlatılınca 1–2 saniye. Gerçek bir telefonda ölçülmeli. Çözüm: gölgelendiriciyi önceden derlemek ya da telefonlar için hazır ışık dosyası (`SceneEnvironment.tsx`).
 2. **Bölge hazır değilken "yükleniyor" yazısı yok (önceden vardı).** Hızlı davranan ziyaretçi boş çimende egzersiz yapabilir. Çözüm: "Bölge yükleniyor…" yazısı ya da "Aletler" düğmesinin beklemesi.
 3. **Kalite elle değiştirilince** bölgeler yeni modeller inene kadar kaybolur. Çözüm: yeni modelleri eski dünya ekrandayken indirmek.
-4. **Gece gym platformunun ortası karanlık** (önceden vardı): bench press ve leg press zor seçilir.
-5. **İki alet arasında yürürken** kamera uzaklaşıp yeniden yaklaşır.
-6. **Yalnız yazı boyutu %200 yapılınca** telefonda "Aletler" düğmesi soldan taşar (önceden vardı).
-7. Küçük 3D notları: oda açıkken bitirilen bölge kurulumunda gölgelendiriciler yanlış ışıkla derlenir; ekran döndürülünce büyük eşyalar kısa süre kaybolabilir; istasyonda uzaktaki çeşme masaüstünden erken gizlenir; son bölgenin kurulumu en uzun adımdır.
+4. **İki alet arasında yürürken** kamera uzaklaşıp yeniden yaklaşır.
+5. **Yalnız yazı boyutu %200 yapılınca** telefonda "Aletler" düğmesi soldan taşar (önceden vardı).
+6. Küçük 3D notları: oda açıkken bitirilen bölge kurulumunda gölgelendiriciler yanlış ışıkla derlenir; ekran döndürülünce büyük eşyalar kısa süre kaybolabilir; istasyonda uzaktaki çeşme masaüstünden erken gizlenir; son bölgenin kurulumu en uzun adımdır.
+7. **Otomatik kalite değişirken kısa takılma:** gölge ve yüzey dokusu ayarı değişince gölgelendiriciler yeniden derlenir.
+8. **"Hareketi azalt" bir hareketin ortasında açılırsa** o hareket sonuna kadar sürer.
+9. **İletişim formu:** tek bir IP günlük posta kotasını bitirebilir. Yayından önce IP başına günlük sınır konmalı.
+10. **Yayından önce sahibin bakması gerekenler:** formdaki KVKK metni ve `public/audio/LICENSES.md` dosyasının sitede herkese açık olması.
+11. **Telefonda karakterin halkası** gece soluk (kontrast 1,3–2,6). Çözüm: ince koyu kenar ya da gece daha yüksek opaklık (`config/character.ts`).
+12. **Otomatik kalite** bir ziyarette dördüncü yön değişiminden sonra ölçmeyi bırakır; sonradan yavaşlayan cihaz `low`'a inmez. Çözüm: yalnız düşüşü dinlemeye devam etmek.

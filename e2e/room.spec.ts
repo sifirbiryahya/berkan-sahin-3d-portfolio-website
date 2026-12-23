@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import { INTERIOR_ROOMS, ROOM_FPS, ROOM_TEXT } from "@/config/interiorRooms";
+import { MODEL_STALL } from "@/config/models";
 import { ROOM_SHELL } from "@/config/rooms";
 
 import {
@@ -461,6 +462,29 @@ test.describe("the walkable CV room", () => {
     expect(await page.locator("canvas").count()).toBe(1);
     expect(problems.filter(isRealProblem)).toEqual([]);
   });
+});
+
+test("a picture that hangs is asked for again on the next visit to the room", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chrome", "the same loader on every screen");
+  const STALL_MS = MODEL_STALL.checkEveryMs * (MODEL_STALL.checks + 2);
+  test.setTimeout(SCENE_TIMEOUT_MS + WALK_TIMEOUT_MS * 3 + STALL_MS);
+  await seedSettings(page, { quality: "medium" });
+  let asked = 0;
+  await page.route("**/room-cv-orm.webp", async (route) => {
+    asked += 1;
+    // The first request never gets an answer.
+    if (asked > 1) await route.continue();
+  });
+  await enterRoom(page);
+  expect(asked).toBe(1);
+  await page.waitForTimeout(STALL_MS);
+  await page.getByRole("button", { name: ROOM_TEXT.leave }).click();
+  await expectBackOnSquare(page, "cv");
+  await barEntry(page, "cv").click();
+  await expectEntered(page, "cv");
+  await expect.poll(() => asked, { timeout: SCENE_TIMEOUT_MS }).toBe(2);
 });
 
 test.describe("the walkable room under reduced motion", () => {
