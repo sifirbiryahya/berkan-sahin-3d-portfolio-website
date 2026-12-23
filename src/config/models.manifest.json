@@ -65,7 +65,21 @@
       "centerXZ": true,
       "material": "flat",
       "maxTriangles": 200,
-      "licence": "cc0-1.0"
+      "licence": "cc0-1.0",
+      "remap": [
+        {
+          "from": "#adb5d9",
+          "to": "#868d95",
+          "tolerance": 0.4,
+          "mode": "shade"
+        },
+        {
+          "from": "#ea9168",
+          "to": "#8a5c38",
+          "tolerance": 0.66,
+          "mode": "shade"
+        }
+      ]
     },
     {
       "id": "bench",
@@ -197,7 +211,20 @@
       "offset": [0, -0.5, 0],
       "material": "flat",
       "maxTriangles": 450,
-      "licence": "cc0-1.0"
+      "licence": "cc0-1.0",
+      "remap": [
+        {
+          "from": "#f06544",
+          "to": "#98261c",
+          "tolerance": 0.3,
+          "mode": "shade"
+        },
+        {
+          "from": "#c2c2d8",
+          "to": "#c4c8cc",
+          "tolerance": 0.15
+        }
+      ]
     },
     {
       "id": "boat-sail-b",
@@ -209,7 +236,20 @@
       "offset": [0, -0.5, 0],
       "material": "flat",
       "maxTriangles": 480,
-      "licence": "cc0-1.0"
+      "licence": "cc0-1.0",
+      "remap": [
+        {
+          "from": "#e08860",
+          "to": "#8a5f3a",
+          "tolerance": 0.3,
+          "mode": "shade"
+        },
+        {
+          "from": "#c2c2d8",
+          "to": "#c4c8cc",
+          "tolerance": 0.15
+        }
+      ]
     },
     {
       "licence": "cc0-1.0",
@@ -221,7 +261,26 @@
       "centerXZ": true,
       "groundY": false,
       "offset": [0, -0.25, 0],
-      "maxTriangles": 220
+      "maxTriangles": 220,
+      "remap": [
+        {
+          "from": "#4fb982",
+          "to": "#2c5a94",
+          "tolerance": 0.3,
+          "mode": "shade"
+        },
+        {
+          "from": "#ec9268",
+          "to": "#8a5f3a",
+          "tolerance": 0.3,
+          "mode": "shade"
+        },
+        {
+          "from": "#c2c2d8",
+          "to": "#c4c8cc",
+          "tolerance": 0.15
+        }
+      ]
     },
     {
       "id": "bush",
@@ -364,7 +423,15 @@
       "centerXZ": true,
       "material": "flat",
       "maxTriangles": 100,
-      "licence": "cc0-1.0"
+      "licence": "cc0-1.0",
+      "remap": [
+        {
+          "from": "#ea9168",
+          "to": "#8a5c38",
+          "tolerance": 0.66,
+          "mode": "shade"
+        }
+      ]
     },
     {
       "id": "fence",
@@ -385,7 +452,25 @@
       "centerXZ": true,
       "material": "flat",
       "maxTriangles": 150,
-      "licence": "cc0-1.0"
+      "licence": "cc0-1.0",
+      "remap": [
+        {
+          "from": "#eb9268",
+          "to": "#8a6238",
+          "tolerance": 0.1
+        },
+        {
+          "from": "#b56545",
+          "to": "#5c3f26",
+          "tolerance": 0.1
+        },
+        {
+          "from": "#f46743",
+          "to": "#c8281e",
+          "tolerance": 0.4,
+          "mode": "shade"
+        }
+      ]
     },
     {
       "id": "food-loaf",
@@ -777,7 +862,21 @@
       "source": "chest.glb",
       "scale": 1.1,
       "centerXZ": true,
-      "maxTriangles": 240
+      "maxTriangles": 240,
+      "remap": [
+        {
+          "from": "#adb5d9",
+          "to": "#868d95",
+          "tolerance": 0.4,
+          "mode": "shade"
+        },
+        {
+          "from": "#ea9168",
+          "to": "#8a5c38",
+          "tolerance": 0.66,
+          "mode": "shade"
+        }
+      ]
     },
     {
       "licence": "cc0-1.0",
@@ -848,6 +947,11 @@
       "maxTriangles": 1800,
       "licence": "cc0-1.0",
       "remap": [
+        {
+          "from": "#c2c2d8",
+          "to": "#c4c8cc",
+          "tolerance": 0.15
+        },
         {
           "from": "#e8a07a",
           "to": "#6a4a34",
