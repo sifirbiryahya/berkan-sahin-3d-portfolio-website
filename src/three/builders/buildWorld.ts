@@ -353,7 +353,7 @@ export function worldBuildStages(
   const layers = new Map<number, ReturnType<typeof mountainLayerGeometry>>();
   MOUNTAINS.ridges.forEach((_, index) => {
     add(`mountains:${index}`, weights.mountainLayer, () => {
-      layers.set(index, mountainLayerGeometry(index));
+      layers.set(index, mountainLayerGeometry(index, foliageScale < 1 ? "low" : "full"));
     });
   });
   add("mountains", weights.mountainAssemble, (world) => {

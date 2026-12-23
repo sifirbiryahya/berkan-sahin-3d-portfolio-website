@@ -110,6 +110,21 @@ describe("snowAmount", () => {
   });
 });
 
+describe("the low tier's mountains", () => {
+  it("have at most half the triangles and the same ridges at the columns they share", () => {
+    const full = createMountains(mats);
+    const low = createMountains(mats, "low");
+    expect(countStats(low).triangles).toBeLessThanOrEqual(countStats(full).triangles / 2);
+    const top = (group: typeof low) => {
+      const position = meshesOf(group)[0]!.geometry.getAttribute("position");
+      let highest = -Infinity;
+      for (let i = 0; i < position.count; i += 1) highest = Math.max(highest, position.getY(i));
+      return highest;
+    };
+    expect(Math.abs(top(low) - top(full))).toBeLessThan(2);
+  });
+});
+
 describe("createMountains", () => {
   const group = createMountains(mats);
 

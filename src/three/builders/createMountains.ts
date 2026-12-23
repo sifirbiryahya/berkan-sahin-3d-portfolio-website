@@ -12,6 +12,8 @@ import { skySunDirection } from "@/three/world/sunDirection";
 import { fbm1D, ridgeHeight, snowAmount, vertexNoise, type RidgeShape } from "./mountainShape";
 
 type Ridge = (typeof MOUNTAINS.ridges)[number];
+/** How finely a layer is divided: the full grid, or the low tier's. */
+export type MountainGrid = "full" | "low";
 const XYZ = 3;
 /** Each layer has its own noise pattern. */
 const LAYER_SEED_STEP = 977;
@@ -24,8 +26,9 @@ const CHANNEL = { radial: 1, tangential: 2, vertical: 3 } as const;
 const SUN = skySunDirection();
 
 /** The grid of points of one layer: rows from the foot to the ridge, columns along the arc. */
-function layerGrid(ridge: Ridge, index: number): Vec3[][] {
-  const { columns, arc, bottom, rows, crag } = MOUNTAINS;
+function layerGrid(ridge: Ridge, index: number, grid: MountainGrid): Vec3[][] {
+  const { arc, bottom, crag } = MOUNTAINS;
+  const { columns, rows } = grid === "low" ? MOUNTAINS.low : MOUNTAINS;
   const seed = MOUNTAINS.seed + index * LAYER_SEED_STEP;
   const shape: RidgeShape = {
     seed,
@@ -106,8 +109,8 @@ const shadowTint = new Color(MOUNTAINS.light.shadowTint);
 const hazeColor = new Color(MOUNTAINS.haze);
 
 /** One layer: rock by height, strata, baked sun/shadow, snow caps and haze, in vertex colours. */
-function layerGeometry(ridge: Ridge, index: number): BufferGeometry {
-  const geometry = gridGeometry(layerGrid(ridge, index));
+function layerGeometry(ridge: Ridge, index: number, grid: MountainGrid): BufferGeometry {
+  const geometry = gridGeometry(layerGrid(ridge, index, grid));
   const { foot, snow, strata, light, spurs, arc } = MOUNTAINS;
   const seed = MOUNTAINS.seed + index * LAYER_SEED_STEP;
   const arcStart = degToRad(arc.startDeg);
@@ -151,10 +154,10 @@ function layerGeometry(ridge: Ridge, index: number): BufferGeometry {
 }
 
 /** The geometry of one mountain layer (the heavy part of the build: one stage per layer). */
-export function mountainLayerGeometry(index: number): BufferGeometry {
+export function mountainLayerGeometry(index: number, grid: MountainGrid = "full"): BufferGeometry {
   const ridge = MOUNTAINS.ridges[index];
   if (!ridge) throw new Error(`There is no mountain layer ${index}`);
-  return layerGeometry(ridge, index);
+  return layerGeometry(ridge, index, grid);
 }
 
 /** Merge the layers into the one mountain mesh (the layers are consumed). */
@@ -172,9 +175,9 @@ export function assembleMountains(layers: readonly BufferGeometry[], mats: Mater
  * ("mountains", unlit material, one draw call): fractal ridgelines (`ridgeHeight`), craggy faces,
  * snow on the highest peaks and haze growing with distance. Fog does the rest.
  */
-export function createMountains(mats: MaterialSet): Group {
+export function createMountains(mats: MaterialSet, grid: MountainGrid = "full"): Group {
   return assembleMountains(
-    MOUNTAINS.ridges.map((_, index) => mountainLayerGeometry(index)),
+    MOUNTAINS.ridges.map((_, index) => mountainLayerGeometry(index, grid)),
     mats,
   );
 }
