@@ -9,6 +9,8 @@ import { LIGHT_POSTS, LIGHT_STRINGS } from "./lunapark/decor";
 import { LUNAPARK_LANTERNS } from "./lunapark/props";
 import { FIRE_PIT, GARDEN_DECK } from "./garden/camp";
 import { GARDEN_LAMPS } from "./garden/lamps";
+import { GARDEN_BENCH, GARDEN_BENCHES } from "./garden/structures";
+import { GARDEN_POND } from "./garden/water";
 import {
   NIGHT_POOLS,
   gardenPoolSpots,
@@ -135,22 +137,24 @@ describe("the gym's light pools", () => {
     expect(GYM_FLOODLIGHTS.essential).toBe(true);
   });
 
-  it("throws one pool from each mast onto the rubber, one in front of the gate sign, one under each awning bulb, one from each mast of the hall and one in the middle of the platform", () => {
+  it("throws one pool from each mast onto the rubber, one in front of the gate sign, one under each awning bulb, one from each mast of the hall, one in the middle of the platform and one at its south opening", () => {
     const floods = gymFloodlightSpots().length;
     const bulbs = awningBulbs();
-    expect(spots).toHaveLength(floods + 1 + bulbs.length + hallFloodlightSpots().length + 1);
+    expect(spots).toHaveLength(floods + 1 + bulbs.length + hallFloodlightSpots().length + 2);
     for (const spot of spots.slice(0, floods)) {
       expect(middleInside(spot, GYM_PLATFORM.box)).toBe(true);
       expect(spot.clip).toEqual(GYM_PLATFORM.box);
     }
     expect(spots[floods]?.clip).toEqual(DISTRICTS.gym.bounds);
-    for (const spot of spots.slice(floods + 1, -1)) {
+    for (const spot of spots.slice(floods + 1, -2)) {
       expect(middleInside(spot, GYM_HALL.box)).toBe(true);
       expect(spot.clip).toEqual(GYM_HALL.box);
     }
     const { minX, maxX, minZ, maxZ } = GYM_PLATFORM.box;
-    expect(spots.at(-1)).toMatchObject({ x: (minX + maxX) / 2, z: (minZ + maxZ) / 2 });
-    expect(spots.at(-1)?.clip).toEqual(GYM_PLATFORM.box);
+    expect(spots.at(-2)).toMatchObject({ x: (minX + maxX) / 2, z: (minZ + maxZ) / 2 });
+    expect(spots.at(-2)?.clip).toEqual(GYM_PLATFORM.box);
+    const { south } = GYM_PLATFORM.openings;
+    expect(spots.at(-1)).toMatchObject({ x: (south.from + south.to) / 2, z: maxZ });
   });
 });
 
@@ -205,9 +209,23 @@ describe("the garden's lamp pools", () => {
       const spot = lamps[index];
       expect(spot, lamp.id).toMatchObject({ x: lamp.x, z: lamp.z });
       expect(boxContains(DISTRICTS.garden.bounds, lamp), lamp.id).toBe(true);
-      expect(spot?.clip, lamp.id).toEqual(DISTRICTS.garden.bounds);
+      expect(spot?.clip, lamp.id).toEqual({ ...DISTRICTS.garden.bounds, ...lamp.clip });
       expect(spot?.strength ?? 1, lamp.id).toBeLessThan(MAX_PEAK);
     });
+  });
+});
+
+describe("the pond's lamp", () => {
+  const lamp = GARDEN_LAMPS.find((entry) => entry.id === "pond");
+  const bench = GARDEN_BENCHES.find((entry) => entry.id === "pond");
+
+  it("throws no light on the water", () => {
+    const { center, radiusZ } = GARDEN_POND.oval;
+    expect(lamp?.clip?.minZ).toBeGreaterThanOrEqual(center.z + radiusZ);
+  });
+
+  it("stands beside the bench, not in the view of who sits on it", () => {
+    expect(Math.abs((lamp?.x ?? 0) - (bench?.x ?? 0))).toBeGreaterThan(GARDEN_BENCH.length / 2);
   });
 });
 
