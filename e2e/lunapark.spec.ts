@@ -1,15 +1,23 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+import {
+  BALLOON_RULES,
+  BALLOON_TEXT,
+  balloonLabel,
+  shotText,
+} from "@/config/lunapark/balloonRules";
 import { RIDES } from "@/config/lunapark/rides";
 import type { RideId } from "@/config/lunapark/names";
-import { RIDE_BUTTON_TEXT, RIDE_TEXT } from "@/config/usables";
+import { VEHICLES } from "@/config/vehicles";
+import { RIDE_BUTTON_TEXT, RIDE_REFUSED_TEXT, RIDE_TEXT, VEHICLE_TEXT } from "@/config/usables";
 
 import { SCENE_TIMEOUT_MS, WALK_TIMEOUT_MS, bar, openSquare, scene } from "./helpers";
 import { AXE_TAGS, seedSettings } from "./settingsHelpers";
 
 /**
- * The fun fair and its three rides (stage 12F, docs/adr/0019 and 0020): the character walks in from
+ * The fun fair, its rides (stage 12F, docs/adr/0019 and 0020) and what stage 18 added to it (the roller
+ * coaster, the bumper cars and the balloon game): the character walks in from
  * "Bölgeler", boards the ferris wheel, the carousel or the swinging ship with a click (or "Aletler"),
  * is carried until "İn" (or Escape) stops the ride and gets off at the boarding point, and a second
  * press ("Hemen in") gets off at once. Under reduced motion the ride does not move. The click points
@@ -106,7 +114,7 @@ async function expectAtBoardingPoint(page: Page, id: RideId): Promise<void> {
 test.describe("the fun fair and its rides", () => {
   test.setTimeout(SCENE_TIMEOUT_MS + WALK_TIMEOUT_MS * 3);
 
-  test("Bölgeler → Lunapark puts the character inside, with the three rides in view", async ({
+  test("Bölgeler → Lunapark puts the character inside, with the rides in view", async ({
     page,
   }) => {
     await seedSettings(page, { hints: false });
@@ -277,5 +285,147 @@ test.describe("the fun fair and its rides", () => {
     await expect(leaveButton(page)).toBeVisible();
     const riding = await new AxeBuilder({ page }).withTags([...AXE_TAGS]).analyze();
     expect(riding.violations, isMobile ? "phone" : "desktop").toEqual([]);
+  });
+});
+
+/** Chooses something from the "Aletler" list. */
+async function choose(page: Page, id: string): Promise<void> {
+  await toolsButton(page).click();
+  await page.locator(`[data-usable="${id}"]`).click();
+}
+
+const activity = (page: Page) => scene(page, (probe) => probe.life.activity);
+
+test.describe("the roller coaster (stage 18)", () => {
+  test.setTimeout(SCENE_TIMEOUT_MS + WALK_TIMEOUT_MS * 3);
+
+  test("carries the rider up its first hill, and Hemen in gets off", async ({ page }) => {
+    await seedSettings(page, { hints: false });
+    await openLunapark(page);
+    await choose(page, "coaster");
+    await expect.poll(() => ridePhase(page), { timeout: WALK_TIMEOUT_MS }).toBe("running");
+    const start = (await scene(page, (probe) => probe.life.ride)).seatY;
+    await expect
+      .poll(async () => (await scene(page, (probe) => probe.life.ride)).seatY, {
+        timeout: WALK_TIMEOUT_MS,
+      })
+      .toBeGreaterThan(start + SEAT_RISE_M);
+    await leaveButton(page).click();
+    await leaveNowButton(page).click();
+    await expectAtBoardingPoint(page, "coaster");
+  });
+
+  test("is closed under reduced motion, and says why", async ({ page }) => {
+    await seedSettings(page, { hints: false, motion: "reduce" });
+    await openLunapark(page);
+    await choose(page, "coaster");
+    await expect(status(page)).toHaveText(RIDE_REFUSED_TEXT.coaster ?? "");
+    expect(await activity(page)).toBe("none");
+  });
+});
+
+test.describe("the bumper cars (stage 18)", () => {
+  test.setTimeout(SCENE_TIMEOUT_MS + WALK_TIMEOUT_MS * 3);
+
+  test("the visitor's car is driven, and Escape gets off with the car back in its place", async ({
+    page,
+    isMobile,
+  }) => {
+    await seedSettings(page, { hints: false });
+    await openLunapark(page);
+    await choose(page, "bumper");
+    const vehicle = () => scene(page, (probe) => probe.life.vehicle);
+    await expect
+      .poll(async () => (await vehicle()).phase, { timeout: WALK_TIMEOUT_MS })
+      .toBe("driving");
+    expect((await vehicle()).id).toBe("bumper");
+    await expect(status(page)).toHaveText(VEHICLE_TEXT.bumper.boarded);
+    const { x, z } = VEHICLES.bumper.dock;
+    const fromDock = async () => {
+      const at = await vehicle();
+      return Math.hypot(at.x - x, at.z - z);
+    };
+    if (isMobile) {
+      const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+      await page.touchscreen.tap(width / 2, height / 2);
+    } else {
+      await page.keyboard.down("w");
+    }
+    await expect.poll(fromDock, { timeout: WALK_TIMEOUT_MS }).toBeGreaterThan(1);
+    if (!isMobile) await page.keyboard.up("w");
+    await page.keyboard.press("Escape");
+    await expect.poll(() => activity(page), { timeout: WALK_TIMEOUT_MS }).toBe("none");
+    await expect(status(page)).toHaveText(VEHICLE_TEXT.bumper.left);
+  });
+});
+
+test.describe("the balloon game (stage 18)", () => {
+  test.setTimeout(SCENE_TIMEOUT_MS + WALK_TIMEOUT_MS * 3);
+
+  const gameStatus = (page: Page) => page.getByTestId("balloon-status");
+  const panel = (page: Page) => page.getByRole("region", { name: BALLOON_TEXT.panelLabel });
+
+  async function openGame(page: Page): Promise<void> {
+    await openLunapark(page);
+    await choose(page, "balloon");
+    await expect.poll(() => activity(page), { timeout: WALK_TIMEOUT_MS }).toBe("playing");
+    await expect(panel(page)).toBeVisible();
+  }
+
+  test("a click or a tap on a balloon pops it", async ({ page, isMobile }) => {
+    await seedSettings(page, { hints: false });
+    await openGame(page);
+    let last = { x: 0, y: 0 };
+    await expect
+      .poll(
+        async () => {
+          const at = await scene(page, (probe) => probe.life.balloonScreen[8] ?? null);
+          const steady =
+            at !== null && at.visible && Math.hypot(at.x - last.x, at.y - last.y) < STEADY_PX;
+          if (at) last = at;
+          return steady;
+        },
+        { timeout: WALK_TIMEOUT_MS },
+      )
+      .toBe(true);
+    await (isMobile ? page.touchscreen.tap(last.x, last.y) : page.mouse.click(last.x, last.y));
+    await expect(gameStatus(page)).toHaveText(shotText(true, 1, BALLOON_RULES.darts - 1));
+  });
+
+  test("is won with the keyboard alone, played again, and left with Escape", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "keyboard only");
+    await seedSettings(page, { hints: false });
+    await openLunapark(page);
+    await toolsButton(page).focus();
+    await page.keyboard.press("Enter");
+    await page.locator('[data-usable="balloon"]').focus();
+    await page.keyboard.press("Enter");
+    const first = page.getByRole("button", { name: balloonLabel(0, false) });
+    await expect(first).toBeFocused({ timeout: WALK_TIMEOUT_MS });
+    for (let hit = 1; hit <= BALLOON_RULES.toWin; hit += 1) {
+      await page.keyboard.press("Enter");
+      if (hit < BALLOON_RULES.toWin) await page.keyboard.press("ArrowRight");
+    }
+    await expect(gameStatus(page)).toHaveText(BALLOON_TEXT.won);
+    await expect(page.getByRole("button", { name: BALLOON_TEXT.again })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(panel(page)).toHaveAttribute("data-balloon-game", "ready");
+    await page.keyboard.press("Escape");
+    await expect.poll(() => activity(page), { timeout: WALK_TIMEOUT_MS }).toBe("none");
+    await expect(panel(page)).toBeHidden();
+    await expect(toolsButton(page)).toBeFocused();
+  });
+
+  test("its panel passes axe, at rest and with the grid of balloons open", async ({ page }) => {
+    await seedSettings(page, { hints: false, motion: "reduce" });
+    await openGame(page);
+    const closed = await new AxeBuilder({ page }).withTags([...AXE_TAGS]).analyze();
+    expect(closed.violations).toEqual([]);
+    await page.keyboard.press("ArrowRight");
+    const open = await new AxeBuilder({ page }).withTags([...AXE_TAGS]).analyze();
+    expect(open.violations).toEqual([]);
   });
 });
