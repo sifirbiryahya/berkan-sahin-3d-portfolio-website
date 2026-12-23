@@ -67,9 +67,9 @@ export function writeSquareIntent(
   return out;
 }
 
+/** Do the held keys lead anywhere? Two opposite ones do not. Allocates nothing (the frame loop asks). */
 export function walksWithSquareKeys(keys: SquareKeys): boolean {
-  const { forward, strafe } = squareIntent(keys);
-  return forward !== 0 || strafe !== 0;
+  return keys.up !== keys.down || keys.left !== keys.right;
 }
 
 /**

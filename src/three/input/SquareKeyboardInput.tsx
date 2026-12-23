@@ -22,6 +22,7 @@ import {
   isRunKey,
   releaseSquareKeys,
   screenDirectionOf,
+  walksWithSquareKeys,
   writeSquareIntent,
 } from "./squareKeys";
 
@@ -160,7 +161,7 @@ export function SquareKeyboardInput({
       return;
     }
     clearControl(life.boat.control);
-    const walking = keys.up || keys.down || keys.left || keys.right;
+    const walking = walksWithSquareKeys(keys);
     if (walking) takeOver(sim, life, reducedMotion);
     // Still getting up from a station of the gym: a key held down walks once it stands.
     if (sim.activity.kind === "exercising") return;
