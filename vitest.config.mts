@@ -72,7 +72,6 @@ export default defineConfig({
         "src/three/camera/roomRigMath.ts",
         "src/components/scene/sceneView.ts",
         "src/components/scene/roomAnnouncement.ts",
-        "src/lib/screenSummary.ts",
         "src/lib/contactLinks.ts",
       ],
       exclude: ["**/*.test.ts", "src/three/navigation/gridFixtures.ts"],

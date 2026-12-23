@@ -133,7 +133,7 @@ export interface Station {
   click: { radiusM: number; heightM: number };
   /** One repetition (down and up) takes this long (a stride or a pedal turn for the cardio). */
   repPeriodS: number;
-  /** The parts of the equipment that move with the exercise (none on most machines). */
+  /** The parts of the equipment that move with the exercise (none on the bar, the sit-up bench and the treadmill). */
   moving: readonly MovingPart[];
   /** What is said when the station is taken. */
   startText: string;
@@ -494,18 +494,12 @@ export const GYM_STATIONS: readonly Station[] = [
     entry: { ...stepTo(0, 0), reach: SQUAT_DOWN },
     click: { radiusM: 0.9, heightM: 2.2 },
     repPeriodS: REP_S.raise,
-    moving: [
-      {
-        name: GYM_NAMES.raiseDumbbellLeft,
-        rest: { x: FREE_WEIGHTS.dumbbellSideM, y: DUMBBELL_REST_Y, z: 0 },
-        motion: { kind: "hands", hand: "left" },
-      },
-      {
-        name: GYM_NAMES.raiseDumbbellRight,
-        rest: { x: -FREE_WEIGHTS.dumbbellSideM, y: DUMBBELL_REST_Y, z: 0 },
-        motion: { kind: "hands", hand: "right" },
-      },
-    ],
+    moving: freeDumbbells(
+      { x: 0, y: 0, z: 0 },
+      0,
+      GYM_NAMES.raiseDumbbellLeft,
+      GYM_NAMES.raiseDumbbellRight,
+    ),
     startText: "Dambıllar alındı: yana açış.",
   },
   {
