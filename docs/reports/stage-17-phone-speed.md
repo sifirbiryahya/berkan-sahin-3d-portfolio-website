@@ -2,7 +2,7 @@
 
 Plan: `docs/plans/stage-17-phone-speed.md`. Karar: ADR-0021 eki (bölge modelleri meydandan sonra yüklenir). Dal `stage-17`. Push, birleştirme ve yayın yapılmadı.
 
-**Durum (2026-12-23): kod bitti, tam e2e koşusu temiz. Son denetimin düzeltmeleri yeni derlemede henüz denenmedi; tasarım denetimi yarıda kaldı (bkz. Doğrulama).**
+**Durum (2026-12-23): tamamlandı. Kod, denetimler ve testler temiz.**
 
 ## Ne yapıldı
 
@@ -15,14 +15,14 @@ Plan: `docs/plans/stage-17-phone-speed.md`. Karar: ADR-0021 eki (bölge modeller
 
 ## Son kontrol ve güzelleştirme
 
-Aşamanın bütün kodu ve Aşama 16'nın spor alanı dosyaları yeniden okundu; kod, 3D, güvenlik ve erişilebilirlik denetçileri yeniden çalıştırıldı. Tasarım denetçisi yarıda kaldı.
+Aşamanın bütün kodu ve Aşama 16'nın spor alanı dosyaları yeniden okundu; kod, 3D, güvenlik ve erişilebilirlik denetçileri yeniden çalıştırıldı. Tasarım denetçisi de çalıştırıldı. Beşi de kritik bulgu bildirmedi.
 
 **Görünüm**
 
 - **Bahçe** gece neredeyse kapkaranlıktı. Yol kenarlarına 10 lamba direği kondu; hiçbiri yolu kapatmaz.
-- **Park**: iki yeni direk, daha geniş ışık halkaları.
-- **Spor alanı**: platformun ortası gece artık aydınlık.
-- **İskele**: somon ve lila görünen sandık ve fıçılar kahverengi ahşap ve çelik oldu. Sürat teknesi yeşil yerine lacivert, yelkenlinin gövdesi koyu kırmızı, elmalar gerçek kırmızı.
+- **Park**: iki yeni direk, daha geniş ışık halkaları. Yeni direkler telefonda da çizilir.
+- **Spor alanı**: platformun ortası ve karakterin geldiği güney girişi gece artık aydınlık.
+- **İskele**: somon ve lila görünen sandık ve fıçılar kahverengi ahşap ve çelik oldu. Sürat teknesi yeşil yerine lacivert, yelkenlinin gövdesi koyu kırmızı, elmalar gerçek kırmızı. Tezgâhtaki portakal, kabak ve ekmek de somon değil.
 
 Yeni eşyalar mevcut çizim gruplarına katıldı: çizim çağrıları telefonda aynı kaldı, masaüstünde en çok 2 arttı.
 
@@ -88,10 +88,12 @@ Dört denetçi de kritik bulgu bildirmedi. Düzeltilenler:
 ## Doğrulama
 
 - `npm run lint`, `format:check`, `tsc`, `build` ve `check:three-chunks` temiz.
-- Vitest: 253 dosya, 3506 test. Tam koşuda 3505 geçti, 1 kaldı (iskele testi tekneyi eski listeden bekliyordu); test düzeltildi ve o dosya yeniden koşuldu, 23 testin hepsi geçti.
+- Vitest, son kodla: 255 dosya, 3526 test, hepsi geçti.
 - Aşama 17'nin yeni e2e testleri (bölge dosyalarının indirme zamanı, yakın kamera, "Aletler" listesinin yeri) geçti.
 - **Tam e2e koşusu** (790 test, GPU): 739 geçti, 50 atlandı, 1 kaldı. Kalan test sızıntı değildi: ölçüm sırasında kalite "yüksek"e çıkıyordu. Testte kalite sabitlendi, 4 tekrarda geçti.
-- **Bekliyor:** e2e koşusundan sonra yapılan düzeltmeler (takılan resim, klavye odağı, IP süresi) lint, tip kontrolü ve ilgili birim testlerinden geçti. Yeni derleme, tam Vitest koşusu, yeni "a picture that hangs" e2e testi ve tasarım denetimi yapılmadı.
+- **Son düzeltmelerden sonra** yeni derlemede odalar, sahne, spor alanı, bahçe, park, iletişim ve kalite testleri yeniden koşuldu: 178 geçti, 11 atlandı, 1 kaldı. Kalan, takılan resim için yazılan yeni testti: adımları yanlıştı (oda 6 saniyede hazır olmazsa site düz sayfayı gösterir), düzeltildi ve geçti.
+- **Tasarım denetiminin bulguları** düzeltildi: göletteki direk bankın önünden yanına alındı, ışığı suya düşmüyor; çimdeki ışık kısıldı; teknelerdeki hafif lila gitti.
+- **Son kodla son koşu**: bölgeler, bahçe, park, iskele ve odalar: 95 geçti, 9 atlandı, kalan yok.
 
 ## Açık kalanlar (sonraki plana)
 
@@ -107,3 +109,5 @@ Dört denetçi de kritik bulgu bildirmedi. Düzeltilenler:
 10. **Yayından önce sahibin bakması gerekenler:** formdaki KVKK metni ve `public/audio/LICENSES.md` dosyasının sitede herkese açık olması.
 11. **Telefonda karakterin halkası** gece soluk (kontrast 1,3–2,6). Çözüm: ince koyu kenar ya da gece daha yüksek opaklık (`config/character.ts`).
 12. **Otomatik kalite** bir ziyarette dördüncü yön değişiminden sonra ölçmeyi bırakır; sonradan yavaşlayan cihaz `low`'a inmez. Çözüm: yalnız düşüşü dinlemeye devam etmek.
+13. **Gece makine salonunun ışığı** leke leke duruyor, yükseltilmiş çiçek yatakları da lambanın yanında karanlık kalıyor.
+14. **"Hareketi azalt" açıkken bölge değiştirince** "Aletler" düğmesi 768x1024 ekranda bir kez birkaç saniye geç göründü. Ölçüm sırasında sahne çok yavaş çiziliyordu; gerçek bir tablette bakılmalı.

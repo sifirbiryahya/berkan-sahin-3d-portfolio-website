@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { INTERIOR_ROOMS, ROOM_FPS, ROOM_TEXT } from "@/config/interiorRooms";
 import { MODEL_STALL } from "@/config/models";
 import { ROOM_SHELL } from "@/config/rooms";
+import { WORLD_BUILD_UNCLAIMED_TTL_MS } from "@/config/scene";
 
 import {
   SCENE_TIMEOUT_MS,
@@ -468,8 +469,10 @@ test("a picture that hangs is asked for again on the next visit to the room", as
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-chrome", "the same loader on every screen");
-  const STALL_MS = MODEL_STALL.checkEveryMs * (MODEL_STALL.checks + 2);
-  test.setTimeout(SCENE_TIMEOUT_MS + WALK_TIMEOUT_MS * 3 + STALL_MS);
+  // The load gives up, then its unclaimed furniture is let go.
+  const STALL_MS =
+    MODEL_STALL.checkEveryMs * (MODEL_STALL.checks + 2) + WORLD_BUILD_UNCLAIMED_TTL_MS;
+  test.setTimeout(SCENE_TIMEOUT_MS * 2 + WALK_TIMEOUT_MS * 3 + STALL_MS);
   await seedSettings(page, { quality: "medium" });
   let asked = 0;
   await page.route("**/room-cv-orm.webp", async (route) => {
@@ -477,10 +480,13 @@ test("a picture that hangs is asked for again on the next visit to the room", as
     // The first request never gets an answer.
     if (asked > 1) await route.continue();
   });
-  await enterRoom(page);
-  expect(asked).toBe(1);
+  await openSquare(page);
+  await barEntry(page, "cv").click();
+  await expectEntered(page, "cv");
+  await expect.poll(() => asked, { timeout: SCENE_TIMEOUT_MS }).toBe(1);
+  // The room does not wait for it: the page shows instead. The load gives the picture up meanwhile.
   await page.waitForTimeout(STALL_MS);
-  await page.getByRole("button", { name: ROOM_TEXT.leave }).click();
+  await page.goBack();
   await expectBackOnSquare(page, "cv");
   await barEntry(page, "cv").click();
   await expectEntered(page, "cv");
