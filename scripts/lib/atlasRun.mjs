@@ -138,6 +138,9 @@ async function bakeGlbRow(entry, group, glb) {
     recolor: entry.recolor,
     drop: entry.drop,
     keepNodes: entry.keepNodes,
+    ownPictures: Object.fromEntries(
+      entry.remap.flatMap(({ material }) => (material ? [[material, entry.id]] : [])),
+    ),
   });
   const pictures = new Map(imageSourcesOf(glb).map((source) => [source.index, source.bytes]));
   return {
@@ -148,8 +151,8 @@ async function bakeGlbRow(entry, group, glb) {
         const bytes = pictures.get(image);
         if (!bytes) throw new Error(`picture ${image} is not embedded in the file`);
         const pixels = entry.atlas.tiles?.[material] ?? entry.atlas.tile ?? group.tile;
-        const color =
-          entry.remap?.length > 0 ? await recolorPicture(bytes, pixels, entry.remap) : bytes;
+        const remap = entry.remap.filter((row) => !row.material || row.material === material);
+        const color = remap.length > 0 ? await recolorPicture(bytes, pixels, remap) : bytes;
         return { key, cells: cellsOf(group, pixels), files: { color } };
       }),
     ),

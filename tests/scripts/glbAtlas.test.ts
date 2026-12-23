@@ -108,6 +108,11 @@ describe("bakeGlbAtlasModel", () => {
     expect(clampedTriangles).toBe(0);
   });
 
+  it("gives a row that recolours a picture a tile of its own", () => {
+    const { tiles } = bake(signGlb(inside), { ownPictures: { sign: "stall-navy" } });
+    expect(tiles.map(({ key }) => key)).toEqual(["stall.glb#0:stall-navy", "rgb(255,0,0)"]);
+  });
+
   it("reads the picture of the old spec-gloss materials", () => {
     const { tiles } = bake(
       signGlb(inside, {

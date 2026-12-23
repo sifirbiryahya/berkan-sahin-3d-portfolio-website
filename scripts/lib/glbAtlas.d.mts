@@ -28,6 +28,7 @@ export interface BakeGlbAtlasOptions {
   groundY: boolean;
   offset: readonly [number, number, number];
   recolor?: Readonly<Record<string, string>>;
+  ownPictures?: Readonly<Record<string, string>>;
   drop?: DropSpec;
   keepNodes?: readonly string[];
 }

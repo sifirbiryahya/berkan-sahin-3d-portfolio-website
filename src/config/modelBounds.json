@@ -240,9 +240,19 @@
     "depth": 2.135
   },
   "fair-bumper-car": {
-    "width": 1.765,
-    "height": 2.068,
-    "depth": 1.43
+    "width": 1.013,
+    "height": 2.059,
+    "depth": 1.835
+  },
+  "fair-bumper-car-navy": {
+    "width": 1.013,
+    "height": 2.059,
+    "depth": 1.835
+  },
+  "fair-bumper-car-amber": {
+    "width": 1.013,
+    "height": 2.059,
+    "depth": 1.835
   },
   "fair-funhouse": {
     "width": 12.055,
@@ -276,13 +286,13 @@
   },
   "fair-cart-coffee": {
     "width": 1.281,
-    "height": 2.513,
+    "height": 2.507,
     "depth": 3.424
   },
   "fair-cart-popcorn": {
-    "width": 1.425,
+    "width": 1.407,
     "height": 2.092,
-    "depth": 1.079
+    "depth": 1.077
   },
   "fair-claw": {
     "width": 1.024,
@@ -295,7 +305,7 @@
     "depth": 0.888
   },
   "fair-balloon-bunch": {
-    "width": 1.038,
+    "width": 1.035,
     "height": 1.665,
     "depth": 0.933
   }

@@ -46,8 +46,8 @@ function surfaceOf(json, index) {
   };
 }
 
-/** The tile a primitive's material needs. */
-function tileOf(json, primitive, source, recolor) {
+/** The tile a primitive's material needs. `ownPictures`: the materials whose picture this row recolours. */
+function tileOf(json, primitive, source, recolor, ownPictures) {
   const { name, texture, factor } = surfaceOf(json, primitive.material);
   const replacement = name === undefined ? undefined : recolor[name];
   if (texture && replacement === undefined) {
@@ -56,7 +56,10 @@ function tileOf(json, primitive, source, recolor) {
       throw new Error(`"${name}": a texture transform is not supported`);
     }
     const image = json.textures[texture.index].source;
-    return { key: `${source}#${image}`, image, color: null, material: name };
+    // Rows of one file share its pictures; a recoloured one is the row's own.
+    const own = name !== undefined ? ownPictures[name] : undefined;
+    const key = own === undefined ? `${source}#${image}` : `${source}#${image}:${own}`;
+    return { key, image, color: null, material: name };
   }
   const linear = replacement === undefined ? factor : hexToLinear(replacement);
   const color = /** @type {[number, number, number]} */ (
@@ -92,6 +95,7 @@ const clamp01 = (value) => Math.min(1, Math.max(0, value));
  * @param {boolean} options.centerXZ @param {boolean} options.groundY
  * @param {readonly [number, number, number]} options.offset
  * @param {Readonly<Record<string, string>>} [options.recolor] material -> "#rrggbb" instead of its picture
+ * @param {Readonly<Record<string, string>>} [options.ownPictures] material -> the row that recolours its picture (not shared with the file's other rows)
  * @param {import("./modelBake.mjs").DropSpec} [options.drop]
  * @param {readonly string[]} [options.keepNodes]
  * @returns {{ part: import("./glbAtlas.mjs").TiledPart, tiles: TileSource[], clampedTriangles: number }}
@@ -101,6 +105,7 @@ export function bakeGlbAtlasModel(options) {
   const doc = readGlb(options.glb);
   const { json } = doc;
   const recolor = options.recolor ?? {};
+  const ownPictures = options.ownPictures ?? {};
   const stats = { skippedPrimitives: 0 };
   const found = collectPrimitives(doc, [], {
     keepNodes: options.keepNodes,
@@ -130,7 +135,7 @@ export function bakeGlbAtlasModel(options) {
   for (const { primitive, matrix, node, posed } of found) {
     const { attributes } = primitive;
     if (attributes.NORMAL === undefined) throw new Error(`${label}: node "${node}" has no normals`);
-    const tile = tileOf(json, primitive, options.source, recolor);
+    const tile = tileOf(json, primitive, options.source, recolor, ownPictures);
     let index = tileAt.get(tile.key);
     if (index === undefined) {
       index = tiles.push(tile) - 1;

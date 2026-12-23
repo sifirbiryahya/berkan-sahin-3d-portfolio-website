@@ -2117,7 +2117,7 @@
       "scale": 0.0037,
       "centerXZ": false,
       "groundY": false,
-      "maxTriangles": 1300,
+      "maxTriangles": 1100,
       "lowTriangles": 190,
       "yawDeg": 90,
       "offset": [-10.5058, -16.3688, 0],
@@ -2345,9 +2345,10 @@
       "pack": "sketchfab-lunapark",
       "source": "bumper_car_unity3d.glb",
       "scale": 0.21,
+      "yawDeg": 120.27,
       "centerXZ": true,
       "groundY": true,
-      "maxTriangles": 1700,
+      "maxTriangles": 1500,
       "lowTriangles": 400,
       "atlas": {
         "group": "fair",
@@ -2356,6 +2357,78 @@
           "BumperCarBody_11": 256
         }
       },
+      "quantize": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "fair-bumper-car-navy",
+      "pack": "sketchfab-lunapark",
+      "source": "bumper_car_unity3d.glb",
+      "scale": 0.21,
+      "yawDeg": 120.27,
+      "centerXZ": true,
+      "groundY": true,
+      "maxTriangles": 1500,
+      "lowTriangles": 400,
+      "atlas": {
+        "group": "fair",
+        "tile": 128,
+        "tiles": {
+          "BumperCarBody_11": 256
+        }
+      },
+      "remap": [
+        {
+          "material": "BumperCarBody_11",
+          "from": "#f01010",
+          "to": "#2a5a9c",
+          "tolerance": 0.45,
+          "mode": "shade"
+        },
+        {
+          "material": "BumperCarBody_11",
+          "from": "#900a0a",
+          "to": "#1b3f74",
+          "tolerance": 0.22,
+          "mode": "shade"
+        }
+      ],
+      "quantize": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "fair-bumper-car-amber",
+      "pack": "sketchfab-lunapark",
+      "source": "bumper_car_unity3d.glb",
+      "scale": 0.21,
+      "yawDeg": 120.27,
+      "centerXZ": true,
+      "groundY": true,
+      "maxTriangles": 1500,
+      "lowTriangles": 400,
+      "atlas": {
+        "group": "fair",
+        "tile": 128,
+        "tiles": {
+          "BumperCarBody_11": 256
+        }
+      },
+      "remap": [
+        {
+          "material": "BumperCarBody_11",
+          "from": "#f01010",
+          "to": "#d08a1a",
+          "tolerance": 0.45,
+          "mode": "shade"
+        },
+        {
+          "material": "BumperCarBody_11",
+          "from": "#900a0a",
+          "to": "#8f5a10",
+          "tolerance": 0.22,
+          "mode": "shade"
+        }
+      ],
       "quantize": true,
       "licence": "cc-by-4.0"
     },
@@ -2471,7 +2544,7 @@
       ],
       "atlas": {
         "group": "fair",
-        "tile": 256,
+        "tile": 128,
         "tiles": {
           "wood": 128
         }
@@ -2513,7 +2586,7 @@
       ],
       "atlas": {
         "group": "fair",
-        "tile": 256,
+        "tile": 128,
         "tiles": {
           "wood": 128
         }
@@ -2555,7 +2628,7 @@
       ],
       "atlas": {
         "group": "fair",
-        "tile": 256,
+        "tile": 128,
         "tiles": {
           "wood": 128
         }
@@ -2589,7 +2662,7 @@
       "scale": 0.62,
       "centerXZ": true,
       "groundY": true,
-      "maxTriangles": 7000,
+      "maxTriangles": 5000,
       "lowTriangles": 650,
       "atlas": {
         "group": "fair",
@@ -2611,7 +2684,7 @@
       "scale": 1.35,
       "centerXZ": false,
       "groundY": true,
-      "maxTriangles": 6000,
+      "maxTriangles": 4600,
       "lowTriangles": 600,
       "drop": {
         "materials": ["glas", "POPCORN"],
@@ -2728,7 +2801,7 @@
       "scale": 4.5,
       "centerXZ": true,
       "groundY": true,
-      "maxTriangles": 2600,
+      "maxTriangles": 1600,
       "lowTriangles": 380,
       "atlas": {
         "group": "fair",
@@ -2752,7 +2825,7 @@
       "scale": 1,
       "centerXZ": true,
       "groundY": true,
-      "maxTriangles": 300,
+      "maxTriangles": 140,
       "lowTriangles": 60,
       "keepNodes": ["Object_6"],
       "recolor": {

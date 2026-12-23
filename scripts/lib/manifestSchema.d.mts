@@ -13,7 +13,7 @@ export interface ManifestEntry {
   offset: [number, number, number];
   gain: number;
   tint?: string;
-  remap: { from: string; to: string; tolerance: number }[];
+  remap: { from: string; to: string; tolerance: number; material?: string }[];
   recolor: Record<string, string>;
   parts: unknown[];
   material?: string;

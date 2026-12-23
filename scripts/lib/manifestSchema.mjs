@@ -45,6 +45,8 @@ const entry = z.object({
         to: hexColor,
         tolerance: z.number().positive(),
         mode: z.enum(["multiply", "shade"]).optional(),
+        // Only the picture of this material is recoloured (atlas rows of a GLB; default: every one).
+        material: z.string().optional(),
       }),
     )
     .default([]),
