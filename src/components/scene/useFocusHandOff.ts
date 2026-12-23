@@ -4,7 +4,8 @@ import { useEffect, useRef, type RefObject } from "react";
  * Hands the keyboard focus on when a control goes away while it has it (the "Kalk" button when the
  * character stands up, "Aletler" when the character leaves the park), so it never falls to the
  * page (docs/adr/0019, 12C). Whether the focus is inside `container` is followed with `focusin` on
- * the document: an element that is removed loses the focus without a dependable `blur`. When
+ * the document: an element that is removed loses the focus without a dependable `blur`. A press outside
+ * counts too: on the scene it leaves the focus nowhere, which no `focusin` tells. When
  * `present` turns false while it was there, `fallback()` gets the focus.
  */
 export function useFocusHandOff(
@@ -25,8 +26,16 @@ export function useFocusHandOff(
       inside.current =
         event.target instanceof Node && (container.current?.contains(event.target) ?? false);
     };
+    const onPointerDown = (event: PointerEvent) => {
+      const { target } = event;
+      if (!(target instanceof Node && container.current?.contains(target))) inside.current = false;
+    };
     document.addEventListener("focusin", onFocusIn);
-    return () => document.removeEventListener("focusin", onFocusIn);
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => {
+      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("pointerdown", onPointerDown, true);
+    };
   }, [container]);
 
   useEffect(() => {

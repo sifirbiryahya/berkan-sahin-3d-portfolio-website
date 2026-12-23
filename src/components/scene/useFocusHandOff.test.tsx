@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import { useRef } from "react";
 import { describe, expect, it } from "vitest";
 
@@ -26,6 +26,15 @@ describe("useFocusHandOff (docs/adr/0019, 12C)", () => {
     getByText("Kalk").focus();
     rerender(<Harness present={false} />);
     expect(document.activeElement?.id).toBe("fallback");
+  });
+
+  it("leaves the focus alone when a press on the scene has taken it away", () => {
+    const { getByText, rerender } = render(<Harness present />);
+    getByText("Kalk").focus();
+    fireEvent.pointerDown(document.body);
+    getByText("Kalk").blur();
+    rerender(<Harness present={false} />);
+    expect(document.activeElement).toBe(document.body);
   });
 
   it("leaves the focus alone when it was elsewhere", () => {
