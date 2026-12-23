@@ -24,9 +24,17 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
 import { ENVIRONMENT, pmremTargetSize } from "@/config/lighting";
 import type { QualityTier } from "@/config/quality";
+import { MAX_FRAME_DT_S } from "@/config/scene";
 import { useSceneStore } from "@/store/scene";
 
 import { canRenderHalfFloat } from "../core/halfFloat";
+import {
+  createEnvironmentTimer,
+  environmentDue,
+  environmentSettled,
+  stepEnvironmentTimer,
+  type EnvironmentTimer,
+} from "./environmentTimer";
 import { applySkyDay, createSkyUniforms } from "./Sky";
 import { SKY_FRAGMENT, SKY_VERTEX } from "./skyShader";
 import type { DayState } from "./timeOfDay";
@@ -143,9 +151,7 @@ function dayKey(day: DayState): number {
 interface EnvironmentState {
   target: WebGLRenderTarget | null;
   key: number;
-  lastS: number;
-  /** When the scene became ready (seconds of the frame clock); null while it loads. */
-  readyS: number | null;
+  timer: EnvironmentTimer;
   version: number;
 }
 
@@ -211,19 +217,15 @@ function updateEnvironment(
   resources: EnvironmentResources,
   day: DayState,
   mode: "square" | "room",
-  nowS: number,
+  dt: number,
   usable: boolean,
 ): void {
   const { state, sky, generator, cubeSize } = resources;
-  if (!usable || !resources.halfFloat) {
-    state.readyS = null;
-  } else {
-    state.readyS ??= nowS;
-    const settled = nowS - state.readyS >= ENVIRONMENT.deferS;
+  stepEnvironmentTimer(state.timer, dt, usable);
+  if (usable && resources.halfFloat && environmentSettled(state.timer)) {
     const key = dayKey(day);
     const changed = Math.abs(key - state.key) > ENVIRONMENT.changeThreshold;
-    const due = state.target === null || (changed && nowS - state.lastS >= ENVIRONMENT.regenerateS);
-    if (settled && due) {
+    if (environmentDue(state.timer, state.target !== null, changed)) {
       applyEnvironmentSky(sky.uniforms, sky.groundColor, day);
       const previous = state.target;
       state.target = generator.fromScene(sky.scene, 0, ENVIRONMENT.near, ENVIRONMENT.far, {
@@ -231,9 +233,9 @@ function updateEnvironment(
       });
       previous?.dispose();
       state.key = key;
-      state.lastS = nowS;
+      state.timer.sinceMadeS = 0;
       state.version += 1;
-    } else if (settled && resources.room === null) {
+    } else if (resources.room === null) {
       // A frame after the square's own: the room's, so a room opens with it ready.
       resources.room = makeRoomEnvironment(resources);
     }
@@ -243,7 +245,11 @@ function updateEnvironment(
 
 export interface SceneEnvironmentProps {
   day: DayState;
-  tier: QualityTier;
+  /**
+   * The tier the world was built for, not the live one: the materials' programs depend on the size,
+   * so an automatic step down would freeze a slow device to compile them all again.
+   */
+  buildTier: QualityTier;
   /** The square is shown (its sky lights the scene) or a room is (a dim, warm interior light). */
   mode: "square" | "room";
 }
@@ -260,10 +266,10 @@ export interface SceneEnvironmentProps {
  * fill is scaled down to make room for it (`Lighting`). After a lost and restored WebGL context
  * everything is made again; a renderer that cannot draw half-float keeps the stand-in.
  */
-export function SceneEnvironment({ day, tier, mode }: SceneEnvironmentProps) {
+export function SceneEnvironment({ day, buildTier, mode }: SceneEnvironmentProps) {
   const gl = useThree((state) => state.gl);
   const getState = useThree((state) => state.get);
-  const cubeSize = ENVIRONMENT.size[tier];
+  const cubeSize = ENVIRONMENT.size[buildTier];
 
   const resources = useMemo(
     (): EnvironmentResources => ({
@@ -271,7 +277,7 @@ export function SceneEnvironment({ day, tier, mode }: SceneEnvironmentProps) {
       sky: createSkyScene(),
       placeholder: createPlaceholder(cubeSize),
       room: null,
-      state: { target: null, key: Number.NaN, lastS: -Infinity, readyS: null, version: 0 },
+      state: { target: null, key: Number.NaN, timer: createEnvironmentTimer(), version: 0 },
       cubeSize,
       halfFloat: canRenderHalfFloat(gl),
     }),
@@ -307,14 +313,14 @@ export function SceneEnvironment({ day, tier, mode }: SceneEnvironmentProps) {
     [resources, getState],
   );
 
-  useFrame(({ scene, clock }) => {
+  useFrame(({ scene }, delta) => {
     const { status, contextLost } = useSceneStore.getState();
     updateEnvironment(
       scene,
       resources,
       day,
       mode,
-      clock.elapsedTime,
+      Math.min(delta, MAX_FRAME_DT_S),
       status === "ready" && !contextLost,
     );
   });

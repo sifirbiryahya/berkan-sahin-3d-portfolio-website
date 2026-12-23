@@ -122,7 +122,7 @@ export function Experience({ tier, view }: ExperienceProps) {
       <NavigationBridge sim={sim} squareShown={squareShown} />
       <TimeOfDayDriver day={day} materials={materials} squareShown={squareShown} />
       <Atmosphere mode={squareShown ? "square" : "room"} day={day} />
-      <SceneEnvironment day={day} tier={tier} mode={squareShown ? "square" : "room"} />
+      <SceneEnvironment day={day} buildTier={buildTier} mode={squareShown ? "square" : "room"} />
       <group ref={squareGroup} visible={squareShown}>
         <Lighting tier={tier} day={day} sim={sim} />
         <Sky day={day} />
