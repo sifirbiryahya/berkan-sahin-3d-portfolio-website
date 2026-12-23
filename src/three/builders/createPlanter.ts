@@ -15,19 +15,21 @@ import { styled } from "./parts/style";
  * A terracotta pot with a lip, soil and a rose bush growing in it (meshes "pot", "foliage" and
  * "blossoms"): instanced on the square, built once per plant in a room (`detail` "room", finer).
  * The roses are white in the mesh and tinted per instance (`PLANTER.tints`) or repainted per room
- * plant.
+ * plant. `light`: the low tier's, with fewer sides and stems.
  */
 export function createPlanter(
   seed: number,
   mats: MaterialSet,
   detail: RoseDetail = "square",
+  light = false,
 ): Group {
   const { pot, soil, rose } = PLANTER;
+  const segments = light ? PLANTER.light.segments : pot.segments;
 
   const potBatch = new MeshBatch()
     .add(
       styled(
-        cylinderGeometry(pot.radiusTop, pot.radiusBottom, pot.height, pot.segments),
+        cylinderGeometry(pot.radiusTop, pot.radiusBottom, pot.height, segments),
         "roof",
         BUILDER_COLORS.terracotta,
       ),
@@ -36,12 +38,7 @@ export function createPlanter(
     .add(
       styled(
         place(
-          cylinderGeometry(
-            pot.radiusTop + pot.rim,
-            pot.radiusTop + pot.rim,
-            pot.rim * 2,
-            pot.segments,
-          ),
+          cylinderGeometry(pot.radiusTop + pot.rim, pot.radiusTop + pot.rim, pot.rim * 2, segments),
           { position: { x: 0, y: pot.height - pot.rim * 2, z: 0 } },
         ),
         "roof",
@@ -50,7 +47,7 @@ export function createPlanter(
     )
     .add(
       styled(
-        place(cylinderGeometry(pot.radiusTop, pot.radiusTop, soil.below, pot.segments), {
+        place(cylinderGeometry(pot.radiusTop, pot.radiusTop, soil.below, segments), {
           position: { x: 0, y: pot.height - soil.below * 2, z: 0 },
         }),
         null,
@@ -63,7 +60,7 @@ export function createPlanter(
     BUILDER_COLORS.white,
     detail,
     rose.scale,
-    rose.stems,
+    light ? PLANTER.light.stems : rose.stems,
   );
   const lift = { position: { x: 0, y: pot.height - soil.below, z: 0 } };
   const foliage = new MeshBatch();

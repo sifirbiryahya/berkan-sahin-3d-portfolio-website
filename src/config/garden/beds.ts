@@ -77,7 +77,7 @@ export const BED_STYLE = {
    */
   densityScale: 0.65,
   /** A thinned tier (`foliageScale` below 1) plants this share of its clumps: a phone's budget (stage 18). */
-  thinnedShare: 0.8,
+  thinnedShare: 0.7,
   /** Clump seeds are the bed's seed times this plus the clump's index. */
   seedStride: 1000,
   /**

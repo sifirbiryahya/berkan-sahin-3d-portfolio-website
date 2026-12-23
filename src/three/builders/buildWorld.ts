@@ -161,7 +161,8 @@ export function worldBuildStages(
   const foliageScale = options.foliageScale ?? 1;
   const models = options.models ?? emptyModelSet();
   // The low tier (a share of the vegetation) gets the coarser trees too (docs/adr/0017).
-  const treeDetail: TreeDetail = foliageScale < 1 ? "light" : "full";
+  const light = foliageScale < 1;
+  const treeDetail: TreeDetail = light ? "light" : "full";
   const stages: BuildStage<Group>[] = [];
   const add = (name: string, weight: number, run: (world: Group) => void) => {
     stages.push({ name, weight, run });
@@ -241,10 +242,14 @@ export function worldBuildStages(
         }),
       ),
       flagSquareDetail(
-        instantiate(createBush(SEEDS.flowerBush, true, mats, models), spotMatrices(FLOWER_BUSHES), {
-          name: "flower-bushes",
-          tints: { foliage: BUSH.tints, blossoms: BUSH.flowerTints },
-        }),
+        instantiate(
+          createBush(SEEDS.flowerBush, true, mats, models, light),
+          spotMatrices(FLOWER_BUSHES),
+          {
+            name: "flower-bushes",
+            tints: { foliage: BUSH.tints, blossoms: BUSH.flowerTints },
+          },
+        ),
       ),
       // The rim's rose bushes: real rose bushes, a colour each.
       flagSquareFar(
@@ -259,10 +264,14 @@ export function worldBuildStages(
   add("props", weights.props, (world) => {
     world.add(
       flagSquareDetail(
-        instantiate(createPlanter(SEEDS.planter, mats), spotMatrices(ALL_PLANTERS), {
-          name: "planters",
-          tints: { blossoms: PLANTER.tints },
-        }),
+        instantiate(
+          createPlanter(SEEDS.planter, mats, "square", light),
+          spotMatrices(ALL_PLANTERS),
+          {
+            name: "planters",
+            tints: { blossoms: PLANTER.tints },
+          },
+        ),
       ),
       flagSquareDetail(
         instantiate(createLantern(mats, models), spotMatrices(ALL_LANTERNS), { name: "lanterns" }),

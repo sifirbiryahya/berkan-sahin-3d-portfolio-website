@@ -18,12 +18,14 @@ import type { ModelSet } from "@/three/models/modelSet";
  * A bush (meshes "foliage" and, for `flowering`, "blossoms"): a few jittered lumps shaded from dark
  * at the foot to light on top. The blossoms are roses (config/flowers.ts), white in the mesh and
  * tinted per instance, so one prototype blooms in several colours. Instanced across the square.
+ * `light`: the low tier's, with fewer roses.
  */
 export function createBush(
   seed: number,
   flowering: boolean,
   mats: MaterialSet,
   models?: ModelSet,
+  light = false,
 ): Group {
   const random = mulberry32(seed);
   const { lumps, flowers } = BUSH;
@@ -62,7 +64,8 @@ export function createBush(
   if (flowering) {
     const blossoms = new MeshBatch();
     const main = lumps[0];
-    for (let i = 0; i < flowers.count; i += 1) {
+    const count = light ? BUSH.lightFlowerCount : flowers.count;
+    for (let i = 0; i < count; i += 1) {
       const angle = between(random, 0, Math.PI * 2);
       const reach = flowers.spread * Math.sqrt(random());
       const x = Math.cos(angle) * reach;

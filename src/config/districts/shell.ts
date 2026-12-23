@@ -24,7 +24,7 @@ export const DISTRICT_SHELL = {
    * park the garden lies 80–95 m away, and its flowers alone (37k triangles) pushed the view seen
    * from the gym over the scene budget (docs/adr/0019, 12D).
    */
-  view: { hideBeyondM: 140, hysteresisM: 10, detailBeyondM: 75 },
+  view: { hideBeyondM: 140, hysteresisM: 10, detailBeyondM: 54 },
   /**
    * The build starts this long after the scene is ready at the earliest (out of the first
    * interactions; the models download meanwhile), then waits for an idle moment, but not longer

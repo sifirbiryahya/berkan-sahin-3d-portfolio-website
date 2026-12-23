@@ -51,7 +51,7 @@ export const QUALITY: Record<QualityTier, QualitySettings> = {
     antialias: false,
     foliageScale: 0.5,
     detailReach: 0.6,
-    cloudCount: 5,
+    cloudCount: 4,
     postprocessing: false,
   },
   medium: {

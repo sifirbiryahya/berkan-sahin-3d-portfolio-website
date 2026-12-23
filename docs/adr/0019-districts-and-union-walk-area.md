@@ -450,7 +450,7 @@
 - Gymden bakınca bahçe yaklaşık 92 m ötededir (gizleme sınırı 140 m). Bahçenin taç yaprakları (22 900 üçgen) ve yaprakları (14 400 üçgen) gymden görülen sahneyi bütçenin üstüne çıkarıyordu: 118 çağrı ve 172 600 üçgen.
 - Bu yüzden ince ayrıntı, bölgesinden daha yakından gizlenir:
   - Gölge düşürmeyen ayrıntı ağları `userData.districtDetail` ile işaretlenir (`DISTRICT_DETAIL_FLAG`). Şimdilik bunlar bahçenin `petals` ve `leaves` ağlarıdır.
-  - `updateDistrictVisibility` bu ağları 75 m'nin ötesinde gizler (`DISTRICT_SHELL.view.detailBeyondM`; histerezis aynıdır).
+  - `updateDistrictVisibility` bu ağları 75 m'nin (aşama 18'den beri 54 m'nin) ötesinde gizler (`DISTRICT_SHELL.view.detailBeyondM`; histerezis aynıdır).
   - Ayrıntı gölge düşürmediği için statik gölge haritası yeniden çizilmez.
   - O mesafeden çiçekler zaten nokta kadardır. Yollar, su, ağaçlar ve banklar görünür kalır.
 
@@ -679,3 +679,8 @@ Denetim üretim derlemesinde, GPU'lu tarayıcıda ve `?quality=medium` ile yapı
 - **Gece:** tezgâh ve arabaların önünde birer ışık havuzu; tabelalar ampul noktalarından yazılır (Ç ve Ş dahil).
 - **Kısa not (`life.notice`):** bir şey o an kullanılamıyorsa nedeni düğmelerin üstünde birkaç saniye görünür ve durum bölgesinde okunur. İlk kullanan hızlı trendir.
 - **Telefon bütçesi:** `low` katmanda dağların ızgarası seyreltildi (aynı sırtlar, yarı üçgen).
+- **Küçük ayrıntı üç kuralla gizlenir** (12D'nin kuralı genişledi):
+  - ortak sınır 75 m'den 54 m'ye indi (`DISTRICT_SHELL.view.detailBeyondM`; bugün yalnız bahçenin çiçek ve yaprakları);
+  - işaret bir sayı da olabilir: o ağın kendi sınırı, metre (spor aletlerinin hareketli parçaları ve tezgâhın balonları 35 m);
+  - her sınır kalite katmanının payıyla çarpılır (`QUALITY[tier].detailReach`: `low` 0,6, ötekiler 1). Meydanın küçük süsleri de bu payı kullanır.
+- **Çok uzak kamera** (`CAMERA.wideView`: takip edilen noktadan 125 m'den uzak) hiçbir küçük ayrıntıyı çizmez: o mesafede bir iki pikseldirler. Yalnız dar ekranda, uzaklaştırınca olur.

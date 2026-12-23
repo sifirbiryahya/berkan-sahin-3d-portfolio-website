@@ -416,7 +416,7 @@ export const MOUNTAINS = {
   /** Row heights as shares of the way from the foot to the ridge (the first is 0, the last 1). */
   rows: [0, 0.22, 0.4, 0.55, 0.68, 0.78, 0.86, 0.93, 1],
   /** The low tier's grid: the same ridges, half the triangles (a phone's budget, stage 18). */
-  low: { columns: 112, rows: [0, 0.5, 0.78, 0.92, 1] },
+  low: { columns: 96, rows: [0, 0.5, 0.78, 0.92, 1] },
   /** Random push of the inner vertices: sideways in metres, up/down as a share of the height. */
   crag: { radial: 20, tangential: 5, vertical: 0.035 },
   /** Fractal noise of the ridgelines: octaves, amplitude falloff and the contrast window. */

@@ -83,6 +83,8 @@ export const PLANTER = {
    * blooms are white in the mesh and tinted per planter, so the pots bloom in several colours.
    */
   rose: { scale: 1.25, stems: 6 },
+  /** The low tier's pot (a phone's budget, stage 18): fewer sides and stems. */
+  light: { segments: 10, stems: 4 },
   tints: [
     ROSE_COLORS.red,
     ROSE_COLORS.yellow,
@@ -138,6 +140,8 @@ export const BUSH = {
   smoothDetail: 2,
   /** Roses on the bush (config/flowers.ts): their radius, how many and how far round. */
   flowers: { radius: 0.1, count: 7, spread: 0.7 },
+  /** Roses on the bush on the low tier. */
+  lightFlowerCount: 5,
   tints: ["#ffffff", "#e6efc2", "#cfe0a0", "#f2e6b0"],
   flowerTints: [
     ROSE_COLORS.red,
