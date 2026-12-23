@@ -23,7 +23,7 @@ export const privacy = privacySchema.parse({
       paragraphs: [
         "Formu doldurduğunuzda ad, e-posta, konu ve mesajınız istenir. Bu bilgiler yalnızca size yanıt vermek için kullanılır. Formu kendi isteğinizle gönderdiğiniz için bilgileriniz, sizinle iletişim kurmak amacıyla işlenir.",
         "Mesajınız, Resend adlı e-posta hizmeti aracılığıyla bana e-posta olarak gönderilir. Sitede bir veritabanı yoktur; bilgileriniz bu sitede saklanmaz. E-postayı ileten hizmet, gönderimle ilgili teknik kayıtları kendi sistemlerinde tutabilir.",
-        "Formun kötüye kullanılmasını önlemek için IP adresiniz, formu gönderdiğinizde sunucu belleğinde en fazla 10 dakika tutulur ve hiçbir yere kaydedilmez.",
+        "Formun kötüye kullanılmasını önlemek için IP adresiniz, formu gönderdiğinizde yalnızca sunucu belleğinde kısa bir süre tutulur ve hiçbir yere kaydedilmez.",
         "Mesajınız, yazışmamız sürdüğü sürece e-posta kutumda kalır. Silinmesini istediğinizde silerim.",
       ],
     },

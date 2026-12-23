@@ -89,6 +89,14 @@ describe("createRateLimiter", () => {
     expect(limiter.check("c").allowed).toBe(false);
   });
 
+  it("forgets an expired key at the next request, also when it is far from full", () => {
+    const { limiter, advance } = setup();
+    limiter.check("old");
+    advance(WINDOW + 1);
+    limiter.check("b");
+    expect(limiter.trackedKeys()).toBe(1);
+  });
+
   it("drops expired keys first when it is full", () => {
     const { limiter, advance } = setup({ max: 1, maxKeys: 2 });
     limiter.check("old");

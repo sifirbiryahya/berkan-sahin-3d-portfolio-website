@@ -11,6 +11,8 @@ export interface RateLimitResult {
 export interface RateLimiter {
   /** Counts one request for `key` and says whether it may proceed. */
   check(key: string): RateLimitResult;
+  /** How many keys are remembered right now. */
+  trackedKeys(): number;
 }
 
 export interface RateLimiterOptions {
@@ -37,12 +39,12 @@ export function createRateLimiter({
 }: RateLimiterOptions): RateLimiter {
   /** Request times per key. Map order is least → most recently seen. */
   const hits = new Map<string, number[]>();
-  let lastSweep = now();
 
-  /** Removes keys with no request inside the window; at most once per window (it is O(keys)). */
+  /**
+   * Removes keys with no request inside the window, on every check: the keys are visitors'
+   * addresses, kept no longer than needed (the privacy page says so). At most `maxKeys` steps.
+   */
   function dropExpired(time: number) {
-    if (time - lastSweep < windowMs) return;
-    lastSweep = time;
     for (const [key, times] of hits) {
       const last = times[times.length - 1];
       if (last === undefined || last <= time - windowMs) hits.delete(key);
@@ -52,6 +54,7 @@ export function createRateLimiter({
   return {
     check(key) {
       const time = now();
+      dropExpired(time);
       const recent = (hits.get(key) ?? []).filter((at) => at > time - windowMs);
 
       // Re-insert so the key becomes the most recently seen one.
@@ -70,16 +73,14 @@ export function createRateLimiter({
       recent.push(time);
       hits.set(key, recent);
 
-      if (hits.size > maxKeys) {
-        dropExpired(time);
-        for (const oldestKey of hits.keys()) {
-          if (hits.size <= maxKeys) break;
-          hits.delete(oldestKey);
-        }
+      for (const oldestKey of hits.keys()) {
+        if (hits.size <= maxKeys) break;
+        hits.delete(oldestKey);
       }
 
       return { allowed: true, retryAfterSeconds: 0 };
     },
+    trackedKeys: () => hits.size,
   };
 }
 
