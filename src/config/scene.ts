@@ -29,7 +29,8 @@ export const CONTEXT_RESTORE_TIMEOUT_MS = 4000;
 
 /** PerformanceMonitor: frame-rate band that is acceptable (fps at a 60 Hz display). */
 export const PERFORMANCE_BOUNDS = { low: 48, high: 58 } as const;
-export const PERFORMANCE_FLIPFLOPS = 3;
+/** More changes of direction (good to bad or back) than this: the device cannot hold the upper tier. */
+export const PERFORMANCE_MAX_SWINGS = 3;
 /** Wait this long after the scene is ready before the monitor starts measuring (shader compile). */
 export const PERFORMANCE_START_DELAY_MS = 2000;
 

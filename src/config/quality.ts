@@ -167,13 +167,12 @@ export function qualityPlan(input: QualityPlanInput): QualityPlan {
   };
 }
 
-/** What the performance monitor reports: sustained low frame rate, sustained high, too many swings. */
-export type AutomaticStep = "decline" | "incline" | "fallback";
+/** What the performance monitor reports: a sustained low frame rate or a sustained high one. */
+export type AutomaticStep = "decline" | "incline";
 
 /**
  * The tier after an automatic step. A step the plan does not allow leaves the tier as it is, so the
- * guard needs no rule of its own. A swing storm ("fallback") only matters on `high`: the device
- * cannot hold it, so settle one tier below.
+ * guard needs no rule of its own.
  */
 export function automaticTier(
   step: AutomaticStep,
@@ -183,9 +182,7 @@ export function automaticTier(
   device: DeviceCapability | null,
 ): QualityTier {
   if (step === "incline") return plan.allowStepUp ? raiseQuality(tier, touch, device) : tier;
-  if (!plan.allowStepDown) return tier;
-  if (step === "fallback") return tier === "high" ? lowerQuality(tier) : tier;
-  return lowerQuality(tier);
+  return plan.allowStepDown ? lowerQuality(tier) : tier;
 }
 
 /** What a change of the "Kalite" setting does to the running scene. */

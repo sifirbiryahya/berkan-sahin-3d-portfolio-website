@@ -1,19 +1,48 @@
 import { PerformanceMonitor } from "@react-three/drei";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { automaticTier, type AutomaticStep } from "@/config/quality";
-import {
-  PERFORMANCE_BOUNDS,
-  PERFORMANCE_FLIPFLOPS,
-  PERFORMANCE_START_DELAY_MS,
-} from "@/config/scene";
+import { PERFORMANCE_BOUNDS, PERFORMANCE_START_DELAY_MS } from "@/config/scene";
 import { useSceneStore } from "@/store/scene";
 
 import { useDeviceCapability } from "./deviceCapability";
+import { createSwingCount, countSwing } from "./qualitySwings";
 import { readQualityPlan, useQualityPlan } from "./useQualityPlan";
 
 function frameRateBounds(): [number, number] {
   return [PERFORMANCE_BOUNDS.low, PERFORMANCE_BOUNDS.high];
+}
+
+/**
+ * Measures the frame rate and steps the tier. The swings between up and down are counted here:
+ * drei's own `flipflops` counts every good window as one, so a computer that holds `high` without
+ * trouble would be taken off it after four of them. After too many real swings the tier stays where
+ * it is stable (a last step down still counts) and nothing is measured any more.
+ */
+function TierMonitor() {
+  const device = useDeviceCapability();
+  const swings = useRef(createSwingCount());
+  const [settled, setSettled] = useState(false);
+  if (settled) return null;
+
+  // The plan is read when the event comes, not when this render happened.
+  const step = (kind: AutomaticStep): void => {
+    const unstable = countSwing(swings.current, kind);
+    if (unstable) setSettled(true);
+    if (unstable && kind === "incline") return;
+    const { quality, touch, setQuality } = useSceneStore.getState();
+    // A device without the memory or texture size for the composer stays on `medium`.
+    const next = automaticTier(kind, quality, readQualityPlan(), touch, device);
+    if (next !== quality) setQuality(next);
+  };
+
+  return (
+    <PerformanceMonitor
+      bounds={frameRateBounds}
+      onDecline={() => step("decline")}
+      onIncline={() => step("incline")}
+    />
+  );
 }
 
 /**
@@ -24,7 +53,6 @@ function frameRateBounds(): [number, number] {
  */
 export function QualityGuard() {
   const ready = useSceneStore((state) => state.status === "ready");
-  const device = useDeviceCapability();
   const plan = useQualityPlan();
   const [armed, setArmed] = useState(false);
 
@@ -38,24 +66,5 @@ export function QualityGuard() {
   }, [ready]);
 
   if (!armed || !(plan.allowStepUp || plan.allowStepDown)) return null;
-
-  // The plan is read when the event comes, not when this render happened.
-  const step = (kind: AutomaticStep) => () => {
-    const { quality, touch, setQuality } = useSceneStore.getState();
-    // A device without the memory or texture size for the composer stays on `medium`.
-    const next = automaticTier(kind, quality, readQualityPlan(), touch, device);
-    if (next !== quality) setQuality(next);
-  };
-
-  return (
-    <PerformanceMonitor
-      bounds={frameRateBounds}
-      flipflops={PERFORMANCE_FLIPFLOPS}
-      onDecline={step("decline")}
-      onIncline={step("incline")}
-      // Too many up/down swings: the device cannot hold `high`. Settle on `medium` (a tier below
-      // that already has its own decline rule) and stop measuring.
-      onFallback={step("fallback")}
-    />
-  );
+  return <TierMonitor />;
 }

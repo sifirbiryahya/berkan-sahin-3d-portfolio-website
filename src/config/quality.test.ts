@@ -159,15 +159,13 @@ describe("automaticTier (what the performance monitor may do)", () => {
   const free = qualityPlan({ setting: "auto", override: null, touch: false });
   const locked = qualityPlan({ setting: "medium", override: null, touch: false });
   const url = qualityPlan({ setting: "auto", override: "medium", touch: false });
-  const steps: AutomaticStep[] = ["decline", "incline", "fallback"];
+  const steps: AutomaticStep[] = ["decline", "incline"];
 
   it("steps like it always did when nothing is locked", () => {
     expect(automaticTier("decline", "high", free, false, null)).toBe("medium");
     expect(automaticTier("decline", "low", free, false, null)).toBe("low");
     expect(automaticTier("incline", "low", free, false, null)).toBe("medium");
     expect(automaticTier("incline", "medium", free, false, null)).toBe("high");
-    expect(automaticTier("fallback", "high", free, false, null)).toBe("medium");
-    expect(automaticTier("fallback", "medium", free, false, null)).toBe("medium");
   });
 
   it("never moves a locked tier, whatever the monitor says", () => {
@@ -181,7 +179,6 @@ describe("automaticTier (what the performance monitor may do)", () => {
   it("with a URL override only the step down is left", () => {
     expect(automaticTier("incline", "medium", url, false, null)).toBe("medium");
     expect(automaticTier("decline", "medium", url, false, null)).toBe("low");
-    expect(automaticTier("fallback", "high", url, false, null)).toBe("medium");
   });
 
   it("keeps the device rules of the step up", () => {

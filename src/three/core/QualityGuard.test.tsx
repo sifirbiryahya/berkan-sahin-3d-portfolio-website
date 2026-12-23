@@ -1,7 +1,7 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { PERFORMANCE_START_DELAY_MS } from "@/config/scene";
+import { PERFORMANCE_MAX_SWINGS, PERFORMANCE_START_DELAY_MS } from "@/config/scene";
 import { useSceneStore } from "@/store/scene";
 import { resetSettingsStoreForTests, useSettingsStore } from "@/store/settings";
 
@@ -11,7 +11,6 @@ import { QualityGuard } from "./QualityGuard";
 interface MonitorProps {
   onDecline: () => void;
   onIncline: () => void;
-  onFallback: () => void;
 }
 
 // The real monitor measures frames inside a Canvas; here it only hands over its callbacks.
@@ -110,7 +109,32 @@ describe("QualityGuard", () => {
 
     act(() => useSettingsStore.getState().setQuality("auto"));
     expect(monitor.mounted).toBe(1);
-    act(() => monitor.props?.onFallback());
+    act(() => monitor.props?.onDecline());
+    expect(useSceneStore.getState().quality).toBe("medium");
+  });
+
+  it("leaves a computer that simply stays fast on high", async () => {
+    startScene({});
+    useSceneStore.getState().setQuality("medium");
+    render(<QualityGuard />);
+    await arm();
+    for (let report = 0; report < 20; report += 1) act(() => monitor.props?.onIncline());
+    expect(useSceneStore.getState().quality).toBe("high");
+    expect(monitor.mounted).toBe(1);
+  });
+
+  it("settles on the lower tier and stops measuring after too many swings", async () => {
+    startScene({});
+    useSceneStore.getState().setQuality("medium");
+    render(<QualityGuard />);
+    await arm();
+    for (let report = 0; report <= PERFORMANCE_MAX_SWINGS; report += 1) {
+      act(() => (report % 2 === 0 ? monitor.props?.onIncline() : monitor.props?.onDecline()));
+      expect(monitor.mounted).toBe(1);
+    }
+    expect(useSceneStore.getState().quality).toBe("medium");
+    act(() => monitor.props?.onIncline());
+    expect(monitor.mounted).toBe(0);
     expect(useSceneStore.getState().quality).toBe("medium");
   });
 
