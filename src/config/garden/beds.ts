@@ -76,6 +76,8 @@ export const BED_STYLE = {
    * petals and leaves (80 percent of it) gave up by planting this much more loosely.
    */
   densityScale: 0.65,
+  /** A thinned tier (`foliageScale` below 1) plants this share of its clumps: a phone's budget (stage 18). */
+  thinnedShare: 0.8,
   /** Clump seeds are the bed's seed times this plus the clump's index. */
   seedStride: 1000,
   /**

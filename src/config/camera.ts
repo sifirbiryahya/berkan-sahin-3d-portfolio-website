@@ -70,6 +70,15 @@ export const CAMERA = {
    * actually orbits at the zoom times the `fit` scale of the screen it runs on.
    */
   distance: { default: 23.5, min: 12, max: 40 },
+  /** However far a visitor zooms in, a ride or a vehicle brings the camera no closer than this. */
+  closestM: 8,
+  /**
+   * A tall phone zoomed out sees the whole world from up to 186 m. From an orbit of `fromM` on (its
+   * default zoom is 110 m, a tablet's farthest 96 m) nothing small is drawn, neither the square's
+   * small props nor the districts' fine detail: a flower is less than a pixel there, and together
+   * they took the low tier over its triangle budget (stage 18). Back `hysteresisM` closer.
+   */
+  wideView: { fromM: 125, hysteresisM: 8 },
   /** Elevation above the ground: lower when zoomed in, higher when zoomed out. */
   elevationDeg: { atMinDistance: 15, atMaxDistance: 26 },
   /** The camera looks at the target plus this offset (a little above and ahead of the feet). */

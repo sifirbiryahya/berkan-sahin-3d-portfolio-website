@@ -154,7 +154,7 @@ export function CameraRig({
     const vehicleView =
       activity.kind === "driving" ? CAMERA.vehicle.byVehicle[activity.vehicleId] : null;
     const view = vehicleView ?? rideView;
-    const extraGoal = view?.extraDistanceM ?? 0;
+    const extraGoal = view ? Math.max(view.extraDistanceM, CAMERA.closestM - zoom.current) : 0;
     const extraRate = riding ? CAMERA.ride.smoothing : CAMERA.vehicle.smoothing;
     extra.current = snap ? extraGoal : damp(extra.current, extraGoal, extraRate, dt);
     // A ride or vehicle with its own elevation (the carousel, whose canopy hides the rider): ease towards it.
@@ -230,9 +230,11 @@ export function CameraRig({
     }
     // At the balloon stall: over to the game's own view of the board (and back again).
     const gameGoal = activity.kind === "playing" ? 1 : 0;
-    gameShare.current = snap
-      ? gameGoal
-      : damp(gameShare.current, gameGoal, BALLOON_CAMERA.smoothing, dt);
+    // Taken elsewhere from the stall (the "Bölgeler" list): no sweep of the view across the square.
+    gameShare.current =
+      snap || (jumped && gameGoal === 0)
+        ? gameGoal
+        : damp(gameShare.current, gameGoal, BALLOON_CAMERA.smoothing, dt);
     if (gameShare.current > 0) mixPose(pose, gamePose(aspect.current, game), gameShare.current);
     camera.position.set(pose.position.x, pose.position.y, pose.position.z);
     camera.lookAt(pose.lookAt.x, pose.lookAt.y, pose.lookAt.z);

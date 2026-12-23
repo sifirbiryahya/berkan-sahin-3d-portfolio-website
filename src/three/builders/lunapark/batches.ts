@@ -3,6 +3,8 @@ import {
   Group,
   InstancedMesh,
   Matrix4,
+  Sphere,
+  Vector3,
   type BufferGeometry,
   type Color,
   type Material,
@@ -10,6 +12,8 @@ import {
 import { Color as ThreeColor } from "three";
 
 import {
+  BUMPER_AREA,
+  BUMPER_CENTER,
   BUMPER_COLORS,
   BUMPER_PLAYER_COLOR,
   BUMPER_RIVALS,
@@ -17,7 +21,7 @@ import {
   type BumperColor,
 } from "@/config/lunapark/bumper";
 import { CAROUSEL } from "@/config/lunapark/carousel";
-import { COASTER } from "@/config/lunapark/coaster";
+import { COASTER, COASTER_LINE } from "@/config/lunapark/coaster";
 import {
   LUNAPARK_NAMES,
   bumperMeshName,
@@ -121,6 +125,26 @@ function pivotGroup(name: string, x: number, y: number, z: number): Group {
   return pivot;
 }
 
+/** Room for a cabin, a horse or a car round the point that is moved (metres). */
+const PIECE_M = 4;
+
+/** Everywhere the instances of a mesh can be, in its own frame: off the screen it is not drawn. */
+const REACH = {
+  cabins: new Sphere(new Vector3(), WHEEL.radiusM + PIECE_M),
+  horses: new Sphere(new Vector3(), CAROUSEL.platformRadiusM + PIECE_M),
+  train: (() => {
+    const track = new Sphere().setFromPoints(
+      COASTER_LINE.points.map(({ x, y, z }) => new Vector3(x, y, z)),
+    );
+    track.radius += PIECE_M;
+    return track;
+  })(),
+  bumperCars: new Sphere(
+    new Vector3(BUMPER_CENTER.x, GROUND_Y, BUMPER_CENTER.z),
+    Math.hypot(BUMPER_AREA.maxX - BUMPER_CENTER.x, BUMPER_AREA.maxZ - BUMPER_CENTER.z) + PIECE_M,
+  ),
+} as const;
+
 const scratchColor: Color = new ThreeColor();
 
 /**
@@ -135,13 +159,14 @@ function instancesOf(
   count: number,
   tints: readonly string[],
   matrixOf: (slot: number, out: Matrix4) => Matrix4,
+  reach: Sphere,
 ): InstancedMesh {
   const instances = new InstancedMesh(geometry, material, count);
   instances.name = name;
   instances.castShadow = false;
   instances.receiveShadow = true;
-  // The instances move far from where they were built: the bounding sphere would be wrong.
-  instances.frustumCulled = false;
+  // The instances move about: the sphere is all the ground they may be on, not where they are now.
+  instances.boundingSphere = reach;
   instances.instanceMatrix.setUsage(DynamicDrawUsage);
   const matrix = new Matrix4();
   for (let slot = 0; slot < count; slot += 1) {
@@ -200,10 +225,12 @@ export function mergeSteps(
     count: number,
     tints: readonly string[],
     matrixOf: (index: number, out: Matrix4) => Matrix4,
+    reach: Sphere,
   ): InstancedMesh | null => {
     for (const kind of kinds) {
       const mesh = merge(part[kind], name, materials[kind], MOVING);
-      if (mesh) return instancesOf(name, mesh.geometry, materials[kind], count, tints, matrixOf);
+      if (mesh)
+        return instancesOf(name, mesh.geometry, materials[kind], count, tints, matrixOf, reach);
     }
     return null;
   };
@@ -231,6 +258,7 @@ export function mergeSteps(
         WHEEL.cabinCount,
         WHEEL.cabin.tints,
         (slot, out) => cabinMatrix(0, slot, out),
+        REACH.cabins,
       );
       if (cabins) hub.add(cabins);
       group.add(ride("wheel", { x: center.x, y: hubY, z: center.z }), hub);
@@ -247,6 +275,7 @@ export function mergeSteps(
           horseCount / count,
           count > 1 ? UNTINTED : horse.tints,
           (index, out) => horseMatrix(0, index * count + kind, out),
+          REACH.horses,
         );
         if (mesh) pivot.add(mesh);
       });
@@ -264,6 +293,7 @@ export function mergeSteps(
         COASTER.train.cars,
         UNTINTED,
         (slot, out) => carMatrix(0, slot, out),
+        REACH.train,
       );
       if (cars) pivot.add(cars);
       group.add(pivot);
@@ -282,6 +312,7 @@ export function mergeSteps(
             if (!dock) throw new Error(`No place for the bumper car ${color} ${index}`);
             return out.makeRotationY(degToRad(dock.yawDeg)).setPosition(dock.x, GROUND_Y, dock.z);
           },
+          REACH.bumperCars,
         );
         if (cars) group.add(cars);
       }

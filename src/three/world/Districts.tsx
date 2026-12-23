@@ -1,10 +1,10 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Group } from "three";
 
 import { DISTRICT_SHELL } from "@/config/districts";
 import { DISTRICT_ATLAS_GROUPS } from "@/config/models";
-import type { QualityTier } from "@/config/quality";
+import { QUALITY, type QualityTier } from "@/config/quality";
 import { FRAME_PRIORITY } from "@/config/scene";
 import { useSceneStore } from "@/store/scene";
 
@@ -29,7 +29,7 @@ import { runStagedBuild } from "./stagedBuild";
 import { loadDistrictModels } from "./worldModels";
 
 /** The fine detail is measured from the reference camera: a phone hides what a desktop hides. */
-const DETAIL_VIEW: DistrictDetailView = {
+const DETAIL_VIEW: Omit<DistrictDetailView, "reach"> = {
   eye: referenceEye(),
   beyondM: DISTRICT_SHELL.view.detailBeyondM,
   hysteresisM: DISTRICT_SHELL.view.hysteresisM,
@@ -66,6 +66,10 @@ export function Districts({ world, materials, buildTier, state, foliageScale }: 
   const ready = useSceneStore((scene) => scene.status === "ready");
   // The limits for this screen, rewritten each frame (no allocation).
   const [view] = useState(() => ({ ...DISTRICT_SHELL.view }));
+  const detail = useMemo<DistrictDetailView>(
+    () => ({ ...DETAIL_VIEW, reach: QUALITY[buildTier].detailReach }),
+    [buildTier],
+  );
 
   useEffect(() => {
     if (!ready) return undefined;
@@ -131,7 +135,7 @@ export function Districts({ world, materials, buildTier, state, foliageScale }: 
       camera.position.x,
       camera.position.z,
       districtViewFor(fitScale, view, DISTRICT_SHELL.view),
-      DETAIL_VIEW,
+      detail,
     );
     if (shown) renderer.shadowMap.needsUpdate = true;
   }, FRAME_PRIORITY.districts);

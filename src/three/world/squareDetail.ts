@@ -25,7 +25,8 @@ export interface SquareDetailState {
 }
 
 /**
- * `view` (the large props' `SQUARE_DETAIL.far`) for a screen whose camera orbits `fitScale` times as far out as the
+ * `view` scaled by `fitScale`: the small props' limits by the tier's `detailReach`, the large props'
+ * (`SQUARE_DETAIL.far`) for a screen whose camera orbits `fitScale` times as far out as the
  * reference one (`CAMERA.fit`: a narrow phone screen needs 2 to 5 times the distance to fit the
  * houses), written into `out`. The props look equally small from that camera at that scaled
  * distance, and the shadow rule (camera within `CAMERA.distance.max` of the square) scales the
@@ -40,6 +41,9 @@ export function squareDetailLimits(
   out.hysteresisM = view.hysteresisM * fitScale;
   return out;
 }
+
+/** From a wide view (`CAMERA.wideView`) no small prop is drawn: a limit none is within. */
+export const NO_SQUARE_DETAIL: SquareDetailView = { beyondM: -1, hysteresisM: 0 };
 
 export function createSquareDetail(flag: string = SQUARE_DETAIL_FLAG): SquareDetailState {
   return { flag, objects: [], boxes: [], scannedChildren: -1 };

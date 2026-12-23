@@ -47,14 +47,25 @@ export function districtViewFor(
 }
 
 /** The fine-detail meshes of each district group, found once (a group never changes once built). */
-const detailCache = new WeakMap<Group, Object3D[]>();
+const detailCache = new WeakMap<Group, DetailMesh[]>();
 
-function detailOf(group: Group): Object3D[] {
+interface DetailMesh {
+  object: Object3D;
+  /** Its own limit (metres), or null for the districts' common one. */
+  beyondM: number | null;
+}
+
+/** A limit nothing is within: from a wide view no detail is drawn. */
+const NEVER_M = -1;
+
+function detailOf(group: Group): DetailMesh[] {
   let detail = detailCache.get(group);
   if (!detail) {
-    const found: Object3D[] = [];
+    const found: DetailMesh[] = [];
     group.traverse((object) => {
-      if (object.userData[DISTRICT_DETAIL_FLAG] === true) found.push(object);
+      const flag: unknown = object.userData[DISTRICT_DETAIL_FLAG];
+      if (flag === true) found.push({ object, beyondM: null });
+      else if (typeof flag === "number") found.push({ object, beyondM: flag });
     });
     detail = found;
     detailCache.set(group, detail);
@@ -64,9 +75,11 @@ function detailOf(group: Group): Object3D[] {
 
 /** Where the districts' fine detail is measured from, and how far it is drawn. */
 export interface DistrictDetailView {
-  eye: Readonly<{ x: number; z: number }>;
+  eye: Readonly<{ x: number; z: number; wide?: boolean }>;
   beyondM: number;
   hysteresisM: number;
+  /** The share of every limit that counts on this quality tier (`QUALITY[tier].detailReach`). */
+  reach: number;
 }
 
 /**
@@ -89,14 +102,14 @@ export function updateDistrictVisibility(
     const visible = districtVisible(district.bounds, x, z, group.visible, view);
     if (visible && !group.visible) shown = true;
     group.visible = visible;
-    for (const object of detailOf(group)) {
+    for (const { object, beyondM } of detailOf(group)) {
       object.visible = detailVisible(
         district.bounds,
         detail.eye.x,
         detail.eye.z,
         object.visible,
-        detail.beyondM,
-        detail.hysteresisM,
+        detail.eye.wide ? NEVER_M : (beyondM ?? detail.beyondM) * detail.reach,
+        detail.hysteresisM * detail.reach,
       );
     }
   }

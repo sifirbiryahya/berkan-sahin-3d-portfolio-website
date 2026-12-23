@@ -42,6 +42,8 @@ export const BALLOON_WALL = {
      * how dark their far side is.
      */
     shade: { from: vec(-0.45, 0.7, 0.55), darkest: 0.5 },
+    /** From farther than this from the fun fair they are not drawn (a few pixels). */
+    seenWithinM: 35,
     /** A plain ball in its place when its model did not load. */
     standIn: { radiusM: 0.45, detail: 1 },
   },

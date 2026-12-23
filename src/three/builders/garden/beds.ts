@@ -57,7 +57,8 @@ function addClump(batches: GardenBatches, clump: PlannedClump, mound: Mound | un
  */
 export function bedSteps(batches: GardenBatches, foliageScale: number): (() => void)[] {
   let plan: PlannedClump[] | undefined;
-  const planned = () => (plan ??= planBedClumps(foliageScale));
+  const share = foliageScale < 1 ? foliageScale * BED_STYLE.thinnedShare : foliageScale;
+  const planned = () => (plan ??= planBedClumps(share));
   const mounds = new Map<string, Mound>();
   const steps: (() => void)[] = [() => void planned()];
   const bedsPerChunk = Math.ceil(GARDEN_FLOWER_BEDS.length / BED_STYLE.groundChunks);

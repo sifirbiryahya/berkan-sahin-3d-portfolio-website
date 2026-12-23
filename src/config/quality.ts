@@ -31,6 +31,11 @@ export interface QualitySettings {
   antialias: boolean;
   /** Share of the optional vegetation (extra trees, bushes, grass) that is built, 0..1. */
   foliageScale: number;
+  /**
+   * How far the small things are drawn (flowers, planters, moving parts of the machines): the share
+   * of their limits (`SQUARE_DETAIL.view`, `DISTRICT_SHELL.view.detailBeyondM`), 0..1.
+   */
+  detailReach: number;
   /** Clouds in the sky. */
   cloudCount: number;
   /** Bloom and vignette (an extra render pass with its own render targets). */
@@ -45,6 +50,7 @@ export const QUALITY: Record<QualityTier, QualitySettings> = {
     normalMaps: false,
     antialias: false,
     foliageScale: 0.5,
+    detailReach: 0.6,
     cloudCount: 5,
     postprocessing: false,
   },
@@ -55,6 +61,7 @@ export const QUALITY: Record<QualityTier, QualitySettings> = {
     normalMaps: true,
     antialias: true,
     foliageScale: 1,
+    detailReach: 1,
     cloudCount: 9,
     postprocessing: false,
   },
@@ -67,6 +74,7 @@ export const QUALITY: Record<QualityTier, QualitySettings> = {
     normalMaps: true,
     antialias: true,
     foliageScale: 1,
+    detailReach: 1,
     cloudCount: 12,
     postprocessing: true,
   },

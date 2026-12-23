@@ -139,7 +139,11 @@ export function Experience({ tier, view }: ExperienceProps) {
           state={districts}
           foliageScale={QUALITY[buildTier].foliageScale}
         />
-        <SquareDetailVisibility world={world} active={squareShown} />
+        <SquareDetailVisibility
+          world={world}
+          active={squareShown}
+          detailReach={QUALITY[buildTier].detailReach}
+        />
         <HouseHighlight world={world} />
         <DoorController world={world} sim={sim} openings={openings} />
         <DoorLight openings={openings} />

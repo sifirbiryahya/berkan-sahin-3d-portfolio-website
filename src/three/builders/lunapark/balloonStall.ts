@@ -7,12 +7,14 @@ import {
   type BufferGeometry,
   type Group,
   type Material,
+  Sphere,
   Vector3,
 } from "three";
 
 import { BALLOON_COUNT, BALLOON_RULES, balloonColor } from "@/config/lunapark/balloonRules";
 import {
   BALLOON_BEARS,
+  BALLOON_CLICK,
   BALLOON_LEFT_X,
   BALLOON_SIGN,
   BALLOON_STALL,
@@ -31,10 +33,11 @@ import { icosphereGeometry, place } from "@/three/geometry/shapes";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
 import type { ModelSet } from "@/three/models/modelSet";
 
+import { DISTRICT_DETAIL_FLAG } from "../contract";
 import { block } from "../parts/style";
 import type { LunaparkBatches } from "./batches";
 import { addFairModel, type ModelBatches } from "./fairModels";
-import { beam, bulb, signBulbs, turnedBox } from "./parts";
+import { beam, boardBulb, signBulbs, turnedBox } from "./parts";
 
 const HALF = 1 / 2;
 const NO_TURN = { x: 0, y: 0, z: 0 } as const;
@@ -66,7 +69,7 @@ function addFrameBulbs(batches: LunaparkBatches): void {
         y: center.y + size.y * (row / (bulbs.up - 1) - HALF),
         z,
       };
-      batches.bulbs.add(atStall(bulb(at, bulbs.radiusM, bulbs.color)));
+      batches.bulbs.add(atStall(boardBulb(at, bulbs.radiusM, bulbs.color)));
     }
   }
 }
@@ -169,8 +172,11 @@ function instancesOf(name: string, mesh: Mesh, material: Material, count: number
   const instances = new InstancedMesh(mesh.geometry, material, count);
   instances.name = name;
   instances.receiveShadow = true;
-  // Its instances stand at the stall, not where the geometry was made: the sphere would be wrong.
-  instances.frustumCulled = false;
+  // They move and their count grows: the sphere is the whole stall.
+  instances.boundingSphere = new Sphere(
+    new Vector3(BALLOON_STALL.x, GROUND_Y, BALLOON_STALL.z),
+    BALLOON_CLICK.heightM,
+  );
   return instances;
 }
 
@@ -182,6 +188,7 @@ export function addBalloonMeshes(batches: LunaparkBatches, mats: MaterialSet, gr
   shadeBalloon(balloon.geometry);
   const balloons = instancesOf(LUNAPARK_NAMES.balloons, balloon, mats.lamplit, BALLOON_COUNT);
   balloons.instanceMatrix.setUsage(DynamicDrawUsage);
+  balloons.userData[DISTRICT_DETAIL_FLAG] = BALLOON_WALL.balloon.seenWithinM;
   const matrix = new Matrix4();
   const color = new Color();
   for (let index = 0; index < BALLOON_COUNT; index += 1) {

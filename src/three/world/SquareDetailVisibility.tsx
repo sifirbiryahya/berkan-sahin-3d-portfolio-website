@@ -11,6 +11,7 @@ import {
   createSquareDetail,
   createSquareFar,
   squareDetailLimits,
+  NO_SQUARE_DETAIL,
   updateSquareDetail,
 } from "./squareDetail";
 
@@ -19,6 +20,8 @@ export interface SquareDetailVisibilityProps {
   world: Group;
   /** False while a room is shown: the camera is not on the square then, and the window view needs the props. */
   active: boolean;
+  /** The share of the small props' limits that counts on this tier (`QUALITY[tier].detailReach`). */
+  detailReach: number;
 }
 
 /**
@@ -28,12 +31,17 @@ export interface SquareDetailVisibilityProps {
  * (fountain, treehouse, bushes, fences) go in a second, further layer (`SQUARE_DETAIL.far`),
  * measured from the camera itself with limits that grow with the screen's fit scale. Runs with the districts' visibility each frame. Renders nothing.
  */
-export function SquareDetailVisibility({ world, active }: SquareDetailVisibilityProps) {
+export function SquareDetailVisibility({
+  world,
+  active,
+  detailReach,
+}: SquareDetailVisibilityProps) {
   // Made anew for a rebuilt world (a tier change): the state holds the old one's props otherwise.
   const { state, farState } = useMemo(
     () => ({ world, state: createSquareDetail(), farState: createSquareFar() }),
     [world],
   );
+  const [smallLimits] = useState(() => ({ beyondM: 0, hysteresisM: 0 }));
   const [farLimits] = useState(() => ({ beyondM: 0, hysteresisM: 0 }));
 
   useFrame(({ camera, gl, size }) => {
@@ -41,7 +49,10 @@ export function SquareDetailVisibility({ world, active }: SquareDetailVisibility
     const scale = fitScaleInUse(size.width / size.height);
     const { position } = camera;
     const eye = referenceEye();
-    const smallShown = updateSquareDetail(state, world, eye.x, eye.z);
+    const small = eye.wide
+      ? NO_SQUARE_DETAIL
+      : squareDetailLimits(detailReach, smallLimits, SQUARE_DETAIL.view);
+    const smallShown = updateSquareDetail(state, world, eye.x, eye.z, small);
     const farShown = updateSquareDetail(
       farState,
       world,

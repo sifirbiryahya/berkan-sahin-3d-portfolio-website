@@ -1,10 +1,11 @@
-import { Group, Matrix4, Vector3, type BufferGeometry } from "three";
+import { Group, Matrix4, Vector3, type BufferGeometry, type Mesh } from "three";
 
 import {
   EZ_BAR,
   EZ_STAND,
   FREE_WEIGHTS,
   GYM_NAMES,
+  GYM_PART_SEEN_WITHIN_M,
   GYM_PLATFORM,
   GYM_STATIONS,
   HEX_DUMBBELL,
@@ -20,7 +21,8 @@ import type { MaterialSet } from "@/three/materials/createMaterialSet";
 import type { ModelSet } from "@/three/models/modelSet";
 
 import { hangOnCable, partRest, partRestTurn } from "../../life/exercise/parts";
-import { movingMesh } from "../park/batches";
+import { DISTRICT_DETAIL_FLAG } from "../contract";
+import { movingMesh as plainMovingMesh } from "../park/batches";
 import type { GymBatches } from "./batches";
 import { dumbbellParts } from "./freeWeights";
 import { paintedBox, tube } from "./kit";
@@ -182,6 +184,13 @@ function partMeshes(
       return parts.length > 0 ? [movingMesh(`${part.name}:mesh`, parts, mats)] : [];
     }
   }
+}
+
+/** A moving part of the gym: from far off (the fun fair, the square) it is not drawn. */
+function movingMesh(...args: Parameters<typeof plainMovingMesh>): Mesh {
+  const mesh = plainMovingMesh(...args);
+  mesh.userData[DISTRICT_DETAIL_FLAG] = GYM_PART_SEEN_WITHIN_M;
+  return mesh;
 }
 
 /** The cable a part hangs on, one metre long: the exercise stretches it (`hangOnCable`). */

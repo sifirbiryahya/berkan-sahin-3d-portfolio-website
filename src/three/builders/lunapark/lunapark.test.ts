@@ -37,6 +37,7 @@ import { runStagedBuild } from "@/three/world/stagedBuild";
 import { createSquareLife } from "../../life/squareLife";
 import { districtBuildStages, createDistrictsGroup, buildDistricts } from "../buildDistricts";
 import { districtGroupName } from "../contract";
+import { createDistrictShell } from "../districts/createDistrictShell";
 import { countStats } from "../stats";
 import { createLunapark } from "./createLunapark";
 
@@ -52,6 +53,7 @@ const lunapark = DISTRICTS.lunapark;
 const HALF = 1 / 2;
 /** The shell (floor, fence and name boards in one timber mesh) is built apart: two calls. */
 const SHELL_CALLS = 2;
+const SHELL_TRIANGLES = countStats(createDistrictShell(lunapark, mats)).triangles;
 /** The quality tiers' foliage scales (config/quality.ts: low 0.5, medium and high 1). */
 const LOW_TIER_SCALE = 0.5;
 /** How far a slanted beam may reach under the ground at its foot (metres). */
@@ -405,7 +407,7 @@ describe("the fun fair's staged build (docs/adr/0019)", () => {
     if (!group) throw new Error("no lunapark group");
     const stats = countStats(group);
     expect(stats.meshes).toBeLessThanOrEqual(lunapark.budget.drawCalls);
-    expect(stats.triangles).toBeLessThanOrEqual(lunapark.budget.triangles);
+    expect(stats.triangles + SHELL_TRIANGLES).toBeLessThanOrEqual(lunapark.budget.triangles);
   });
 });
 
@@ -439,7 +441,7 @@ describe("the fun fair with its baked models (stage 18)", () => {
   it("stays within the district's draw-call and triangle budget, shell included", () => {
     const stats = countStats(full);
     expect(stats.meshes + SHELL_CALLS).toBeLessThanOrEqual(lunapark.budget.drawCalls);
-    expect(stats.triangles).toBeLessThanOrEqual(lunapark.budget.triangles);
+    expect(stats.triangles + SHELL_TRIANGLES).toBeLessThanOrEqual(lunapark.budget.triangles);
   });
 
   it("keeps the low tier's version far lighter", () => {

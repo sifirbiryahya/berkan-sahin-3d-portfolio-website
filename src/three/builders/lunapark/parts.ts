@@ -70,6 +70,33 @@ export function bulb(at: Vec3, radius: number, color: string): BufferGeometry {
   return paint(geometry, color);
 }
 
+/** Corners of a triangle. */
+const TRIANGLE = 3;
+
+/**
+ * A bulb on a board, seen from its front only (`way` 1: from +z, -1: from -z): the half of the
+ * octahedron that sticks out, since the other one is behind it and never seen.
+ */
+export function boardBulb(
+  at: Vec3,
+  radius: number,
+  color: string,
+  way: 1 | -1 = 1,
+): BufferGeometry {
+  const whole = prepare(new OctahedronGeometry(radius, 0));
+  const from = whole.getAttribute("position");
+  const front: number[] = [];
+  for (let first = 0; first < from.count; first += TRIANGLE) {
+    const depth = from.getZ(first) + from.getZ(first + 1) + from.getZ(first + 2);
+    if (depth * way > 0) front.push(first, first + 1, first + 2);
+  }
+  whole.setIndex(front);
+  const geometry = whole.toNonIndexed();
+  whole.dispose();
+  place(geometry, { position: at });
+  return paint(geometry, color);
+}
+
 /** How many columns a text takes in the dot font: five per letter and a blank one between letters. */
 export function signColumns(text: string): number {
   const letters = [...text].length;
@@ -101,7 +128,7 @@ export function signBulbs(
       [...row].forEach((cell, columnIndex) => {
         if (cell !== "X") return;
         bulbs.push(
-          bulb(
+          boardBulb(
             {
               x: left + along * (firstColumn + columnIndex) * dotSpacingM,
               y: top - rowIndex * dotSpacingM,
@@ -109,6 +136,7 @@ export function signBulbs(
             },
             dotRadiusM,
             color,
+            along,
           ),
         );
       });

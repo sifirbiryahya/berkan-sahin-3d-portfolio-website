@@ -148,6 +148,12 @@ export interface Station {
 export const APPROACH_M = { pullup: 1.8, bench: 2.5, machine: 1, free: 1.8 } as const;
 
 /** Names of the gym's group and of its moving parts in the built world. */
+/**
+ * The moving parts (bars, levers, dumbbells: a mesh each) are not drawn from farther than this from the
+ * gym's ground (metres): they are a few pixels there, and cost a dozen draw calls.
+ */
+export const GYM_PART_SEEN_WITHIN_M = 35;
+
 export const GYM_NAMES = {
   group: "gym",
   barbell: "gym:barbell",

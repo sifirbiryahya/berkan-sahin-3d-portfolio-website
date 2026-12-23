@@ -12,6 +12,7 @@ const detailAt = (x: number, z: number) => ({
   eye: { x, z },
   beyondM: VIEW.detailBeyondM,
   hysteresisM: VIEW.hysteresisM,
+  reach: 1,
 });
 
 describe("district visibility (docs/adr/0019)", () => {
@@ -85,5 +86,52 @@ describe("updateDistrictVisibility", () => {
       false,
     );
     expect(petals.visible).toBe(true);
+  });
+});
+
+describe("a district's fine detail (stage 18)", () => {
+  /** A park with a part of the common limit (`true`) and one with its own limit (metres). */
+  async function parkWithDetail(ownLimitM: number) {
+    const { Group } = await import("three");
+    const { DISTRICTS } = await import("@/config/districts");
+    const { DISTRICT_DETAIL_FLAG } = await import("@/three/builders/contract");
+    const { updateDistrictVisibility } = await import("./districtVisibility");
+    const park = new Group();
+    const common = new Group();
+    const own = new Group();
+    common.userData[DISTRICT_DETAIL_FLAG] = true;
+    own.userData[DISTRICT_DETAIL_FLAG] = ownLimitM;
+    park.add(common, own);
+    const { minX, minZ } = DISTRICTS.park.bounds;
+    const seenFrom = (awayM: number, reach = 1, wide = false) => {
+      const detail = detailAt(minX - awayM, minZ);
+      const eye = { ...detail.eye, wide };
+      updateDistrictVisibility(new Map([["park", park]]), minX, minZ, VIEW, {
+        ...detail,
+        eye,
+        reach,
+      });
+      return { common: common.visible, own: own.visible };
+    };
+    return seenFrom;
+  }
+
+  it("hides a part with its own limit nearer than the rest", async () => {
+    const seenFrom = await parkWithDetail(20);
+    expect(seenFrom(0)).toEqual({ common: true, own: true });
+    expect(seenFrom(40)).toEqual({ common: true, own: false });
+    expect(seenFrom(70)).toEqual({ common: false, own: false });
+  });
+
+  it("shortens every limit by the tier's reach", async () => {
+    const seenFrom = await parkWithDetail(20);
+    expect(seenFrom(15)).toEqual({ common: true, own: true });
+    expect(seenFrom(40, 0.5)).toEqual({ common: false, own: false });
+  });
+
+  it("draws none of it from a wide view, however near", async () => {
+    const seenFrom = await parkWithDetail(20);
+    expect(seenFrom(0, 1, true)).toEqual({ common: false, own: false });
+    expect(seenFrom(0)).toEqual({ common: true, own: true });
   });
 });

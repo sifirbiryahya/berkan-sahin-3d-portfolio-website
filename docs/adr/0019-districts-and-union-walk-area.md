@@ -668,3 +668,14 @@ Denetim üretim derlemesinde, GPU'lu tarayıcıda ve `?quality=medium` ile yapı
 - **İnerken gelen komut:** yeni bir tıklama ya da alet seçimi bekler ve karakter ayağa kalkınca yapılır. Son komut geçerlidir; yürüme tuşu ya da "Kalk" bekleyeni siler. Bölge ve ev bağlantıları beklemez, karakteri hemen alır.
 - **Hareketi azalt:** çıkış ve iniş oynatılmaz. İniş sırasında açılırsa karakter hemen iner ve bekleyen komut yapılır.
 - "Kalktı" duyurusu iniş başlarken bir kez söylenir.
+
+## Ek: aşama 18, yeni lunapark (2026-12-23)
+
+12F'nin yerleşimi ve kod çizimi modelleri geçersiz; bölgenin sınırı, kapıları ve yükleme yolu aynı kaldı. Modellerin yolu ADR-0024'te, binilen ve oynanan şeyler ADR-0020'nin ekinde.
+
+- **Yerleşim:** karınca ortada; dolap ve pist batıda, gemi güneybatıda, hızlı tren doğuda. Aletleri `config/lunapark/` altındaki yol ve taş döşeme bağlar. Gemi ile pist yer değiştirdi, çünkü sallanan gemi pisti kapatıyordu.
+- **Gömülen iki model:** dolap ile rayın ayakları zemine biraz batar; en alçak kabin ve ray zeminin hemen üstünden geçer.
+- **Yedek çizim:** her modelin kutulardan bir yedeği vardır (`standIn`). Model inmezse bölge yine kurulur ve aletler çalışır.
+- **Gece:** tezgâh ve arabaların önünde birer ışık havuzu; tabelalar ampul noktalarından yazılır (Ç ve Ş dahil).
+- **Kısa not (`life.notice`):** bir şey o an kullanılamıyorsa nedeni düğmelerin üstünde birkaç saniye görünür ve durum bölgesinde okunur. İlk kullanan hızlı trendir.
+- **Telefon bütçesi:** `low` katmanda dağların ızgarası seyreltildi (aynı sırtlar, yarı üçgen).
