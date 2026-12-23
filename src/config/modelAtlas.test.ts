@@ -18,8 +18,8 @@ import { QUALITY_TIERS } from "./quality";
 const MEGABYTE = 1024 * 1024;
 const BYTES_PER_PIXEL = 4;
 const MIP_FACTOR = 4 / 3;
-/** The districts' atlases (garden, park) stay in memory with the scene, also while a room is shown: at most this much (the room view's texture budget has about 12.8 MB to spare for them). */
-const DISTRICT_ATLAS_MAX_MB = 12.8;
+/** The districts' atlases stay in memory with the scene, also while a room is shown: at most this much (the fun fair's colour picture is most of it, docs/adr/0024). */
+const DISTRICT_ATLAS_MAX_MB = { low: 10, medium: 34, high: 34 };
 const megabytesOf = (...edges: number[]) =>
   edges.reduce((sum, edge) => sum + (edge ** 2 * BYTES_PER_PIXEL * MIP_FACTOR) / MEGABYTE, 0);
 
@@ -101,10 +101,12 @@ describe("estimateAtlasMegabytes", () => {
       6,
     );
     expect(estimateAtlasMegabytes("low", ["lunapark"])).toBeCloseTo(megabytesOf(256, 256), 6);
-    // Both districts' pictures stay resident with the scene: they are held to a small share of memory.
-    expect(estimateAtlasMegabytes("high", DISTRICT_ATLAS_GROUPS)).toBeLessThan(
-      DISTRICT_ATLAS_MAX_MB,
-    );
+    // The districts' pictures stay resident with the scene: they are held to a share of memory.
+    for (const tier of QUALITY_TIERS) {
+      expect(estimateAtlasMegabytes(tier, DISTRICT_ATLAS_GROUPS), tier).toBeLessThan(
+        DISTRICT_ATLAS_MAX_MB[tier],
+      );
+    }
   });
 
   it("can be limited to some groups", () => {

@@ -40,6 +40,7 @@ const MIME = {
   ".mjs": "text/javascript; charset=utf-8",
   ".glb": "model/gltf-binary",
   ".json": "application/json",
+  ".webp": "image/webp",
 };
 /** The ANGLE back end that reaches the GPU on each desktop platform (as playwright.config.ts). */
 const GPU_ANGLE = { win32: "d3d11", darwin: "metal" };
@@ -101,10 +102,18 @@ function frame(object) {
   return { shots, size: box.getSize(new THREE.Vector3()).toArray() };
 }
 
-/** A baked model in its vertex colours on one standard material. */
-window.renderBaked = async (url) => {
+/** A baked model on one standard material: in its vertex colours, or with the picture of its atlas. */
+const textures = new THREE.TextureLoader();
+window.renderBaked = async (url, atlas) => {
   const gltf = await loader.loadAsync(url);
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.1 });
+  const material = new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0.1, side: THREE.DoubleSide });
+  if (atlas) {
+    material.map = await textures.loadAsync(atlas);
+    material.map.flipY = false;
+    material.map.colorSpace = THREE.SRGBColorSpace;
+  } else {
+    material.vertexColors = true;
+  }
   const parts = [];
   gltf.scene.traverse((object) => {
     if (object.isMesh) {
@@ -250,7 +259,12 @@ try {
       variants.push({ suffix: ".low", file: `/public/models/${row.pack}/${id}.low.glb` });
     }
     for (const variant of variants) {
-      const result = await page.evaluate((url) => window.renderBaked(url), variant.file);
+      const result = await page.evaluate(({ file, atlas }) => window.renderBaked(file, atlas), {
+        file: variant.file,
+        atlas: row.atlas
+          ? `/public/models/atlas/${row.atlas.group}-color${variant.suffix}.webp`
+          : null,
+      });
       const files = [];
       for (const shot of result.shots) {
         files.push(await savePng(`${id}${variant.suffix}-${shot.view}`, shot.png));

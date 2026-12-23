@@ -21,8 +21,10 @@ import {
   simplifyPart,
   writeAtlasGlb,
 } from "./atlasBake.mjs";
-import { composeAtlas, encodeWebp } from "./atlasPack.mjs";
-import { assertTriangleCap } from "./modelBake.mjs";
+import { composeAtlas, encodeWebp, recolorPicture } from "./atlasPack.mjs";
+import { bakeGlbAtlasModel, placeTileUvs } from "./glbAtlas.mjs";
+import { simplifyTiled } from "./glbSimplify.mjs";
+import { assertTriangleCap, imageSourcesOf } from "./modelBake.mjs";
 
 const ATLAS_DIR = "atlas";
 const SIZE_DIGITS = 3;
@@ -70,16 +72,109 @@ export function resolveInside(directory, uri) {
  */
 export function atlasFileList(name, group) {
   const { low, medium } = group.sizes;
-  const files = [
-    { file: `${name}-color.webp`, map: "color", size: medium.color },
-    { file: `${name}-orm.webp`, map: "orm", size: medium.orm },
-  ];
+  const files = [{ file: `${name}-color.webp`, map: "color", size: medium.color }];
+  if (medium.orm > 0) files.push({ file: `${name}-orm.webp`, map: "orm", size: medium.orm });
   if (medium.normal > 0)
     files.push({ file: `${name}-normal.webp`, map: "normal", size: medium.normal });
   if (low.color !== medium.color) {
     files.push({ file: `${name}-color.low.webp`, map: "color", size: low.color });
   }
   return files;
+}
+
+/** A tile's edge in cells of the group's grid. */
+function cellsOf(group, pixels) {
+  return Math.max(1, Math.ceil(pixels / group.tile));
+}
+
+/**
+ * Bake one row from a textured glTF (one material, external pictures: Poly Haven): it has one tile,
+ * with its colour, normal and orm pictures.
+ */
+async function bakeGltfRow(entry, group, sourceFile) {
+  const folder = path.dirname(sourceFile);
+  const gltf = JSON.parse(await readFile(sourceFile, "utf8"));
+  const bufferUri = gltf.buffers?.[0]?.uri;
+  if (typeof bufferUri !== "string") throw new Error("the glTF buffer must be an external file");
+  const bin = await readFile(resolveInside(folder, bufferUri));
+  const { part, textures } = bakeAtlasModel({
+    name: entry.id,
+    gltf,
+    bin,
+    scale: entry.scale,
+    yawDeg: entry.yawDeg,
+    centerXZ: entry.centerXZ,
+    groundY: entry.groundY,
+    offset: entry.offset,
+  });
+  const files = Object.fromEntries(
+    Object.entries(textures).map(([map, uri]) => [
+      map,
+      uri === null ? null : resolveInside(folder, uri),
+    ]),
+  );
+  return {
+    tiles: [{ key: entry.id, cells: (entry.atlas.tile ?? group.tile) / group.tile, files }],
+    simplify: (target) => simplifyPart(part, target),
+    place: (simplified, rects, reference) => remapUvs(simplified.uvs, rects[0], reference),
+  };
+}
+
+/**
+ * Bake one row from a GLB of several materials with embedded pictures (Sketchfab, docs/adr/0024):
+ * one tile per colour picture (`atlas.tiles` sets its size by material) and a one-cell swatch per
+ * plain colour. Colour only.
+ */
+async function bakeGlbRow(entry, group, glb) {
+  const { part, tiles, clampedTriangles } = bakeGlbAtlasModel({
+    name: entry.id,
+    source: `${entry.pack}/${entry.source}`,
+    glb,
+    scale: entry.scale,
+    yawDeg: entry.yawDeg,
+    centerXZ: entry.centerXZ,
+    groundY: entry.groundY,
+    offset: entry.offset,
+    recolor: entry.recolor,
+    drop: entry.drop,
+    keepNodes: entry.keepNodes,
+  });
+  const pictures = new Map(imageSourcesOf(glb).map((source) => [source.index, source.bytes]));
+  return {
+    clampedTriangles,
+    tiles: await Promise.all(
+      tiles.map(async ({ key, image, color: plain, material }) => {
+        if (image === null) return { key, cells: 1, files: { color: null }, color: plain };
+        const bytes = pictures.get(image);
+        if (!bytes) throw new Error(`picture ${image} is not embedded in the file`);
+        const pixels = entry.atlas.tiles?.[material] ?? entry.atlas.tile ?? group.tile;
+        const color =
+          entry.remap?.length > 0 ? await recolorPicture(bytes, pixels, entry.remap) : bytes;
+        return { key, cells: cellsOf(group, pixels), files: { color } };
+      }),
+    ),
+    simplify: (target) => simplifyTiled(part, target),
+    place: (simplified, rects, reference) => placeTileUvs(simplified, rects, reference),
+  };
+}
+
+/**
+ * The tiles of a group, each once (rows baked from the same file share theirs; the largest size
+ * asked for wins). A group with swatches is laid out from the largest tile down, so the small ones
+ * fill the gaps; the others keep the order of the manifest.
+ */
+function groupTiles(baked) {
+  const tiles = new Map();
+  for (const item of baked) {
+    for (const tile of item.tiles) {
+      const known = tiles.get(tile.key);
+      if (!known) tiles.set(tile.key, { ...tile, id: tile.key });
+      else known.cells = Math.max(known.cells, tile.cells);
+    }
+  }
+  const list = [...tiles.values()];
+  if (list.some((tile) => tile.color)) list.sort((a, b) => b.cells - a.cells);
+  return list;
 }
 
 /** The edge of the largest colour atlas of a group: the layout is made for it. */
@@ -94,7 +189,7 @@ function referenceSize(group) {
  * @param {any} options.config the parsed src/config/modelAtlas.json
  * @param {string} options.sourceDir assets/models
  * @param {string} options.outDir public/models
- * @param {(id: string) => void} [options.check] called with `<pack>/<id>.glb` of every model (the licence-row check); may throw
+ * @param {(id: string, entry: any, glb: Uint8Array | null) => void} [options.check] called with `<pack>/<id>.glb` of every model and, for a GLB source, its bytes (the licence-row check); may throw
  * @returns {Promise<{ rows: any[], atlases: any[], written: Set<string>, failures: string[], totalBytes: number }>}
  */
 export async function bakeAtlasGroups(options) {
@@ -123,39 +218,20 @@ export async function bakeAtlasGroups(options) {
     const baked = [];
     for (const entry of groupEntries) {
       try {
-        options.check?.(`${entry.pack}/${entry.id}.glb`);
         const sourceFile = path.join(sourceDir, entry.pack, ...entry.source.split("/"));
-        const folder = path.dirname(sourceFile);
-        const gltf = JSON.parse(await readFile(sourceFile, "utf8"));
-        const bufferUri = gltf.buffers?.[0]?.uri;
-        if (typeof bufferUri !== "string")
-          throw new Error("the glTF buffer must be an external file");
-        const bin = await readFile(resolveInside(folder, bufferUri));
-        const { part, textures } = bakeAtlasModel({
-          name: entry.id,
-          gltf,
-          bin,
-          scale: entry.scale,
-          yawDeg: entry.yawDeg,
-          centerXZ: entry.centerXZ,
-          groundY: entry.groundY,
-          offset: entry.offset,
-        });
-        const full = await simplifyPart(part, entry.maxTriangles);
+        const glb = sourceFile.endsWith(".glb") ? await readFile(sourceFile) : null;
+        options.check?.(`${entry.pack}/${entry.id}.glb`, entry, glb);
+        const row = glb
+          ? await bakeGlbRow(entry, group, glb)
+          : await bakeGltfRow(entry, group, sourceFile);
+        const full = await row.simplify(entry.maxTriangles);
         assertTriangleCap([full], entry.maxTriangles);
         let low = null;
         if (entry.lowTriangles !== undefined) {
-          low = await simplifyPart(part, entry.lowTriangles);
+          low = await row.simplify(entry.lowTriangles);
           assertTriangleCap([low], entry.lowTriangles);
         }
-        const files = Object.fromEntries(
-          Object.entries(textures).map(([map, uri]) => [
-            map,
-            uri === null ? null : resolveInside(folder, uri),
-          ]),
-        );
-        const cells = (entry.atlas.tile ?? group.tile) / group.tile;
-        baked.push({ entry, full, low, files, cells });
+        baked.push({ entry, full, low, ...row });
       } catch (error) {
         failures.push(`${entry.id}: ${error instanceof Error ? error.message : String(error)}`);
       }
@@ -165,21 +241,23 @@ export async function bakeAtlasGroups(options) {
 
     try {
       const reference = referenceSize(group);
-      const placements = placeTiles(
-        baked.map(({ entry, cells }) => ({ id: entry.id, cells })),
-        reference / group.tile,
+      const tiles = groupTiles(baked);
+      const placements = placeTiles(tiles, reference / group.tile);
+      const rectOf = new Map(
+        placements.map((placement) => [
+          placement.id,
+          innerRect(placement, group.tile, group.padding),
+        ]),
       );
-      for (const [index, item] of baked.entries()) {
-        const rect = innerRect(placements[index], group.tile, group.padding);
-        const place = (part) => {
-          const uvs = remapUvs(part.uvs, rect, reference);
-          return { ...part, uvs };
-        };
-        const fullBytes = writeAtlasGlb(place(item.full));
+      for (const item of baked) {
+        const rects = item.tiles.map(({ key }) => rectOf.get(key));
+        const place = (part) => ({ ...part, uvs: item.place(part, rects, reference) });
+        const quantize = { quantize: item.entry.quantize === true };
+        const fullBytes = writeAtlasGlb(place(item.full), quantize);
         await write(path.join(outDir, item.entry.pack, `${item.entry.id}.glb`), fullBytes);
         let lowBytes = null;
         if (item.low) {
-          lowBytes = writeAtlasGlb(place(item.low));
+          lowBytes = writeAtlasGlb(place(item.low), quantize);
           await write(path.join(outDir, item.entry.pack, `${item.entry.id}.low.glb`), lowBytes);
         }
         rows.push({
@@ -189,15 +267,17 @@ export async function bakeAtlasGroups(options) {
           lowTriangles: item.low ? atlasTriangleCount(item.low) : null,
           kb: (fullBytes.length / KB).toFixed(1),
           lowKb: lowBytes ? (lowBytes.length / KB).toFixed(1) : null,
+          clamped: item.clampedTriangles ?? 0,
         });
       }
       for (const { file, map, size } of atlasFileList(groupName, group)) {
-        const tiles = baked.map(({ files }, index) => ({
+        const pictures = tiles.map(({ files, color }, index) => ({
           placement: placements[index],
-          file: files[map],
+          file: files[map] ?? null,
+          ...(color ? { color } : {}),
         }));
         const raw = await composeAtlas({
-          tiles,
+          tiles: pictures,
           layout: { tile: group.tile, padding: group.padding },
           referenceSize: reference,
           atlasSize: size,

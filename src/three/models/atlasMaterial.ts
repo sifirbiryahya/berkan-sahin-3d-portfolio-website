@@ -4,6 +4,8 @@ import type { AtlasTextures } from "./atlasTextures";
 
 /** The atlas pictures carry roughness and metalness; the scalars only scale them (glTF: both 1). */
 const ATLAS_SURFACE = { roughness: 1, metalness: 1 } as const;
+/** The surface of a colour-only atlas (docs/adr/0024): painted wood, plastic and cloth. */
+const COLOR_ONLY_SURFACE = { roughness: 0.78, metalness: 0 } as const;
 
 /**
  * The normal maps are in the glTF convention (green up) and are not flipped on upload
@@ -28,9 +30,9 @@ export function createAtlasMaterial(textures: AtlasTextures): MeshStandardMateri
     ...(textures.normal
       ? { normalMap: textures.normal, normalScale: GLTF_NORMAL_SCALE.clone() }
       : {}),
-    roughnessMap: textures.orm,
-    metalnessMap: textures.orm,
-    ...ATLAS_SURFACE,
+    ...(textures.orm
+      ? { roughnessMap: textures.orm, metalnessMap: textures.orm, ...ATLAS_SURFACE }
+      : COLOR_ONLY_SURFACE),
     // The sources are double-sided surfaces (a table top, a cushion): after the simplification some
     // of their triangles face against their normals, which a front-face-only material would cut out.
     side: DoubleSide,

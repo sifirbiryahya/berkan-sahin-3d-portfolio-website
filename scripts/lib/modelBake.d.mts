@@ -94,6 +94,7 @@ export function partByColor(
   texel: [number, number, number],
 ): string | undefined;
 export function srgbToLinear(value: number): number;
+export function linearToSrgbByte(value: number): number;
 export function hexToLinear(hex: string): [number, number, number];
 export function sampleTexture(
   image: RawImage,

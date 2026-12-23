@@ -8,14 +8,17 @@
 import sharp from "sharp";
 
 import { innerRect } from "./atlasBake.mjs";
+import { applyRemaps, linearToSrgbByte, srgbToLinear } from "./modelBake.mjs";
 
 const CHANNELS = 3;
+const BYTE_MAX = 255;
 const WEBP_EFFORT = 4;
 
 /**
  * @typedef {object} TileImage
  * @property {import("./atlasBake.mjs").Placement} placement
- * @property {string | null} file the picture to put in the tile (null: the tile is filled with `fill`)
+ * @property {string | Uint8Array | null} file the picture to put in the tile, a file or its bytes (null: the tile is one colour)
+ * @property {readonly [number, number, number]} [color] the colour of a tile without a picture (default `fill`)
  */
 
 /**
@@ -51,7 +54,8 @@ export async function composeAtlas(options) {
   const { tiles, layout, referenceSize, atlasSize, fill } = options;
   const scaled = scaledLayout(layout, referenceSize, atlasSize);
   const composites = [];
-  for (const { placement, file } of tiles) {
+  for (const { placement, file, color } of tiles) {
+    const plain = color ?? fill;
     const rect = innerRect(placement, scaled.tile, scaled.padding);
     const size = placement.cells * scaled.tile;
     const left = placement.col * scaled.tile;
@@ -66,7 +70,7 @@ export async function composeAtlas(options) {
             width: rect.size,
             height: rect.size,
             channels: CHANNELS,
-            background: { r: fill[0], g: fill[1], b: fill[2] },
+            background: { r: plain[0], g: plain[1], b: plain[2] },
           },
         });
     const padded = await picture
@@ -100,6 +104,30 @@ export async function composeAtlas(options) {
     .composite(composites)
     .removeAlpha()
     .raw()
+    .toBuffer();
+}
+
+/**
+ * A picture with some of its colours swapped (`remap` of the manifest row, as in the vertex-colour
+ * bake), made `edge` pixels wide and high first: no pixel is recoloured that the atlas does not keep.
+ * @param {Uint8Array} bytes @param {number} edge @param {readonly any[]} remaps
+ * @returns {Promise<Buffer>} a PNG
+ */
+export async function recolorPicture(bytes, edge, remaps) {
+  const { data, info } = await sharp(bytes)
+    .removeAlpha()
+    .toColourspace("srgb")
+    .resize(edge, edge, { fit: "fill", kernel: "lanczos3" })
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  for (let i = 0; i + 2 < data.length; i += info.channels) {
+    const texel = [0, 1, 2].map((c) => srgbToLinear(data[i + c] / BYTE_MAX));
+    applyRemaps(texel, remaps).forEach((value, c) => {
+      data[i + c] = linearToSrgbByte(value);
+    });
+  }
+  return sharp(data, { raw: { width: info.width, height: info.height, channels: info.channels } })
+    .png()
     .toBuffer();
 }
 

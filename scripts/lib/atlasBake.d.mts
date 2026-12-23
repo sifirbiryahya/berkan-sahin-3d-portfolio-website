@@ -52,5 +52,5 @@ export function placeTiles(
 ): Placement[];
 export function innerRect(placement: Placement, tile: number, padding: number): TileRect;
 export function remapUvs(uvs: readonly number[], rect: TileRect, atlasSize: number): number[];
-export function writeAtlasGlb(part: AtlasPart): Buffer;
+export function writeAtlasGlb(part: AtlasPart, options?: { quantize?: boolean }): Buffer;
 export function readAtlasGlb(bytes: Uint8Array): AtlasPart;

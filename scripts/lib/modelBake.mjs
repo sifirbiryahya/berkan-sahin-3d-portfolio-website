@@ -65,6 +65,16 @@ export function srgbToLinear(value) {
     : ((value + SRGB_OFFSET) / SRGB_SCALE) ** SRGB_GAMMA;
 }
 
+/** @param {number} value 0..1 linear @returns {number} an sRGB byte, 0..255 */
+export function linearToSrgbByte(value) {
+  const clamped = Math.min(1, Math.max(0, value));
+  const srgb =
+    clamped <= SRGB_LINEAR_CUTOFF / SRGB_LINEAR_DIVISOR
+      ? clamped * SRGB_LINEAR_DIVISOR
+      : SRGB_SCALE * clamped ** (1 / SRGB_GAMMA) - SRGB_OFFSET;
+  return Math.round(srgb * BYTE_MAX);
+}
+
 /** @param {string} hex "#rrggbb" (sRGB) @returns {[number, number, number]} linear rgb */
 export function hexToLinear(hex) {
   const match = HEX_COLOR.exec(hex);
@@ -502,6 +512,55 @@ export function insideBox(box, x, y, z) {
  * @property {BakeStats} [stats]
  */
 
+/** The world matrix of every node of the scene, by node index. */
+function worldMatrices(json) {
+  const world = new Map();
+  const visit = (index, parent) => {
+    const matrix = multiply(parent, nodeMatrix(json.nodes[index]));
+    world.set(index, matrix);
+    for (const child of json.nodes[index].children ?? []) visit(child, matrix);
+  };
+  for (const root of json.scenes?.[json.scene ?? 0]?.nodes ?? []) visit(root, IDENTITY);
+  return world;
+}
+
+/**
+ * The vertices of a skinned primitive in the pose the file stands in (a sitting teddy bear is stored
+ * lying in its bind pose): each vertex moved by its joints. The result is in world space, so the
+ * node's own matrix no longer applies (glTF 2.0, "Skins").
+ */
+function posed(doc, skin, primitive, world) {
+  const { attributes } = primitive;
+  const read = (name) => readAccessor(doc, attributes[name]);
+  const [position, normal, joints, weights] = ["POSITION", "NORMAL", "JOINTS_0", "WEIGHTS_0"].map(
+    read,
+  );
+  const inverse = readAccessor(doc, skin.inverseBindMatrices).array;
+  const bones = skin.joints.map((joint, index) =>
+    multiply(world.get(joint), [...inverse.slice(index * 16, index * 16 + 16)]),
+  );
+  const out = { positions: [], normals: [] };
+  for (let i = 0; i < position.count; i += 1) {
+    const blend = new Array(16).fill(0);
+    for (let k = 0; k < 4; k += 1) {
+      const weight = weights.array[i * 4 + k] ?? 0;
+      const bone = bones[joints.array[i * 4 + k] ?? 0];
+      if (weight > 0) for (let m = 0; m < 16; m += 1) blend[m] += weight * bone[m];
+    }
+    const turn = normalMatrix(blend);
+    const [x, y, z] = [0, 1, 2].map((c) => position.array[i * 3 + c] ?? 0);
+    const [nx, ny, nz] = [0, 1, 2].map((c) => normal.array[i * 3 + c] ?? 0);
+    for (let r = 0; r < 3; r += 1) {
+      out.positions.push(blend[r] * x + blend[4 + r] * y + blend[8 + r] * z + blend[12 + r]);
+      out.normals.push(turn[r * 3] * nx + turn[r * 3 + 1] * ny + turn[r * 3 + 2] * nz);
+    }
+  }
+  return {
+    position: { array: out.positions, count: position.count, size: 3 },
+    normal: { array: out.normals, count: position.count, size: 3 },
+  };
+}
+
 /**
  * Walk the scene graph and collect every triangle primitive with the world matrix of its node and
  * the part it belongs to: the part whose `nodes` hold the node or an ancestor, else the part whose
@@ -531,6 +590,7 @@ export function collectPrimitives(doc, partSpecs, filter = {}) {
   const byNode = (nodeName) => partSpecs.find((spec) => spec.nodes?.includes(nodeName))?.name;
   const byMaterial = (materialName) =>
     partSpecs.find((spec) => spec.materials?.includes(materialName))?.name;
+  const world = (json.skins ?? []).length > 0 ? worldMatrices(json) : null;
   const visit = (nodeIndex, parentMatrix, part, kept) => {
     const node = json.nodes[nodeIndex];
     if (dropNodes.includes(node.name)) return;
@@ -551,7 +611,11 @@ export function collectPrimitives(doc, partSpecs, filter = {}) {
         if (materialName !== undefined && dropMaterials.includes(materialName)) continue;
         const owner =
           here !== BODY_PART ? here : ((materialName && byMaterial(materialName)) ?? BODY_PART);
-        found.push({ primitive, matrix, part: owner, node: node.name, materialName });
+        const base = { primitive, part: owner, node: node.name, materialName };
+        const skin = node.skin === undefined ? undefined : json.skins?.[node.skin];
+        if (skin && world && primitive.attributes.JOINTS_0 !== undefined) {
+          found.push({ ...base, matrix: IDENTITY, posed: posed(doc, skin, primitive, world) });
+        } else found.push({ ...base, matrix });
       }
     }
     for (const child of node.children ?? []) visit(child, matrix, here, inside);
@@ -782,7 +846,7 @@ export function bakeGlb(options) {
   const prepared = primitives.map((found) => ({
     ...found,
     world: multiply(turn, found.matrix),
-    position: readAccessor(doc, found.primitive.attributes.POSITION),
+    position: found.posed?.position ?? readAccessor(doc, found.primitive.attributes.POSITION),
   }));
   for (const entry of prepared) entry.positions = transformPositions(entry.position, entry.world);
 
@@ -829,14 +893,14 @@ export function bakeGlb(options) {
 
   for (const [
     entryIndex,
-    { primitive, part, node, materialName, world, position, positions },
+    { primitive, part, node, materialName, world, position, positions, posed: pose },
   ] of prepared.entries()) {
     const normalMat = normalMatrix(world);
     const flip = determinant3(world) < 0;
     if (primitive.attributes.NORMAL === undefined) {
       throw new Error(`Node "${node}" has no normals`);
     }
-    const normal = readAccessor(doc, primitive.attributes.NORMAL);
+    const normal = pose?.normal ?? readAccessor(doc, primitive.attributes.NORMAL);
     const vertexColor =
       primitive.attributes.COLOR_0 === undefined
         ? null
@@ -1078,10 +1142,10 @@ export function padTo(length) {
 }
 
 /** Stride of a quantized vertex attribute: three bytes and one of padding (glTF aligns elements to 4 bytes). */
-const QUANTIZED_STRIDE = 4;
+export const QUANTIZED_STRIDE = 4;
 const SIGNED_BYTE_MAX = 127;
 /** The extension that lets NORMAL be a normalised byte (three's GLTFLoader reads it). */
-const MESH_QUANTIZATION = "KHR_mesh_quantization";
+export const MESH_QUANTIZATION = "KHR_mesh_quantization";
 
 /**
  * Three components per vertex packed into bytes with a padding byte: signed (-1..1 -> -127..127) or

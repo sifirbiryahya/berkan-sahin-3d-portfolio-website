@@ -45,7 +45,8 @@ export const BUDGET = {
    * beam, markers) and its lights (sky light, the window's sun, a few lamps without shadows).
    * `textureMegabytes` is the whole room view: the scene's textures stay resident (the square is
    * hidden, not torn down), plus the projection's picture, the room's sun shadow (docs/adr/0014),
-   * the window's view (docs/adr/0017) and the atlas pictures of the furniture (docs/adr/0022).
+   * the window's view (docs/adr/0017) and the atlas pictures of the furniture (docs/adr/0022) and
+   * of the districts (the fun fair's alone is 21 MB on the desktop tiers, docs/adr/0024).
    * `triangles` and `textureMegabytes` are per tier (`budgetRoomTriangles`,
    * `budgetRoomTextureMegabytes`).
    */
@@ -54,7 +55,7 @@ export const BUDGET = {
     meshes: 24,
     drawCalls: 40,
     lights: 4,
-    textureMegabytes: { low: 60, medium: 100, high: 100 },
+    textureMegabytes: { low: 60, medium: 122, high: 122 },
   },
   /** One house, merged: triangles, meshes (= draw calls) and materials. */
   house: { triangles: 4000, meshes: 6, materials: 6 },

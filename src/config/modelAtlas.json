@@ -156,6 +156,27 @@
           "orm": 256
         }
       }
+    },
+    "fair": {
+      "tile": 64,
+      "padding": 8,
+      "sizes": {
+        "low": {
+          "color": 1024,
+          "normal": 0,
+          "orm": 0
+        },
+        "medium": {
+          "color": 2048,
+          "normal": 0,
+          "orm": 0
+        },
+        "high": {
+          "color": 2048,
+          "normal": 0,
+          "orm": 0
+        }
+      }
     }
   }
 }

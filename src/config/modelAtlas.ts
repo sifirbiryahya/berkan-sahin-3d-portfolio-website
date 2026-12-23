@@ -33,8 +33,8 @@ const tierSizes = z.object({
   color: pixels.positive(),
   /** Edge of the normal atlas; 0 = the tier has none. */
   normal: pixels,
-  /** Edge of the orm atlas. */
-  orm: pixels.positive(),
+  /** Edge of the orm atlas; 0 = the group has none (a colour-only atlas, docs/adr/0024). */
+  orm: pixels,
 });
 
 const groupSchema = z.object({
@@ -98,7 +98,7 @@ export function atlasGroup(name: string): AtlasGroupConfig | undefined {
 export function atlasUrls(
   group: string,
   tier: QualityTier,
-): { color: string; normal: string | null; orm: string } {
+): { color: string; normal: string | null; orm: string | null } {
   const config = atlasGroup(group);
   if (!config) throw new Error(`Unknown atlas group "${group}"`);
   const sizes = config.sizes[tier];
@@ -107,7 +107,7 @@ export function atlasUrls(
     color: `/models/atlas/${group}-color${lowColor ? ".low" : ""}.webp`,
     normal:
       sizes.normal > 0 && QUALITY[tier].normalMaps ? `/models/atlas/${group}-normal.webp` : null,
-    orm: `/models/atlas/${group}-orm.webp`,
+    orm: sizes.orm > 0 ? `/models/atlas/${group}-orm.webp` : null,
   };
 }
 
@@ -120,8 +120,8 @@ export function atlasFiles(
   const { low, medium } = config.sizes;
   const files: { file: string; map: AtlasMap; size: number }[] = [
     { file: `${group}-color.webp`, map: "color", size: medium.color },
-    { file: `${group}-orm.webp`, map: "orm", size: medium.orm },
   ];
+  if (medium.orm > 0) files.push({ file: `${group}-orm.webp`, map: "orm", size: medium.orm });
   if (medium.normal > 0) {
     files.push({ file: `${group}-normal.webp`, map: "normal", size: medium.normal });
   }

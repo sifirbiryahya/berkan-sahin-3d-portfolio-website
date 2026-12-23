@@ -1,3 +1,5 @@
+import type { DropSpec, Remap } from "./modelBake.mjs";
+
 export interface AtlasGroupSizes {
   color: number;
   normal: number;
@@ -27,7 +29,16 @@ export interface AtlasEntry {
   offset: [number, number, number];
   maxTriangles: number;
   lowTriangles?: number | undefined;
-  atlas: { group: string; tile?: number | undefined };
+  atlas: {
+    group: string;
+    tile?: number | undefined;
+    tiles?: Record<string, number> | undefined;
+  };
+  recolor?: Record<string, string> | undefined;
+  remap?: Remap[] | undefined;
+  drop?: DropSpec | undefined;
+  keepNodes?: string[] | undefined;
+  quantize?: boolean | undefined;
 }
 
 export interface AtlasRow {
@@ -36,6 +47,9 @@ export interface AtlasRow {
   lowTriangles: number | null;
   kb: string;
   lowKb: string | null;
+  size: { width: number; height: number; depth: number };
+  /** Triangles that span more than one repeat of their picture (their corners were clamped). */
+  clamped: number;
 }
 
 export function resolveInside(directory: string, uri: string): string;
@@ -48,7 +62,7 @@ export function bakeAtlasGroups(options: {
   config: AtlasConfigJson;
   sourceDir: string;
   outDir: string;
-  check?: (file: string) => void;
+  check?: (file: string, entry: AtlasEntry, glb: Uint8Array | null) => void;
 }): Promise<{
   rows: AtlasRow[];
   atlases: { file: string; size: number; kb: string }[];

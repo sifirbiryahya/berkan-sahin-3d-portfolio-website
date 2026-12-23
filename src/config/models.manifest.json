@@ -54,6 +54,11 @@
       "title": "Sketchfab (gym)",
       "url": "https://sketchfab.com/3d-models",
       "localSources": true
+    },
+    "sketchfab-lunapark": {
+      "title": "Sketchfab (fun fair)",
+      "url": "https://sketchfab.com/3d-models",
+      "localSources": true
     }
   },
   "models": [
@@ -2506,6 +2511,758 @@
       ],
       "quantize": true,
       "autoGlass": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "fair-wheel-frame",
+      "pack": "sketchfab-lunapark",
+      "source": "ferris_wheel.glb",
+      "scale": 0.0037,
+      "centerXZ": false,
+      "groundY": false,
+      "maxTriangles": 9000,
+      "lowTriangles": 2600,
+      "yawDeg": 90,
+      "offset": [0, -16.3688, 0],
+      "keepNodes": [
+        "Torus001_Material #43_0",
+        "Cylinder001_Material #43_0",
+        "Torus002_Material #43_0",
+        "Line008_Material #41_0",
+        "Line009_Material #41_0",
+        "Line010_Material #41_0",
+        "Line011_Material #41_0",
+        "Line078_Material #41_0",
+        "Line079_Material #41_0",
+        "Line080_Material #41_0",
+        "Line081_Material #41_0",
+        "Line082_Material #41_0",
+        "Line083_Material #41_0",
+        "Line084_Material #41_0",
+        "Line085_Material #41_0",
+        "Line086_Material #41_0",
+        "Line087_Material #41_0",
+        "Line088_Material #41_0",
+        "Line089_Material #41_0",
+        "Line090_Material #41_0",
+        "Line091_Material #41_0",
+        "Line092_Material #41_0",
+        "Line093_Material #41_0",
+        "Line094_Material #41_0",
+        "Line095_Material #41_0",
+        "Line096_Material #41_0",
+        "Line097_Material #41_0",
+        "Line098_Material #41_0",
+        "Line099_Material #41_0",
+        "Line100_Material #41_0",
+        "Line101_Material #41_0",
+        "Line102_Material #41_0",
+        "Line103_Material #41_0",
+        "Line104_Material #41_0",
+        "Line105_Material #41_0",
+        "Line106_Material #41_0",
+        "Line107_Material #41_0",
+        "Line108_Material #41_0",
+        "Line109_Material #41_0",
+        "Line110_Material #41_0",
+        "Line111_Material #41_0",
+        "Line112_Material #41_0",
+        "Line113_Material #41_0",
+        "Line114_Material #41_0",
+        "Line115_Material #41_0",
+        "Line116_Material #41_0",
+        "Line117_Material #41_0",
+        "Line118_Material #41_0",
+        "Line119_Material #41_0",
+        "Line120_Material #41_0",
+        "Line121_Material #41_0",
+        "Line122_Material #41_0",
+        "Line124_Material #41_0",
+        "Line125_Material #41_0",
+        "Line126_Material #41_0",
+        "Line127_Material #41_0",
+        "Line128_Material #41_0",
+        "Line129_Material #41_0",
+        "Object046_Material #47_0",
+        "Object045_Material #46_0",
+        "Star001_Material #45_0",
+        "Shape013_Material #48_0"
+      ],
+      "recolor": {
+        "Material_43": "#d8d2c4",
+        "Material_41": "#e6dcc6"
+      },
+      "material": "flat",
+      "quantize": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "fair-wheel-cabin",
+      "pack": "sketchfab-lunapark",
+      "source": "ferris_wheel.glb",
+      "scale": 0.0037,
+      "centerXZ": false,
+      "groundY": false,
+      "maxTriangles": 1300,
+      "lowTriangles": 260,
+      "yawDeg": 90,
+      "offset": [-10.5058, -16.3688, 0],
+      "keepNodes": [
+        "Box002_Material #41_0",
+        "Box003_Material #41_0",
+        "Box004_Material #41_0",
+        "Cylinder006_Material #42_0",
+        "Cylinder004_Material #41_0",
+        "Cylinder005_Material #41_0",
+        "Box006_Material #41_0",
+        "Line004_Material #41_0",
+        "Line006_Material #41_0",
+        "Line007_Material #41_0",
+        "Box001_Material #41_0",
+        "Line003_planks_0",
+        "Line002_planks_0",
+        "Box005_planks_0",
+        "Shape001_Material #27_0",
+        "Object009_Material #27_0",
+        "Object010_Material #28_0",
+        "Object010_Material #29_0",
+        "Object011_Material #27_0"
+      ],
+      "recolor": {
+        "Material_41": "#ffffff",
+        "Material_27": "#a8231f",
+        "Material_28": "#7a4f2a",
+        "Material_29": "#7a4f2a",
+        "Material_42": "#3a3f46"
+      },
+      "material": "flat",
+      "quantize": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "fair-wheel-stand",
+      "pack": "sketchfab-lunapark",
+      "source": "ferris_wheel.glb",
+      "scale": 0.0037,
+      "centerXZ": false,
+      "groundY": true,
+      "maxTriangles": 7000,
+      "lowTriangles": 2000,
+      "yawDeg": 90,
+      "keepNodes": [
+        "Object001_house_0",
+        "Object002_house_0",
+        "Object005_Material #2_0",
+        "Object005_Material #14_0",
+        "Plane001__0",
+        "Plane002_Material #14_0",
+        "Object007_Material #2_0",
+        "Object008_planks_0",
+        "Plane003_house_0",
+        "Cylinder003_house_0",
+        "Box007_Material #44_0",
+        "Line130_Material #43_0",
+        "Line131_Material #43_0",
+        "Line132_perila_0",
+        "Line133_perila_0",
+        "Line134_perila_0",
+        "Line135_perila_0",
+        "Line136_perila_0",
+        "Line137_perila_0",
+        "Line138_perila_0",
+        "Line139_perila_0",
+        "Line140_perila_0",
+        "Line141_perila_0",
+        "Line142_perila_0",
+        "Line143_perila_0",
+        "Line144_perila_0",
+        "Line145_perila_0",
+        "Line146_perila_0",
+        "Line147_perila_0",
+        "Line148_perila_0"
+      ],
+      "recolor": {
+        "Material_43": "#d8d2c4",
+        "Material_2": "#2f4a63",
+        "Material_14": "#a9713a",
+        "Material_44": "#4a4f55"
+      },
+      "material": "flat",
+      "quantize": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "fair-carousel-garden",
+      "pack": "sketchfab-lunapark",
+      "source": "wip_cgma_merry-go-round_carousel.glb",
+      "scale": 1.1,
+      "centerXZ": false,
+      "groundY": false,
+      "maxTriangles": 6000,
+      "lowTriangles": 2600,
+      "yawDeg": -103,
+      "offset": [0, -0.75, 0],
+      "drop": {
+        "materials": ["Tent", "Grass", "horse_white", "Horse_black"]
+      },
+      "atlas": {
+        "group": "fair",
+        "tile": 256,
+        "tiles": {
+          "surfaceShader3": 512,
+          "Ground": 256
+        }
+      },
+      "quantize": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "fair-carousel-top",
+      "pack": "sketchfab-lunapark",
+      "source": "wip_cgma_merry-go-round_carousel.glb",
+      "scale": 1.1,
+      "centerXZ": false,
+      "groundY": false,
+      "maxTriangles": 11000,
+      "lowTriangles": 4200,
+      "yawDeg": 4.7023,
+      "offset": [0, -0.75, 0],
+      "drop": {
+        "nodes": [
+          "polySurface428_Tent_0",
+          "big_bulb49_Tent_0",
+          "big_bulb50_Tent_0",
+          "big_bulb51_Tent_0",
+          "big_bulb52_Tent_0",
+          "big_bulb53_Tent_0",
+          "big_bulb54_Tent_0",
+          "big_bulb55_Tent_0",
+          "big_bulb56_Tent_0",
+          "big_bulb57_Tent_0",
+          "big_bulb58_Tent_0",
+          "big_bulb59_Tent_0",
+          "big_bulb34_Tent_0"
+        ],
+        "materials": ["surfaceShader3", "Ground", "Grass", "horse_white", "Horse_black"]
+      },
+      "atlas": {
+        "group": "fair",
+        "tile": 512
+      },
+      "quantize": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "fair-horse-white",
+      "pack": "sketchfab-lunapark",
+      "source": "wip_cgma_merry-go-round_carousel.glb",
+      "scale": 1.1,
+      "centerXZ": false,
+      "groundY": true,
+      "maxTriangles": 1300,
+      "lowTriangles": 380,
+      "yawDeg": -85.2977,
+      "offset": [3.9113, 0, 0],
+      "keepNodes": ["feather8_horse_white_0"],
+      "atlas": {
+        "group": "fair",
+        "tile": 256
+      },
+      "quantize": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "fair-horse-black",
+      "pack": "sketchfab-lunapark",
+      "source": "wip_cgma_merry-go-round_carousel.glb",
+      "scale": 1.1,
+      "centerXZ": false,
+      "groundY": true,
+      "maxTriangles": 1300,
+      "lowTriangles": 380,
+      "yawDeg": -55.346,
+      "offset": [2.4078, 0, 0],
+      "keepNodes": ["feather13_Horse_black_0"],
+      "atlas": {
+        "group": "fair",
+        "tile": 256
+      },
+      "quantize": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "fair-ship",
+      "pack": "sketchfab-lunapark",
+      "source": "pirate_ship.glb",
+      "scale": 0.8,
+      "centerXZ": true,
+      "groundY": true,
+      "maxTriangles": 6500,
+      "lowTriangles": 2200,
+      "atlas": {
+        "group": "fair",
+        "tile": 256
+      },
+      "quantize": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "fair-coaster-track",
+      "pack": "sketchfab-lunapark",
+      "source": "roller_coaster.glb",
+      "scale": 2.3,
+      "centerXZ": true,
+      "groundY": true,
+      "maxTriangles": 20000,
+      "lowTriangles": 5000,
+      "yawDeg": 90,
+      "drop": {
+        "materials": ["carrinho"]
+      },
+      "material": "flat",
+      "quantize": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "fair-coaster-cart",
+      "pack": "sketchfab-lunapark",
+      "source": "abandonded_roller_coaster_cart.glb",
+      "scale": 1,
+      "centerXZ": true,
+      "groundY": true,
+      "maxTriangles": 2600,
+      "lowTriangles": 900,
+      "yawDeg": -90,
+      "atlas": {
+        "group": "fair",
+        "tile": 256,
+        "tiles": {
+          "lambert1": 128
+        }
+      },
+      "quantize": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "fair-bumper-car",
+      "pack": "sketchfab-lunapark",
+      "source": "bumper_car_unity3d.glb",
+      "scale": 0.21,
+      "centerXZ": true,
+      "groundY": true,
+      "maxTriangles": 2800,
+      "lowTriangles": 650,
+      "atlas": {
+        "group": "fair",
+        "tile": 128,
+        "tiles": {
+          "BumperCarBody_11": 256
+        }
+      },
+      "quantize": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "fair-tent",
+      "pack": "sketchfab-lunapark",
+      "source": "circus_tent.glb",
+      "scale": 170,
+      "centerXZ": true,
+      "groundY": true,
+      "maxTriangles": 6000,
+      "lowTriangles": 2000,
+      "material": "flat",
+      "quantize": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "fair-funhouse",
+      "pack": "sketchfab-lunapark",
+      "source": "fun_house.glb",
+      "scale": 1.1,
+      "centerXZ": true,
+      "groundY": true,
+      "maxTriangles": 6000,
+      "lowTriangles": 1700,
+      "drop": {
+        "nodes": ["sky_sky_0", "Plane8126_grass_0", "Plane008_Material #42_0", "Line014_tinsel_0"]
+      },
+      "atlas": {
+        "group": "fair",
+        "tile": 512,
+        "tiles": {
+          "tinsel": 256
+        }
+      },
+      "quantize": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "fair-ticket-booth",
+      "pack": "sketchfab-lunapark",
+      "source": "ticket_booth.glb",
+      "scale": 0.0125,
+      "centerXZ": true,
+      "groundY": true,
+      "maxTriangles": 3000,
+      "lowTriangles": 1000,
+      "drop": {
+        "materials": ["cristal"]
+      },
+      "atlas": {
+        "group": "fair",
+        "tile": 512,
+        "tiles": {
+          "bombillas": 128
+        }
+      },
+      "quantize": true,
+      "licence": "cc-by-4.0",
+      "remap": [
+        {
+          "from": "#3a2a7a",
+          "to": "#23486b",
+          "tolerance": 0.13,
+          "mode": "shade"
+        }
+      ]
+    },
+    {
+      "id": "fair-booth-striped",
+      "pack": "sketchfab-lunapark",
+      "source": "ticket_booth_striped.glb",
+      "scale": 0.24,
+      "centerXZ": true,
+      "groundY": true,
+      "maxTriangles": 3000,
+      "lowTriangles": 1300,
+      "material": "flat",
+      "quantize": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "fair-stall-red",
+      "pack": "sketchfab-lunapark",
+      "source": "side_stalls.glb",
+      "scale": 0.27,
+      "centerXZ": true,
+      "groundY": true,
+      "maxTriangles": 600,
+      "lowTriangles": 300,
+      "keepNodes": [
+        "Cube.030_black_metal_0",
+        "table_supporter.004_black_metal_0",
+        "Cube.031_black_metal_0",
+        "Cube.032_black_metal_0",
+        "Cube.033_black_metal_0",
+        "table_supporter.005_black_metal_0",
+        "table.002_wood_0",
+        "Cube.034_black_metal_0",
+        "Cube.035_black_metal_0",
+        "Cube.036_black_metal_0",
+        "Cube.037_black_metal_0",
+        "Cube.038_black_metal_0",
+        "Cube.039_black_metal_0",
+        "Cube.040_black_metal_0",
+        "Cube.041_black_metal_0",
+        "Cube.042_black_metal_0",
+        "Cube.043_black_metal_0",
+        "Cube.044_black_metal_0",
+        "banner.006_red_strip_0",
+        "banner.007_red_strip_0",
+        "banner.008_red_strip_0"
+      ],
+      "atlas": {
+        "group": "fair",
+        "tile": 256,
+        "tiles": {
+          "wood": 128
+        }
+      },
+      "quantize": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "fair-stall-blue",
+      "pack": "sketchfab-lunapark",
+      "source": "side_stalls.glb",
+      "scale": 0.27,
+      "centerXZ": true,
+      "groundY": true,
+      "maxTriangles": 600,
+      "lowTriangles": 300,
+      "keepNodes": [
+        "Cube_black_metal_0",
+        "table_supporter_black_metal_0",
+        "Cube.002_black_metal_0",
+        "Cube.003_black_metal_0",
+        "Cube.004_black_metal_0",
+        "table_supporter.001_black_metal_0",
+        "table_wood_0",
+        "Cube.006_black_metal_0",
+        "Cube.007_black_metal_0",
+        "Cube.008_black_metal_0",
+        "Cube.009_black_metal_0",
+        "Cube.010_black_metal_0",
+        "Cube.011_black_metal_0",
+        "Cube.012_black_metal_0",
+        "Cube.013_black_metal_0",
+        "Cube.014_black_metal_0",
+        "Cube.015_black_metal_0",
+        "Cube.016_black_metal_0",
+        "banner.001_blue_strip_0",
+        "banner.002_blue_strip_0",
+        "banner_blue_strip_0"
+      ],
+      "atlas": {
+        "group": "fair",
+        "tile": 256,
+        "tiles": {
+          "wood": 128
+        }
+      },
+      "quantize": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "fair-stall-yellow",
+      "pack": "sketchfab-lunapark",
+      "source": "side_stalls.glb",
+      "scale": 0.27,
+      "centerXZ": true,
+      "groundY": true,
+      "maxTriangles": 600,
+      "lowTriangles": 300,
+      "keepNodes": [
+        "Cube.001_black_metal_0",
+        "table_supporter.002_black_metal_0",
+        "Cube.005_black_metal_0",
+        "Cube.017_black_metal_0",
+        "Cube.018_black_metal_0",
+        "table_supporter.003_black_metal_0",
+        "table.001_wood_0",
+        "Cube.019_black_metal_0",
+        "Cube.020_black_metal_0",
+        "Cube.021_black_metal_0",
+        "Cube.022_black_metal_0",
+        "Cube.023_black_metal_0",
+        "Cube.024_black_metal_0",
+        "Cube.025_black_metal_0",
+        "Cube.026_black_metal_0",
+        "Cube.027_black_metal_0",
+        "Cube.028_black_metal_0",
+        "Cube.029_black_metal_0",
+        "banner.003_yellow_strip_0",
+        "banner.004_yellow_strip_0",
+        "banner.005_yellow_strip_0"
+      ],
+      "atlas": {
+        "group": "fair",
+        "tile": 256,
+        "tiles": {
+          "wood": 128
+        }
+      },
+      "quantize": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "fair-cart-hotdog",
+      "pack": "sketchfab-lunapark",
+      "source": "new_york_hot_dog_cart.glb",
+      "scale": 1.1,
+      "centerXZ": true,
+      "groundY": true,
+      "maxTriangles": 3600,
+      "lowTriangles": 1000,
+      "atlas": {
+        "group": "fair",
+        "tile": 512,
+        "tiles": {
+          "props": 256
+        }
+      },
+      "quantize": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "fair-cart-coffee",
+      "pack": "sketchfab-lunapark",
+      "source": "coffee_cart.glb",
+      "scale": 0.62,
+      "centerXZ": true,
+      "groundY": true,
+      "maxTriangles": 7000,
+      "lowTriangles": 1700,
+      "atlas": {
+        "group": "fair",
+        "tile": 256,
+        "tiles": {
+          "vehicle": 512,
+          "coffee-machine": 128,
+          "grinding": 128,
+          "chair": 128
+        }
+      },
+      "quantize": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "fair-cart-popcorn",
+      "pack": "sketchfab-lunapark",
+      "source": "popcorn_cart.glb",
+      "scale": 1.35,
+      "centerXZ": false,
+      "groundY": true,
+      "maxTriangles": 6000,
+      "lowTriangles": 1400,
+      "drop": {
+        "materials": ["glas", "POPCORN"],
+        "boxes": [
+          {
+            "min": [-4, -1, -3],
+            "max": [-0.95, 4, 3]
+          }
+        ]
+      },
+      "atlas": {
+        "group": "fair",
+        "tile": 512,
+        "tiles": {
+          "DETAILS": 256
+        }
+      },
+      "quantize": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "fair-claw",
+      "pack": "sketchfab-lunapark",
+      "source": "claw_machine.glb",
+      "scale": 0.55,
+      "centerXZ": true,
+      "groundY": true,
+      "maxTriangles": 4000,
+      "lowTriangles": 1000,
+      "drop": {
+        "materials": ["blinn4", "lambert11"]
+      },
+      "atlas": {
+        "group": "fair",
+        "tile": 512,
+        "tiles": {
+          "lambert10": 128
+        }
+      },
+      "quantize": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "fair-basketball",
+      "pack": "sketchfab-lunapark",
+      "source": "basketball_arcade_.blend_free_low_poly_v1.0.glb",
+      "scale": 0.016,
+      "centerXZ": true,
+      "groundY": true,
+      "maxTriangles": 3000,
+      "lowTriangles": 1300,
+      "drop": {
+        "materials": ["Backdrop", "Netting"]
+      },
+      "atlas": {
+        "group": "fair",
+        "tile": 256,
+        "tiles": {
+          "BasketballBase": 64,
+          "BasketballNet": 64,
+          "BasketballOrangeMetal": 64,
+          "BasketBall": 128
+        }
+      },
+      "quantize": true,
+      "licence": "cc-by-4.0",
+      "remap": [
+        {
+          "from": "#5a10b0",
+          "to": "#1d3f63",
+          "tolerance": 0.25,
+          "mode": "shade"
+        },
+        {
+          "from": "#900078",
+          "to": "#1d3f63",
+          "tolerance": 0.16,
+          "mode": "shade"
+        }
+      ]
+    },
+    {
+      "id": "fair-bear-brown",
+      "pack": "sketchfab-lunapark",
+      "source": "teddy_bears.glb",
+      "scale": 0.22,
+      "centerXZ": true,
+      "groundY": true,
+      "maxTriangles": 1600,
+      "lowTriangles": 450,
+      "keepNodes": ["Object_7", "Object_8", "Object_9", "Object_10"],
+      "material": "flat",
+      "quantize": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "fair-bear-white",
+      "pack": "sketchfab-lunapark",
+      "source": "teddy_bears.glb",
+      "scale": 0.22,
+      "centerXZ": true,
+      "groundY": true,
+      "maxTriangles": 2000,
+      "lowTriangles": 500,
+      "keepNodes": ["Object_26", "Object_27", "Object_28", "Object_29", "bow_bear__FRONT_427414_0"],
+      "material": "flat",
+      "quantize": true,
+      "licence": "cc-by-4.0"
+    },
+    {
+      "id": "fair-balloon-bunch",
+      "pack": "sketchfab-lunapark",
+      "source": "3d_cartoon_balloons.glb",
+      "scale": 4.5,
+      "centerXZ": true,
+      "groundY": true,
+      "maxTriangles": 2600,
+      "lowTriangles": 700,
+      "atlas": {
+        "group": "fair",
+        "tile": 128
+      },
+      "quantize": true,
+      "licence": "cc-by-4.0",
+      "remap": [
+        {
+          "from": "#f03090",
+          "to": "#1f9e8f",
+          "tolerance": 0.22,
+          "mode": "shade"
+        }
+      ]
+    },
+    {
+      "id": "fair-balloon",
+      "pack": "sketchfab-lunapark",
+      "source": "air_balloons.glb",
+      "scale": 1,
+      "centerXZ": true,
+      "groundY": true,
+      "maxTriangles": 300,
+      "lowTriangles": 120,
+      "keepNodes": ["Object_6"],
+      "recolor": {
+        "white": "#ffffff"
+      },
+      "material": "flat",
+      "quantize": true,
       "licence": "cc-by-4.0"
     }
   ]

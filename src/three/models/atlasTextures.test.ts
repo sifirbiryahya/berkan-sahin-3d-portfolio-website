@@ -40,7 +40,7 @@ describe("loadAtlasTextures", () => {
     ]);
     expect(medium.color.colorSpace).toBe(SRGBColorSpace);
     expect(medium.normal?.colorSpace).toBe(LinearSRGBColorSpace);
-    expect(medium.orm.colorSpace).toBe(LinearSRGBColorSpace);
+    expect(medium.orm?.colorSpace).toBe(LinearSRGBColorSpace);
     for (const texture of [medium.color, medium.normal, medium.orm]) {
       expect(texture?.flipY).toBe(false);
       expect(texture?.generateMipmaps).toBe(true);
@@ -54,6 +54,18 @@ describe("loadAtlasTextures", () => {
       "/models/atlas/room-about-orm.webp",
     ]);
     expect(low.normal).toBeNull();
+  });
+
+  it("loads only the colour picture of a colour-only group (docs/adr/0024)", async () => {
+    const loader = createPictureLoader();
+    const loaded: string[] = [];
+    vi.spyOn(loader, "loadAsync").mockImplementation((url: string) => {
+      loaded.push(url);
+      return Promise.resolve(new Texture());
+    });
+    const fair = await loadAtlasTextures("fair", "medium", loader);
+    expect(loaded).toEqual(["/models/atlas/fair-color.webp"]);
+    expect([fair.normal, fair.orm]).toEqual([null, null]);
   });
 });
 

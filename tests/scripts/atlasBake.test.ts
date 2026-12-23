@@ -7,7 +7,7 @@ import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { MODEL_ATLAS, atlasFiles } from "@/config/modelAtlas";
-import { MODEL_MANIFEST } from "@/config/models";
+import { MODEL_MANIFEST, MODEL_PACKS } from "@/config/models";
 
 import {
   UV_EPSILON,
@@ -351,15 +351,29 @@ describe("the atlas config mirrors", () => {
 const BAKE_TIMEOUT_MS = 180_000;
 
 describe("bakeAtlasGroups over the room models", () => {
-  const config = JSON.parse(
-    readFileSync(path.join(ROOT, "src", "config", "modelAtlas.json"), "utf8"),
-  ) as AtlasConfigJson;
   const manifest = JSON.parse(
     readFileSync(path.join(ROOT, "src", "config", "models.manifest.json"), "utf8"),
-  ) as { defaults: object; models: object[] };
+  ) as {
+    packs: Record<string, { localSources?: boolean }>;
+    defaults: object;
+    models: object[];
+  };
+  // The Sketchfab sources are not in git (docs/adr/0024), so only the tracked packs can be baked
+  // again anywhere; `glbAtlas.test.ts` tests that route on a hand-made file.
   const entries = manifest.models
     .map((raw) => ({ ...manifest.defaults, ...raw }) as unknown as AtlasEntry)
-    .filter((entry) => entry.atlas);
+    .filter((entry) => entry.atlas && !manifest.packs[entry.pack]?.localSources);
+  const every = JSON.parse(
+    readFileSync(path.join(ROOT, "src", "config", "modelAtlas.json"), "utf8"),
+  ) as AtlasConfigJson;
+  const config: AtlasConfigJson = {
+    ...every,
+    groups: Object.fromEntries(
+      Object.entries(every.groups).filter(([name]) =>
+        entries.some((entry) => entry.atlas.group === name),
+      ),
+    ),
+  };
   const options = (outDir: string) => ({
     entries,
     config,
@@ -479,9 +493,11 @@ describe("bakeAtlasGroups over the room models", () => {
     expect(triangles).toBeGreaterThanOrEqual(cap * (1 - TARGET_TOLERANCE));
   });
 
-  it("covers every atlas model of the manifest", () => {
+  it("covers every atlas model whose source is in git", () => {
     expect(entries.map((entry) => entry.id)).toEqual(
-      MODEL_MANIFEST.filter((entry) => entry.atlas).map((entry) => entry.id),
+      MODEL_MANIFEST.filter((entry) => entry.atlas && !MODEL_PACKS[entry.pack]?.localSources).map(
+        (entry) => entry.id,
+      ),
     );
   });
 });

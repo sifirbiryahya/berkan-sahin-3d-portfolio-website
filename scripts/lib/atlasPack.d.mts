@@ -1,8 +1,12 @@
 import type { Placement } from "./atlasBake.mjs";
+import type { Remap } from "./modelBake.mjs";
 
 export interface TileImage {
   placement: Placement;
-  file: string | null;
+  /** A file or its bytes; null: the tile is one colour. */
+  file: string | Uint8Array | null;
+  /** The colour of a tile without a picture (default: the fill). */
+  color?: readonly [number, number, number];
 }
 
 export function scaledLayout(
@@ -18,3 +22,8 @@ export function composeAtlas(options: {
   fill: readonly [number, number, number];
 }): Promise<Buffer>;
 export function encodeWebp(raw: Buffer, size: number, quality: number): Promise<Buffer>;
+export function recolorPicture(
+  bytes: Uint8Array,
+  edge: number,
+  remaps: readonly Remap[],
+): Promise<Buffer>;

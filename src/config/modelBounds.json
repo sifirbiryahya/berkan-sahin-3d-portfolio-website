@@ -223,5 +223,95 @@
     "width": 0.981,
     "height": 0.99,
     "depth": 0.087
+  },
+  "fair-carousel-garden": {
+    "width": 19.685,
+    "height": 4.488,
+    "depth": 19.426
+  },
+  "fair-carousel-top": {
+    "width": 10.267,
+    "height": 11.611,
+    "depth": 10.267
+  },
+  "fair-horse-white": {
+    "width": 0.558,
+    "height": 2.074,
+    "depth": 1.987
+  },
+  "fair-horse-black": {
+    "width": 0.558,
+    "height": 2.073,
+    "depth": 1.988
+  },
+  "fair-ship": {
+    "width": 11.23,
+    "height": 8.457,
+    "depth": 4.595
+  },
+  "fair-coaster-cart": {
+    "width": 1.351,
+    "height": 1.173,
+    "depth": 2.142
+  },
+  "fair-bumper-car": {
+    "width": 1.765,
+    "height": 2.068,
+    "depth": 1.434
+  },
+  "fair-funhouse": {
+    "width": 12.055,
+    "height": 9.752,
+    "depth": 12.521
+  },
+  "fair-ticket-booth": {
+    "width": 1.909,
+    "height": 3.277,
+    "depth": 1.401
+  },
+  "fair-stall-red": {
+    "width": 3.234,
+    "height": 3.236,
+    "depth": 2.969
+  },
+  "fair-stall-blue": {
+    "width": 3.234,
+    "height": 3.236,
+    "depth": 2.969
+  },
+  "fair-stall-yellow": {
+    "width": 3.234,
+    "height": 3.236,
+    "depth": 2.969
+  },
+  "fair-cart-hotdog": {
+    "width": 1.552,
+    "height": 2.237,
+    "depth": 2.226
+  },
+  "fair-cart-coffee": {
+    "width": 1.281,
+    "height": 2.513,
+    "depth": 3.424
+  },
+  "fair-cart-popcorn": {
+    "width": 1.425,
+    "height": 2.092,
+    "depth": 1.079
+  },
+  "fair-claw": {
+    "width": 1.024,
+    "height": 2.302,
+    "depth": 1.259
+  },
+  "fair-basketball": {
+    "width": 2.324,
+    "height": 2.298,
+    "depth": 0.888
+  },
+  "fair-balloon-bunch": {
+    "width": 1.038,
+    "height": 1.665,
+    "depth": 0.933
   }
 }

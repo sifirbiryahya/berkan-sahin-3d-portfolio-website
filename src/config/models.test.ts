@@ -13,6 +13,8 @@ import {
   MODEL_MANIFEST,
   MODEL_PACKS,
   DISTRICT_MODELS,
+  FAIR_ATLAS_GROUP,
+  FAIR_MODEL_IDS,
   SQUARE_MODEL_IDS,
   WORLD_MODEL_IDS,
   modelEntry,
@@ -163,7 +165,7 @@ describe("MODEL_MANIFEST", () => {
     const total = shared.reduce((sum, entry) => sum + sizeOf(modelUrl(entry)), 0);
     expect(total).toBeLessThanOrEqual(MODEL_BYTES_TARGET.shared);
     for (const [pack, target] of Object.entries(MODEL_BYTES_TARGET.packs)) {
-      const entries = VERTEX_COLOR_MODELS.filter((entry) => entry.pack === pack);
+      const entries = MODEL_MANIFEST.filter((entry) => entry.pack === pack);
       expect(entries.length, pack).toBeGreaterThan(0);
       const full = entries.reduce((sum, entry) => sum + sizeOf(modelUrl(entry)), 0);
       const low = entries.reduce((sum, entry) => sum + sizeOf(modelUrl(entry, "low")), 0);
@@ -173,7 +175,12 @@ describe("MODEL_MANIFEST", () => {
   });
 
   it("keeps the files of one room's furniture (models and atlas pictures) within the room target", () => {
-    const groups = new Set(ATLAS_MODELS.map((entry) => entry.atlas?.group ?? ""));
+    // A pack with a target of its own (the fun fair) is not one room's furniture.
+    const groups = new Set(
+      ATLAS_MODELS.filter((entry) => !MODEL_BYTES_TARGET.packs[entry.pack]).map(
+        (entry) => entry.atlas?.group ?? "",
+      ),
+    );
     expect(groups.size).toBeGreaterThan(1);
     for (const group of groups) {
       const models = ATLAS_MODELS.filter((entry) => entry.atlas?.group === group).reduce(
@@ -207,6 +214,21 @@ describe("MODEL_MANIFEST", () => {
     expect(modelUrl(bench ?? { pack: "x", id: "y" }, "low")).toBe(
       "/models/sketchfab-gym/gym-weight-bench.low.glb",
     );
+  });
+});
+
+describe("the fun fair's pack (stage 18, docs/adr/0024)", () => {
+  const rows = MODEL_MANIFEST.filter((entry) => entry.pack === "sketchfab-lunapark");
+
+  it("is named model by model, each with a light version", () => {
+    expect([...FAIR_MODEL_IDS].sort()).toEqual(rows.map((row) => row.id).sort());
+    for (const row of rows) expect(row.lowTriangles, row.id).toBeDefined();
+  });
+
+  it("draws every pictured model with the one colour-only atlas", () => {
+    const groups = new Set(rows.flatMap((row) => (row.atlas ? [row.atlas.group] : [])));
+    expect([...groups]).toEqual([FAIR_ATLAS_GROUP]);
+    expect(atlasFiles(FAIR_ATLAS_GROUP).map(({ map }) => map)).toEqual(["color", "color"]);
   });
 });
 

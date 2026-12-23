@@ -127,12 +127,14 @@ const baseEntrySchema = z.object({
   /**
    * A textured model whose pictures are packed into the atlas of a group (docs/adr/0022). It keeps
    * its UVs; `tile` is its tile's edge in pixels of the group's reference atlas (a multiple of the
-   * group's cell, default one cell).
+   * group's cell, default one cell). A GLB of several materials (docs/adr/0024) gets one tile per
+   * colour picture; `tiles` sets the edge by the name of the material that shows it.
    */
   atlas: z
     .object({
       group: z.string().regex(/^[a-z0-9-]+$/),
       tile: z.number().int().positive().optional(),
+      tiles: z.record(z.string().min(1), z.number().int().positive()).optional(),
     })
     .optional(),
   licence: z.string().min(1),
@@ -147,19 +149,27 @@ const entrySchema = baseEntrySchema.superRefine((entry, context) => {
     if (!entry.material) issue("a model without an atlas needs a material");
     return;
   }
-  if (entry.drop || entry.keepNodes || entry.autoGlass || entry.quantize) {
-    issue("an atlas model has no drop, keepNodes, autoGlass or quantize");
+  // A Sketchfab GLB may leave pieces out, repaint a material and be quantized (docs/adr/0024).
+  const glb = entry.source.endsWith(".glb");
+  if (!glb && (entry.drop || entry.keepNodes || entry.quantize || entry.atlas.tiles)) {
+    issue("a glTF atlas model has no drop, keepNodes, quantize or tiles");
   }
+  if (entry.autoGlass || entry.drop?.pieces) issue("an atlas model has no autoGlass or pieces");
   if (entry.material) issue("an atlas model has no vertex-colour material");
-  if (entry.parts.length > 0 || entry.remap.length > 0 || entry.tint !== undefined) {
-    issue("an atlas model keeps its textures: no parts, remap or tint");
+  if (entry.parts.length > 0 || entry.tint !== undefined) {
+    issue("an atlas model keeps its textures: no parts or tint");
   }
-  if (Object.keys(entry.recolor).length > 0) issue("an atlas model has no recolor");
+  if (!glb && (Object.keys(entry.recolor).length > 0 || entry.remap.length > 0)) {
+    issue("a glTF atlas model has no recolor or remap");
+  }
   const group = atlasGroup(entry.atlas.group);
   if (!group) {
     issue(`unknown atlas group "${entry.atlas.group}"`);
-  } else if (entry.atlas.tile !== undefined && entry.atlas.tile % group.tile !== 0) {
-    issue("the atlas tile must be a multiple of the group's tile");
+  } else {
+    const edges = [entry.atlas.tile ?? group.tile, ...Object.values(entry.atlas.tiles ?? {})];
+    if (edges.some((edge) => edge % group.tile !== 0)) {
+      issue("an atlas tile must be a multiple of the group's tile");
+    }
   }
 });
 
@@ -234,8 +244,8 @@ export function modelEntry(id: string): ModelEntry | undefined {
 const MEGABYTE = 1024 * 1024;
 
 /**
- * How many bytes the baked vertex-colour models may take on the server, per pack (a test sums the
- * files). The Kenney packs share the stage 15 target (docs/plans/stage-15-visual-quality.md); a pack
+ * How many bytes the baked models may take on the server, per pack (a test sums the files; the
+ * Poly Haven furniture is counted per room instead). The Kenney packs share the stage 15 target (docs/plans/stage-15-visual-quality.md); a pack
  * with a `low` tier variant has one target for its desktop files and one for its `.low.glb` files.
  */
 export const MODEL_BYTES_TARGET: {
@@ -247,6 +257,8 @@ export const MODEL_BYTES_TARGET: {
   packs: {
     /** The Sketchfab gym machines (docs/adr/0023): `<id>.glb` and `<id>.low.glb`. */
     "sketchfab-gym": { full: 3 * MEGABYTE, low: 1.2 * MEGABYTE },
+    /** The Sketchfab fun fair (docs/adr/0024), without its atlas pictures. */
+    "sketchfab-lunapark": { full: 4 * MEGABYTE, low: 1.25 * MEGABYTE },
   },
 };
 
@@ -383,6 +395,57 @@ export const DISTRICT_MODELS = {
 } as const;
 
 /**
+ * The fun fair's Sketchfab models (stage 18, docs/adr/0024), by the object they are. The ones with a
+ * picture share the colour-only atlas group `fair`; the others are vertex-coloured.
+ */
+export const FAIR_ATLAS_GROUP = "fair";
+export const FAIR_MODELS = {
+  wheel: { frame: "fair-wheel-frame", cabin: "fair-wheel-cabin", stand: "fair-wheel-stand" },
+  carousel: {
+    garden: "fair-carousel-garden",
+    top: "fair-carousel-top",
+    /** By slot, in turn: the outer ring's white horse and the inner ring's black one. */
+    horses: ["fair-horse-white", "fair-horse-black"],
+  },
+  ship: "fair-ship",
+  coaster: { track: "fair-coaster-track", cart: "fair-coaster-cart" },
+  bumperCar: "fair-bumper-car",
+  tent: "fair-tent",
+  funhouse: "fair-funhouse",
+  ticketBooth: "fair-ticket-booth",
+  stripedBooth: "fair-booth-striped",
+  stalls: { red: "fair-stall-red", blue: "fair-stall-blue", yellow: "fair-stall-yellow" },
+  carts: { hotdog: "fair-cart-hotdog", coffee: "fair-cart-coffee", popcorn: "fair-cart-popcorn" },
+  claw: "fair-claw",
+  basketball: "fair-basketball",
+  bears: { brown: "fair-bear-brown", white: "fair-bear-white" },
+  balloons: "fair-balloon-bunch",
+  balloon: "fair-balloon",
+} as const;
+
+/** Every model id of the fun fair's pack. */
+export const FAIR_MODEL_IDS: readonly string[] = [
+  ...Object.values(FAIR_MODELS.wheel),
+  FAIR_MODELS.carousel.garden,
+  FAIR_MODELS.carousel.top,
+  ...FAIR_MODELS.carousel.horses,
+  FAIR_MODELS.ship,
+  ...Object.values(FAIR_MODELS.coaster),
+  FAIR_MODELS.bumperCar,
+  FAIR_MODELS.tent,
+  FAIR_MODELS.funhouse,
+  FAIR_MODELS.ticketBooth,
+  FAIR_MODELS.stripedBooth,
+  ...Object.values(FAIR_MODELS.stalls),
+  ...Object.values(FAIR_MODELS.carts),
+  FAIR_MODELS.claw,
+  FAIR_MODELS.basketball,
+  ...Object.values(FAIR_MODELS.bears),
+  FAIR_MODELS.balloons,
+  FAIR_MODELS.balloon,
+];
+
+/**
  * When a load counts as stuck: this many checks in a row, this far apart, in which not one byte of
  * its models and not one of their pictures arrived. What is still missing is then drawn procedurally.
  */
@@ -393,6 +456,7 @@ export const DISTRICT_ATLAS_GROUPS: readonly string[] = [
   DISTRICT_MODELS.garden.atlasGroup,
   DISTRICT_MODELS.park.atlasGroup,
   DISTRICT_MODELS.lunaparkProps.atlasGroup,
+  FAIR_ATLAS_GROUP,
 ];
 
 /** Every model id of the districts. */

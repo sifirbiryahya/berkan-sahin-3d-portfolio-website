@@ -15,7 +15,8 @@
  *
  * Entries with an `atlas` (textured Poly Haven models, docs/adr/0022) take a second path: their UVs
  * are kept, their pictures are packed into one atlas set per group (public/models/atlas/) and the
- * GLB keeps POSITION, NORMAL, TEXCOORD_0 and indices (scripts/lib/atlasRun.mjs).
+ * GLB keeps POSITION, NORMAL, TEXCOORD_0 and indices (scripts/lib/atlasRun.mjs). A textured Sketchfab
+ * GLB takes the same path with its colour pictures only, one tile each (docs/adr/0024).
  *
  * The same sources and manifest always give the same bytes. A model above its triangle cap, a
  * missing source or a model without a row in public/models/LICENSES.md fails the run.
@@ -24,9 +25,12 @@
  * macOS (CLAUDE.md rule 12).
  *
  *   npm run models:bake
+ *   npm run models:bake -- --pack sketchfab-lunapark   (one pack only, while its rows are tuned: the
+ *                                                       credits and the stale files wait for a full run)
  */
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { parseArgs } from "node:util";
 
 import { format, resolveConfig } from "prettier";
 import sharp from "sharp";
@@ -47,6 +51,7 @@ import {
 import { simplifyBakedParts } from "./lib/modelSimplify.mjs";
 
 const ROOT = process.cwd();
+const { values: flags } = parseArgs({ options: { pack: { type: "string" } } });
 const MANIFEST = path.join(ROOT, "src", "config", "models.manifest.json");
 const ATLAS_CONFIG = path.join(ROOT, "src", "config", "modelAtlas.json");
 const SOURCE_DIR = path.join(ROOT, "assets", "models");
@@ -100,8 +105,47 @@ const written = new Set();
 let totalBytes = 0;
 const seenIds = new Set();
 
+/**
+ * Check the LICENSES.md row of a baked file (CLAUDE.md rule 14) and note the credits its source
+ * carries: a CC BY model's row must name the author and the source link the file itself names.
+ * @param {string} file `<pack>/<id>.glb` @param {string} id
+ * @param {Uint8Array | null} glb the source when it is a GLB
+ */
+function credit(file, id, glb) {
+  const row = licenses.split("\n").find((line) => line.includes(file));
+  if (!row) throw new Error("no row in public/models/LICENSES.md (CLAUDE.md rule 14)");
+  const found = glb ? glbCredits(glb) : null;
+  if (!found) return;
+  if (!row.includes(found.author)) {
+    throw new Error(`the LICENSES.md row does not name the author "${found.author}"`);
+  }
+  if (!found.title) throw new Error("the source names no title to credit");
+  if (!found.license.startsWith(CREDITED_LICENCE)) {
+    throw new Error(`the source's licence is "${found.license}", not ${CREDITED_LICENCE}`);
+  }
+  if (!row.includes(found.source)) {
+    throw new Error(`the LICENSES.md row does not link the source ${found.source}`);
+  }
+  const known = credits.get(found.source);
+  if (known) {
+    known.ids.push(id);
+    return;
+  }
+  const author = splitAuthor(found.author);
+  credits.set(found.source, {
+    title: found.title,
+    author: author.name,
+    authorUrl: author.url,
+    source: found.source,
+    license: found.license,
+    ids: [id],
+  });
+}
+
 const atlasEntries = [];
-for (const entry of manifest.models) {
+const wanted = manifest.models.filter((entry) => !flags.pack || entry.pack === flags.pack);
+if (wanted.length === 0) throw new Error(`No model of the pack "${flags.pack}" in the manifest`);
+for (const entry of wanted) {
   if (entry.atlas) {
     if (seenIds.has(entry.id)) failures.push(`${entry.id}: duplicate id`);
     seenIds.add(entry.id);
@@ -157,35 +201,7 @@ for (const entry of manifest.models) {
       entry.lowTriangles === undefined ? null : await simplifyBakedParts(baked, entry.lowTriangles);
     if (low) assertTriangleCap(low, entry.lowTriangles);
     const triangles = triangleCount(parts);
-    const row = licenses.split("\n").find((line) => line.includes(`${entry.pack}/${entry.id}.glb`));
-    if (!row) throw new Error("no row in public/models/LICENSES.md (CLAUDE.md rule 14)");
-    const credit = glbCredits(glb);
-    if (credit) {
-      // A CC BY model must be credited: its row names the author and the source the file names.
-      if (!row.includes(credit.author)) {
-        throw new Error(`the LICENSES.md row does not name the author "${credit.author}"`);
-      }
-      if (!credit.title) throw new Error("the source names no title to credit");
-      if (!credit.license.startsWith(CREDITED_LICENCE)) {
-        throw new Error(`the source's licence is "${credit.license}", not ${CREDITED_LICENCE}`);
-      }
-      if (!row.includes(credit.source)) {
-        throw new Error(`the LICENSES.md row does not link the source ${credit.source}`);
-      }
-      const known = credits.get(credit.source);
-      if (known) known.ids.push(entry.id);
-      else {
-        const author = splitAuthor(credit.author);
-        credits.set(credit.source, {
-          title: credit.title,
-          author: author.name,
-          authorUrl: author.url,
-          source: credit.source,
-          license: credit.license,
-          ids: [entry.id],
-        });
-      }
-    }
+    credit(`${entry.pack}/${entry.id}.glb`, entry.id, glb);
     const bytes = writeGlb(parts, { quantize: entry.quantize });
     await mkdir(path.dirname(outFile), { recursive: true });
     await writeFile(outFile, bytes);
@@ -227,14 +243,10 @@ if (atlasEntries.length > 0) {
     config: JSON.parse(await readFile(ATLAS_CONFIG, "utf8")),
     sourceDir: SOURCE_DIR,
     outDir: OUT_DIR,
-    check: (file) => {
-      if (!licenses.includes(file)) {
-        throw new Error("no row in public/models/LICENSES.md (CLAUDE.md rule 14)");
-      }
-    },
+    check: (file, entry, glb) => credit(file, entry.id, glb),
   });
   // The size of every atlas model, for the pure layout code (src/config/modelBounds.ts).
-  if (atlasResult.failures.length === 0) {
+  if (atlasResult.failures.length === 0 && !flags.pack) {
     const bounds = Object.fromEntries(atlasResult.rows.map((row) => [row.id, row.size]));
     await writeFile(
       BOUNDS_FILE,
@@ -248,7 +260,7 @@ if (atlasEntries.length > 0) {
 }
 
 // The credits the site shows (src/content/modelCredits.ts validates them; a test compares LICENSES.md).
-if (failures.length === 0) {
+if (failures.length === 0 && !flags.pack) {
   // Formatted by Prettier (a dev dependency), so `format:check` and the commit hook leave it alone.
   const json = JSON.stringify([...credits.values()], null, 2);
   const options = (await resolveConfig(CREDITS_FILE)) ?? {};
@@ -257,7 +269,7 @@ if (failures.length === 0) {
 
 // Files of models that are no longer in the manifest do not stay behind.
 for (const pack of await readdir(OUT_DIR, { withFileTypes: true })) {
-  if (!pack.isDirectory()) continue;
+  if (!pack.isDirectory() || flags.pack) continue;
   for (const file of await readdir(path.join(OUT_DIR, pack.name))) {
     const full = path.join(OUT_DIR, pack.name, file);
     if (/\.(glb|webp)$/.test(file) && !written.has(full) && failures.length === 0) {
@@ -289,11 +301,15 @@ if (simplified.length > 0) {
 }
 if (atlasResult) {
   process.stdout.write(
-    `\n${pad("atlas model", 28)}${pad("triangles (full/low)", 22)}KB (full/low)\n`,
+    `\n${pad("atlas model", 28)}${pad("triangles (full/low)", 22)}${pad("KB (full/low)", 14)}size (m)\n`,
   );
   for (const row of atlasResult.rows) {
     const triangles = `${row.triangles}/${row.lowTriangles ?? "-"}`;
-    process.stdout.write(`${pad(row.id, 28)}${pad(triangles, 22)}${row.kb}/${row.lowKb ?? "-"}\n`);
+    const clamped = row.clamped > 0 ? `  (${row.clamped} triangles past their picture)` : "";
+    process.stdout.write(
+      `${pad(row.id, 28)}${pad(triangles, 22)}${pad(`${row.kb}/${row.lowKb ?? "-"}`, 14)}` +
+        `${row.size.width} x ${row.size.height} x ${row.size.depth}${clamped}\n`,
+    );
   }
   process.stdout.write(`\n${pad("atlas file", 28)}${pad("size", 22)}KB\n`);
   for (const atlas of atlasResult.atlases) {

@@ -15,22 +15,28 @@ import {
   boundsOf,
   collectPrimitives,
   determinant3,
+  MESH_QUANTIZATION,
   multiply,
   normalMatrix,
   padTo,
   placementMatrix,
+  QUANTIZED_STRIDE,
+  quantizeVec3,
   readAccessor,
   readGlb,
   withoutDegenerateTriangles,
 } from "./modelBake.mjs";
 
 const FLOAT = 5126;
+const BYTE = 5120;
 const UNSIGNED_SHORT = 5123;
 const UNSIGNED_INT = 5125;
 const TARGET_ARRAY = 34962;
 const TARGET_ELEMENT_ARRAY = 34963;
 const MODE_TRIANGLES = 4;
 const MAX_UINT16_VERTICES = 65535;
+/** A texture coordinate 0..1 as a normalised unsigned short (1/65535 of an atlas: far below a pixel). */
+const UV_STEPS = 65535;
 const INDICES_PER_TRIANGLE = 3;
 const MISSING_VERTEX = 0xffffffff;
 
@@ -333,18 +339,26 @@ export function remapUvs(uvs, rect, atlasSize) {
 /**
  * Write a part as a GLB: one node named after it, one mesh, one primitive with POSITION, NORMAL,
  * TEXCOORD_0 and indices. No material and no image (the atlas material comes from the code). The
- * same input always gives the same bytes.
- * @param {AtlasPart} part @returns {Buffer}
+ * same input always gives the same bytes. With `quantize` the normals are normalised bytes and the UVs
+ * normalised shorts (`KHR_mesh_quantization`), which cuts the file by about 40 %.
+ * @param {AtlasPart} part @param {{ quantize?: boolean }} [options] @returns {Buffer}
  */
-export function writeAtlasGlb(part) {
+export function writeAtlasGlb(part, options = {}) {
+  const quantize = options.quantize === true;
   const chunks = [];
   let byteLength = 0;
   const bufferViews = [];
   const accessors = [];
-  const push = (typed, target) => {
+  const push = (typed, target, byteStride) => {
     const bytes = Buffer.from(typed.buffer, typed.byteOffset, typed.byteLength);
     const padding = padTo(bytes.byteLength);
-    bufferViews.push({ buffer: 0, byteOffset: byteLength, byteLength: bytes.byteLength, target });
+    bufferViews.push({
+      buffer: 0,
+      byteOffset: byteLength,
+      byteLength: bytes.byteLength,
+      ...(byteStride === undefined ? {} : { byteStride }),
+      target,
+    });
     chunks.push(bytes, Buffer.alloc(padding));
     byteLength += bytes.byteLength + padding;
     return bufferViews.length - 1;
@@ -370,8 +384,26 @@ export function writeAtlasGlb(part) {
     return accessors.length - 1;
   };
   const position = attribute(part.positions, "VEC3", true);
-  const normal = attribute(part.normals, "VEC3", false);
-  const uv = attribute(part.uvs, "VEC2", false);
+  const packed = (data, type, componentType, byteStride) => {
+    accessors.push({
+      bufferView: push(data, TARGET_ARRAY, byteStride),
+      componentType,
+      normalized: true,
+      count,
+      type,
+    });
+    return accessors.length - 1;
+  };
+  const normal = quantize
+    ? packed(quantizeVec3(part.normals, true), "VEC3", BYTE, QUANTIZED_STRIDE)
+    : attribute(part.normals, "VEC3", false);
+  const uv = quantize
+    ? packed(
+        Uint16Array.from(part.uvs, (value) => Math.round(value * UV_STEPS)),
+        "VEC2",
+        UNSIGNED_SHORT,
+      )
+    : attribute(part.uvs, "VEC2", false);
   const wide = count > MAX_UINT16_VERTICES;
   const indexData = wide ? Uint32Array.from(part.indices) : Uint16Array.from(part.indices);
   accessors.push({
@@ -382,6 +414,9 @@ export function writeAtlasGlb(part) {
   });
   const json = {
     asset: { version: "2.0", generator: "scripts/bake-models.mjs" },
+    ...(quantize
+      ? { extensionsUsed: [MESH_QUANTIZATION], extensionsRequired: [MESH_QUANTIZATION] }
+      : {}),
     scene: 0,
     scenes: [{ nodes: [0] }],
     nodes: [{ name: part.name, mesh: 0 }],

@@ -68,6 +68,7 @@ const entry = z.object({
     .object({
       group: z.string().regex(MODEL_PACK_PATTERN),
       tile: z.number().int().positive().optional(),
+      tiles: z.record(z.string().min(1), z.number().int().positive()).optional(),
     })
     .optional(),
   licence: z.string().min(1),

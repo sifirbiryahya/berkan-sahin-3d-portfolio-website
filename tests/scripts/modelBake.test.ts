@@ -31,6 +31,7 @@ import {
   type RawImage,
 } from "../../scripts/lib/modelBake.mjs";
 import { simplifyBakedParts, triangleShares, weldPart } from "../../scripts/lib/modelSimplify.mjs";
+import { glbFrom, type Chunk } from "./glbFixture";
 
 const FLOAT = 5126;
 const UNSIGNED_SHORT = 5123;
@@ -416,49 +417,6 @@ describe("assertTriangleCap", () => {
 /* -------- stage 16A: the Sketchfab path (docs/adr/0023) -------- */
 
 /** One chunk of the binary buffer: its bytes and, for a vertex attribute, its byte stride. */
-type Chunk = ArrayBufferView;
-
-/**
- * A GLB from a glTF JSON document whose buffer views are the `chunks` in order (view i = chunk i,
- * each 4-byte aligned), the way an exporter writes one.
- */
-function glbFrom(json: Record<string, unknown>, chunks: readonly Chunk[]): Buffer {
-  const parts: Buffer[] = [];
-  const bufferViews: { buffer: number; byteOffset: number; byteLength: number }[] = [];
-  let at = 0;
-  for (const chunk of chunks) {
-    const bytes = Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength);
-    bufferViews.push({ buffer: 0, byteOffset: at, byteLength: bytes.length });
-    const padding = (ALIGN - (bytes.length % ALIGN)) % ALIGN;
-    parts.push(bytes, Buffer.alloc(padding));
-    at += bytes.length + padding;
-  }
-  const full = {
-    asset: { version: "2.0" },
-    scene: 0,
-    ...json,
-    bufferViews,
-    buffers: [{ byteLength: at }],
-  };
-  const jsonBytes = Buffer.from(JSON.stringify(full));
-  const jsonChunk = Buffer.concat([
-    jsonBytes,
-    Buffer.alloc((ALIGN - (jsonBytes.length % ALIGN)) % ALIGN, 0x20),
-  ]);
-  const bin = Buffer.concat(parts);
-  const out = Buffer.alloc(12 + 8 + jsonChunk.length + 8 + bin.length);
-  out.writeUInt32LE(GLB_MAGIC, 0);
-  out.writeUInt32LE(2, 4);
-  out.writeUInt32LE(out.length, 8);
-  out.writeUInt32LE(jsonChunk.length, 12);
-  out.writeUInt32LE(CHUNK_JSON, 16);
-  jsonChunk.copy(out, 20);
-  const binAt = 20 + jsonChunk.length;
-  out.writeUInt32LE(bin.length, binAt);
-  out.writeUInt32LE(CHUNK_BIN, binAt + 4);
-  bin.copy(out, binAt + 8);
-  return out;
-}
 
 const UP = [0, 0, 1];
 /** Two separate triangles: one near x = 0, one near x = 10 (both facing +z). */

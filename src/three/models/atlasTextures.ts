@@ -14,7 +14,8 @@ export interface AtlasTextures {
   tier: QualityTier;
   color: Texture;
   normal: Texture | null;
-  orm: Texture;
+  /** Missing in a colour-only atlas (docs/adr/0024). */
+  orm: Texture | null;
 }
 
 /**
@@ -52,7 +53,7 @@ export async function loadAtlasTextures(
   const [colorResult, normalResult, ormResult] = await Promise.allSettled([
     picture(urls.color),
     urls.normal === null ? Promise.resolve(null) : picture(urls.normal),
-    picture(urls.orm),
+    urls.orm === null ? Promise.resolve(null) : picture(urls.orm),
   ]);
   if (
     colorResult.status === "rejected" ||
@@ -75,7 +76,7 @@ export async function loadAtlasTextures(
     tier,
     color: configure(color, true, anisotropy),
     normal: normal && configure(normal, false, anisotropy),
-    orm: configure(orm, false, anisotropy),
+    orm: orm && configure(orm, false, anisotropy),
   };
 }
 
@@ -174,7 +175,7 @@ export function releaseAtlasTextures(textures: AtlasTextures): void {
   if (cache.get(key) === entry) cache.delete(key);
   textures.color.dispose();
   textures.normal?.dispose();
-  textures.orm.dispose();
+  textures.orm?.dispose();
 }
 
 /** Number of atlas loads currently cached (tests and diagnostics). */
