@@ -54,3 +54,6 @@ Thumbs.db
 # Raw post material from the owner, waiting to be placed (never committed)
 /docs/content-inbox/
 .claude/worktrees/
+
+# The same track where the owner keeps it: copyrighted, never committed
+/docs/design/music/
