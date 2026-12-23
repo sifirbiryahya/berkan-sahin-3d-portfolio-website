@@ -1,4 +1,4 @@
-import { LinearSRGBColorSpace, SRGBColorSpace, Texture, TextureLoader } from "three";
+import { LinearSRGBColorSpace, SRGBColorSpace, Texture, ImageLoader } from "three";
 import { describe, expect, it, vi } from "vitest";
 
 import { QUALITY } from "@/config/quality";
@@ -11,6 +11,7 @@ import {
   releaseAtlasTextures,
   type AtlasTextures,
 } from "./atlasTextures";
+import { createPictureLoader } from "./pictureLoader";
 
 function textures(group: string, tier: "low" | "medium" | "high"): AtlasTextures {
   return {
@@ -24,7 +25,7 @@ function textures(group: string, tier: "low" | "medium" | "high"): AtlasTextures
 
 describe("loadAtlasTextures", () => {
   it("sets the colour spaces, the unflipped glTF orientation, mip maps and the tier's anisotropy", async () => {
-    const loader = new TextureLoader();
+    const loader = createPictureLoader();
     const loaded: string[] = [];
     vi.spyOn(loader, "loadAsync").mockImplementation((url: string) => {
       loaded.push(url);
@@ -108,6 +109,35 @@ describe("acquireAtlasTextures", () => {
 });
 
 describe("forgetPendingAtlas", () => {
+  it("closes the requests once nobody waits for them any more, not before", async () => {
+    let closed = 0;
+    vi.spyOn(ImageLoader.prototype, "load").mockImplementation(
+      (_url, _onLoad, _onProgress, onError) => {
+        const element = {} as HTMLImageElement;
+        Object.defineProperty(element, "src", {
+          set: () => {
+            closed += 1;
+            onError?.(new Error("closed"));
+          },
+        });
+        return element;
+      },
+    );
+    const waiting = [
+      acquireAtlasTextures("room-about", "medium"),
+      acquireAtlasTextures("room-about", "medium"),
+    ];
+    forgetPendingAtlas("room-about", "medium");
+    expect(cachedAtlasLoads()).toBe(1);
+    expect(closed).toBe(0);
+    forgetPendingAtlas("room-about", "medium");
+    expect(cachedAtlasLoads()).toBe(0);
+    // The colour, the normal map and the orm.
+    expect(closed).toBe(3);
+    await expect(Promise.all(waiting)).resolves.toEqual([undefined, undefined]);
+    vi.restoreAllMocks();
+  });
+
   it("lets the next call download again, and still frees the late pictures", async () => {
     const late = textures("room-about", "medium");
     const dispose = vi.spyOn(late.color, "dispose");
@@ -152,14 +182,14 @@ describe("forgetPendingAtlas", () => {
 
 describe("loadAtlasTextures when a picture fails", () => {
   it("frees the pictures that did arrive and passes the failure on", async () => {
-    const loader = new TextureLoader();
+    const loader = createPictureLoader();
     const arrived: Texture[] = [];
     vi.spyOn(loader, "loadAsync").mockImplementation((url: string) => {
       if (url.includes("-orm")) return Promise.reject(new Error("404"));
       const texture = new Texture();
       vi.spyOn(texture, "dispose");
       arrived.push(texture);
-      return Promise.resolve(texture as Texture<HTMLImageElement>);
+      return Promise.resolve(texture);
     });
     await expect(loadAtlasTextures("room-about", "medium", loader)).rejects.toThrow("404");
     expect(arrived).toHaveLength(2);

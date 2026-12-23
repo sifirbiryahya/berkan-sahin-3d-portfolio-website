@@ -1,7 +1,9 @@
-import { LinearSRGBColorSpace, SRGBColorSpace, TextureLoader, type Texture } from "three";
+import { LinearSRGBColorSpace, SRGBColorSpace, type Texture } from "three";
 
 import { atlasUrls } from "@/config/modelAtlas";
 import { QUALITY, type QualityTier } from "@/config/quality";
+
+import { createPictureLoader, type PictureLoader } from "./pictureLoader";
 
 /**
  * The pictures of one atlas group (docs/adr/0022): colour (sRGB), the normal map (only on tiers that
@@ -35,7 +37,7 @@ function configure(texture: Texture, srgb: boolean, anisotropy: number): Texture
 export async function loadAtlasTextures(
   group: string,
   tier: QualityTier,
-  loader: TextureLoader = new TextureLoader(),
+  loader: Pick<PictureLoader, "loadAsync"> = createPictureLoader(),
   onPicture?: () => void,
 ): Promise<AtlasTextures> {
   const urls = atlasUrls(group, tier);
@@ -82,6 +84,10 @@ interface CacheEntry {
   holders: number;
   /** The pictures are here (or have failed): nothing is pending any more. */
   settled: boolean;
+  /** How many callers have stopped waiting for it (`forgetPendingAtlas`). */
+  givenUp: number;
+  /** Closes the requests still open. */
+  abort: () => void;
   /** Told about every picture that arrives while the load is under way. */
   watchers: Set<() => void>;
 }
@@ -111,11 +117,14 @@ export function acquireAtlasTextures(
   if (!entry) {
     const watchers = new Set<() => void>();
     const arrived = () => watchers.forEach((watcher) => watcher());
+    const pictures = createPictureLoader();
     const created: CacheEntry = {
       holders: 0,
       settled: false,
+      givenUp: 0,
+      abort: pictures.abort,
       watchers,
-      load: load(group, tier, undefined, arrived).then(
+      load: load(group, tier, pictures, arrived).then(
         (textures) => {
           created.settled = true;
           loadOf.set(textures, created);
@@ -141,12 +150,18 @@ export function acquireAtlasTextures(
 }
 
 /**
- * Forgets a load that has not arrived (it hangs), so the next call downloads the pictures again
- * instead of waiting for the same dead request. Whoever still waits for it gets it if it does come.
+ * A caller gives up on a load that has not arrived (it hangs). Once nobody waits for it any more its
+ * requests are closed and it is forgotten, so the next call downloads the pictures again instead of
+ * waiting for the same dead request. While somebody else still waits, it goes on.
  */
 export function forgetPendingAtlas(group: string, tier: QualityTier): void {
   const key = keyOf(group, tier);
-  if (cache.get(key)?.settled === false) cache.delete(key);
+  const entry = cache.get(key);
+  if (!entry || entry.settled) return;
+  entry.givenUp += 1;
+  if (entry.givenUp < entry.holders) return;
+  cache.delete(key);
+  entry.abort();
 }
 
 /** Gives one hold back; the last release frees the pictures and forgets the load. */
