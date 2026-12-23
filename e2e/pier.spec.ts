@@ -20,8 +20,6 @@ const toolsButton = (page: Page) => page.getByRole("button", { name: "Aletler" }
 const leaveButton = (page: Page) => page.getByRole("button", { name: VEHICLE_TEXT.leaveLabel });
 const status = (page: Page) => page.getByTestId("activity-status");
 
-/** How long the arrow key is held to get the boat going. */
-const HOLD_MS = 1500;
 /** How far (metres) the boat must have gone from where it was for "it moved". */
 const MOVED_M = 3;
 /** The click on the sea is this many pixels beside the boat (kept inside the screen). */
@@ -102,10 +100,21 @@ async function boatPlace(page: Page): Promise<{ x: number; z: number }> {
   return scene(page, (probe) => ({ x: probe.life.vehicle.x, z: probe.life.vehicle.z }));
 }
 
-/** Holds an arrow key for a while. */
-async function hold(page: Page, key: string): Promise<void> {
+/**
+ * Holds an arrow key until the boat is `MOVED_M` from `before`. Not for a fixed time: a frame counts
+ * for a tenth of a second at most, so on a busy machine the boat gets less far in the same time.
+ */
+async function driveAway(page: Page, key: string, before: { x: number; z: number }) {
   await page.keyboard.down(key);
-  await page.waitForTimeout(HOLD_MS);
+  await expect
+    .poll(
+      async () => {
+        const now = await boatPlace(page);
+        return Math.hypot(now.x - before.x, now.z - before.z);
+      },
+      { timeout: WALK_TIMEOUT_MS },
+    )
+    .toBeGreaterThan(MOVED_M);
   await page.keyboard.up(key);
 }
 
@@ -160,9 +169,8 @@ test.describe("the pier and its boat", () => {
     await board(page, isMobile);
     const before = await boatPlace(page);
     // East, the way the bow points and the open sea: "up" would run into the pier's head.
-    await hold(page, "ArrowRight");
+    await driveAway(page, "ArrowRight", before);
     const after = await boatPlace(page);
-    expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeGreaterThan(MOVED_M);
     expect(after.x).toBeGreaterThan(before.x);
     expect(await scene(page, (probe) => probe.life.activity)).toBe("driving");
   });
@@ -268,15 +276,13 @@ test.describe("the pier and its boat", () => {
     // on "İn", not on the page.
     await expect(leaveButton(page)).toBeFocused();
     const before = await boatPlace(page);
-    await hold(page, "ArrowDown");
+    await driveAway(page, "ArrowDown", before);
     const after = await boatPlace(page);
     // South, away from the pier: the boat turns to the key and goes.
     expect(after.z).toBeGreaterThan(before.z);
     // The letters steer too, with the focus still on "İn" (a letter does not press it).
     await expect(leaveButton(page)).toBeFocused();
-    await hold(page, "KeyS");
-    const lettered = await boatPlace(page);
-    expect(Math.hypot(lettered.x - after.x, lettered.z - after.z)).toBeGreaterThan(1);
+    await driveAway(page, "KeyS", after);
     await page.keyboard.press("Escape");
     await expectOnThePier(page);
   });

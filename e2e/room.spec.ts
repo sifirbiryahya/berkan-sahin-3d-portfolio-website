@@ -16,6 +16,7 @@ import {
   openSquare,
   scene,
 } from "./helpers";
+import { seedSettings } from "./settingsHelpers";
 
 /**
  * The walkable interior of the CV house (docs/adr/0013, 0014), against the production build: in
@@ -430,6 +431,9 @@ test.describe("the walkable CV room", () => {
   test("going in and out again leaves nothing behind", async ({ page }) => {
     test.setTimeout(SCENE_TIMEOUT_MS + WALK_TIMEOUT_MS * ROUND_TRIPS * 3);
     const problems = collectProblems(page);
+    // A fixed tier: the high tier's composer holds a geometry and textures of its own, and a step up
+    // between the two counts would read as a leak.
+    await seedSettings(page, { quality: "medium" });
     await enterRoom(page);
     await page.getByRole("button", { name: ROOM_TEXT.leave }).click();
     await expectBackOnSquare(page, "cv");
