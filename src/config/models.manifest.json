@@ -1442,7 +1442,7 @@
       "groundY": true,
       "material": "flat",
       "maxTriangles": 4000,
-      "lowTriangles": 1600,
+      "lowTriangles": 1400,
       "drop": {
         "materials": ["Room_8_UV", "Floor_8_40_53_UV"]
       },
@@ -1502,7 +1502,7 @@
       "groundY": true,
       "material": "flat",
       "maxTriangles": 5000,
-      "lowTriangles": 2000,
+      "lowTriangles": 1700,
       "parts": [
         {
           "name": "lever",
@@ -1551,7 +1551,7 @@
       "groundY": true,
       "material": "flat",
       "maxTriangles": 5000,
-      "lowTriangles": 2000,
+      "lowTriangles": 1700,
       "remap": [
         {
           "from": "#a07000",
@@ -1613,7 +1613,7 @@
       "groundY": true,
       "material": "flat",
       "maxTriangles": 4500,
-      "lowTriangles": 1800,
+      "lowTriangles": 1500,
       "remap": [
         {
           "from": "#d8703f",
@@ -1675,7 +1675,7 @@
       "groundY": true,
       "material": "flat",
       "maxTriangles": 4500,
-      "lowTriangles": 1800,
+      "lowTriangles": 1500,
       "parts": [
         {
           "name": "lever",
@@ -1735,7 +1735,7 @@
       "groundY": true,
       "material": "flat",
       "maxTriangles": 3500,
-      "lowTriangles": 1400,
+      "lowTriangles": 1200,
       "quantize": true,
       "autoGlass": true,
       "licence": "cc-by-4.0",
@@ -1821,7 +1821,7 @@
         ]
       },
       "maxTriangles": 5000,
-      "lowTriangles": 2000,
+      "lowTriangles": 1700,
       "quantize": true,
       "autoGlass": true,
       "licence": "cc-by-4.0"
@@ -1835,7 +1835,7 @@
       "groundY": true,
       "material": "flat",
       "maxTriangles": 6000,
-      "lowTriangles": 2400,
+      "lowTriangles": 2000,
       "parts": [
         {
           "name": "metal",
@@ -1878,7 +1878,7 @@
       "groundY": true,
       "material": "flat",
       "maxTriangles": 3500,
-      "lowTriangles": 1400,
+      "lowTriangles": 1200,
       "parts": [
         {
           "name": "metal",
@@ -2649,7 +2649,7 @@
         "group": "fair",
         "tile": 512,
         "tiles": {
-          "props": 256
+          "props": 64
         }
       },
       "quantize": true,

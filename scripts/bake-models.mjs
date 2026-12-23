@@ -110,12 +110,20 @@ const seenIds = new Set();
  * carries: a CC BY model's row must name the author and the source link the file itself names.
  * @param {string} file `<pack>/<id>.glb` @param {string} id
  * @param {Uint8Array | null} glb the source when it is a GLB
+ * @param {string | undefined} licence the manifest row's licence: one that asks for credit needs a source that names it
  */
-function credit(file, id, glb) {
+function credit(file, id, glb, licence) {
   const row = licenses.split("\n").find((line) => line.includes(file));
   if (!row) throw new Error("no row in public/models/LICENSES.md (CLAUDE.md rule 14)");
   const found = glb ? glbCredits(glb) : null;
-  if (!found) return;
+  if (!found) {
+    if (licence?.toLowerCase().startsWith(CREDITED_LICENCE.toLowerCase())) {
+      throw new Error(
+        "the licence asks for credit, but the source file names no author and source",
+      );
+    }
+    return;
+  }
   if (!row.includes(found.author)) {
     throw new Error(`the LICENSES.md row does not name the author "${found.author}"`);
   }
@@ -201,7 +209,7 @@ for (const entry of wanted) {
       entry.lowTriangles === undefined ? null : await simplifyBakedParts(baked, entry.lowTriangles);
     if (low) assertTriangleCap(low, entry.lowTriangles);
     const triangles = triangleCount(parts);
-    credit(`${entry.pack}/${entry.id}.glb`, entry.id, glb);
+    credit(`${entry.pack}/${entry.id}.glb`, entry.id, glb, entry.licence);
     const bytes = writeGlb(parts, { quantize: entry.quantize });
     await mkdir(path.dirname(outFile), { recursive: true });
     await writeFile(outFile, bytes);
@@ -243,7 +251,7 @@ if (atlasEntries.length > 0) {
     config: JSON.parse(await readFile(ATLAS_CONFIG, "utf8")),
     sourceDir: SOURCE_DIR,
     outDir: OUT_DIR,
-    check: (file, entry, glb) => credit(file, entry.id, glb),
+    check: (file, entry, glb) => credit(file, entry.id, glb, entry.licence),
   });
   // The size of every atlas model, for the pure layout code (src/config/modelBounds.ts).
   if (atlasResult.failures.length === 0 && !flags.pack) {

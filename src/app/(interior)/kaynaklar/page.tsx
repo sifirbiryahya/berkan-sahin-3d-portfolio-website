@@ -9,7 +9,7 @@ import { createPageMetadata } from "@/lib/metadata";
 export const metadata = createPageMetadata({
   title: modelCreditsPage.heading,
   description:
-    "Sitedeki spor salonu aletlerinin 3D modellerinin kaynakları: başlık, yazar ve CC BY 4.0 lisansı.",
+    "Sitedeki spor salonu aletlerinin ve lunaparkın 3D modellerinin kaynakları: başlık, yazar ve CC BY 4.0 lisansı.",
   path: ROUTES.credits,
 });
 

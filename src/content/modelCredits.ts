@@ -36,7 +36,7 @@ export const MODEL_CREDITS: readonly ModelCredit[] = z.array(modelCreditSchema).
 export const modelCreditsPage = {
   heading: "3D model kaynakları",
   intro:
-    "Spor salonundaki aletlerin 3D modelleri Sketchfab'den alındı. Hepsi bu site için değiştirildi: sadeleştirildi, dokuları düz renklere çevrildi ve sitenin paletine boyandı.",
+    "Spor salonundaki aletlerin ve lunaparkın 3D modelleri Sketchfab'den alındı. Hepsi bu site için değiştirildi: sadeleştirildi, dokuları düz renklere çevrildi ya da ortak bir resimde toplandı, bazı parçaları sitenin paletine boyandı.",
   /** Before the one link to the licence text, which holds for the whole list. */
   licenceIntro: "Listedeki bütün modellerin lisansı:",
   listLabel: "Modeller",
