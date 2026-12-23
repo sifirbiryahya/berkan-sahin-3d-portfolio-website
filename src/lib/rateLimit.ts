@@ -41,8 +41,9 @@ export function createRateLimiter({
   const hits = new Map<string, number[]>();
 
   /**
-   * Removes keys with no request inside the window, on every check: the keys are visitors'
-   * addresses, kept no longer than needed (the privacy page says so). At most `maxKeys` steps.
+   * Removes keys with no request inside the window, on every check and once a window while any are
+   * left: the keys are visitors' addresses, kept no longer than needed (the privacy page says so),
+   * also when no other request comes. At most `maxKeys` steps.
    */
   function dropExpired(time: number) {
     for (const [key, times] of hits) {
@@ -51,10 +52,26 @@ export function createRateLimiter({
     }
   }
 
+  let sweeping = false;
+  function sweepLater() {
+    if (sweeping) return;
+    sweeping = true;
+    const timer: unknown = setTimeout(() => {
+      sweeping = false;
+      dropExpired(now());
+      if (hits.size > 0) sweepLater();
+    }, windowMs);
+    // Node: the timer does not keep the process alive.
+    if (timer instanceof Object && "unref" in timer && typeof timer.unref === "function") {
+      timer.unref();
+    }
+  }
+
   return {
     check(key) {
       const time = now();
       dropExpired(time);
+      sweepLater();
       const recent = (hits.get(key) ?? []).filter((at) => at > time - windowMs);
 
       // Re-insert so the key becomes the most recently seen one.

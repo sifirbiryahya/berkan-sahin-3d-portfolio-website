@@ -31,10 +31,18 @@ describe("useFocusHandOff (docs/adr/0019, 12C)", () => {
   it("leaves the focus alone when a press on the scene has taken it away", () => {
     const { getByText, rerender } = render(<Harness present />);
     getByText("Kalk").focus();
-    fireEvent.pointerDown(document.body);
+    fireEvent.mouseDown(document.body);
     getByText("Kalk").blur();
     rerender(<Harness present={false} />);
     expect(document.activeElement).toBe(document.body);
+  });
+
+  it("still hands the focus on after a finger dragged the scene, which moves no focus", () => {
+    const { getByText, rerender } = render(<Harness present />);
+    getByText("Kalk").focus();
+    fireEvent.pointerDown(document.body, { pointerType: "touch" });
+    rerender(<Harness present={false} />);
+    expect(document.activeElement?.id).toBe("fallback");
   });
 
   it("leaves the focus alone when it was elsewhere", () => {

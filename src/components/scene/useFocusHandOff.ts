@@ -5,8 +5,9 @@ import { useEffect, useRef, type RefObject } from "react";
  * character stands up, "Aletler" when the character leaves the park), so it never falls to the
  * page (docs/adr/0019, 12C). Whether the focus is inside `container` is followed with `focusin` on
  * the document: an element that is removed loses the focus without a dependable `blur`. A press outside
- * counts too: on the scene it leaves the focus nowhere, which no `focusin` tells. When
- * `present` turns false while it was there, `fallback()` gets the focus.
+ * counts too: on the scene it leaves the focus nowhere, which no `focusin` tells. It is `mousedown`
+ * that moves the focus (a tap sends one as well); a finger that drags or pinches the scene sends
+ * none and leaves the focus where it was. When `present` turns false while it was there, `fallback()` gets the focus.
  */
 export function useFocusHandOff(
   present: boolean,
@@ -26,15 +27,15 @@ export function useFocusHandOff(
       inside.current =
         event.target instanceof Node && (container.current?.contains(event.target) ?? false);
     };
-    const onPointerDown = (event: PointerEvent) => {
+    const onMouseDown = (event: MouseEvent) => {
       const { target } = event;
       if (!(target instanceof Node && container.current?.contains(target))) inside.current = false;
     };
     document.addEventListener("focusin", onFocusIn);
-    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("mousedown", onMouseDown, true);
     return () => {
       document.removeEventListener("focusin", onFocusIn);
-      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("mousedown", onMouseDown, true);
     };
   }, [container]);
 

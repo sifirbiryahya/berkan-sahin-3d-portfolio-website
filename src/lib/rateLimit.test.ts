@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createRateLimiter, getClientIp } from "./rateLimit";
 
@@ -20,7 +20,23 @@ function setup(overrides: { max?: number; maxKeys?: number } = {}) {
   };
 }
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe("createRateLimiter", () => {
+  it("forgets the addresses after the window, also when no other request comes", () => {
+    vi.useFakeTimers();
+    const limiter = createRateLimiter({ max: 3, windowMs: WINDOW, maxKeys: 100 });
+    limiter.check("a");
+    vi.advanceTimersByTime(WINDOW / 2);
+    limiter.check("b");
+    expect(limiter.trackedKeys()).toBe(2);
+    vi.advanceTimersByTime(WINDOW * 2);
+    expect(limiter.trackedKeys()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("allows up to `max` requests per window, then blocks", () => {
     const { limiter } = setup();
 
