@@ -1,5 +1,6 @@
 import { degToRad } from "@/lib/geometry";
 
+import { LAMP_POST } from "../lampPost";
 import { DISTRICT_MODELS } from "../models";
 import { modelSize } from "../roomModels";
 import type { CircleObstacle, RectObstacle } from "../world";
@@ -10,7 +11,6 @@ import {
   PARK_BIN,
   PARK_CRATES,
   PARK_FOUNTAIN,
-  PARK_LAMP,
   PARK_LAMPS,
   PARK_TREE,
   PARK_TREES,
@@ -109,7 +109,7 @@ export function parkObstacles(): ParkObstacle[] {
       circle(`park:tree:${tree.id}`, tree.x, tree.z, PARK_TREE.solidRadius * tree.scale),
     ),
     ...PARK_LAMPS.map((lamp) =>
-      circle(`park:lamp:${lamp.id}`, lamp.x, lamp.z, PARK_LAMP.solidRadius),
+      circle(`park:lamp:${lamp.id}`, lamp.x, lamp.z, LAMP_POST.solidRadius),
     ),
     ...PARK_BINS.map((bin) => circle(`park:bin:${bin.id}`, bin.x, bin.z, PARK_BIN.solidRadius)),
     ...PARK_CRATES.map((crate) => {

@@ -10,6 +10,7 @@ import { createGardenBatches, mergeSteps } from "./batches";
 import { addBenches } from "./benches";
 import { bedSteps } from "./beds";
 import { addDeck, addFirePit, addPicnicTable, addPlanters, addToolCorner } from "./camp";
+import { addLamps } from "./lamps";
 import { pathSteps } from "./paths";
 import { addConifers, addGrass, addTopiaries } from "./plants";
 import { addPergola } from "./pergola";
@@ -19,7 +20,7 @@ import { waterSteps } from "./water";
 /**
  * The botanical garden's build in small steps (docs/adr/0019, 12B addendum): paths and kerbs; the
  * pond, the stream and the bridge; the pergola and the benches; the fire-pit corner (deck, pit,
- * table, planters) and the tool corner; the rose arch; the rose garden (two steps a bed); the
+ * table, planters), the tool corner and the lamp posts; the rose arch; the rose garden (two steps a bed); the
  * flower beds (planning, ground, clumps in chunks); the conifers, the boxwood and the ornamental
  * grass; the merging into meshes. `foliageScale` thins the clumps of the beds, the bushes of the
  * rose garden and the grass on the low tier; the paths, the water, the bridge, the benches, the
@@ -61,6 +62,7 @@ function gardenBuild(
       () => {
         addPlanters(batches, models);
         addToolCorner(batches, models);
+        addLamps(batches);
       },
       ...archSteps(batches),
       ...roseGardenSteps(batches, foliageScale),

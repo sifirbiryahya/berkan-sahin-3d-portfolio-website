@@ -74,16 +74,10 @@ export const PARK_LAMPS: readonly ParkLamp[] = [
   { id: "ring-north-east", x: -95.2, z: 60.8, essential: false },
   { id: "ring-south-west", x: -111.4, z: 83.2, essential: false },
   { id: "ring-south-east", x: -95.2, z: 83.2, essential: false },
+  // Halfway down the ring, by the monkey bars and the seesaw: that stretch was dark at night.
+  { id: "ring-west", x: -111.6, z: 75.4, essential: false },
+  { id: "ring-east", x: -94.4, z: 75.4, essential: false },
 ];
-
-export const PARK_LAMP = {
-  post: { size: 0.14, height: 3.2, color: "#3b4252" },
-  base: { size: 0.34, height: 0.25, color: "#6e6a62" },
-  head: { size: 0.46, height: 0.5, color: "#e3c47a" },
-  cap: { radius: 0.4, height: 0.3, segments: 4, color: "#3b4252" },
-  /** Radius of the base as a navigation obstacle. */
-  solidRadius: 0.3,
-} as const;
 
 export type ParkBin = Placed;
 

@@ -1,3 +1,4 @@
+import { LAMP_POST } from "../lampPost";
 import type { CircleObstacle, RectObstacle } from "../world";
 import { GARDEN_FLOWER_BEDS } from "./beds";
 import {
@@ -8,6 +9,7 @@ import {
   TOOL_CORNER,
   planterSize,
 } from "./camp";
+import { GARDEN_LAMPS } from "./lamps";
 import { GARDEN_BOUNDS } from "./layout";
 import { CONIFER_SOLID_RADIUS_M, GARDEN_CONIFERS, GARDEN_TOPIARY, TOPIARY_SHAPES } from "./plants";
 import { GARDEN_HUB, BIRD_BATH, ROSE_BEDS, ROSE_HEDGE, roseBedCenters } from "./roses";
@@ -220,5 +222,8 @@ export function gardenObstacles(): GardenObstacle[] {
     ...structureObstacles(),
     ...campObstacles(),
     ...plantObstacles(),
+    ...GARDEN_LAMPS.map((lamp) =>
+      circle(`garden:lamp:${lamp.id}`, lamp.x, lamp.z, LAMP_POST.solidRadius),
+    ),
   ];
 }

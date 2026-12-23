@@ -29,7 +29,7 @@ export interface GardenBatches {
   timber: MeshBatch;
   /** The textured Poly Haven models (fire pit, benches, planters, tools), drawn with the atlas of the group `garden`. */
   atlas: MeshBatch;
-  /** The fire pit's embers: warm glass (unlit, so they shine at night and bloom on the high tier). */
+  /** The fire pit's embers and the lamp heads: warm glass (unlit, so they shine at night and bloom on the high tier). */
   glass: MeshBatch;
 }
 

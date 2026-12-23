@@ -8,7 +8,6 @@ import {
   PARK_BINS,
   PARK_CRATES,
   PARK_FOUNTAIN,
-  PARK_LAMP,
   PARK_LAMPS,
   PARK_STAND_IN,
   PARK_TREE,
@@ -20,11 +19,12 @@ import { modelSize } from "@/config/roomModels";
 
 import { prepare } from "@/three/geometry/attributes";
 import { instanceMatrix } from "@/three/geometry/instantiate";
-import { cylinderGeometry, coneGeometry, icosphereGeometry, place } from "@/three/geometry/shapes";
+import { cylinderGeometry, icosphereGeometry, place } from "@/three/geometry/shapes";
 import type { ModelSet } from "@/three/models/modelSet";
 
 import { addAtlasModel, atlasModelReady } from "../atlasModels";
 import { benchParts } from "../createClutter";
+import { addLampPost } from "../parts/lampPost";
 import { block, styled } from "../parts/style";
 import type { ParkBatches } from "./batches";
 
@@ -83,51 +83,6 @@ export function addTrees(batches: ParkBatches, foliageScale: number): void {
   for (const tree of PARK_TREES) {
     if (isBuilt(tree.essential, foliageScale)) addTree(batches, tree);
   }
-}
-
-function addLamp(batches: ParkBatches, matrix: Matrix4): void {
-  const { base, post, head, cap } = PARK_LAMP;
-  batches.flat.add(
-    block({
-      size: { x: base.size, y: base.height, z: base.size },
-      at: { x: 0, y: base.height / 2, z: 0 },
-      surface: null,
-      color: base.color,
-      omit: ["ny"],
-    }),
-    matrix,
-  );
-  // The post is dark painted steel, drawn with the shiny metal: a thin square tube under the head.
-  batches.metal.add(
-    block({
-      size: { x: post.size, y: post.height, z: post.size },
-      at: { x: 0, y: base.height + post.height / 2, z: 0 },
-      surface: null,
-      color: post.color,
-    }),
-    matrix,
-  );
-  const headY = base.height + post.height;
-  // The head is warm glass (unlit): it shines at night, and a pool of light lies under it.
-  batches.glass.add(
-    block({
-      size: { x: head.size, y: head.height, z: head.size },
-      at: { x: 0, y: headY + head.height / 2, z: 0 },
-      surface: null,
-      color: head.color,
-    }),
-    matrix,
-  );
-  batches.flat.add(
-    styled(
-      place(coneGeometry(cap.radius, cap.height, cap.segments), {
-        position: { x: 0, y: headY + head.height, z: 0 },
-      }),
-      null,
-      cap.color,
-    ),
-    matrix,
-  );
 }
 
 /** A bin where the drum model did not load: a painted bin with a lid. */
@@ -225,7 +180,7 @@ function addStandIn(batches: ParkBatches, modelId: string, matrix: Matrix4, colo
 export function addFurniture(batches: ParkBatches, foliageScale: number, models?: ModelSet): void {
   for (const lamp of PARK_LAMPS) {
     if (isBuilt(lamp.essential, foliageScale)) {
-      addLamp(batches, instanceMatrix({ x: lamp.x, y: 0, z: lamp.z }));
+      addLampPost(batches, instanceMatrix({ x: lamp.x, y: 0, z: lamp.z }));
     }
   }
   const drum = atlasModelReady(models, PARK_MODELS.drum);

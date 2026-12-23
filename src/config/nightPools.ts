@@ -2,7 +2,9 @@ import { GYM_DISTRICT } from "./districts/gym";
 import { LUNAPARK_DISTRICT } from "./districts/lunapark";
 import { PARK_DISTRICT } from "./districts/park";
 import type { GroundBox } from "./districts/types";
+import { GARDEN_DISTRICT } from "./districts/garden";
 import { FIRE_PIT, GARDEN_DECK } from "./garden/camp";
+import { GARDEN_LAMPS } from "./garden/lamps";
 import { GYM_GATE_SIGN } from "./gym/decor";
 import { gymFloodlightSpots, hallFloodlightSpots, type GymFloodlightSpot } from "./gym/floodlights";
 import { GYM_HALL, awningBulbs } from "./gym/hall";
@@ -107,7 +109,7 @@ export const NIGHT_POOLS = {
   /** Under each lamp post of the park (the low tier builds only the essential ones). */
   park: {
     lift: 0.06,
-    lamp: { radius: 3.4, strength: 0.5 },
+    lamp: { radius: 4.6, strength: 0.5 },
     clip: PARK_DISTRICT.bounds,
   },
 
@@ -121,12 +123,16 @@ export const NIGHT_POOLS = {
     lift: 0.02,
     firePit: { radius: 4.6, strength: 0.6 },
     clip: GARDEN_DECK.box satisfies GroundBox,
+    /** Under each lamp post, over the gravel and the grass. */
+    lamp: { lift: 0.08, radius: 4.6, strength: 0.5, clip: GARDEN_DISTRICT.bounds },
   },
 
   gym: {
     lift: 0.04,
     /** Each floodlight throws its pool this far from its post towards the middle of the platform. */
-    flood: { radius: 5.6, strength: 0.4, throwM: 4.2 },
+    flood: { radius: 7, strength: 0.4, throwM: 5 },
+    /** Where the four beams meet, in the middle of the platform: the floor between the pools was black. */
+    platformMiddle: { radius: 9, strength: 0.36 },
     /** In front of the gate sign's board (south of it, on the sand). */
     gate: { radiusX: 5.5, radiusZ: 3.4, strength: 0.34, frontM: 3.4 },
     /** The floodlights' pools are clipped to the platform's rubber. */
@@ -257,10 +263,11 @@ function floodPools(
 /**
  * The gym's pools: one for each floodlight of the platform (clipped to the rubber), one in front of
  * the gate sign's board, one under each bulb of the machine hall's awning and one for each
- * floodlight of the hall (clipped to the hall's rubber).
+ * floodlight of the hall (clipped to the hall's rubber); last, the middle of the platform, where the
+ * four beams meet.
  */
 export function gymPoolSpots(): PoolSpot[] {
-  const { lift, flood, gate, clip, hall, hallFlood } = NIGHT_POOLS.gym;
+  const { lift, flood, platformMiddle, gate, clip, hall, hallFlood } = NIGHT_POOLS.gym;
   const y = GROUND_Y + lift;
   const spots = floodPools(gymFloodlightSpots(), y, { ...flood, clip });
   spots.push({
@@ -276,6 +283,8 @@ export function gymPoolSpots(): PoolSpot[] {
     spots.push(round(bulb, y, hall.radius, hall.strength, hall.clip));
   }
   spots.push(...floodPools(hallFloodlightSpots(), y, hallFlood));
+  const middle = { x: (clip.minX + clip.maxX) / 2, z: (clip.minZ + clip.maxZ) / 2 };
+  spots.push(round(middle, y, platformMiddle.radius, platformMiddle.strength, clip));
   return spots;
 }
 
@@ -287,10 +296,15 @@ export function parkPoolSpots(foliageScale = 1): PoolSpot[] {
   );
 }
 
-/** The fire pit's pool on its deck. */
+/** The fire pit's pool on its deck, then one under each lamp post. */
 export function gardenPoolSpots(): PoolSpot[] {
-  const { lift, firePit, clip } = NIGHT_POOLS.garden;
-  return [round(FIRE_PIT.at, GARDEN_DECK.height + lift, firePit.radius, firePit.strength, clip)];
+  const { lift, firePit, clip, lamp } = NIGHT_POOLS.garden;
+  return [
+    round(FIRE_PIT.at, GARDEN_DECK.height + lift, firePit.radius, firePit.strength, clip),
+    ...GARDEN_LAMPS.map((post) =>
+      round(post, GROUND_Y + lamp.lift, lamp.radius, lamp.strength, lamp.clip),
+    ),
+  ];
 }
 
 /** The pools of a district (the low tier passes a `foliageScale` below 1). */

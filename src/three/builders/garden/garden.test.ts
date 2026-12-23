@@ -20,6 +20,7 @@ import {
   GARDEN_BOUNDS,
   GARDEN_EDGE_MARGIN_M,
   GARDEN_HUB,
+  GARDEN_LAMPS,
   GARDEN_PATHS,
   GARDEN_PERGOLA,
   GARDEN_POND,
@@ -105,7 +106,7 @@ function ovalShape(id: string, oval: Oval, grow: number): Shape {
 
 /** The obstacles of the fire-pit corner, the tool corner and the plants (stage 15E'). */
 const CAMP_OBSTACLE =
-  /^garden:(fire-pit|picnic-table|planter:|tool-wall|workbench|bucket|conifer:|topiary:)/;
+  /^garden:(fire-pit|picnic-table|planter:|tool-wall|workbench|bucket|conifer:|topiary:|lamp:)/;
 
 /** The tool wall as drawn: its planks, posts and cap board. */
 function toolWallBox(): GroundBox {
@@ -241,6 +242,21 @@ function shapes(): Shape[] {
   return list;
 }
 
+function boxesTouch(a: GroundBox, b: GroundBox): boolean {
+  return a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ;
+}
+
+/** Does any of a grid of points over the (small) first shape lie in both? */
+function touches(small: Shape, other: Shape): boolean {
+  const { box } = small;
+  for (let x = box.minX; x <= box.maxX; x += CELL_M * HALF) {
+    for (let z = box.minZ; z <= box.maxZ; z += CELL_M * HALF) {
+      if (small.contains(x, z) && other.contains(x, z)) return true;
+    }
+  }
+  return false;
+}
+
 /** Pairs that may share ground: structures stand on paths, the pergola over its benches. */
 function mayOverlap(a: Shape, b: Shape): boolean {
   // The rose beds stand on the gravel of the plaza.
@@ -299,6 +315,18 @@ describe("the garden's layout (docs/adr/0019, 12B addendum)", () => {
       }
     }
     expect(clashes.slice(0, 5)).toEqual([]);
+  });
+
+  it("stands every lamp post beside the paths, clear of all else", () => {
+    for (const lamp of list.filter((entry) => entry.id.startsWith("structure:garden:lamp:"))) {
+      for (const other of list) {
+        if (other === lamp) continue;
+        expect(
+          boxesTouch(lamp.box, other.box) && touches(lamp, other),
+          `${lamp.id} / ${other.id}`,
+        ).toBe(false);
+      }
+    }
   });
 
   it("keeps the bridge as wide as the path it carries and nearly level with the ground", () => {
@@ -691,6 +719,9 @@ describe("the tool corner and the fire-pit deck on foot (stage 15 QA)", () => {
 describe("the fire pit's embers at night (stage 15 QA)", () => {
   /** An ember is an octahedron: eight triangles. */
   const EMBER_TRIANGLES = 8;
+  /** A lamp head is a box: twelve. */
+  const LAMP_HEAD_TRIANGLES = 12;
+  const CORNERS = 3;
   const MIDDLE = 2;
 
   it("are glowing glass lumps lying in the pit, with or without the models, on every tier", () => {
@@ -704,14 +735,23 @@ describe("the fire pit's embers at night (stage 15 QA)", () => {
       expect(glass).toBeInstanceOf(Mesh);
       const mesh = glass as Mesh;
       expect(mesh.material).toBe(mats.glass);
-      expect(countStats(mesh).triangles).toBe(FIRE_PIT.embers.count * EMBER_TRIANGLES);
       const position = mesh.geometry.getAttribute("position");
+      // The glass also holds the lamp heads: an ember's corners are the ones inside the pit's ring.
+      let corners = 0;
       for (let i = 0; i < position.count; i += 1) {
-        expect(
-          Math.hypot(position.getX(i) - FIRE_PIT.at.x, position.getZ(i) - FIRE_PIT.at.z),
-        ).toBeLessThanOrEqual(FIRE_PIT.embers.radius + FIRE_PIT.embers.sizeM);
+        const distance = Math.hypot(
+          position.getX(i) - FIRE_PIT.at.x,
+          position.getZ(i) - FIRE_PIT.at.z,
+        );
+        if (distance > FIRE_PIT.solidRadius) continue;
+        corners += 1;
+        expect(distance).toBeLessThanOrEqual(FIRE_PIT.embers.radius + FIRE_PIT.embers.sizeM);
         expect(position.getY(i)).toBeLessThan(FIRE_PIT.logs.height + FIRE_PIT.logs.radius * MIDDLE);
       }
+      const embers = FIRE_PIT.embers.count * EMBER_TRIANGLES;
+      const heads = GARDEN_LAMPS.length * LAMP_HEAD_TRIANGLES;
+      expect(corners).toBe(embers * CORNERS);
+      expect(countStats(mesh).triangles).toBe(embers + heads);
     }
   });
 
