@@ -75,7 +75,7 @@
         },
         {
           "from": "#ea9168",
-          "to": "#8a5c38",
+          "to": "#7a5030",
           "tolerance": 0.66,
           "mode": "shade"
         }
@@ -222,7 +222,8 @@
         {
           "from": "#c2c2d8",
           "to": "#c4c8cc",
-          "tolerance": 0.15
+          "tolerance": 0.3,
+          "mode": "shade"
         }
       ]
     },
@@ -247,7 +248,14 @@
         {
           "from": "#c2c2d8",
           "to": "#c4c8cc",
-          "tolerance": 0.15
+          "tolerance": 0.3,
+          "mode": "shade"
+        },
+        {
+          "from": "#84899f",
+          "to": "#868b92",
+          "tolerance": 0.3,
+          "mode": "shade"
         }
       ]
     },
@@ -278,7 +286,8 @@
         {
           "from": "#c2c2d8",
           "to": "#c4c8cc",
-          "tolerance": 0.15
+          "tolerance": 0.3,
+          "mode": "shade"
         }
       ]
     },
@@ -427,7 +436,7 @@
       "remap": [
         {
           "from": "#ea9168",
-          "to": "#8a5c38",
+          "to": "#7a5030",
           "tolerance": 0.66,
           "mode": "shade"
         }
@@ -479,7 +488,15 @@
       "centerXZ": true,
       "material": "flat",
       "maxTriangles": 130,
-      "licence": "cc0-1.0"
+      "licence": "cc0-1.0",
+      "remap": [
+        {
+          "from": "#da835c",
+          "to": "#a8743c",
+          "tolerance": 0.5,
+          "mode": "shade"
+        }
+      ]
     },
     {
       "id": "food-orange",
@@ -488,7 +505,15 @@
       "centerXZ": true,
       "material": "flat",
       "maxTriangles": 130,
-      "licence": "cc0-1.0"
+      "licence": "cc0-1.0",
+      "remap": [
+        {
+          "from": "#ff8644",
+          "to": "#b8580a",
+          "tolerance": 0.35,
+          "mode": "shade"
+        }
+      ]
     },
     {
       "id": "food-pumpkin",
@@ -497,7 +522,15 @@
       "centerXZ": true,
       "material": "flat",
       "maxTriangles": 200,
-      "licence": "cc0-1.0"
+      "licence": "cc0-1.0",
+      "remap": [
+        {
+          "from": "#ff8644",
+          "to": "#b85c14",
+          "tolerance": 0.35,
+          "mode": "shade"
+        }
+      ]
     },
     {
       "id": "fountain-basin",
@@ -872,7 +905,7 @@
         },
         {
           "from": "#ea9168",
-          "to": "#8a5c38",
+          "to": "#7a5030",
           "tolerance": 0.66,
           "mode": "shade"
         }
