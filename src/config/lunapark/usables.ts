@@ -2,8 +2,7 @@ import type { Usable } from "../usables";
 import { lunaparkBenchSeatId, RIDE_LABELS, RIDE_PROBE_HEIGHT_M } from "./names";
 
 /**
- * What the character can use in the fun fair, listed in the "Aletler" menu (stage 12F): the three
- * rides (a click on them means the same) and a bench by the path.
+ * What the character can use in the fun fair, listed in the "Aletler" menu (stage 12F): the rides (a click on them means the same) and a bench by the path.
  */
 export const LUNAPARK_USABLES: readonly Usable[] = [
   {
@@ -26,6 +25,13 @@ export const LUNAPARK_USABLES: readonly Usable[] = [
     hint: "karakter gemiye biner ve sallanır",
     target: { kind: "ride", rideId: "ship" },
     probeHeightM: RIDE_PROBE_HEIGHT_M.ship,
+  },
+  {
+    id: "coaster",
+    label: RIDE_LABELS.coaster,
+    hint: "karakter trene biner ve rayda döner",
+    target: { kind: "ride", rideId: "coaster" },
+    probeHeightM: RIDE_PROBE_HEIGHT_M.coaster,
   },
   {
     id: "lunapark-bench",

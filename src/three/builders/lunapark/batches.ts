@@ -10,6 +10,7 @@ import {
 import { Color as ThreeColor } from "three";
 
 import { CAROUSEL } from "@/config/lunapark/carousel";
+import { COASTER } from "@/config/lunapark/coaster";
 import { LUNAPARK_NAMES, horseMeshName, rideMeshName, type RideId } from "@/config/lunapark/names";
 import { SHIP } from "@/config/lunapark/ship";
 import { WHEEL } from "@/config/lunapark/wheel";
@@ -18,7 +19,7 @@ import { FAIR_ATLAS_GROUP } from "@/config/models";
 import { MeshBatch, type ShadowFlags } from "@/three/geometry/batch";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
 import type { ModelSet } from "@/three/models/modelSet";
-import { cabinMatrix, horseMatrix } from "@/three/rides/rideSeats";
+import { cabinMatrix, carMatrix, horseMatrix } from "@/three/rides/rideSeats";
 
 import { toFlatColor } from "../parts/toFlatColor";
 import { createModelBatches, type ModelBatches } from "./fairModels";
@@ -53,7 +54,12 @@ export interface LunaparkBatches extends ModelBatches {
   cabin: ModelBatches;
   /** The horses, one of each kind (`addHorses`): drawn twelve times in all as instances, the kinds in turn. */
   horses: ModelBatches[];
+  /** A car of the roller coaster's train (one): drawn once per car as instances. */
+  car: ModelBatches;
 }
+
+/** The rides whose moving parts turn or swing on a pivot (the train's cars are instances only). */
+type PivotRideId = Exclude<RideId, "coaster">;
 
 function createRideBatches(): RideBatches {
   return { ...createModelBatches(), bulbs: new MeshBatch() };
@@ -69,6 +75,7 @@ export function createLunaparkBatches(): LunaparkBatches {
     ship: createRideBatches(),
     cabin: createModelBatches(),
     horses: [],
+    car: createModelBatches(),
   };
 }
 
@@ -140,7 +147,7 @@ export function mergeSteps(
   const merge = (batch: MeshBatch, name: string, material: Material, shadows: ShadowFlags) =>
     batch.isEmpty ? null : batch.toMesh(name, material, shadows);
   /** A ride's meshes on its pivot. */
-  const ride = (id: RideId, at: { x: number; y: number; z: number }): Group => {
+  const ride = (id: PivotRideId, at: { x: number; y: number; z: number }): Group => {
     const pivot = pivotGroup(LUNAPARK_NAMES.pivot[id], at.x, at.y, at.z);
     const parts = batches[id];
     for (const kind of kinds) {
@@ -213,6 +220,18 @@ export function mergeSteps(
     () => {
       const { center, apexY } = SHIP;
       group.add(ride("ship", { x: center.x, y: apexY, z: center.z }));
+    },
+    () => {
+      const pivot = pivotGroup(LUNAPARK_NAMES.pivot.coaster, 0, 0, 0);
+      const cars = instances(
+        batches.car,
+        LUNAPARK_NAMES.cars,
+        COASTER.train.cars,
+        UNTINTED,
+        (slot, out) => carMatrix(0, slot, out),
+      );
+      if (cars) pivot.add(cars);
+      group.add(pivot);
     },
   ];
 }

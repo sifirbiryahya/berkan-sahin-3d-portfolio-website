@@ -6,7 +6,12 @@ import { Button } from "@/components/ui/Button";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { PersonStanding } from "@/components/ui/icons";
 import { MAIN_CONTENT_ID } from "@/config/site";
-import { ACTIVITY_TEXT, STAND_UP_ATTRIBUTE, STAND_UP_TEXT } from "@/config/usables";
+import {
+  ACTIVITY_TEXT,
+  NOTICE_SHOWN_MS,
+  STAND_UP_ATTRIBUTE,
+  STAND_UP_TEXT,
+} from "@/config/usables";
 import { useActivityStore, type ActivityState } from "@/store/activity";
 import { useBarMenuStore } from "@/store/barMenu";
 import { useSceneStore } from "@/store/scene";
@@ -14,15 +19,18 @@ import { useSceneStore } from "@/store/scene";
 import { ACTIVITY_MENU_ATTRIBUTE, ActivityMenu } from "./ActivityControls";
 import { useFocusHandOff } from "./useFocusHandOff";
 
+type Announced = Pick<ActivityState, "active" | "completed"> &
+  Partial<Pick<ActivityState, "notice">>;
+
 /**
  * What a screen reader hears when the character's activity changes, or null when nothing is to be
  * said: a seat taken or an apparatus started ("Tahterevalliye binildi."), a route that ran to its end
- * ("Kaydıraktan kayıldı."), standing up ("Kalkıldı.").
+ * ("Kaydıraktan kayıldı."), standing up ("Kalkıldı."), or why a thing cannot be used now.
  */
-export function activityAnnouncement(
-  state: Pick<ActivityState, "active" | "completed">,
-  previous: Pick<ActivityState, "active" | "completed">,
-): string | null {
+export function activityAnnouncement(state: Announced, previous: Announced): string | null {
+  if (state.notice && state.notice.count !== previous.notice?.count) {
+    return state.notice.text;
+  }
   const finished = state.completed !== null && state.completed.count !== previous.completed?.count;
   if (finished) return state.completed?.doneText ?? null;
   // A new seat or apparatus, also straight from another one (reduced motion moves in one frame).
@@ -32,6 +40,19 @@ export function activityAnnouncement(
     return previous.active.endText ?? STAND_UP_TEXT;
   }
   return null;
+}
+
+/** The notice to show: the last one, for a while after it was given. */
+function useNotice(ready: boolean): string | null {
+  const notice = useActivityStore((state) => state.notice);
+  const [over, setOver] = useState(0);
+  const count = notice?.count ?? 0;
+  useEffect(() => {
+    if (count === 0) return undefined;
+    const timer = setTimeout(() => setOver(count), NOTICE_SHOWN_MS);
+    return () => clearTimeout(timer);
+  }, [count]);
+  return ready && notice !== null && over !== notice.count ? notice.text : null;
 }
 
 /** Where the keyboard goes when the stand-up button goes away: "Aletler", or the page. */
@@ -59,6 +80,7 @@ export function ActivityStatus() {
   const districtListOpen = useBarMenuStore((state) => state.districtListOpen);
   const [message, setMessage] = useState<{ text: string; id: number }>({ text: "", id: 0 });
   const shown = ready && active !== null;
+  const notice = useNotice(ready);
   const standUpPanel = useRef<HTMLDivElement>(null);
   const standUpButton = useRef<HTMLButtonElement>(null);
   const focusLeave = active?.focusLeave === true;
@@ -112,6 +134,17 @@ export function ActivityStatus() {
           districtListOpen ? "max-lg:invisible" : "",
         ].join(" ")}
       >
+        {notice !== null ? (
+          // Over the buttons; the live region says it, this is for the eye.
+          <GlassPanel
+            aria-hidden
+            data-activity-notice
+            padding="none"
+            className="absolute right-0 bottom-full mb-2 w-max max-w-[min(20rem,calc(100vw-1.5rem))] px-3 py-2 text-sm text-foreground"
+          >
+            {notice}
+          </GlassPanel>
+        ) : null}
         <ActivityMenu />
         {shown ? (
           <GlassPanel

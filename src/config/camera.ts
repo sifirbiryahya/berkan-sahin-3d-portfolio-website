@@ -18,6 +18,7 @@ const RIDE_CAMERA: Record<RideId, RideCameraSpec> = {
   wheel: { liftShare: 0.7, followShare: 0.3, extraDistanceM: 2 },
   carousel: { liftShare: 0, followShare: 0.3, extraDistanceM: -9, elevationDeg: 13 },
   ship: { liftShare: 0, followShare: 0, extraDistanceM: 8 },
+  coaster: { liftShare: 0.85, followShare: 1, extraDistanceM: -5 },
 };
 
 /**
@@ -62,7 +63,8 @@ export const CAMERA = {
    * rider's way from the boarding point: the ride moves on the screen, the view does not sway with
    * it. Per ride: the wheel lifts the camera with the rider and stays close (a rider at the top is
    * small enough); the ship swings the rider 6.5 m each way every few seconds, so the camera stays
-   * put on its boarding point and the whole ship is in view. The carousel's canopy hides a rider on
+   * put on its boarding point and the whole ship is in view; the
+   * roller coaster's camera goes with the train all the way round. The carousel's canopy hides a rider on
    * its far side from a high camera, so the camera drops to `elevationDeg` over the ground (the
    * elevation otherwise follows the zoom, 15 to 26 degrees), eased like the other values. The value
    * is tuned on screenshots at 1440 and 390 px (stage 15A): the rider must stay in view all round.

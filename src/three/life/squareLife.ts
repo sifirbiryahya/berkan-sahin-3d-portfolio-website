@@ -4,6 +4,7 @@ import { CHARACTER } from "@/config/character";
 import { GYM_STATIONS, type Station } from "@/config/gym";
 import { RIDES, RIDE_SIM, type RideSpec } from "@/config/lunapark/rides";
 import type { RideId } from "@/config/lunapark/names";
+import { RIDE_REFUSED_TEXT } from "@/config/usables";
 import type { ClickVolume } from "@/config/navigation";
 import { PARK_MOTION, SEESAW_REST_TILT } from "@/config/park";
 import { BOAT_DOCK, BOAT_RETURN, MOTOR_BOAT, PIER_BOAT } from "@/config/pier";
@@ -88,6 +89,8 @@ export interface SquareLife {
   rides: RideRuntimes;
   /** The last route of an apparatus the character walked to its end, and how many have been (the status reads it). */
   completed: { apparatusId: string; count: number } | null;
+  /** The last thing the visitor was told could not be done, and how many times (the status reads it). */
+  notice: { text: string; count: number } | null;
   /** The heart over a petted animal: whose, and how long it has shown. */
   heart: { animalId: string; ageS: number } | null;
 }
@@ -102,6 +105,7 @@ export function createSquareLife(): SquareLife {
     boat: createBoatRuntime(),
     rides: createRideRuntimes(),
     completed: null,
+    notice: null,
     heart: null,
   };
 }
@@ -414,9 +418,21 @@ export function isExercisingAt(sim: PlayerSim, target: SquareTarget): boolean {
 }
 
 /**
+ * Is the target a ride that cannot be boarded now (the roller coaster under reduced motion: it is
+ * nothing without its motion)? The visitor is told so.
+ */
+function refused(life: SquareLife, target: SquareTarget, reducedMotion: boolean): boolean {
+  if (!reducedMotion || target.kind !== "ride" || !RIDES[target.rideId].needsMotion) return false;
+  const text = RIDE_REFUSED_TEXT[target.rideId];
+  if (text) life.notice = { text, count: (life.notice?.count ?? 0) + 1 };
+  return true;
+}
+
+/**
  * A click on a seat, an apparatus or an animal: ends what the character was doing, walks it to the
  * place in front of the seat (or at the start of the apparatus, or beside the animal, which sits
- * and waits) and remembers the target. Returns false when there is no way there.
+ * and waits) and remembers the target. Returns false when there is no way there, or when the thing
+ * cannot be used now.
  */
 export function visit(
   sim: PlayerSim,
@@ -427,6 +443,7 @@ export function visit(
 ): boolean {
   // Already on this station: the click changes nothing (it would step off and take it again).
   if (isExercisingAt(sim, target)) return true;
+  if (refused(life, target, reducedMotion)) return false;
   endActivity(sim, life, reducedMotion);
   const goal = goalOf(sim, life, target);
   if (goal === null || !moveOrPlace(sim, grid, goal, reducedMotion)) return false;
@@ -1052,7 +1069,8 @@ function stepRiding(
   }
   if (
     activity.phase === "stopping" &&
-    (rideStoppedForRider(runtime, activity.slot) || activity.phaseS >= RIDE_SIM.stopTimeoutS)
+    (rideStoppedForRider(runtime, activity.slot) ||
+      activity.phaseS >= (runtime.spec.stopTimeoutS ?? RIDE_SIM.stopTimeoutS))
   ) {
     if (runtime.spec.walkway && !reducedMotion && rideStoppedForRider(runtime, activity.slot)) {
       activity.phase = "leaving";
@@ -1096,7 +1114,9 @@ function arriveAt(
     return;
   }
   if (target.kind === "ride") {
-    startRiding(sim, life, target.rideId, reducedMotion);
+    // Reduced motion was turned on on the way.
+    if (refused(life, target, reducedMotion)) endActivity(sim, life, reducedMotion);
+    else startRiding(sim, life, target.rideId, reducedMotion);
     return;
   }
   const brain = life.animals.get(target.animalId);

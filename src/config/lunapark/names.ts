@@ -4,8 +4,8 @@
  * ground plan. Plain data with no imports.
  */
 
-/** The three rides, by id (the id of a `{ kind: "ride" }` target and of the usable). */
-export const RIDE_IDS = ["wheel", "carousel", "ship"] as const;
+/** The rides, by id (the id of a `{ kind: "ride" }` target and of the usable). */
+export const RIDE_IDS = ["wheel", "carousel", "ship", "coaster"] as const;
 export type RideId = (typeof RIDE_IDS)[number];
 
 export function isRideId(value: string): value is RideId {
@@ -17,10 +17,16 @@ export const RIDE_LABELS: Record<RideId, string> = {
   wheel: "Dönme dolap",
   carousel: "Atlı karınca",
   ship: "Gondol",
+  coaster: "Hızlı tren",
 };
 
 /** The test probe clicks a ride this high over the middle of its first click volume (metres). */
-export const RIDE_PROBE_HEIGHT_M: Record<RideId, number> = { wheel: 3, carousel: 1.5, ship: 3 };
+export const RIDE_PROBE_HEIGHT_M: Record<RideId, number> = {
+  wheel: 3,
+  carousel: 1.5,
+  ship: 3,
+  coaster: 2.6,
+};
 
 /** Names of the fun fair's objects in the built scene (the groups and meshes tests and the driver look up). */
 export const LUNAPARK_NAMES = {
@@ -35,11 +41,14 @@ export const LUNAPARK_NAMES = {
   cabins: "lunapark:cabins",
   /** The horses' instances: one mesh for each kind of horse, numbered (`horseMeshName`). */
   horses: "lunapark:horses",
+  /** The roller coaster's cars. */
+  cars: "lunapark:coaster-cars",
   /** The pivots the moving meshes hang on (the ride driver turns them). */
   pivot: {
     wheel: "lunapark:wheel:pivot",
     carousel: "lunapark:carousel:pivot",
     ship: "lunapark:ship:pivot",
+    coaster: "lunapark:coaster:pivot",
   },
   /** The hub the cabins are placed relative to (it stays upright; only the cabins' places change). */
   wheelHub: "lunapark:wheel:hub",

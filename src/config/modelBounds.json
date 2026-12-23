@@ -236,13 +236,13 @@
   },
   "fair-coaster-cart": {
     "width": 1.351,
-    "height": 1.173,
-    "depth": 2.142
+    "height": 1.174,
+    "depth": 2.135
   },
   "fair-bumper-car": {
     "width": 1.765,
     "height": 2.068,
-    "depth": 1.434
+    "depth": 1.43
   },
   "fair-funhouse": {
     "width": 12.055,

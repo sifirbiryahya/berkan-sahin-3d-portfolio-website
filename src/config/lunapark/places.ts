@@ -52,7 +52,7 @@ export const FAIR_PLACES: readonly FairPlace[] = [
   {
     id: "ticket-booth",
     model: FAIR_MODELS.ticketBooth,
-    x: -34.4,
+    x: -34.95,
     z: 58.4,
     yawDeg: -40,
     scale: 1,
@@ -173,7 +173,7 @@ export const FAIR_PLACES: readonly FairPlace[] = [
     id: "balloons-gate",
     model: FAIR_MODELS.balloons,
     x: -36.2,
-    z: 59.4,
+    z: 60.4,
     yawDeg: 0,
     scale: 1.2,
     footprint: { width: 0.8, depth: 0.8 },

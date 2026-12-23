@@ -70,6 +70,7 @@ const MESH_NAMES = [
   rideMeshName("ship", "flat"),
   rideMeshName("ship", "metal"),
   rideMeshName("ship", "bulbs"),
+  LUNAPARK_NAMES.cars,
   NIGHT_POOL_NAMES.lunapark,
 ];
 
@@ -155,7 +156,10 @@ describe("the fun fair's layout", () => {
     shapes.forEach((a, index) => {
       for (const b of shapes.slice(index + 1)) {
         const [first, second] = [a.obstacle.id, b.obstacle.id];
-        if (/^lunapark:(wheel|ship|garden)/.test(first) && rideOf(first) === rideOf(second)) {
+        if (
+          /^lunapark:(wheel|ship|garden|coaster)/.test(first) &&
+          rideOf(first) === rideOf(second)
+        ) {
           continue;
         }
         if (a.obstacle.kind === "circle" && b.obstacle.kind === "circle") {
@@ -175,11 +179,12 @@ describe("the fun fair's layout", () => {
     expect(clashes).toEqual([]);
   });
 
-  it("lists the three rides and a bench in the Aletler menu", () => {
+  it("lists the rides and a bench in the Aletler menu", () => {
     expect(LUNAPARK_USABLES.map((usable) => usable.id)).toEqual([
       "wheel",
       "carousel",
       "ship",
+      "coaster",
       "lunapark-bench",
     ]);
   });

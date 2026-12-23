@@ -1,9 +1,10 @@
 import { Matrix4, type InstancedMesh } from "three";
 
 import { CAROUSEL } from "@/config/lunapark/carousel";
+import { COASTER } from "@/config/lunapark/coaster";
 import { WHEEL } from "@/config/lunapark/wheel";
 
-import { cabinMatrix, horseMatrix } from "./rideSeats";
+import { cabinMatrix, carMatrix, horseMatrix } from "./rideSeats";
 import { rideAngle, type RideRuntime } from "./rideRuntime";
 
 /**
@@ -43,6 +44,11 @@ export function applyRidePose(runtime: RideRuntime, force = false): boolean {
   if (runtime.id === "carousel") {
     pivot.rotation.y = angle;
     placeInstances(instances, CAROUSEL.horseCount, angle, horseMatrix);
+    return true;
+  }
+  if (runtime.id === "coaster") {
+    // The cars are placed in the world: their pivot stands still at the origin.
+    placeInstances(instances, COASTER.train.cars, angle, carMatrix);
     return true;
   }
   pivot.rotation.z = angle;

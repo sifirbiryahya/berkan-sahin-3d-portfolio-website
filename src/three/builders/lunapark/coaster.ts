@@ -1,15 +1,27 @@
 import { Matrix4, Vector3 } from "three";
 
-import { COASTER, COASTER_LINE } from "@/config/lunapark/coaster";
+import {
+  COASTER,
+  COASTER_CAR_BOXES,
+  COASTER_LINE,
+  COASTER_SIGN_POSTS_X,
+  COASTER_STATION,
+} from "@/config/lunapark/coaster";
 import { FAIR_MODELS } from "@/config/models";
 import { GROUND_Y } from "@/config/world";
 import type { Vec3 } from "@/lib/geometry";
 
+import { instanceMatrix } from "@/three/geometry/instantiate";
 import type { ModelSet } from "@/three/models/modelSet";
 
+import { block } from "../parts/style";
 import type { LunaparkBatches } from "./batches";
 import { addFairModel } from "./fairModels";
-import { beam } from "./parts";
+import { beam, signBulbs, turnedBox } from "./parts";
+import { addPlatform } from "./platform";
+
+const HALF = 1 / 2;
+const NO_TURN = { x: 0, y: 0, z: 0 } as const;
 
 const along = new Vector3();
 const up = new Vector3();
@@ -52,9 +64,62 @@ function addStandInTrack(batches: LunaparkBatches): void {
   }
 }
 
-/** The roller coaster's track (`config/lunapark/coaster.ts`): the model, or rails and posts drawn by code. */
+/** The station west of the train's stop, and its name in bulbs on a board between two posts. */
+function addStation(batches: LunaparkBatches): void {
+  const { station, sign, signBoard } = COASTER;
+  const { middle, yawDeg, deckY } = COASTER_STATION;
+  addPlatform(batches, instanceMatrix({ ...middle, y: GROUND_Y }, yawDeg), {
+    lengthM: station.lengthM,
+    widthM: station.widthM,
+    heightM: deckY - GROUND_Y,
+    stairs: station.stairs,
+    railSides: [1, -1],
+    // The end at the train stays open.
+    endRail: false,
+  });
+  const { center, width, height, thickness, postM, trimM, colors, bulbLiftM } = signBoard;
+  batches.flat.add(
+    block({
+      size: { x: width, y: height, z: thickness },
+      at: center,
+      surface: null,
+      color: colors.board,
+    }),
+  );
+  const top = center.y + height * HALF;
+  for (const y of [center.y - height * HALF, top]) {
+    batches.flat.add(
+      block({
+        size: { x: width + trimM, y: trimM, z: thickness + trimM },
+        at: { ...center, y },
+        surface: null,
+        color: colors.trim,
+      }),
+    );
+  }
+  for (const x of COASTER_SIGN_POSTS_X) {
+    const z = center.z - (thickness + postM) * HALF;
+    batches.flat.add(beam({ x, y: GROUND_Y, z }, { x, y: top, z }, postM, colors.post));
+  }
+  const face = { ...center, z: center.z + thickness * HALF + bulbLiftM };
+  for (const part of signBulbs(sign, face)) batches.bulbs.add(part);
+}
+
+/** A car of the train (one, in its own frame): the model, or a car of boxes. */
+export function addCar(batches: LunaparkBatches, models?: ModelSet): void {
+  if (addFairModel(batches.car, models, FAIR_MODELS.coaster.cart, new Matrix4())) return;
+  for (const box of COASTER_CAR_BOXES) {
+    batches.car.flat.add(turnedBox(box.size, box.at, box.turn ?? NO_TURN, box.color));
+  }
+}
+
+/**
+ * The roller coaster's standing parts (`config/lunapark/coaster.ts`): its track (the model, or rails
+ * and posts drawn by code) and its station.
+ */
 export function addCoaster(batches: LunaparkBatches, models?: ModelSet): void {
   const { x, y, z } = COASTER.center;
   const matrix = new Matrix4().makeTranslation(x, y, z);
   if (!addFairModel(batches, models, FAIR_MODELS.coaster.track, matrix)) addStandInTrack(batches);
+  addStation(batches);
 }

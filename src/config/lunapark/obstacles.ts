@@ -3,7 +3,7 @@ import { degToRad } from "@/lib/geometry";
 import { CLUTTER } from "../props";
 import type { CircleObstacle, RectObstacle } from "../world";
 import { CAROUSEL } from "./carousel";
-import { COASTER } from "./coaster";
+import { COASTER, COASTER_SIGN_POSTS_X, COASTER_STATION } from "./coaster";
 import {
   LANTERN,
   LIGHT_POSTS,
@@ -23,7 +23,8 @@ import { WHEEL } from "./wheel";
  * the arch's masts, the placed models, the light posts, the lanterns, the benches and bins; the
  * wheel's legs, its deck's rails and the lower part where its cabins pass at head height; the
  * carousel's platform and the garden round it (open to the south); the ship's A-frames, hull (it
- * hangs over the ground), platform and stairs; and the ground under the roller coaster. The main
+ * hangs over the ground), platform and stairs; and the ground under the roller coaster, its
+ * station and its sign. The main
  * path and the walks to the boarding points stay open.
  */
 
@@ -124,14 +125,27 @@ function shipObstacles(): LunaparkObstacle[] {
   ];
 }
 
-function coasterObstacle(): LunaparkObstacle {
+/** The ground under the track, the station with its stairs and the posts of its sign. */
+function coasterObstacles(): LunaparkObstacle[] {
   const { minX, maxX, minZ, maxZ } = COASTER.solid;
-  return rect(
-    "lunapark:coaster",
-    { x: (minX + maxX) * HALF, z: (minZ + maxZ) * HALF },
-    maxX - minX,
-    maxZ - minZ,
-  );
+  const { footprint, yawDeg } = COASTER_STATION;
+  return [
+    rect(
+      "lunapark:coaster",
+      { x: (minX + maxX) * HALF, z: (minZ + maxZ) * HALF },
+      maxX - minX,
+      maxZ - minZ,
+    ),
+    rect("lunapark:coaster:station", footprint.center, footprint.lengthM, footprint.widthM, yawDeg),
+    ...COASTER_SIGN_POSTS_X.map((x, index) =>
+      circle(
+        `lunapark:coaster:sign:${index}`,
+        x,
+        COASTER.signBoard.center.z,
+        COASTER.signBoard.solidM,
+      ),
+    ),
+  ];
 }
 
 export function lunaparkObstacles(): LunaparkObstacle[] {
@@ -172,6 +186,6 @@ export function lunaparkObstacles(): LunaparkObstacle[] {
     ...wheelObstacles(),
     ...carouselObstacles(),
     ...shipObstacles(),
-    coasterObstacle(),
+    ...coasterObstacles(),
   ];
 }

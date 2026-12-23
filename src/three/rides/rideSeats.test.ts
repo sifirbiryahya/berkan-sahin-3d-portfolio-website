@@ -2,6 +2,7 @@ import { Matrix4, Quaternion, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 
 import { CAROUSEL, horseRingM } from "@/config/lunapark/carousel";
+import { COASTER, COASTER_LINE, COASTER_STATION } from "@/config/lunapark/coaster";
 import { SHIP, benchXOf } from "@/config/lunapark/ship";
 import { WHEEL } from "@/config/lunapark/wheel";
 import { FULL_TURN, degToRad } from "@/lib/geometry";
@@ -10,6 +11,8 @@ import {
   benchSeatMatrix,
   cabinMatrix,
   cabinSeatMatrix,
+  carMatrix,
+  carSeatMatrix,
   horseBob,
   horseMatrix,
   horseSeatMatrix,
@@ -173,5 +176,49 @@ describe("the ship's benches", () => {
         }
       }
     }
+  });
+});
+
+describe("the train's cars", () => {
+  const { cars, spacingM, liftM } = COASTER.train;
+  const up = () => new Vector3(0, 1, 0).transformDirection(matrix);
+  const nose = () => new Vector3(0, 0, 1).transformDirection(matrix);
+
+  it("lie on the track all the way round, a car's length apart, never mirrored", () => {
+    for (let s = 0; s < COASTER_LINE.lengthM; s += 0.9) {
+      const places: Vector3[] = [];
+      for (let slot = 0; slot < cars; slot += 1) {
+        carMatrix(s, slot, matrix);
+        expect(matrix.determinant()).toBeCloseTo(1, 6);
+        const at = new Vector3().setFromMatrixPosition(matrix);
+        const nearest = Math.min(
+          ...COASTER_LINE.points.map((p) => at.distanceTo(new Vector3(p.x, p.y, p.z))),
+        );
+        // Near a point of the line: half the way between two of them, the lift and the chord's sag.
+        expect(nearest).toBeLessThan(0.3 + liftM + 0.12);
+        places.push(at);
+      }
+      for (let slot = 1; slot < cars; slot += 1) {
+        const apart = places[slot]!.distanceTo(places[slot - 1]!);
+        expect(apart).toBeGreaterThan(spacingM * 0.8);
+        expect(apart).toBeLessThan(spacingM * 1.02);
+      }
+    }
+  });
+
+  it("stand upright at the station, beside the platform, and upside down at the top of the loop", () => {
+    carMatrix(0, 0, matrix);
+    expect(up().y).toBeGreaterThan(0.95);
+    expect(nose().z).toBeLessThan(-0.9);
+    const { position: seat } = decompose(carSeatMatrix(0, 0, matrix));
+    const { beside } = COASTER_STATION;
+    expect(Math.hypot(seat.x - beside.x, seat.z - beside.z)).toBeLessThan(1.6);
+    const lowest = Math.min(
+      ...Array.from({ length: 240 }, (_, i) => {
+        carMatrix((i * COASTER_LINE.lengthM) / 240, 0, matrix);
+        return up().y;
+      }),
+    );
+    expect(lowest).toBeLessThan(-0.8);
   });
 });

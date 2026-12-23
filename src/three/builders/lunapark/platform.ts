@@ -18,6 +18,8 @@ export interface PlatformSpec {
   stairs: { lengthM: number; steps: number };
   /** The long sides that have a handrail: 1 the +z side, -1 the -z side (the ride's side stays open). */
   railSides: readonly (1 | -1)[];
+  /** A handrail across the end away from the stairs (there is one unless the ride is boarded there). */
+  endRail?: boolean;
 }
 
 /**
@@ -28,7 +30,7 @@ export interface PlatformSpec {
 export function addPlatform(
   batches: LunaparkBatches,
   matrix: Matrix4,
-  { lengthM, widthM, heightM, stairs, railSides }: PlatformSpec,
+  { lengthM, widthM, heightM, stairs, railSides, endRail = true }: PlatformSpec,
 ): void {
   const { colors, floorM, trimM, postM, postEveryM, rail } = PLATFORM_STYLE;
   const halfLength = lengthM * HALF;
@@ -113,5 +115,6 @@ export function addPlatform(
       { x: halfLength, y: 0, z: side * halfWidth },
     );
   }
+  if (!endRail) return;
   railLine({ x: -halfLength, y: 0, z: -halfWidth }, { x: -halfLength, y: 0, z: halfWidth });
 }

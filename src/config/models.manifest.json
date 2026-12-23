@@ -2310,7 +2310,7 @@
       "scale": 2.3,
       "centerXZ": true,
       "groundY": true,
-      "maxTriangles": 20000,
+      "maxTriangles": 17000,
       "lowTriangles": 3600,
       "yawDeg": 90,
       "drop": {
@@ -2327,7 +2327,7 @@
       "scale": 1,
       "centerXZ": true,
       "groundY": true,
-      "maxTriangles": 2600,
+      "maxTriangles": 1600,
       "lowTriangles": 500,
       "yawDeg": -90,
       "atlas": {
@@ -2347,7 +2347,7 @@
       "scale": 0.21,
       "centerXZ": true,
       "groundY": true,
-      "maxTriangles": 2800,
+      "maxTriangles": 1700,
       "lowTriangles": 400,
       "atlas": {
         "group": "fair",

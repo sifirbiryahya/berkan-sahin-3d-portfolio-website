@@ -9,7 +9,7 @@ import type { DistrictContent } from "../districtContent";
 import { createLightPools } from "../parts/lightPools";
 import { createLunaparkBatches, mergeSteps } from "./batches";
 import { addCarousel, addGarden, addHorses, addPaths } from "./carousel";
-import { addCoaster } from "./coaster";
+import { addCar, addCoaster } from "./coaster";
 import { addArch, addBenches, addBins, addLanterns, addLightStrings } from "./entrance";
 import { addPlaces } from "./places";
 import { addShip, addShipStanding } from "./ship";
@@ -21,7 +21,8 @@ import { addCabin, addWheel, addWheelStanding } from "./wheel";
  * roller coaster, each ride's standing parts and its moving parts, and the merging into meshes: what
  * stands is `lunapark:flat` (the timber parts too, with the timber's colours), `metal`, `atlas` (the
  * models with a picture) and `bulbs`; each ride has up to four of its own on a named pivot the ride
- * driver turns (`rideMeshName`), and the cabins and the horses are instances. Then the night light
+ * driver turns (`rideMeshName`), and the cabins, the horses and the
+ * train's cars are instances. Then the night light
  * pools (`lunapark:light-pools`, one instanced mesh, hidden by day). `foliageScale` below 1 (the low
  * tier) hangs only the essential light strings and fewer bulbs on the rides, and its model set holds
  * the light version of every model; the cabins and the horses are always twelve, so a ride works
@@ -50,7 +51,10 @@ export function createLunaparkBuild(
         addBins(batches, models);
       },
       () => addPlaces(batches, models),
-      () => addCoaster(batches, models),
+      () => {
+        addCoaster(batches, models);
+        addCar(batches, models);
+      },
       () => {
         addWheelStanding(batches, models);
         addCabin(batches, models);

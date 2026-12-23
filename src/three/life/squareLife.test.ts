@@ -8,7 +8,7 @@ import type { RideId } from "@/config/lunapark/names";
 import { RIDES, RIDE_SIM } from "@/config/lunapark/rides";
 import { PARK_MOTION, SEESAW, SEESAW_REST_TILT } from "@/config/park";
 import { PETTING, SEATING, SIT_HIP_HEIGHT_M } from "@/config/squareLife";
-import { ALL_USABLES } from "@/config/usables";
+import { ALL_USABLES, RIDE_REFUSED_TEXT } from "@/config/usables";
 import { SPAWN_POINT } from "@/config/world";
 
 import { createBrain } from "../animals/animalBrain";
@@ -413,8 +413,31 @@ describe("the Aletler list (docs/adr/0019, 12C)", () => {
   it("walks to every one of them from the spawn point", () => {
     for (const usable of ALL_USABLES) {
       const { sim, life } = freshSquare();
-      expect(visit(sim, life, usable.target, getWorldGrid(), true), usable.id).toBe(true);
+      // A ride that needs its motion is refused under reduced motion (the next test).
+      const reduced = !(
+        usable.target.kind === "ride" && RIDES[usable.target.rideId].needsMotion === true
+      );
+      expect(visit(sim, life, usable.target, getWorldGrid(), reduced), usable.id).toBe(true);
     }
+  });
+
+  it("refuses the roller coaster under reduced motion, says why, and leaves the rest as it was", () => {
+    const { sim, life } = freshSquare();
+    const target = { kind: "ride", rideId: "coaster" } as const;
+    expect(visit(sim, life, target, getWorldGrid(), true)).toBe(false);
+    expect(sim.activity.kind).toBe("none");
+    expect(life.notice).toEqual({ text: RIDE_REFUSED_TEXT.coaster, count: 1 });
+    visit(sim, life, target, getWorldGrid(), true);
+    expect(life.notice?.count).toBe(2);
+    // The setting is turned on on the way: the character does not board.
+    visit(sim, life, target, getWorldGrid(), false);
+    expect(sim.activity.kind).toBe("heading");
+    sim.follower.moving = false;
+    sim.follower.x = RIDES.coaster.boarding.x;
+    sim.follower.z = RIDES.coaster.boarding.z;
+    stepActivity(sim, life, DT, true);
+    expect(sim.activity.kind).toBe("none");
+    expect(life.notice?.count).toBe(3);
   });
 });
 
@@ -918,6 +941,48 @@ describe("riding the fun fair's rides (stage 12F)", () => {
     standUp(sim, life, false);
     expect(sim.activity.kind).toBe("none");
     atBoardingPoint(sim, "ship");
+  });
+
+  it("rides the roller coaster round its track, and brings it back to the station on İn", () => {
+    const { sim, life } = startedAt("coaster");
+    runUntil(sim, life, () => phaseOf(sim) === "running");
+    expect(ridingOf(sim).slot).toBe(0);
+    let highest = 0;
+    runUntil(
+      sim,
+      life,
+      () => {
+        highest = Math.max(highest, sim.mount?.position.y ?? 0);
+        return life.rides.coaster.track.s > 100;
+      },
+      false,
+    );
+    // Over the high hill with the train.
+    expect(highest).toBeGreaterThan(12);
+    standUp(sim, life, false);
+    expect(phaseOf(sim)).toBe("stopping");
+    runUntil(sim, life, () => phaseOf(sim) === "leaving");
+    expect(rideAngle(life.rides.coaster)).toBe(0);
+    runUntil(sim, life, () => sim.activity.kind !== "riding");
+    atBoardingPoint(sim, "coaster");
+    // Got off half way round ("Hemen in"): the train comes home by itself, empty.
+    const again = startedAt("coaster");
+    runUntil(again.sim, again.life, () => again.life.rides.coaster.track.s > 30);
+    standUp(again.sim, again.life, false);
+    standUp(again.sim, again.life, false);
+    expect(again.sim.activity.kind).toBe("none");
+    frames(again.sim, again.life, RIDE_LIMIT_S);
+    expect(rideAngle(again.life.rides.coaster)).toBe(0);
+  });
+
+  it("puts the train at the station when reduced motion is turned on during the ride", () => {
+    const { sim, life } = startedAt("coaster");
+    runUntil(sim, life, () => life.rides.coaster.track.s > 30);
+    frame(sim, life, true);
+    expect(rideAngle(life.rides.coaster)).toBe(0);
+    expect(ridingOf(sim)).toMatchObject({ phase: "running", still: true, motionChanges: 1 });
+    standUp(sim, life, true);
+    atBoardingPoint(sim, "coaster");
   });
 
   it("does not move a ride under reduced motion: the rider sits at once and gets off at once", () => {

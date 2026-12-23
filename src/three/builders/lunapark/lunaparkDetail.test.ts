@@ -191,7 +191,8 @@ describe("the fun fair's solids", () => {
     expect(count("place")).toBe(FAIR_PLACES.length);
     expect(count("lantern")).toBe(LUNAPARK_LANTERNS.length);
     expect(count("bin")).toBe(LUNAPARK_BINS.length);
-    expect(count("coaster")).toBe(1);
+    // The ground under the track, the station and the two posts of its sign.
+    expect(count("coaster")).toBe(4);
   });
 
   for (const [label, set] of [

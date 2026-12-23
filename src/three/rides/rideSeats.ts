@@ -1,6 +1,7 @@
-import { Matrix4 } from "three";
+import { Matrix4, Vector3 } from "three";
 
 import { CAROUSEL, horseRingM } from "@/config/lunapark/carousel";
+import { COASTER, COASTER_LINE } from "@/config/lunapark/coaster";
 import { SHIP, benchXOf } from "@/config/lunapark/ship";
 import { WHEEL, WHEEL_SEAT } from "@/config/lunapark/wheel";
 
@@ -105,4 +106,58 @@ export function benchLocal(slot: number, out: Matrix4): Matrix4 {
 export function benchSeatMatrix(swingRad: number, slot: number, out: Matrix4): Matrix4 {
   out.makeRotationZ(swingRad).setPosition(SHIP.center.x, SHIP.apexY, SHIP.center.z);
   return out.multiply(benchLocal(slot, scratch));
+}
+
+const carAt = new Vector3();
+const carAhead = new Vector3();
+const carBehind = new Vector3();
+const carNose = new Vector3();
+const carUp = new Vector3();
+const carSide = new Vector3();
+
+/** The point (or the way up) of the closed track at `s` metres along it, between its two neighbours. */
+function alongTrack(
+  list: readonly { x: number; y: number; z: number }[],
+  s: number,
+  out: Vector3,
+): Vector3 {
+  const count = list.length;
+  const at = (((s / COASTER_LINE.lengthM) % 1) + 1) * count;
+  const index = Math.floor(at);
+  const from = list[index % count];
+  const to = list[(index + 1) % count];
+  if (!from || !to) return out.set(0, 0, 0);
+  const t = at - index;
+  return out.set(
+    from.x + (to.x - from.x) * t,
+    from.y + (to.y - from.y) * t,
+    from.z + (to.z - from.z) * t,
+  );
+}
+
+/**
+ * The matrix of the train's car in `slot` (0 the front one) in the world, with the front car `trainS`
+ * metres from the station: on the chord between its wheels, its nose the way the train goes, its top
+ * the track's way up.
+ */
+export function carMatrix(trainS: number, slot: number, out: Matrix4): Matrix4 {
+  const { spacingM, halfBaseM, liftM } = COASTER.train;
+  const s = trainS - slot * spacingM;
+  alongTrack(COASTER_LINE.points, s + halfBaseM, carAhead);
+  alongTrack(COASTER_LINE.points, s - halfBaseM, carBehind);
+  carNose.subVectors(carAhead, carBehind).normalize();
+  alongTrack(COASTER_LINE.ups, s, carUp);
+  carSide.crossVectors(carUp, carNose).normalize();
+  carUp.crossVectors(carNose, carSide);
+  carAt
+    .addVectors(carAhead, carBehind)
+    .multiplyScalar(1 / 2)
+    .addScaledVector(carUp, liftM);
+  return out.makeBasis(carSide, carUp, carNose).setPosition(carAt);
+}
+
+/** The seat of the train's car in `slot` in the world, facing its nose. */
+export function carSeatMatrix(trainS: number, slot: number, out: Matrix4): Matrix4 {
+  const { seat } = COASTER.train;
+  return carMatrix(trainS, slot, out).multiply(scratch.makeTranslation(0, seat.y, seat.z));
 }

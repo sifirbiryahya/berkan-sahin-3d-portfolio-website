@@ -27,6 +27,7 @@ const INSTANCES: Record<RideId, readonly string[]> = {
   wheel: [LUNAPARK_NAMES.cabins],
   carousel: CAROUSEL.ringRadiiM.map((_, kind) => horseMeshName(kind)),
   ship: [],
+  coaster: [LUNAPARK_NAMES.cars],
 };
 
 function setPieces(
@@ -60,8 +61,8 @@ function releasePieces(life: SquareLife): void {
 /**
  * The rides of the fun fair (stage 12F, docs/adr/0020, "Ek: binilen aletler"): every frame it steps
  * each ride as the character's activity asks (`stepRides`) and writes where it has got to into the
- * scene (the pivots, the cabins and the horses), before the activity seats the rider on it
- * (`FRAME_PRIORITY.rides`). Empty, the wheel and the carousel turn slowly and the ship rests; under
+ * scene (the pivots, the cabins, the horses and the train's cars), before the activity seats the rider on it
+ * (`FRAME_PRIORITY.rides`). Empty, the wheel and the carousel turn slowly, the ship and the train rest; under
  * reduced motion nothing moves. The fun fair is built after the square and hidden from afar, so the
  * pieces are found again when the districts change. Nothing is allocated per frame.
  */

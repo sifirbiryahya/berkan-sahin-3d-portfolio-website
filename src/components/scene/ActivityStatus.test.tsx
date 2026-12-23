@@ -1,8 +1,8 @@
 import { act, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PIER_BOAT } from "@/config/pier/boat";
-import { RIDE_BUTTON_TEXT, STAND_UP_TEXT, VEHICLE_TEXT } from "@/config/usables";
+import { NOTICE_SHOWN_MS, RIDE_BUTTON_TEXT, STAND_UP_TEXT, VEHICLE_TEXT } from "@/config/usables";
 import { useActivityStore } from "@/store/activity";
 import { useBarMenuStore } from "@/store/barMenu";
 import { useSceneStore } from "@/store/scene";
@@ -159,5 +159,27 @@ describe("the name of the thing in use", () => {
 
     act(() => useActivityStore.getState().setActive(null));
     expect(name()).toBeNull();
+  });
+});
+
+describe("a notice (why a thing cannot be used now)", () => {
+  const shownNotice = () => document.querySelector("[data-activity-notice]");
+
+  it("is said and shown, goes after a while, and comes back when it is given again", () => {
+    vi.useFakeTimers();
+    try {
+      render(<ActivityStatus />);
+      act(() => useSceneStore.getState().setStatus("ready"));
+      expect(shownNotice()).toBeNull();
+      act(() => useActivityStore.setState({ notice: { text: "Şimdi binilemiyor.", count: 1 } }));
+      expect(screen.getByTestId("activity-status")).toHaveTextContent("Şimdi binilemiyor.");
+      expect(shownNotice()).toHaveTextContent("Şimdi binilemiyor.");
+      act(() => vi.advanceTimersByTime(NOTICE_SHOWN_MS));
+      expect(shownNotice()).toBeNull();
+      act(() => useActivityStore.setState({ notice: { text: "Şimdi binilemiyor.", count: 2 } }));
+      expect(shownNotice()).toHaveTextContent("Şimdi binilemiyor.");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

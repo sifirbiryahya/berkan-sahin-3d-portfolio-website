@@ -17,6 +17,7 @@ import {
   Minimize2,
   MoveHorizontal,
   PersonStanding,
+  RollerCoaster,
   RotateCw,
   Sailboat,
   Ship,
@@ -69,6 +70,7 @@ export const USABLE_ICONS: Readonly<Record<string, LucideIcon>> = {
   wheel: FerrisWheel,
   carousel: RotateCw,
   ship: Sailboat,
+  coaster: RollerCoaster,
   "lunapark-bench": Armchair,
 };
 

@@ -42,6 +42,7 @@ export {
   Phone,
   Play,
   RotateCw,
+  RollerCoaster,
   Sailboat,
   Settings,
   Ship,

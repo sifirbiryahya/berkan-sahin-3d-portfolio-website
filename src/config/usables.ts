@@ -91,6 +91,11 @@ export const RIDE_TEXT: Record<RideId, { started: string; stopping: string; left
     stopping: "Gondol durduruluyor. Hemen inmek için yeniden basın.",
     left: "Gondoldan inildi.",
   },
+  coaster: {
+    started: "Hızlı trene binildi.",
+    stopping: "Tren istasyonda duracak. Hemen inmek için yeniden basın.",
+    left: "Hızlı trenden inildi.",
+  },
 };
 
 export const RIDE_BUTTON_TEXT = {
@@ -104,6 +109,14 @@ export const RIDE_BUTTON_TEXT = {
   motionOn: "Hareketi azalt açıldı: alet durdu.",
   motionOff: "Hareketi azalt kapandı: alet yeniden çalışıyor.",
 } as const;
+
+/** Shown and said when a ride that is nothing without its motion is chosen under reduced motion. */
+export const RIDE_REFUSED_TEXT: Partial<Record<RideId, string>> = {
+  coaster: "Hareketi azalt açık olduğu için hızlı trene binilemiyor.",
+};
+
+/** A notice stays over the "Aletler" button this long. */
+export const NOTICE_SHOWN_MS = 7000;
 
 /** Added to what is said on taking a gym station when the motion setting is reduced. */
 export const STATION_STILL_NOTE = "Hareketi azalt açık: karakter hareketi tekrarlamıyor.";

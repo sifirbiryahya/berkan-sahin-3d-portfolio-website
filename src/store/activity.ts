@@ -38,6 +38,12 @@ export interface CompletedUse {
   count: number;
 }
 
+/** Something the visitor is told once (why a thing cannot be used now); `count` tells a new one from the old. */
+export interface ActivityNotice {
+  text: string;
+  count: number;
+}
+
 export type ActivityRequest =
   { nonce: number; kind: "use"; usableId: string } | { nonce: number; kind: "stand" };
 
@@ -46,6 +52,7 @@ export interface ActivityState {
   districtId: DistrictId | null;
   active: ActiveUse | null;
   completed: CompletedUse | null;
+  notice: ActivityNotice | null;
   /** The last request of the page; the scene carries it out once (it compares the nonce). */
   request: ActivityRequest | null;
   nonce: number;
@@ -64,6 +71,7 @@ export const INITIAL_ACTIVITY_STATE: ActivityState = {
   districtId: null,
   active: null,
   completed: null,
+  notice: null,
   request: null,
   nonce: 0,
 };

@@ -1,12 +1,13 @@
 import type { Vec3 } from "@/lib/geometry";
 
 import { CAROUSEL } from "./carousel";
+import { COASTER, COASTER_STATION } from "./coaster";
 import type { RideId } from "./names";
 import { SHIP, SHIP_PLATFORM } from "./ship";
 import { WHEEL } from "./wheel";
 
 /**
- * What the three rides share (stage 12F, docs/adr/0020, "Ek: binilen aletler"): where the character
+ * What the rides share (stage 12F, docs/adr/0020, "Ek: binilen aletler"): where the character
  * stands to board, the click volumes, how it sits, and the numbers of getting on and off. Plain data.
  */
 
@@ -22,8 +23,8 @@ export interface RideClickVolume {
 
 export interface RideSpec {
   id: RideId;
-  /** What the ride is: a turning wheel (the wheel and the carousel) or a pendulum (the ship). */
-  kind: "rotary" | "pendulum";
+  /** What the ride is: a turning wheel (the wheel and the carousel), a pendulum (the ship) or a train on a track. */
+  kind: "rotary" | "pendulum" | "track";
   /** Places on the ride: cabins, horses or benches. */
   slots: number;
   /** Where the character stands to board and where it stands after getting off, facing the ride (degrees, 0 = +z). */
@@ -35,6 +36,10 @@ export interface RideSpec {
    */
   walkway?: readonly Vec3[];
   posture: RidePosture;
+  /** It is nothing without its motion: it cannot be boarded under reduced motion (the visitor is told so). */
+  needsMotion?: true;
+  /** How long "İn" waits for this ride to stop, when it is not `RIDE_SIM.stopTimeoutS`. */
+  stopTimeoutS?: number;
   /** Click volumes: the boarding platform and the body of the ride (upright cylinders). */
   click: readonly RideClickVolume[];
 }
@@ -88,9 +93,26 @@ export const RIDES: Record<RideId, RideSpec> = {
       { x: SHIP_PLATFORM.stairsFootX - 1, z: SHIP_PLATFORM.z, radiusM: 1.8, heightM: 3 },
     ],
   },
+  coaster: {
+    id: "coaster",
+    kind: "track",
+    slots: COASTER.train.cars,
+    // At the foot of the station's stairs; up them and across the platform to beside the front car.
+    boarding: {
+      x: COASTER_STATION.boarding.x,
+      z: COASTER_STATION.boarding.z,
+      // The platform's own yaw turns its +x side outwards; the visitor looks the other way, in.
+      yawDeg: COASTER_STATION.yawDeg - 90,
+    },
+    walkway: [COASTER_STATION.stairsFoot, COASTER_STATION.stairsTop, COASTER_STATION.beside],
+    posture: "sitHold",
+    needsMotion: true,
+    stopTimeoutS: COASTER.stopTimeoutS,
+    click: COASTER.click,
+  },
 };
 
-/** Getting on and off, the same for the three rides. */
+/** Getting on and off, the same for every ride. */
 export const RIDE_SIM = {
   /** On a ride's stairs and platform the character walks at this speed. */
   walkMps: 1.9,

@@ -161,11 +161,14 @@ export function publishActivityState(sim: PlayerSim, life: SquareLife): void {
   const districtChanged = store.districtId !== districtId;
   const activeChanged = (store.active?.id ?? null) !== activeId(sim);
   const completedChanged = store.completed?.count !== life.completed?.count;
-  if (!districtChanged && !activeChanged && !completedChanged) return;
-  const changes: Partial<Pick<ActivityState, "districtId" | "active" | "completed">> = {};
+  const noticeChanged = store.notice?.count !== life.notice?.count;
+  if (!districtChanged && !activeChanged && !completedChanged && !noticeChanged) return;
+  const changes: Partial<Pick<ActivityState, "districtId" | "active" | "completed" | "notice">> =
+    {};
   if (districtChanged) changes.districtId = districtId;
   if (activeChanged) changes.active = describeActivity(sim, life);
   if (completedChanged) changes.completed = describeCompleted(life);
+  if (noticeChanged) changes.notice = life.notice;
   // One write: a route that ends clears `active` and sets `completed` in the same frame, and the
   // status must hear both at once ("Kaydıraktan kayıldı.", not "Kalkıldı.").
   useActivityStore.setState(changes);
