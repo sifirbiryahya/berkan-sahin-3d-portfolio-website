@@ -2,7 +2,7 @@
 
 Plan: `docs/plans/stage-18-lunapark.md`. Kararlar: ADR-0024 (lunapark modelleri), ADR-0019 ve ADR-0020 ekleri. Dal `stage-18`. Push, birleştirme ve yayın yapılmadı.
 
-**Durum (2026-12-24): kod bitti ve kaydedildi, kapanış yarım.** Kalan: iki denetim (erişilebilirlik/performans ve tasarım), son kodla tam e2e koşusu, bu raporun son hali.
+**Durum (2026-12-24): bitti.** Bütün denetimler ve testler son kodla tamamlandı.
 
 ![Masaüstünde önce ve sonra](stage-18/before-after-desktop.jpg)
 
@@ -25,6 +25,13 @@ Plan: `docs/plans/stage-18-lunapark.md`. Kararlar: ADR-0024 (lunapark modelleri)
 - **Bekleme nedeni yazılır.** Lunapark henüz hazır değilse ya da araba yerine dönüyorsa karakter kapıda bekler ve nedeni ekranda yazar.
 - **"Hareketi azalt" hızlı treni kapıda beklerken açılırsa** tren kalkmaz, karakter nedenini öğrenir.
 - **Marka yazıları.** Sosisli arabasındaki gerçek içecek logoları okunmayacak kadar küçültüldü.
+- **Telefondaki modeller (tasarım denetimi).** Sirk çadırının çizgileri kaybolmuştu, korku evinin kapısı yoktu: üçgen hakkını yüzlerce minik ampul ve harf yiyordu. Bunlar artık yalnız telefon sürümünden çıkarılıyor (`lowDrop`, ADR-0024), çadır ve ev yerine oturdu.
+- **Telefonda tabelalar okunuyor.** Ampuller bir pikselden küçüktü; `low` katmanda harfler dolu çizgidir ve daha az üçgen harcar.
+- **"ÇARPIŞAN OTO" tabelası** dönme dolaptan inen karakteri kapatıyordu, duvarın üstüne indirildi.
+- **Kazanılan ayıcık** gece simsiyah görünüyordu, artık balonlar gibi aydınlık. Işık zincirinin ampulleri küçüldü (yakından ekranı kaplıyordu). Doğu yolunun ağzındaki bank kaydırıldı.
+- **Balon oyununun paneli (erişilebilirlik denetimi)** %400 yakınlaştırmada ekranın üstünden taşıyordu, artık sığıyor ve testi var. 45 saniyelik süre ve süresiz seçenek ekran okuyucuya da söyleniyor, ipucu klavyeyi anıyor, balon noktalarının görünür bir çerçevesi var.
+- **"Araba yerine dönüyor" notu** binilince kayboluyor.
+- **Spor salonunun ayna camı** uzaktan çizilmiyor: yan tutulan telefonda lunaparktan çıkarken bir an 121 çağrı ölçülmüştü.
 - **Kaynaklar sayfası** artık lunaparkı da anıyor. Kaynağında yazar adı olmayan bir modeli hazırlama betiği reddeder.
 
 ## Ölçümler
@@ -40,16 +47,17 @@ Plan: `docs/plans/stage-18-lunapark.md`. Kararlar: ADR-0024 (lunapark modelleri)
 | gym      | 116 / 125 bin                        | 103 / 271 bin                          |
 | pier     | 42 / 55 bin                          | 67 / 169 bin                           |
 
-- Yürünebilen bütün noktalar 5 m aralıkla hesaplandı. Tarayıcıda ölçülen en ağır yerler: telefonda meydanın batı ucu 158 bin üçgen; yan tutulan telefonda lunapark kapısı 120 çağrı (tam sınırda); masaüstünde uzaklaştırılmış lunapark 120 çağrı, 382 bin üçgen.
+- Yürünebilen bütün noktalar 5 m aralıkla hesaplandı. Tarayıcıda ölçülen en ağır yerler: telefonda meydanın batı ucu 158 bin üçgen; yan tutulan telefonda lunapark kapısı 119 çağrı, 158 bin üçgen, lunaparktan spor salonuna yürürken en çok 120 çağrı (sınırda); masaüstünde uzaklaştırılmış lunapark 120 çağrı, 382 bin üçgen.
 - Açılışta meydandan önce inen veri artmadı; lunapark modelleri meydandan sonra iner.
 - Ekran kartı belleği: ortak renk resmi masaüstünde 21 MB, telefonda 5 MB. Oda görünümünün resim bütçesi masaüstünde 100 MB'tan 122 MB'a çıktı, telefonda değişmedi (60 MB).
 
 ## Doğrulama
 
 - Son kodla `tsc`, ESLint, `build` ve `check:three-chunks` temiz.
-- Vitest: son iki performans değişikliğinden önce tam koşu 265 dosya, 3608 test, hepsi geçti. Sonrasında yalnız 3D, ayar ve betik testleri koşuldu (169 dosya). Tek kalan, yeni eklenen saksı testinin fazla dar sınırıydı; düzeltildi ve geçti.
-- Tam e2e koşusu **kapanış düzeltmelerinden önceki** kodla yapıldı: lunapark 26 geçti, 4 atlandı; kalanlar 725 geçti, 48 atlandı, 1 kaldı (spor salonunun telefon bütçesi, 123 çağrı). Yeni derlemede aynı yer 116 çağrı ölçüldü, testin kendisi henüz yeniden koşulmadı.
-- Güvenlik, kod ve 3D denetçileri çalıştırıldı, kritik bulgu yok. Erişilebilirlik ve tasarım denetimleri yarıda durduruldu, sonuçları yok.
+- Vitest, son kod: 265 dosya, 3624 test, hepsi geçti.
+- Tam e2e, son kod (ekran kartıyla): 753 geçti, 53 atlandı, 0 kaldı (27 dakika). Spor salonunun telefon bütçesi de geçti (116 çağrı).
+- Beş denetçinin hepsi çalıştı. Açık kritik bulgu yok; axe hiçbir ekranda ihlal bulmadı, bellek beş tur oyun ve ev ziyaretinde sızmadı.
+- Denenmeyenler: gerçek ekran okuyucu, gerçek telefon ve iOS Safari.
 
 ## Varsayımlar
 
@@ -60,6 +68,26 @@ Plan: `docs/plans/stage-18-lunapark.md`. Kararlar: ADR-0024 (lunapark modelleri)
 
 ## Açık kalanlar (sonraki plana)
 
-1. Kapanışın kalanı: yukarıdaki iki denetim, tam vitest ve tam e2e koşusu.
-2. Yan tutulan telefonda lunapark kapısı 120 çağrıyla tam sınırda: yeni eşya eklemeden önce yer açılmalı (üç çarpışan oto çizimi birleştirilebilir).
-3. Kullanılmayan ham CC0 dosyaları (`assets/models/coaster-kit/` ve `assets/models/polyhaven/dartboard/`) silinebilir; sahibine sorulacak.
+Tasarım, sahibin tercihine bağlı:
+
+1. İngilizce tabelalar: "FUN HOUSE", "CIRCUS", "TICKETS", "THE CLAW", "BASKETBALL". Türkçesi yazılabilir ya da yazılar silinebilir.
+2. Yollar taş değil düz krem rengi görünüyor: taş dokusu ve daha koyu ton.
+3. Basket makinesi parlak kırmızı-pembe, sitenin renklerine uymuyor.
+
+Görsel ve kullanım:
+
+4. Masaüstünde kapıdan içeri yürürken atlı karıncanın çatısı karakteri kısa süre kapatıyor.
+5. Telefonda hızlı trenin ince beyaz direkleri kesik kesik görünüyor (bir pikselden ince).
+6. Balon tezgâhının kumaşı oyun sırasında yakından bulanık.
+7. Yan tutulan küçük telefonda (667x375) oyun paneli 18 balonun 6'sını örtüyor; yazı %200 büyütülünce 390 px genişlikte bazı etiketler taşıyor.
+8. Küçükler: Ç ve Ş'nin çengeli uzaktan seçilmiyor, çarpışan otonun gece ışığı sert, gündüz beyaz çizgiler parlıyor, çadırın girişinde koyu bir leke var, `/kaynaklar` listesi bölümlere ayrılmamış.
+
+Performans:
+
+9. Yan tutulan telefon hem çağrıda hem üçgende sınırda (120 / 158 bin): yeni eşyadan önce yer açılmalı.
+10. İlk açılışta, sahne hazır olduktan yaklaşık 2 saniye sonra 0,7-1,1 saniyelik takılma var (bu aşamadan önce de vardı; gölgelendirici derlemesi).
+11. Arka plan müziği (3,8 MB) telefonda da kendiliğinden iniyor: ilk dokunuşta inebilir.
+
+Temizlik:
+
+12. Kullanılmayan ham CC0 dosyaları silinebilir, sahibine sorulacak: `assets/models/polyhaven/dartboard/` (3 MB) ve `assets/models/coaster-kit/` içindeki 10 model. O klasördeki `bench.glb` ve `trash.glb` hâlâ kullanılıyor, kalmalı.
