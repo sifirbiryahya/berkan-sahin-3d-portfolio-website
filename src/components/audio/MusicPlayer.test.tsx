@@ -32,18 +32,28 @@ class FakeAudio {
   }
 }
 
+function setActivation(hasBeenActive: boolean): void {
+  Object.defineProperty(navigator, "userActivation", {
+    configurable: true,
+    value: { hasBeenActive },
+  });
+}
+
 beforeEach(() => {
   made.length = 0;
   window.localStorage.clear();
   resetSettingsStoreForTests();
   useMusicStore.setState({ duckedBy: [], unavailable: false, fixedVolume: false });
   vi.stubGlobal("Audio", FakeAudio);
+  // jsdom has no user activation: the visitor has already clicked, unless a test says otherwise.
+  setActivation(true);
   vi.useFakeTimers();
 });
 
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  Reflect.deleteProperty(navigator, "userActivation");
   resetSettingsStoreForTests();
 });
 
@@ -60,6 +70,23 @@ describe("MusicPlayer", () => {
     expect(made).toHaveLength(1);
     expect(made[0]?.src).toBe(MUSIC.src);
     expect(made[0]?.play).toHaveBeenCalled();
+  });
+
+  it("makes no audio before the visitor's first gesture", async () => {
+    setActivation(false);
+    render(<MusicPlayer />);
+    await act(async () => {
+      useSettingsStore.getState().hydrate();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(made).toHaveLength(0);
+
+    setActivation(true);
+    await act(async () => {
+      document.body.click();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(made).toHaveLength(1);
   });
 
   it("never starts for a visitor who turned it off", async () => {

@@ -40,6 +40,11 @@ export interface MusicWish {
 export interface MusicControllerOptions {
   createAudio: () => MusicElement;
   gestures: GestureTarget;
+  /**
+   * Has the visitor activated the page so far (`navigator.userActivation.hasBeenActive`)?
+   * Undefined where the browser cannot say: then only a gesture heard here counts.
+   */
+  hasBeenActive: () => boolean | undefined;
   /** Told when the status changes (the controls hide or rest). */
   onStatus?: (status: MusicStatus) => void;
 }
@@ -55,15 +60,17 @@ export interface MusicController {
 }
 
 /**
- * The background music (docs/adr/0018), kept apart from React so it can be tested. The audio is
- * made only when it first has to play (nothing is downloaded before that), comes in with a fade
- * and leaves with a quicker one. Browsers refuse sound before the visitor has touched the page
- * (their autoplay rule): a refused start waits for the first press of a key, a click or a tap and
- * tries again then.
+ * The background music (docs/adr/0018), kept apart from React so it can be tested. Browsers refuse
+ * sound before the visitor has touched the page (their autoplay rule), but a refused `play()` has
+ * already begun to fetch the file. So until the visitor has activated the page no audio is made and
+ * nothing is requested: the start waits for the first press of a key, a click or a tap. The audio
+ * comes in with a fade and leaves with a quicker one; a start that is refused all the same waits
+ * for the next gesture.
  */
 export function createMusicController({
   createAudio,
   gestures,
+  hasBeenActive,
   onStatus,
 }: MusicControllerOptions): MusicController {
   const { fadeStepMs } = MUSIC;
@@ -72,6 +79,8 @@ export function createMusicController({
   let fade: ReturnType<typeof setInterval> | null = null;
   let waitingForGesture = false;
   let disposed = false;
+  /** A gesture was heard here (all there is to go by where the browser does not say). */
+  let gestured = false;
   /** The file cannot be played (missing, unsupported): the site stays silent, without retrying. */
   let failed = false;
   /** The element ignores `volume` (iOS): it plays at the device's volume, without fades. */
@@ -103,7 +112,11 @@ export function createMusicController({
     }, fadeStepMs);
   };
 
+  const activated = () => hasBeenActive() ?? gestured;
   const onGesture = () => {
+    gestured = true;
+    // Not every gesture activates the page (a finger going down, Escape): wait for one that does.
+    if (!activated()) return;
     stopWaiting();
     start();
   };
@@ -122,6 +135,10 @@ export function createMusicController({
   const start = () => {
     if (disposed || failed || !wish.playing) return;
     if (audio === null) {
+      if (!activated()) {
+        waitForGesture();
+        return;
+      }
       audio = createAudio();
       audio.addEventListener("error", () => {
         failed = true;

@@ -144,3 +144,9 @@
 - **Altyazı:** Klipte oyun sesleri ve bir spiker cümlesi vardır. WCAG 1.2.2 (A) gereği Türkçe `.vtt` altyazısı eklendi; ses etiketleri ve spiker cümlesini içerir. Yazının gövdesi videoda olanı kısaca anlatır (1.2.3).
 - **Kapak ve yükleme:** Kapak videodan alınmış bir karedir. Kapak varken kart `<video>` yerine resim gösterir. Yazı sayfasındaki video `preload="none"` ile açılır, bu yüzden Oynat'a basılana kadar videodan tek bayt inmez. Ölçüm: kapaksız hâlde `#t=0.1` parçası, `preload="metadata"` olsa bile, kartta ve sayfada yaklaşık 1.1 MB'ı önceden indiriyordu. Kapaksız video paylaşımları için ilk kare davranışı aynen duruyor.
 - **Önbellek:** `/videos/:path*` için bir haftalık `Cache-Control` eklendi (`/audio` ile aynı). Bu yüzden değişen bir video yeni bir dosya adıyla yayımlanmalıdır.
+
+## Ek (2026-12-24): Müzik ilk dokunuştan önce indirilmez (Aşama 19)
+
+- **Sorun:** Tarayıcı ilk `play()` çağrısını reddetse de dosyayı (3,8 MB) indirmeye başlıyordu.
+- **Karar:** Sayfa henüz etkinleştirilmemişse (`navigator.userActivation.hasBeenActive`) ses nesnesi hiç oluşturulmaz ve istek yapılmaz; ilk tıklama, dokunuş ya da tuş beklenir. API'nin olmadığı tarayıcıda da ilk hareket beklenir. Karar 5'teki "ilk `play()` reddedilirse" yolu yedek olarak durur.
+- **Sonuçlar:** Müzik hiçbir tarayıcıda dokunuştan önce başlamaz. Müziği kapatmış biri dosyayı hiç indirmez. Dosyanın eksik olduğu ve ses seviyesinin cihazda sabit olduğu (iOS) da ancak ilk hareketten sonra anlaşılır; düğme o ana kadar görünür.

@@ -43,7 +43,8 @@ function usePageBlocked(): boolean {
  * The site's background music (docs/adr/0018). Mounted once in the root layout, so it plays on
  * across every page and the square. It draws nothing: the controls are the quick toggle and the
  * settings panel. It waits for the saved settings (a visitor who turned it off never hears it
- * start), waits for the page to be free (`usePageBlocked`), then plays at the chosen volume, and
+ * start), waits for the page to be free (`usePageBlocked`) and for the visitor's first gesture
+ * (nothing is downloaded before it), then plays at the chosen volume, and
  * rests while a post's video plays or the tab is hidden.
  */
 export function MusicPlayer() {
@@ -60,6 +61,9 @@ export function MusicPlayer() {
     const created = createMusicController({
       createAudio: () => new Audio(),
       gestures: document,
+      // Not in every browser (the DOM types say otherwise).
+      hasBeenActive: () =>
+        "userActivation" in navigator ? navigator.userActivation?.hasBeenActive : undefined,
       onStatus: (status) => useMusicStore.getState().setStatus(status),
     });
     controller.current = created;

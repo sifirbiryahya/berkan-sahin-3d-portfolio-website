@@ -79,6 +79,8 @@ let created: number;
 let gestures: ReturnType<typeof fakeGestures>;
 
 let statuses: MusicStatus[];
+/** What the browser says of the visitor's activation (undefined: it cannot say). */
+let active: boolean | undefined;
 
 function controller() {
   return createMusicController({
@@ -87,6 +89,7 @@ function controller() {
       return audio;
     },
     gestures: gestures.target,
+    hasBeenActive: () => active,
     onStatus: (status) => statuses.push(status),
   });
 }
@@ -97,6 +100,7 @@ beforeEach(() => {
   created = 0;
   gestures = fakeGestures();
   statuses = [];
+  active = true;
 });
 
 afterEach(() => {
@@ -109,6 +113,55 @@ describe("createMusicController", () => {
     music.update(OFF);
 
     expect(created).toBe(0);
+  });
+
+  it("makes no audio before the visitor has activated the page, then starts", async () => {
+    active = false;
+    const music = controller();
+    music.update(ON);
+    await settle();
+    expect(created).toBe(0);
+    expect(gestures.count()).toBe(MUSIC_UNLOCK_EVENTS.length);
+
+    // A finger going down, or Escape, does not activate the page: nothing is fetched yet.
+    gestures.fire("pointerdown");
+    gestures.fire("keydown");
+    expect(created).toBe(0);
+    expect(gestures.count()).toBe(MUSIC_UNLOCK_EVENTS.length);
+
+    active = true;
+    gestures.fire("pointerup");
+    await settle(MUSIC.fadeInMs);
+    expect(created).toBe(1);
+    expect(audio.plays).toBe(1);
+    expect(audio.paused).toBe(false);
+    expect(gestures.count()).toBe(0);
+  });
+
+  it("waits for a gesture where the browser cannot say whether there was one", async () => {
+    active = undefined;
+    const music = controller();
+    music.update(ON);
+    await settle();
+    expect(created).toBe(0);
+
+    gestures.fire("keydown");
+    await settle();
+    expect(created).toBe(1);
+    expect(audio.paused).toBe(false);
+  });
+
+  it("fetches nothing when the music is turned off before the first gesture", async () => {
+    active = false;
+    const music = controller();
+    music.update(ON);
+    music.update(OFF);
+    active = true;
+    gestures.fire("click");
+    await settle();
+
+    expect(created).toBe(0);
+    expect(gestures.count()).toBe(0);
   });
 
   it("plays the site's track on a loop and fades in to the chosen volume", async () => {
