@@ -4,7 +4,12 @@ import { describe, expect, it, vi } from "vitest";
 import { markSettingsLinkFollowed } from "@/components/settings/followedLink";
 import { ROUTES } from "@/config/routes";
 import { MAIN_CONTENT_ID } from "@/config/site";
-import { MODEL_CREDITS, modelCreditsPage } from "@/content/modelCredits";
+import {
+  CREDIT_GROUPS,
+  groupCredits,
+  MODEL_CREDITS,
+  modelCreditsPage,
+} from "@/content/modelCredits";
 
 import ModelCreditsPage, { metadata } from "./page";
 
@@ -13,23 +18,28 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/components/interior/InteriorBackdrop", () => ({ InteriorBackdrop: () => null }));
 
 describe("the 3D model credits page", () => {
-  it("has one h1 and lists every credited model", () => {
+  it("has one h1 and lists every credited model under its heading", () => {
     render(<ModelCreditsPage />);
 
     expect(
       screen.getByRole("heading", { level: 1, name: modelCreditsPage.heading }),
     ).toBeInTheDocument();
-    const list = screen.getByRole("list", { name: modelCreditsPage.listLabel });
-    expect(within(list).getAllByRole("listitem")).toHaveLength(MODEL_CREDITS.length);
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(
+      CREDIT_GROUPS.map((group) => group.heading),
+    );
+    for (const { group, credits } of groupCredits(MODEL_CREDITS)) {
+      const list = screen.getByRole("list", { name: group.heading });
+      expect(within(list).getAllByRole("listitem")).toHaveLength(credits.length);
+    }
+    expect(screen.getAllByRole("listitem")).toHaveLength(MODEL_CREDITS.length);
   });
 
   it("links title and author of each model and names its licence, in a new tab without opener or referrer", () => {
     render(<ModelCreditsPage />);
 
-    const items = within(
-      screen.getByRole("list", { name: modelCreditsPage.listLabel }),
-    ).getAllByRole("listitem");
-    MODEL_CREDITS.forEach((credit, index) => {
+    const items = screen.getAllByRole("listitem");
+    const ordered = groupCredits(MODEL_CREDITS).flatMap((entry) => entry.credits);
+    ordered.forEach((credit, index) => {
       const item = items[index];
       if (!item) throw new Error("an item per credit");
       expect(item).toHaveTextContent(modelCreditsPage.modifiedNote);

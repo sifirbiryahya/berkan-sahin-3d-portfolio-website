@@ -18,7 +18,20 @@ const SKETCHFAB_MODEL = /^https:\/\/sketchfab\.com\/3d-models\/[a-z0-9-]+$/;
 /** How Sketchfab writes the licence in a file: "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)". */
 const CC_BY_4 = /^CC-BY-4\.0\b/;
 
-export const modelCreditSchema = z.object({
+/** The parts of the site the list is split into, told apart by the manifest ids' prefix. */
+export const CREDIT_GROUPS = [
+  { id: "gym", prefix: "gym-", heading: "Spor salonu" },
+  { id: "lunapark", prefix: "fair-", heading: "Lunapark" },
+] as const;
+
+export type CreditGroup = (typeof CREDIT_GROUPS)[number];
+
+/** The group whose prefix every id of a credit starts with, if there is one. */
+function groupOf(ids: readonly string[]): CreditGroup | undefined {
+  return CREDIT_GROUPS.find((group) => ids.every((id) => id.startsWith(group.prefix)));
+}
+
+const creditShape = z.object({
   title: text,
   author: text,
   authorUrl: z.string().regex(SKETCHFAB_PROFILE).nullable(),
@@ -28,9 +41,25 @@ export const modelCreditSchema = z.object({
   ids: z.array(text).min(1),
 });
 
+/** A source that fits no heading would silently drop off the page: it is refused instead. */
+export const modelCreditSchema = creditShape.refine(({ ids }) => groupOf(ids) !== undefined, {
+  path: ["ids"],
+  error: "the ids of a credit must share one known prefix (CREDIT_GROUPS)",
+});
+
 export type ModelCredit = z.infer<typeof modelCreditSchema>;
 
 export const MODEL_CREDITS: readonly ModelCredit[] = z.array(modelCreditSchema).parse(creditsJson);
+
+/** The credits under their headings, each group in the list's own order. */
+export function groupCredits(
+  credits: readonly ModelCredit[],
+): { group: CreditGroup; credits: ModelCredit[] }[] {
+  return CREDIT_GROUPS.map((group) => ({
+    group,
+    credits: credits.filter((credit) => groupOf(credit.ids) === group),
+  })).filter((entry) => entry.credits.length > 0);
+}
 
 /** The page's text (Turkish). */
 export const modelCreditsPage = {
@@ -39,7 +68,6 @@ export const modelCreditsPage = {
     "Spor salonundaki aletlerin ve lunaparkın 3D modelleri Sketchfab'den alındı. Hepsi bu site için değiştirildi: sadeleştirildi, dokuları düz renklere çevrildi ya da ortak bir resimde toplandı, bazı parçaları sitenin paletine boyandı.",
   /** Before the one link to the licence text, which holds for the whole list. */
   licenceIntro: "Listedeki bütün modellerin lisansı:",
-  listLabel: "Modeller",
   byLabel: "Yazar",
   licence: { label: "CC BY 4.0", url: "https://creativecommons.org/licenses/by/4.0/" },
   modifiedNote: "değiştirildi",

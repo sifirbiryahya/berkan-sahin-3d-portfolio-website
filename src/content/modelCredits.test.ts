@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { MODEL_MANIFEST } from "@/config/models";
 
-import { MODEL_CREDITS, modelCreditSchema } from "./modelCredits";
+import { groupCredits, MODEL_CREDITS, modelCreditSchema } from "./modelCredits";
 
 const LICENSES = readFileSync(path.join(process.cwd(), "public", "models", "LICENSES.md"), "utf8");
 const CC_BY = "cc-by-4.0";
@@ -36,6 +36,19 @@ describe("MODEL_CREDITS", () => {
         if (credit.authorUrl) expect(row, id).toContain(credit.authorUrl);
         expect(row, id).toContain("CC BY 4.0");
       }
+    }
+  });
+
+  it("puts every credit under one of the two headings", () => {
+    const groups = groupCredits(MODEL_CREDITS);
+    expect(groups.map(({ group }) => group.heading)).toEqual(["Spor salonu", "Lunapark"]);
+    expect(groups.flatMap(({ credits }) => credits)).toHaveLength(MODEL_CREDITS.length);
+  });
+
+  it("refuses a credit whose ids have an unknown prefix, or two different ones", () => {
+    const good = MODEL_CREDITS[0];
+    for (const ids of [["pier-boat"], ["gym-locker", "fair-tent"]]) {
+      expect(modelCreditSchema.safeParse({ ...good, ids }).success).toBe(false);
     }
   });
 

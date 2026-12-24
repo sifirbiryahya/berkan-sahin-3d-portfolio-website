@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { modelCreditsPage, type ModelCredit } from "@/content/modelCredits";
+import { groupCredits, modelCreditsPage, type ModelCredit } from "@/content/modelCredits";
 
 const LINK_CLASS =
   "inline-block py-1 font-medium text-link underline underline-offset-4 hover:text-foreground focus-visible:rounded-sm";
@@ -16,34 +16,48 @@ export function ExternalLink({ href, children }: { href: string; children: React
 }
 
 /**
- * The credits of the CC BY models (docs/adr/0023): for each source its title (linked to its page),
- * its author (linked to the profile), the licence by name and the note that it was changed. The link
- * to the licence text stands once, above the list: the same link in every row would be one more Tab
- * stop per model.
+ * The credits of the CC BY models (docs/adr/0023), under a heading per part of the site: for each
+ * source its title (linked to its page), its author (linked to the profile), the licence by name and
+ * the note that it was changed. The link to the licence text stands once, above the lists: the same
+ * link in every row would be one more Tab stop per model.
  */
 export function ModelCreditList({ credits }: { credits: readonly ModelCredit[] }) {
+  return groupCredits(credits).map(({ group, credits: entries }) => {
+    const headingId = `credits-${group.id}`;
+    return (
+      <section key={group.id} className="mt-6 first:mt-0">
+        <h2 id={headingId} className="font-serif text-2xl font-semibold text-foreground">
+          {group.heading}
+        </h2>
+        <ul aria-labelledby={headingId} className="divide-y divide-border">
+          {entries.map((credit) => (
+            <CreditItem key={credit.source} credit={credit} />
+          ))}
+        </ul>
+      </section>
+    );
+  });
+}
+
+function CreditItem({ credit }: { credit: ModelCredit }) {
   return (
-    <ul aria-label={modelCreditsPage.listLabel} className="divide-y divide-border">
-      {credits.map((credit) => (
-        <li key={credit.source} className="py-3 text-foreground">
-          {/* On a phone the title has a line of its own, so the next one does not start with a dot. */}
-          <span className="block sm:inline">
-            <ExternalLink href={credit.source}>{credit.title}</ExternalLink>
-          </span>
-          <span className="text-foreground-muted">
-            <span className="hidden sm:inline"> · </span>
-            {modelCreditsPage.byLabel}:{" "}
-          </span>
-          {credit.authorUrl ? (
-            <ExternalLink href={credit.authorUrl}>{credit.author}</ExternalLink>
-          ) : (
-            credit.author
-          )}
-          <span className="text-foreground-muted"> · </span>
-          <span className="whitespace-nowrap">{modelCreditsPage.licence.label}</span>
-          <span className="text-foreground-muted"> · {modelCreditsPage.modifiedNote}</span>
-        </li>
-      ))}
-    </ul>
+    <li className="py-3 text-foreground">
+      {/* On a phone the title has a line of its own, so the next one does not start with a dot. */}
+      <span className="block sm:inline">
+        <ExternalLink href={credit.source}>{credit.title}</ExternalLink>
+      </span>
+      <span className="text-foreground-muted">
+        <span className="hidden sm:inline"> · </span>
+        {modelCreditsPage.byLabel}:{" "}
+      </span>
+      {credit.authorUrl ? (
+        <ExternalLink href={credit.authorUrl}>{credit.author}</ExternalLink>
+      ) : (
+        credit.author
+      )}
+      <span className="text-foreground-muted"> · </span>
+      <span className="whitespace-nowrap">{modelCreditsPage.licence.label}</span>
+      <span className="text-foreground-muted"> · {modelCreditsPage.modifiedNote}</span>
+    </li>
   );
 }
