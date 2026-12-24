@@ -122,7 +122,9 @@ function BalloonGrid({ game }: { game: BalloonGame }) {
                   style={gone ? undefined : { backgroundColor: balloonColor(index).color }}
                   className={cx(
                     "size-6 rounded-full border",
-                    gone ? "border-dashed border-foreground-muted" : "border-background",
+                    // The ring gives every colour 3:1 against the panel (WCAG 1.4.11): the blue has less.
+                    "border-foreground-muted",
+                    gone && "border-dashed",
                   )}
                 />
               </button>
@@ -204,8 +206,9 @@ export function BalloonGameHud() {
           aria-label={BALLOON_TEXT.panelLabel}
           data-balloon-game={game.phase}
           padding="none"
-          // Under a low window's top (200% zoom) it scrolls instead of running off the screen.
-          className="flex max-h-[max(6rem,calc(100svh-13rem))] w-[min(20rem,calc(100vw-1.5rem))] flex-col items-center gap-2 overflow-y-auto px-3 py-2.5 text-sm"
+          // Under a low window's top (200% to 400% zoom) it scrolls instead of running off the
+          // screen: the floor is what is left above the buttons in a window 256 px high (WCAG 1.4.10).
+          className="flex max-h-[max(3.25rem,calc(100svh-13rem))] w-[min(20rem,calc(100vw-1.5rem))] flex-col items-center gap-2 overflow-y-auto px-3 py-2.5 text-sm [@media(max-height:20rem)]:py-0.5"
         >
           <dl className="flex w-full justify-between gap-3">
             <Stat label={BALLOON_TEXT.time}>
@@ -232,7 +235,12 @@ export function BalloonGameHud() {
           ) : null}
           {game.phase === "ready" ? (
             <>
-              <p className="text-foreground-muted">{BALLOON_TEXT.hint}</p>
+              <p className="text-foreground-muted">
+                <span className="[@media(max-height:26rem)]:hidden">
+                  {BALLOON_TEXT.hintControls}{" "}
+                </span>
+                {BALLOON_TEXT.hintGoal}
+              </p>
               <label
                 htmlFor={untimedId}
                 className="flex min-h-11 cursor-pointer items-center gap-2 self-start text-foreground"

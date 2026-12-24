@@ -42,7 +42,7 @@ export function activityAnnouncement(state: Announced, previous: Announced): str
   return null;
 }
 
-/** The notice to show: the last one, for a while after it was given. */
+/** The notice to show: the last one, for a while after it was given or until what it waits for begins. */
 function useNotice(ready: boolean): string | null {
   const notice = useActivityStore((state) => state.notice);
   // One given before this page was opened (the visitor was in a house since) is over already.
@@ -53,6 +53,16 @@ function useNotice(ready: boolean): string | null {
     const timer = setTimeout(() => setOver(count), NOTICE_SHOWN_MS);
     return () => clearTimeout(timer);
   }, [count]);
+  useEffect(
+    () =>
+      useActivityStore.subscribe((state, previous) => {
+        // Boarded: why the character was waiting is no longer true.
+        const began = state.active !== null && state.active.id !== previous.active?.id;
+        const old = state.notice?.count === previous.notice?.count;
+        if (began && old) setOver(state.notice?.count ?? 0);
+      }),
+    [],
+  );
   return ready && notice !== null && over !== notice.count ? notice.text : null;
 }
 

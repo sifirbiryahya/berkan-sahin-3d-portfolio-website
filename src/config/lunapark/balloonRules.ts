@@ -48,7 +48,7 @@ export const BALLOON_GAME = {
 
 /** Everything the game says. The name of a button starts with its visible text (WCAG 2.5.3). */
 export const BALLOON_TEXT = {
-  started: "Balon vurma tezgâhına gelindi. Bir balon seçerek ok atılır.",
+  started: `Balon vurma tezgâhına gelindi. Bir balon seçerek ok atılır. İlk okla ${BALLOON_RULES.seconds} saniye başlar; süresiz oynamak için balonlardan önceki "Süresiz oyna" kutusunu işaretle.`,
   left: "Balon vurma oyunundan çıkıldı.",
   leave: "Çık",
   leaveLabel: "Çık: karakter oyundan çıkar",
@@ -58,7 +58,9 @@ export const BALLOON_TEXT = {
   untimedValue: "yok",
   darts: "Ok",
   hits: "Vurulan",
-  hint: `Balonlara tıkla ya da dokun. ${BALLOON_RULES.darts} okla ${BALLOON_RULES.toWin} balon vurursan ayıcık senin.`,
+  /** How to throw; left out on a low window, where the panel would cover the balloons. */
+  hintControls: "Balonlara tıkla, dokun ya da yön tuşları ve Enter ile seç.",
+  hintGoal: `${BALLOON_RULES.seconds} saniyede ${BALLOON_RULES.darts} okla ${BALLOON_RULES.toWin} balon vurursan ayıcık senin.`,
   untimed: "Süresiz oyna",
   won: "Tebrikler! Peluş ayıcık kazandın.",
   lostDarts: "Oklar bitti. Yeniden dene!",

@@ -35,6 +35,10 @@ const status = (page: Page) => page.getByTestId("activity-status");
 const SEAT_RISE_M = 2;
 /** How wide (radians) the ship must have swung at some moment for "it swings". */
 const SWING_RAD = 0.25;
+/** A window of 1280 by 1024 at 400% zoom (WCAG 1.4.10). */
+const ZOOMED_WINDOW = { width: 320, height: 256 };
+/** This share of a focused button must be seen, not cut off by the panel's edge. */
+const MOSTLY_SEEN = 0.8;
 /** Two readings of a click point closer than this (pixels) count as the camera having settled. */
 const STEADY_PX = 1;
 /** How near (metres) to its boarding point the character must be after getting off. */
@@ -427,5 +431,21 @@ test.describe("the balloon game (stage 18)", () => {
     await page.keyboard.press("ArrowRight");
     const open = await new AxeBuilder({ page }).withTags([...AXE_TAGS]).analyze();
     expect(open.violations).toEqual([]);
+  });
+
+  test("its panel stays on the screen at 400% zoom", async ({ page, isMobile }) => {
+    test.skip(isMobile, "a desktop window, zoomed");
+    await seedSettings(page, { hints: false, motion: "reduce" });
+    await openGame(page);
+    await page.setViewportSize(ZOOMED_WINDOW);
+    const first = page.getByRole("button", { name: balloonLabel(0, false) });
+    await first.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect
+      .poll(async () => (await panel(page).boundingBox())?.y ?? -1)
+      .toBeGreaterThanOrEqual(0);
+    await expect(page.getByRole("button", { name: balloonLabel(1, false) })).toBeInViewport({
+      ratio: MOSTLY_SEEN,
+    });
   });
 });

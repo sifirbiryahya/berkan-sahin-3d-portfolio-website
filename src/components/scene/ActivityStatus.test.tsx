@@ -183,6 +183,16 @@ describe("a notice (why a thing cannot be used now)", () => {
     }
   });
 
+  it("goes as soon as what the character waited for begins, but not when it is given meanwhile", () => {
+    render(<ActivityStatus />);
+    act(() => useSceneStore.getState().setStatus("ready"));
+    act(() => useActivityStore.setState({ notice: { text: "Araba geliyor.", count: 1 } }));
+    act(() => useActivityStore.getState().setActive(seesaw));
+    expect(shownNotice()).toBeNull();
+    act(() => useActivityStore.setState({ notice: { text: "Şimdi binilemiyor.", count: 2 } }));
+    expect(shownNotice()).toHaveTextContent("Şimdi binilemiyor.");
+  });
+
   it("is not said again when the square comes back after a page (stage 18)", () => {
     useActivityStore.setState({ notice: { text: "Şimdi binilemiyor.", count: 1 } });
     render(<ActivityStatus />);
