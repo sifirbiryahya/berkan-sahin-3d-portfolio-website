@@ -13,7 +13,7 @@ import {
   groupUsables,
   type Usable,
 } from "@/config/usables";
-import { useActivityStore } from "@/store/activity";
+import { useActivityStore, type ActivityState } from "@/store/activity";
 import { useSceneStore } from "@/store/scene";
 
 import { nextDistrictIndex } from "./DistrictMenu";
@@ -32,10 +32,15 @@ const OPTION_CLASS =
  * keeps a focused entry clear of the fade (which a very low window has no room for).
  */
 const LIST_PANEL_CLASS =
-  "absolute right-0 bottom-full mb-2 max-h-[calc(100svh-16rem-var(--activity-name-height,0rem))] max-w-[calc(100vw-1.5rem)] min-w-52 scroll-pb-10 overflow-y-auto p-1.5 [scrollbar-color:var(--color-border-strong)_transparent] [scrollbar-width:thin] [@media(max-height:30rem)]:scroll-pb-1.5 [@media(max-height:30rem)]:max-h-[calc(100svh-11rem-var(--activity-name-height,0rem))]";
+  "absolute right-0 bottom-full mb-2 max-h-[calc(100svh-16rem-var(--activity-name-height,0rem))] max-w-[calc(100vw-1.5rem)] min-w-[min(13rem,calc(100vw-1.5rem))] scroll-pb-10 overflow-y-auto p-1.5 [scrollbar-color:var(--color-border-strong)_transparent] [scrollbar-width:thin] [@media(max-height:30rem)]:scroll-pb-1.5 [@media(max-height:30rem)]:max-h-[calc(100svh-11rem-var(--activity-name-height,0rem))]";
 
 /** The attribute that marks the menu's button (the stand-up button hands the focus to it). */
 export const ACTIVITY_MENU_ATTRIBUTE = "data-activity-menu";
+
+/** Is the district the character stands in still being built? */
+export function districtPending({ districtId, pendingDistricts }: ActivityState): boolean {
+  return districtId !== null && pendingDistricts.includes(districtId);
+}
 
 /** Where the keyboard goes when the controls of an activity go away: "Aletler", or the page. */
 export function activityMenuOrPage(): HTMLElement | null {
@@ -108,7 +113,9 @@ export function ActivityMenu() {
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const list = useRef<HTMLUListElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const available = walks && usables.length > 0;
+  // Not before the district stands: its things would be used on an empty lawn.
+  const built = !useActivityStore(districtPending);
+  const available = walks && built && usables.length > 0;
   const shown = open && available;
   const count = usables.length;
   const moreBelow = useMoreBelow(panel, shown);

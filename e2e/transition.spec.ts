@@ -236,7 +236,7 @@ test.describe("a direct URL and a refresh", () => {
     expect(await page.evaluate(() => window.__scene)).toBeUndefined();
 
     await page.getByRole("link", { name: "Meydana Dön" }).click();
-    await expect(page.getByRole("status")).toContainText("Meydan yükleniyor", {
+    await expect(page.getByRole("status").filter({ hasText: "Meydan yükleniyor" })).toHaveCount(1, {
       timeout: SEQUENCE_TIMEOUT_MS,
     });
     for (const file of files) expect(requested.has(file)).toBe(true);

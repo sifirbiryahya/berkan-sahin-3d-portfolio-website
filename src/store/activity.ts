@@ -5,7 +5,7 @@ import type { DistrictId } from "@/config/districts";
 /**
  * The bridge between the 3D scene and the "Aletler" menu and "Kalk" button of the bar (stage 12C,
  * docs/adr/0019). The scene (src/three) writes what the character is doing, only when it changes:
- * the district it stands in and the seat or apparatus it uses (with the words to say about it); the
+ * the district it stands in, which districts it has still to build and the seat or apparatus it uses (with the words to say about it); the
  * page (src/components) writes requests: use a thing from the list, or stand up. A request carries
  * a nonce, so asking for the same thing twice is two requests. Per-frame data never lives here.
  */
@@ -50,6 +50,11 @@ export type ActivityRequest =
 export interface ActivityState {
   /** The district the character stands in (open or not), or null outside any. */
   districtId: DistrictId | null;
+  /**
+   * The districts the scene is still building (it builds them after the square is on the screen):
+   * their things cannot be used yet. A build that gave up leaves none, so nothing stays closed.
+   */
+  pendingDistricts: readonly DistrictId[];
   active: ActiveUse | null;
   completed: CompletedUse | null;
   notice: ActivityNotice | null;
@@ -60,6 +65,9 @@ export interface ActivityState {
 
 export interface ActivityActions {
   setDistrict: (districtId: DistrictId | null) => void;
+  setPendingDistricts: (districts: readonly DistrictId[]) => void;
+  /** A district has been built. */
+  settleDistrict: (districtId: DistrictId) => void;
   setActive: (active: ActiveUse | null) => void;
   setCompleted: (completed: CompletedUse | null) => void;
   requestUse: (usableId: string) => void;
@@ -69,6 +77,7 @@ export interface ActivityActions {
 
 export const INITIAL_ACTIVITY_STATE: ActivityState = {
   districtId: null,
+  pendingDistricts: [],
   active: null,
   completed: null,
   notice: null,
@@ -80,6 +89,11 @@ export const useActivityStore = create<ActivityState & ActivityActions>()((set) 
   ...INITIAL_ACTIVITY_STATE,
   setDistrict: (districtId) =>
     set((state) => (state.districtId === districtId ? state : { districtId })),
+  setPendingDistricts: (pendingDistricts) => set({ pendingDistricts }),
+  settleDistrict: (districtId) =>
+    set((state) => ({
+      pendingDistricts: state.pendingDistricts.filter((id) => id !== districtId),
+    })),
   setActive: (active) => set((state) => (state.active?.id === active?.id ? state : { active })),
   setCompleted: (completed) =>
     set((state) =>

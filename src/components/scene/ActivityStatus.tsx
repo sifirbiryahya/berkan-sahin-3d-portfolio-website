@@ -17,6 +17,7 @@ import { useSceneStore } from "@/store/scene";
 
 import { ACTIVITY_MENU_ATTRIBUTE, ActivityMenu, activityMenuOrPage } from "./ActivityControls";
 import { BalloonGameHud } from "./BalloonGameHud";
+import { DistrictLoading } from "./DistrictLoading";
 import { useFocusHandOff } from "./useFocusHandOff";
 
 type Announced = Pick<ActivityState, "active" | "completed"> &
@@ -133,12 +134,15 @@ export function ActivityStatus() {
       <div
         data-activity-group
         className={[
-          "pointer-events-none fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(7rem,calc(var(--safe-bottom)+6.5rem))] z-(--z-raised) flex items-end gap-2 *:pointer-events-auto has-data-activity-name:[--activity-name-height:1.5rem] sm:right-[max(1rem,var(--safe-right))]",
+          // With large text the buttons go one above the other instead of off the screen (WCAG 1.4.4).
+          "pointer-events-none fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(7rem,calc(var(--safe-bottom)+6.5rem))] z-(--z-raised) flex max-w-[calc(100vw-1.5rem)] flex-wrap items-end justify-end gap-2 *:pointer-events-auto has-data-activity-name:[--activity-name-height:1.5rem] sm:right-[max(1rem,var(--safe-right))]",
           districtListOpen ? "max-lg:invisible" : "",
         ].join(" ")}
       >
-        {/* Over the buttons, one above the other: a notice and the panel of the balloon game. */}
-        <div className="pointer-events-none! absolute right-0 bottom-full mb-2 flex flex-col items-end gap-2 *:pointer-events-auto">
+        {/* Over the buttons, one above the other: a notice and the panel of the balloon game. They
+            end below the sound and settings buttons however tall the buttons under them are (large text,
+            WCAG 1.4.4): the panel then scrolls. */}
+        <div className="pointer-events-none! absolute right-0 bottom-full mb-2 flex max-h-[max(3.25rem,calc(100svh-100%-max(7rem,calc(var(--safe-bottom)+6.5rem))-4.5rem))] flex-col items-end gap-2 *:pointer-events-auto">
           {notice !== null ? (
             // The live region says it, this is for the eye.
             <GlassPanel
@@ -152,6 +156,7 @@ export function ActivityStatus() {
           ) : null}
           <BalloonGameHud />
         </div>
+        <DistrictLoading />
         <ActivityMenu />
         {shown ? (
           <GlassPanel

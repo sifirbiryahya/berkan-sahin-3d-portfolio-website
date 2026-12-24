@@ -1,4 +1,4 @@
-import { Group } from "three";
+import { Group, type Object3D } from "three";
 
 import { OPEN_DISTRICTS, type District, type DistrictId } from "@/config/districts";
 import { DISTRICT_BUILD_WEIGHTS } from "@/config/scene";
@@ -45,7 +45,8 @@ export function createDistrictsGroup(): Group {
  */
 export function districtBuildStages(
   mats: MaterialSet,
-  onDistrict: (district: District, group: Group) => void = () => undefined,
+  onDistrict: (district: District, group: Group, content: Object3D | null) => void = () =>
+    undefined,
   districts: readonly District[] = OPEN_DISTRICTS,
   options: DistrictBuildOptions = { foliageScale: 1 },
 ): BuildStage<Group>[] {
@@ -71,8 +72,9 @@ export function districtBuildStages(
         name: `district:${district.id}:content`,
         weight: DISTRICT_BUILD_WEIGHTS.content,
         run: () => {
-          if (content) group.add(content.finish());
-          onDistrict(district, group);
+          const built = content?.finish() ?? null;
+          if (built) group.add(built);
+          onDistrict(district, group, built);
         },
       },
     ];

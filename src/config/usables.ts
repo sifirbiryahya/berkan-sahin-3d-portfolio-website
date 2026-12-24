@@ -180,6 +180,10 @@ export const ACTIVITY_TEXT = {
   standUp: "Kalk",
   /** Accessible name of the stand-up button: starts with the visible name (WCAG 2.5.3). */
   standUpLabel: "Kalk: karakter ayağa kalkar",
+  /** While the district the character is in is still being built. */
+  districtLoading: "Bölge yükleniyor…",
+  /** After it, for screen readers: why "Aletler" is not there yet. */
+  districtLoadingHint: "Aletler, bölge hazır olunca açılır.",
 } as const;
 
 /** A run of a list's neighbours under one heading; `from` is the place of the first in the list. */
