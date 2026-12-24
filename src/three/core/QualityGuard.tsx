@@ -16,19 +16,16 @@ function frameRateBounds(): [number, number] {
 /**
  * Measures the frame rate and steps the tier. The swings between up and down are counted here:
  * drei's own `flipflops` counts every good window as one, so a computer that holds `high` without
- * trouble would be taken off it after four of them. After too many real swings the tier stays where
- * it is stable (a last step down still counts) and nothing is measured any more.
+ * trouble would be taken off it after four of them. After too many real swings the tier is not
+ * stepped up any more, but the measuring goes on: a device that slows down later (heat, battery
+ * saver, another program) still steps down.
  */
 function TierMonitor() {
   const device = useDeviceCapability();
   const swings = useRef(createSwingCount());
-  const [settled, setSettled] = useState(false);
-  if (settled) return null;
-
   // The plan is read when the event comes, not when this render happened.
   const step = (kind: AutomaticStep): void => {
     const unstable = countSwing(swings.current, kind);
-    if (unstable) setSettled(true);
     if (unstable && kind === "incline") return;
     const { quality, touch, setQuality } = useSceneStore.getState();
     // A device without the memory or texture size for the composer stays on `medium`.

@@ -123,7 +123,7 @@ describe("QualityGuard", () => {
     expect(monitor.mounted).toBe(1);
   });
 
-  it("settles on the lower tier and stops measuring after too many swings", async () => {
+  it("stays on the lower tier after too many swings, and keeps measuring", async () => {
     startScene({});
     useSceneStore.getState().setQuality("medium");
     render(<QualityGuard />);
@@ -134,8 +134,22 @@ describe("QualityGuard", () => {
     }
     expect(useSceneStore.getState().quality).toBe("medium");
     act(() => monitor.props?.onIncline());
-    expect(monitor.mounted).toBe(0);
+    expect(monitor.mounted).toBe(1);
     expect(useSceneStore.getState().quality).toBe("medium");
+  });
+
+  it("still steps down a device that slows after the swings, and never up again", async () => {
+    startScene({});
+    useSceneStore.getState().setQuality("medium");
+    render(<QualityGuard />);
+    await arm();
+    for (let report = 0; report <= PERFORMANCE_MAX_SWINGS + 1; report += 1) {
+      act(() => (report % 2 === 0 ? monitor.props?.onIncline() : monitor.props?.onDecline()));
+    }
+    act(() => monitor.props?.onDecline());
+    expect(useSceneStore.getState().quality).toBe("low");
+    for (let report = 0; report < 5; report += 1) act(() => monitor.props?.onIncline());
+    expect(useSceneStore.getState().quality).toBe("low");
   });
 
   it("with a ?quality= override only steps down", async () => {
