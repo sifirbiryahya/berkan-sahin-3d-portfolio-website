@@ -15,8 +15,8 @@ export interface TextureSet {
   aspect?: number;
   /** Constant roughness (there is no roughness map). */
   roughness: number;
-  /** The average colour of the colour picture (sRGB), where something has to match the surface unlit by texture. */
-  meanColor?: string;
+  /** The average colour of the colour picture (sRGB): what a plain mesh takes to match the surface. */
+  meanColor: string;
 }
 
 export const TEXTURES = {
@@ -37,6 +37,7 @@ export const TEXTURES = {
     tileSizeM: 4,
     pixels: { width: 512, height: 512 },
     roughness: 0.82,
+    meanColor: "#90563f",
   },
   /** Dark rock: quay, mole, castle island base. */
   rock: {
@@ -45,6 +46,7 @@ export const TEXTURES = {
     tileSizeM: 4,
     pixels: { width: 512, height: 512 },
     roughness: 0.95,
+    meanColor: "#514f47",
   },
   /** Plaster for the house walls (light grey: tinted per house with vertex colours). */
   plaster: {

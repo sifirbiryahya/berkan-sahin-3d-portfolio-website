@@ -33,6 +33,19 @@ export function houseGroupName(id: string): string {
   return `house:${id}`;
 }
 
+/** Name of the far version of all the houses together (the low tier, stage 19A). */
+export const FAR_HOUSES_NAME = "houses-far";
+
+/** Name of the square's wild flowers. */
+export const WILDFLOWERS_NAME = "wildflowers";
+
+/**
+ * `userData` key of the square's wild flowers on the low tier: they are hidden when the viewer is
+ * far from the plaza (`FAR_FLOWERS`). Their ring surrounds too much ground for `SQUARE_DETAIL_FLAG`,
+ * which measures to a group's box.
+ */
+export const FAR_FLOWERS_FLAG = "farFlowers";
+
 /** Name of the group of one district (docs/adr/0019): "district:<id>". */
 export function districtGroupName(id: string): string {
   return `district:${id}`;

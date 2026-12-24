@@ -72,7 +72,7 @@ function gardenBuild(
         addTopiaries(batches);
         addGrass(batches, foliageScale);
       },
-      ...mergeSteps(batches, mats, group, models),
+      ...mergeSteps(batches, mats, group, models, foliageScale),
       () => {
         const pools = createLightPools("garden", mats, foliageScale);
         if (pools) group.add(pools);

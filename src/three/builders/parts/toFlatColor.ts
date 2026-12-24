@@ -1,7 +1,7 @@
 import { Color, type BufferGeometry } from "three";
 
 import { MATERIAL_GAIN } from "@/config/builders";
-import { TEXTURES, type TextureSet } from "@/config/materials";
+import { TEXTURES } from "@/config/materials";
 
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
 import { SURFACE_TEXTURE, type SurfaceName } from "@/three/materials/surfaces";
@@ -13,8 +13,7 @@ import { SURFACE_TEXTURE, type SurfaceName } from "@/three/materials/surfaces";
 export function flatColorTint(mats: MaterialSet, surface: SurfaceName): Color {
   const tint = new Color().setScalar(MATERIAL_GAIN[surface]);
   if (!mats[surface].map) return tint;
-  const { meanColor }: TextureSet = TEXTURES[SURFACE_TEXTURE[surface]];
-  if (!meanColor) throw new Error(`Texture of surface "${surface}" has no meanColor`);
+  const { meanColor } = TEXTURES[SURFACE_TEXTURE[surface]];
   return tint.multiply(new Color(meanColor));
 }
 

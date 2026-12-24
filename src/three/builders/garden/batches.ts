@@ -1,5 +1,6 @@
 import type { Group, Material } from "three";
 
+import { GARDEN_MODELS_SEEN_WITHIN_M } from "@/config/farDetail";
 import { DISTRICT_MODELS } from "@/config/models";
 
 import { MeshBatch, type ShadowFlags } from "@/three/geometry/batch";
@@ -61,6 +62,7 @@ export function mergeSteps(
   mats: MaterialSet,
   group: Group,
   models?: ModelSet,
+  foliageScale = 1,
 ): (() => void)[] {
   const merge = (batch: MeshBatch, name: string, material: Material, shadows: ShadowFlags) => {
     if (batch.isEmpty) return;
@@ -68,6 +70,7 @@ export function mergeSteps(
     // The flowers and their leaves are fine detail that casts no shadow: hidden from further away.
     if (shadows === SOFT) mesh.userData[DISTRICT_DETAIL_FLAG] = true;
     group.add(mesh);
+    return mesh;
   };
   return [
     () => {
@@ -80,7 +83,11 @@ export function mergeSteps(
       merge(batches.canopy, "garden:canopy", mats.canopy, SOLID);
       // The atlas material belongs to the model set (it frees it); the mesh is only made when the set has it.
       const atlas = models?.atlasMaterial(DISTRICT_MODELS.garden.atlasGroup);
-      if (atlas) merge(batches.atlas, "garden:atlas", atlas, SOLID);
+      if (!atlas) return;
+      // Small things, a few pixels from the far districts: phones (no shadows) hide them sooner.
+      const light = foliageScale < 1;
+      const mesh = merge(batches.atlas, "garden:atlas", atlas, light ? SOFT : SOLID);
+      if (mesh && light) mesh.userData[DISTRICT_DETAIL_FLAG] = GARDEN_MODELS_SEEN_WITHIN_M;
     },
     () => merge(batches.leaves, "garden:leaves", mats.leaf, SOFT),
     () => merge(batches.petals, "garden:petals", mats.petal, SOFT),

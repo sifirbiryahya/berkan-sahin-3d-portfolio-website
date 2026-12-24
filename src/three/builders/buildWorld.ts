@@ -35,9 +35,16 @@ import type { BuildStage } from "@/three/world/stagedBuild";
 import { beachGeometry } from "./createBeach";
 import { createBush } from "./createBush";
 import { createRoseBush } from "./flowers/createRoseBush";
-import { SQUARE_DETAIL_FLAG, SQUARE_FAR_FLAG } from "./contract";
+import {
+  FAR_FLOWERS_FLAG,
+  SQUARE_DETAIL_FLAG,
+  SQUARE_FAR_FLAG,
+  WILDFLOWERS_NAME,
+  houseGroupName,
+} from "./contract";
 import { createCastleIsland } from "./createCastleIsland";
 import { createClutter } from "./createClutter";
+import { createFarHouses } from "./createFarHouses";
 import { createFence } from "./createFence";
 import { createFountain } from "./createFountain";
 import {
@@ -205,6 +212,18 @@ export function worldBuildStages(
     });
   }
 
+  // Phones draw the houses as one from far off (stage 19A): merged once they all stand.
+  if (light) {
+    add("houses:far", weights.houseStep, (world) => {
+      const houses = WORLD_HOUSE_LIST.map((house) => {
+        const group = world.getObjectByName(houseGroupName(house.id));
+        if (!(group instanceof Group)) throw new Error(`House "${house.id}" is not built`);
+        return group;
+      });
+      world.add(createFarHouses(houses, mats));
+    });
+  }
+
   add("fountain", weights.fountain, (world) => {
     const { x, y, z } = FOUNTAIN.position;
     place(world, flagSquareFar(createFountain(mats, models)), x, y, z);
@@ -322,16 +341,18 @@ export function worldBuildStages(
   // Optional vegetation: the share of it that the quality tier allows.
   add("ground-cover", weights.groundCover, (world) => {
     const { tufts, flowers } = GROUND_COVER;
+    const wild = instantiate(
+      createWildflower(mats),
+      plantingMatrices(takeScaled(flowerPlantings(), foliageScale)),
+      { name: WILDFLOWERS_NAME, tints: { heads: flowers.colors } },
+    );
+    wild.userData[FAR_FLOWERS_FLAG] = light;
     world.add(
       instantiate(createTuft(mats), plantingMatrices(takeScaled(tuftPlantings(), foliageScale)), {
         name: "tufts",
         tints: { tuft: tufts.tints },
       }),
-      instantiate(
-        createWildflower(mats),
-        plantingMatrices(takeScaled(flowerPlantings(), foliageScale)),
-        { name: "wildflowers", tints: { heads: flowers.colors } },
-      ),
+      wild,
     );
   });
 
