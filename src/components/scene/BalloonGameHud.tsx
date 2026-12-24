@@ -66,7 +66,7 @@ function clock(seconds: number): string {
 
 function Stat({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex items-baseline gap-1.5">
+    <div className="flex flex-wrap items-baseline gap-x-1.5">
       <dt className="text-xs text-foreground-muted">{label}</dt>
       <dd className="font-semibold text-foreground tabular-nums">{children}</dd>
     </div>
@@ -95,10 +95,10 @@ function BalloonGrid({ game }: { game: BalloonGame }) {
       role="group"
       aria-label={BALLOON_TEXT.gridLabel}
       data-balloon-grid
-      className="flex flex-col gap-1 not-has-focus-visible:sr-only"
+      className="flex max-w-full flex-col gap-1 not-has-focus-visible:sr-only"
     >
       {ROWS.map((row) => (
-        <div key={row[0]} className="flex gap-1">
+        <div key={row[0]} className="flex justify-center gap-1">
           {row.map((index) => {
             const gone = game.popped[index] === true;
             return (
@@ -115,13 +115,14 @@ function BalloonGrid({ game }: { game: BalloonGame }) {
                 onFocus={() => setAt(index)}
                 onKeyDown={onKeyDown}
                 onClick={() => useBalloonGameStore.getState().shoot(index)}
-                className="flex size-11 items-center justify-center rounded-lg border border-border text-sm font-semibold text-foreground"
+                // Narrower where the panel is, or with large text; never under 24 px (WCAG 2.5.8).
+                className="flex h-11 w-11 min-w-[24px] items-center justify-center rounded-lg border border-border text-sm font-semibold text-foreground"
               >
                 <span
                   aria-hidden
                   style={gone ? undefined : { backgroundColor: balloonColor(index).color }}
                   className={cx(
-                    "size-6 rounded-full border",
+                    "aspect-square w-6 max-w-[80%] rounded-full border",
                     // The ring gives every colour 3:1 against the panel (WCAG 1.4.11): the blue has less.
                     "border-foreground-muted",
                     gone && "border-dashed",
@@ -208,9 +209,11 @@ export function BalloonGameHud() {
           padding="none"
           // Under a low window's top (200% to 400% zoom) it scrolls instead of running off the
           // screen: the floor is what is left above the buttons in a window 256 px high (WCAG 1.4.10).
-          className="flex max-h-[max(3.25rem,calc(100svh-13rem))] w-[min(20rem,calc(100vw-1.5rem))] flex-col items-center gap-2 overflow-y-auto px-3 py-2.5 text-sm [@media(max-height:20rem)]:py-0.5"
+          // On a wide, low screen it is narrower and tighter, so the balloons stand beside it
+          // (`BALLOON_CAMERA.side`), and ends under the sound and settings buttons.
+          className="flex max-h-[max(3.25rem,calc(100svh-13rem))] min-h-0 w-[min(20rem,calc(100vw-1.5rem))] flex-col items-center gap-2 overflow-y-auto px-3 py-2.5 text-sm low-side:max-h-[max(3.25rem,calc(100svh-17rem))] low-side:w-64 low-side:gap-1 low-side:py-1.5 low-side:text-xs [@media(max-height:20rem)]:py-0.5"
         >
-          <dl className="flex w-full justify-between gap-3">
+          <dl className="flex w-full flex-wrap justify-between gap-x-3">
             <Stat label={BALLOON_TEXT.time}>
               {game.timed ? clock(game.secondsLeft) : BALLOON_TEXT.untimedValue}
             </Stat>
@@ -243,7 +246,7 @@ export function BalloonGameHud() {
               </p>
               <label
                 htmlFor={untimedId}
-                className="flex min-h-11 cursor-pointer items-center gap-2 self-start text-foreground"
+                className="flex min-h-11 cursor-pointer items-center gap-2 self-start text-foreground low-side:min-h-8"
               >
                 <input
                   id={untimedId}

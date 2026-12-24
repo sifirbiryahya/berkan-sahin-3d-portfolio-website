@@ -1,6 +1,10 @@
 @import "tailwindcss";
 @import "./tokens.css";
 
+/* A phone on its side (stage 19): the balloon game's panel narrows so the balloons stand beside it.
+   The same heights and shape as `BALLOON_CAMERA.side` (the camera shifts the view to match). */
+@custom-variant low-side (@media (min-height: 20rem) and (max-height: 28rem) and (min-aspect-ratio: 13/10));
+
 @layer base {
   html {
     background-color: var(--color-background);

@@ -82,6 +82,28 @@ export const BALLOON_CAMERA = {
   tallBelowAspect: 1,
   /** How fast the camera goes there and back (per second). */
   smoothing: 4,
+  /**
+   * A wide, low screen (a phone on its side, stage 19): the panel stands on the right, so the view
+   * shifts until the board stands beside it, and down where the brand panel (top left) would be over
+   * the top row. Pixels are CSS pixels; the panel's widths and the heights mirror the classes of
+   * `BalloonGameHud`.
+   */
+  side: {
+    /** Screens at least this wide (width over height); below it the board stays in the middle. */
+    minAspect: 1.3,
+    /** Heights between which the panel is the narrow one (20rem to 28rem). */
+    lowFromPx: 320,
+    lowToPx: 448,
+    panelPx: 320,
+    narrowPanelPx: 256,
+    panelRightPx: 16,
+    /** Air between the balloons and what they must not be under, and at the screen's left edge. */
+    gapPx: 8,
+    /** Where the brand panel ends (`(square)/page.tsx`). */
+    header: { rightPx: 277, bottomPx: 128 },
+    /** Half a balloon's width and height as drawn (metres). */
+    balloonHalfM: { x: 0.15, y: 0.19 },
+  },
 } as const;
 
 /** The name in bulbs on the front of the awning. */

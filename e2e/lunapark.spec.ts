@@ -1,15 +1,18 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+import { MUSIC_TEXT } from "@/config/audio";
 import {
   BALLOON_RULES,
   BALLOON_TEXT,
   balloonLabel,
   shotText,
 } from "@/config/lunapark/balloonRules";
+import { BALLOON_CAMERA, BALLOON_WALL } from "@/config/lunapark/balloonStall";
 import { RIDES } from "@/config/lunapark/rides";
 import type { RideId } from "@/config/lunapark/names";
 import { VEHICLES } from "@/config/vehicles";
+import { SETTINGS_TEXT } from "@/config/settings";
 import { RIDE_BUTTON_TEXT, RIDE_REFUSED_TEXT, RIDE_TEXT, VEHICLE_TEXT } from "@/config/usables";
 
 import { SCENE_TIMEOUT_MS, WALK_TIMEOUT_MS, bar, openSquare, scene } from "./helpers";
@@ -46,9 +49,54 @@ const BOARDING_TOLERANCE_M = 0.5;
 /** A still ride is watched this long (ms) to see that it did not move. */
 const STILL_WATCH_MS = 1500;
 
+type Viewport = { width: number; height: number };
+
+/** The screens on which nothing may stand in front of a balloon (stage 19). */
+const BALLOON_SCREENS: readonly Viewport[] = [
+  { width: 667, height: 375 },
+  { width: 844, height: 390 },
+  { width: 390, height: 844 },
+  { width: 768, height: 1024 },
+  { width: 1440, height: 900 },
+];
+/** Text at twice its size, the layout as it is (WCAG 1.4.4). */
+const DOUBLE_TEXT = "html { font-size: 200% !important; }";
+const PHONE: Viewport = { width: 390, height: 844 };
+
+/**
+ * The balloons that have something of the page over them: the middle and the four sides of each, as
+ * large as they are drawn, must be the canvas. Their size comes from two neighbours of a row.
+ */
+async function coveredBalloons(page: Page): Promise<number[]> {
+  const balloons = await scene(page, (probe) => probe.life.balloonScreen);
+  const [first, second] = balloons;
+  // Not published yet: not a pass (the caller polls).
+  if (!first || !second) return [-1];
+  const pxPerM = Math.abs(second.x - first.x) / BALLOON_WALL.columnM;
+  const halfX = BALLOON_CAMERA.side.balloonHalfM.x * pxPerM;
+  const halfY = BALLOON_CAMERA.side.balloonHalfM.y * pxPerM;
+  return page.evaluate(
+    ({ points, halfX, halfY }) =>
+      points.flatMap(({ x, y }, index) => {
+        const probes = [
+          [x, y],
+          [x - halfX, y],
+          [x + halfX, y],
+          [x, y - halfY],
+          [x, y + halfY],
+        ] as const;
+        const clear = probes.every(
+          ([px, py]) => document.elementFromPoint(px, py) instanceof HTMLCanvasElement,
+        );
+        return clear ? [] : [index];
+      }),
+    { points: balloons, halfX, halfY },
+  );
+}
+
 /** Opens the square, waits for the districts and goes to the fun fair from the bar's list. */
-async function openLunapark(page: Page): Promise<void> {
-  await openSquare(page);
+async function openLunapark(page: Page, viewport?: Viewport): Promise<void> {
+  await openSquare(page, viewport);
   await expect
     .poll(() => scene(page, (probe) => probe.districtsBuilt), { timeout: SCENE_TIMEOUT_MS })
     .toBeGreaterThan(0);
@@ -431,6 +479,45 @@ test.describe("the balloon game (stage 18)", () => {
     await page.keyboard.press("ArrowRight");
     const open = await new AxeBuilder({ page }).withTags([...AXE_TAGS]).analyze();
     expect(open.violations).toEqual([]);
+  });
+
+  for (const viewport of BALLOON_SCREENS) {
+    const size = `${viewport.width}x${viewport.height}`;
+    test(`nothing covers a balloon at ${size}, and its buttons can be reached`, async ({
+      page,
+    }) => {
+      await seedSettings(page, { hints: false, motion: "reduce" });
+      await openLunapark(page, viewport);
+      await choose(page, "balloon");
+      await expect.poll(() => activity(page), { timeout: WALK_TIMEOUT_MS }).toBe("playing");
+      await expect(panel(page)).toBeVisible();
+      // The camera glides to the stall's view first.
+      await expect.poll(() => coveredBalloons(page), { timeout: WALK_TIMEOUT_MS }).toEqual([]);
+      for (const button of [
+        page.getByRole("button", { name: MUSIC_TEXT.mute }),
+        page.getByRole("button", { name: SETTINGS_TEXT.openLabel }),
+        toolsButton(page),
+        page.getByRole("button", { name: BALLOON_TEXT.leaveLabel }),
+      ]) {
+        await button.click({ trial: true });
+      }
+      await panel(page).getByText(BALLOON_TEXT.untimed).click({ trial: true });
+    });
+  }
+
+  test("at 200% text its panel and the buttons stay on the screen, labels uncut", async ({
+    page,
+  }) => {
+    await seedSettings(page, { hints: false, motion: "reduce" });
+    await openLunapark(page, PHONE);
+    await page.addStyleTag({ content: DOUBLE_TEXT });
+    await expect(toolsButton(page)).toBeInViewport({ ratio: 1 });
+    await choose(page, "balloon");
+    await expect.poll(() => activity(page), { timeout: WALK_TIMEOUT_MS }).toBe("playing");
+    await expect(panel(page)).toBeInViewport({ ratio: 1 });
+    await expect(toolsButton(page)).toBeInViewport({ ratio: 1 });
+    const cut = await panel(page).evaluate((element) => element.scrollWidth - element.clientWidth);
+    expect(cut).toBeLessThanOrEqual(0);
   });
 
   test("its panel stays on the screen at 400% zoom", async ({ page, isMobile }) => {
