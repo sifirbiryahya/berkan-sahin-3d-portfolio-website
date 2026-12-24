@@ -3,8 +3,11 @@ import type { Group, Material, Matrix4, BufferGeometry } from "three";
 import { MeshBatch, type ShadowFlags } from "@/three/geometry/batch";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
 import type { ModelMaterial } from "@/config/models";
+import { GYM_PART_SEEN_WITHIN_M } from "@/config/gym/stations";
 import type { ParkItem } from "@/config/park/equipment";
 import { instanceMatrix } from "@/three/geometry/instantiate";
+
+import { DISTRICT_DETAIL_FLAG } from "../contract";
 
 /**
  * The batches the gym is merged into, one per material (one draw call each; docs/adr/0019, 12D; 15E' added metal and the mirror): the
@@ -58,6 +61,17 @@ export function batchOfMaterial(batches: GymBatches, material: ModelMaterial): M
 const SOLID: ShadowFlags = { cast: true, receive: true };
 
 /**
+ * The mirror's glass. From far off (the fun fair, the square) it is not drawn: the panel behind it is
+ * closed and stands there, and the closed panel throws the shadow too.
+ */
+function addMirror(batch: MeshBatch, material: Material, group: Group): void {
+  if (batch.isEmpty) return;
+  const mesh = batch.toMesh("gym:mirror", material, { receive: true });
+  mesh.userData[DISTRICT_DETAIL_FLAG] = GYM_PART_SEEN_WITHIN_M;
+  group.add(mesh);
+}
+
+/**
  * The merging of the batches into the gym's meshes, in steps. The steps add the meshes to
  * `group`, which the caller adds to the scene once they have all run.
  */
@@ -70,7 +84,7 @@ export function mergeSteps(batches: GymBatches, mats: MaterialSet, group: Group)
     () => {
       merge(batches.timber, "gym:timber", mats.timber);
       merge(batches.metal, "gym:metal", mats.metal);
-      merge(batches.mirror, "gym:mirror", mats.mirror);
+      addMirror(batches.mirror, mats.mirror, group);
       merge(batches.foliage, "gym:foliage", mats.foliage);
       merge(batches.glass, "gym:glass", mats.glass);
     },
