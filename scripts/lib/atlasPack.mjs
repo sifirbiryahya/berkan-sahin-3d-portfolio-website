@@ -108,6 +108,58 @@ export async function composeAtlas(options) {
 }
 
 /**
+ * A rectangle of a source picture to paint over (`atlas.covers` of a manifest row): `rect` is
+ * [left, top, right, bottom] in shares of the picture (0..1). It is filled with `color`, or with the
+ * same size of the picture itself starting at `from` [left, top], so a pattern goes on.
+ * @typedef {object} PictureCover
+ * @property {readonly [number, number, number, number]} rect
+ * @property {string} [color] "#rrggbb"
+ * @property {readonly [number, number]} [from]
+ */
+
+/**
+ * A picture with some of its rectangles painted over (a brand or an English word). Every copy is
+ * taken from the picture as it was.
+ * @param {Uint8Array} bytes @param {readonly PictureCover[]} covers
+ * @returns {Promise<Buffer>} a PNG
+ */
+export async function coverPicture(bytes, covers) {
+  const { data, info } = await sharp(bytes)
+    .removeAlpha()
+    .toColourspace("srgb")
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const raw = { width: info.width, height: info.height, channels: info.channels };
+  const composites = [];
+  for (const { rect, color, from } of covers) {
+    const left = Math.round(rect[0] * info.width);
+    const top = Math.round(rect[1] * info.height);
+    const width = Math.round(rect[2] * info.width) - left;
+    const height = Math.round(rect[3] * info.height) - top;
+    if (from) {
+      const sourceLeft = Math.round(from[0] * info.width);
+      const sourceTop = Math.round(from[1] * info.height);
+      if (sourceLeft + width > info.width || sourceTop + height > info.height) {
+        throw new Error(`A cover copied from ${from.join(", ")} leaves the picture`);
+      }
+      const patch = await sharp(data, { raw })
+        .extract({ left: sourceLeft, top: sourceTop, width, height })
+        .png()
+        .toBuffer();
+      composites.push({ input: patch, left, top });
+    } else {
+      if (!color) throw new Error("A cover needs a color or a place to copy from");
+      composites.push({
+        input: { create: { width, height, channels: CHANNELS, background: color } },
+        left,
+        top,
+      });
+    }
+  }
+  return sharp(data, { raw }).composite(composites).removeAlpha().png().toBuffer();
+}
+
+/**
  * A picture with some of its colours swapped (`remap` of the manifest row, as in the vertex-colour
  * bake), made `edge` pixels wide and high first: no pixel is recoloured that the atlas does not keep.
  * @param {Uint8Array} bytes @param {number} edge @param {readonly any[]} remaps

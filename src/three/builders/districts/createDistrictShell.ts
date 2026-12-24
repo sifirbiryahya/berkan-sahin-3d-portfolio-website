@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, Float32BufferAttribute, Group } from "three";
+import { BufferGeometry, CircleGeometry, Color, Float32BufferAttribute, Group } from "three";
 
 import { BUILDER_COLORS } from "@/config/builders";
 import { DISTRICT_SHELL, gatePose, type District, type DistrictGate } from "@/config/districts";
@@ -179,6 +179,28 @@ function floorGeometry(district: District): BufferGeometry {
   return styled(floor, surface === "paving" ? "paving" : null, color);
 }
 
+/** The floor's patches (its paths): flat tops a hair above it, in their own colour. */
+function patchGeometries(district: District): BufferGeometry[] {
+  const { patches, surface } = district.shell.floor;
+  if (!patches) return [];
+  const y = GROUND_Y + patches.liftM;
+  const textured = surface === "paving" ? "paving" : null;
+  const flatAt = (geometry: BufferGeometry, x: number, z: number) =>
+    styled(
+      place(geometry, { rotation: { x: -QUARTER_TURN, y: 0, z: 0 }, position: { x, y, z } }),
+      textured,
+      patches.color,
+    );
+  return [
+    ...patches.boxes.map(({ minX, maxX, minZ, maxZ }) =>
+      flatAt(quadGeometry(maxX - minX, maxZ - minZ), (minX + maxX) * HALF, (minZ + maxZ) * HALF),
+    ),
+    ...patches.discs.map(({ x, z, radiusM, segments }) =>
+      flatAt(prepare(new CircleGeometry(radiusM, segments)), x, z),
+    ),
+  ];
+}
+
 /** The shared material a district's floor is drawn with. */
 function floorMaterialOf(surface: District["shell"]["floor"]["surface"], mats: MaterialSet) {
   if (surface === "paving") return mats.paving;
@@ -198,11 +220,9 @@ export function createDistrictShell(district: District, mats: MaterialSet): Grou
   // A district over the sea lays no floor: its own deck is the floor (stage 12E).
   if (!district.overWater) {
     const floorMaterial = floorMaterialOf(district.shell.floor.surface, mats);
-    group.add(
-      new MeshBatch()
-        .add(floorGeometry(district))
-        .toMesh("floor", floorMaterial, { receive: true }),
-    );
+    const floor = new MeshBatch().add(floorGeometry(district));
+    for (const patch of patchGeometries(district)) floor.add(patch);
+    group.add(floor.toMesh("floor", floorMaterial, { receive: true }));
   }
   const timber = new MeshBatch();
   if (district.shell.fence) {

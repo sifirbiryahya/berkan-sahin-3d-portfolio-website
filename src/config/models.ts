@@ -84,6 +84,24 @@ const remapSchema = z.object({
   mode: z.enum(["multiply", "shade"]).optional(),
 });
 
+const share = z.number().min(0).max(1);
+/**
+ * A rectangle of a source picture painted over before it is packed (a brand, an English word):
+ * [left, top, right, bottom] in shares of the picture, filled with `color` or with the same size of
+ * the picture starting at `from`, so a pattern goes on.
+ */
+const coverSchema = z
+  .object({
+    material: z.string().min(1),
+    rect: z.tuple([share, share, share, share]),
+    color: hexColor.optional(),
+    from: z.tuple([share, share]).optional(),
+  })
+  .refine(({ rect }) => rect[0] < rect[2] && rect[1] < rect[3], "a cover has no size")
+  .refine(({ color, from }) => (color === undefined) !== (from === undefined), {
+    message: "a cover needs a color or a place to copy from, not both",
+  });
+
 const baseEntrySchema = z.object({
   /** Name used in the code; also the baked file name. */
   id: z.string().regex(MODEL_ID_PATTERN),
@@ -128,6 +146,14 @@ const baseEntrySchema = z.object({
       nodes: z.array(z.string().min(1)).optional(),
     })
     .optional(),
+  /**
+   * Thin parts (the coaster's posts) that only the low version makes thicker, by `byM` metres
+   * round each: under a pixel wide on a phone without antialiasing they look dashed. No triangle
+   * is added. Vertex-colour models only.
+   */
+  lowThicken: z
+    .object({ materials: z.array(z.string().min(1)).min(1), byM: z.number().positive() })
+    .optional(),
   /** Bake only these source nodes and everything below them (one file holding several models). */
   keepNodes: z.array(z.string().min(1)).min(1).optional(),
   /** Triangles of see-through materials (blended, transmissive) go to the `glass` part. */
@@ -145,6 +171,7 @@ const baseEntrySchema = z.object({
       group: z.string().regex(/^[a-z0-9-]+$/),
       tile: z.number().int().positive().optional(),
       tiles: z.record(z.string().min(1), z.number().int().positive()).optional(),
+      covers: z.array(coverSchema).optional(),
     })
     .optional(),
   licence: z.string().min(1),
@@ -156,14 +183,18 @@ const entrySchema = baseEntrySchema.superRefine((entry, context) => {
     issue("lowTriangles is above maxTriangles");
   }
   if (entry.lowDrop && entry.lowTriangles === undefined) issue("lowDrop needs lowTriangles");
+  if (entry.lowThicken && (entry.atlas || entry.lowTriangles === undefined)) {
+    issue("lowThicken needs lowTriangles and a model without an atlas");
+  }
   if (!entry.atlas) {
     if (!entry.material) issue("a model without an atlas needs a material");
     return;
   }
   // A Sketchfab GLB may leave pieces out, repaint a material and be quantized (docs/adr/0024).
   const glb = entry.source.endsWith(".glb");
-  if (!glb && (entry.drop || entry.keepNodes || entry.quantize || entry.atlas.tiles)) {
-    issue("a glTF atlas model has no drop, keepNodes, quantize or tiles");
+  const { tiles, covers } = entry.atlas;
+  if (!glb && (entry.drop || entry.keepNodes || entry.quantize || tiles || covers)) {
+    issue("a glTF atlas model has no drop, keepNodes, quantize, tiles or covers");
   }
   if (!glb && entry.lowDrop) issue("a glTF atlas model has no lowDrop");
   if (entry.autoGlass || entry.drop?.pieces) issue("an atlas model has no autoGlass or pieces");

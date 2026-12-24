@@ -21,7 +21,7 @@ import {
   simplifyPart,
   writeAtlasGlb,
 } from "./atlasBake.mjs";
-import { composeAtlas, encodeWebp, recolorPicture } from "./atlasPack.mjs";
+import { composeAtlas, coverPicture, encodeWebp, recolorPicture } from "./atlasPack.mjs";
 import { bakeGlbAtlasModel, placeTileUvs } from "./glbAtlas.mjs";
 import { simplifyTiled } from "./glbSimplify.mjs";
 import { assertTriangleCap, imageSourcesOf } from "./modelBake.mjs";
@@ -122,10 +122,12 @@ async function bakeGltfRow(entry, group, sourceFile) {
 
 /**
  * Bake one row from a GLB of several materials with embedded pictures (Sketchfab, docs/adr/0024):
- * one tile per colour picture (`atlas.tiles` sets its size by material) and a one-cell swatch per
+ * one tile per colour picture (`atlas.tiles` sets its size by material, `atlas.covers` paints over
+ * rectangles of it) and a one-cell swatch per
  * plain colour. Colour only.
  */
 async function bakeGlbRow(entry, group, glb) {
+  const covers = entry.atlas.covers ?? [];
   const { part, lowPart, tiles, clampedTriangles } = bakeGlbAtlasModel({
     name: entry.id,
     source: `${entry.pack}/${entry.source}`,
@@ -139,8 +141,11 @@ async function bakeGlbRow(entry, group, glb) {
     drop: entry.drop,
     keepNodes: entry.keepNodes,
     lowDrop: entry.lowDrop,
+    // A repainted or covered picture is the row's own.
     ownPictures: Object.fromEntries(
-      entry.remap.flatMap(({ material }) => (material ? [[material, entry.id]] : [])),
+      [...entry.remap, ...covers].flatMap(({ material }) =>
+        material ? [[material, entry.id]] : [],
+      ),
     ),
   });
   const pictures = new Map(imageSourcesOf(glb).map((source) => [source.index, source.bytes]));
@@ -153,7 +158,9 @@ async function bakeGlbRow(entry, group, glb) {
         if (!bytes) throw new Error(`picture ${image} is not embedded in the file`);
         const pixels = entry.atlas.tiles?.[material] ?? entry.atlas.tile ?? group.tile;
         const remap = entry.remap.filter((row) => !row.material || row.material === material);
-        const color = remap.length > 0 ? await recolorPicture(bytes, pixels, remap) : bytes;
+        const over = covers.filter((cover) => cover.material === material);
+        const covered = over.length > 0 ? await coverPicture(bytes, over) : bytes;
+        const color = remap.length > 0 ? await recolorPicture(covered, pixels, remap) : covered;
         return { key, cells: cellsOf(group, pixels), files: { color } };
       }),
     ),

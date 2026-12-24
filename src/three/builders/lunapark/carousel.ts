@@ -2,7 +2,7 @@ import { Color, type BufferGeometry, type Vector3 } from "three";
 
 import { CAROUSEL, HORSE_BOXES, carouselBulbCounts, horseRingM } from "@/config/lunapark/carousel";
 import { BULB_COLORS } from "@/config/lunapark/decor";
-import { LUNAPARK_APRON, LUNAPARK_PATH } from "@/config/lunapark/layout";
+import { LUNAPARK_PATH } from "@/config/lunapark/paths";
 import { FAIR_MODELS } from "@/config/models";
 import { GROUND_Y } from "@/config/world";
 import { FULL_TURN, degToRad } from "@/lib/geometry";
@@ -22,30 +22,13 @@ const HALF = 1 / 2;
 const NO_TURN = { x: 0, y: 0, z: 0 } as const;
 const AT_PIVOT = instanceMatrix({ x: 0, y: 0, z: 0 });
 
-/** The paved disc round the garden and the paths with their kerbs, flat on the floor. */
-export function addPaths(batches: LunaparkBatches): void {
-  const { x, z, radiusM, segments, color } = LUNAPARK_APRON;
-  const apron = cylinderGeometry(radiusM, radiusM, LUNAPARK_PATH.heightM, segments);
-  place(apron, { position: { x, y: GROUND_Y, z } });
-  batches.flat.add(paint(apron, color));
+/** The kerbs along the paths (the paths themselves are patches of the district's floor). */
+export function addKerbs(batches: LunaparkBatches): void {
+  const { widthM, heightM, color } = LUNAPARK_PATH.kerb;
   for (const run of LUNAPARK_PATH.runs) {
     const { minX, maxX, minZ, maxZ } = run.box;
-    batches.flat.add(
-      block({
-        size: { x: maxX - minX, y: LUNAPARK_PATH.heightM, z: maxZ - minZ },
-        at: {
-          x: (minX + maxX) * HALF,
-          y: GROUND_Y + LUNAPARK_PATH.heightM * HALF,
-          z: (minZ + maxZ) * HALF,
-        },
-        surface: null,
-        color: LUNAPARK_PATH.color,
-        omit: ["ny"],
-      }),
-    );
+    const alongX = run.along === "x";
     for (const side of [-1, 1]) {
-      const { widthM, heightM, color: stone } = LUNAPARK_PATH.kerb;
-      const alongX = run.along === "x";
       batches.flat.add(
         block({
           size: {
@@ -59,7 +42,7 @@ export function addPaths(batches: LunaparkBatches): void {
             z: (minZ + maxZ) * HALF + (alongX ? side * (maxZ - minZ) * HALF : 0),
           },
           surface: null,
-          color: stone,
+          color,
           omit: ["ny"],
         }),
       );

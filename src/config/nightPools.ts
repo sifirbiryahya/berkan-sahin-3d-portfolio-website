@@ -95,7 +95,7 @@ export const NIGHT_POOLS = {
     carousel: { radius: 12.5, strength: 0.34 },
     ship: { radiusX: 7.5, radiusZ: 4.6, strength: 0.32 },
     /** Over the bumper cars' floor (its radius along x and z). */
-    arena: { radiusX: 10, radiusZ: 7.6, strength: 0.4 },
+    arena: { radiusX: 10.1, radiusZ: 8, strength: 0.24 },
     /** Under the entrance sign, on the gate's inner side. */
     entrance: { radiusX: 8, radiusZ: 4.4, strength: 0.34, frontM: 3.6 },
     /** Round the point where the visitor arrives. */

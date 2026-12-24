@@ -1,8 +1,15 @@
 import { Mesh, type Object3D } from "three";
 import { describe, expect, it } from "vitest";
 
-import { DISTRICTS, OPEN_DISTRICTS, gatePose, type DistrictId } from "@/config/districts";
+import {
+  DISTRICTS,
+  DISTRICT_SHELL,
+  OPEN_DISTRICTS,
+  gatePose,
+  type DistrictId,
+} from "@/config/districts";
 import { NIGHT_POOL_NAMES } from "@/config/nightPools";
+import { GROUND_Y } from "@/config/world";
 import { PARK_NAMES, SWING_SET } from "@/config/park";
 import { createFlatMaterialSet } from "@/three/materials/createMaterialSet";
 import { runStagedBuild } from "@/three/world/stagedBuild";
@@ -233,5 +240,31 @@ describe("the district shell", () => {
     const fenced = fenceRuns(district).reduce((sum, run) => sum + (run.to - run.from), 0);
     const gaps = district.gates.reduce((sum, gate) => sum + gate.width, 0);
     expect(fenced).toBeCloseTo(perimeter - gaps, 6);
+  });
+});
+
+describe("the floor's patches (stage 19B)", () => {
+  const shell = createDistrictShell(DISTRICTS.lunapark, mats);
+  const floor = shell.getObjectByName("floor") as Mesh;
+  const { patches } = DISTRICTS.lunapark.shell.floor;
+
+  it("are part of the paved floor's one mesh, a hair above it", () => {
+    expect(floor.material).toBe(mats.paving);
+    const positions = floor.geometry.getAttribute("position");
+    const heights = new Set<number>();
+    for (let i = 0; i < positions.count; i += 1) heights.add(Number(positions.getY(i).toFixed(3)));
+    expect([...heights].sort((a, b) => a - b)).toEqual([
+      GROUND_Y + DISTRICT_SHELL.floorLift,
+      GROUND_Y + (patches?.liftM ?? 0),
+    ]);
+  });
+
+  it("face up, and lie inside the district", () => {
+    const normals = floor.geometry.getAttribute("normal");
+    for (let i = 0; i < normals.count; i += 1) expect(normals.getY(i)).toBeCloseTo(1, 5);
+    for (const box of patches?.boxes ?? []) {
+      expect(box.minX).toBeGreaterThanOrEqual(DISTRICTS.lunapark.bounds.minX);
+      expect(box.maxZ).toBeLessThanOrEqual(DISTRICTS.lunapark.bounds.maxZ);
+    }
   });
 });

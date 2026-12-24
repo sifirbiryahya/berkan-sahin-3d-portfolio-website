@@ -1,6 +1,7 @@
+import { DOT_FONT, DOT_GLYPH } from "@/config/lunapark/decor";
 import { describe, expect, it } from "vitest";
 
-import { boardBulb, bulb, signBars, signBulbs, tierSign } from "./parts";
+import { boardBulb, bulb, glyphBlocks, signBars, signBulbs, signColumns, tierSign } from "./parts";
 
 const AT = { x: 2, y: 3, z: 4 };
 const RADIUS_M = 0.1;
@@ -11,6 +12,16 @@ const HALF = 4;
 
 const triangles = (geometry: ReturnType<typeof bulb>) =>
   (geometry.index?.count ?? geometry.getAttribute("position").count) / 3;
+
+describe("glyphBlocks (stage 19B)", () => {
+  it("joins equal runs under each other and covers every lit cell once", () => {
+    expect(glyphBlocks(["XXX", ".X.", ".X.", "XXX"])).toEqual([
+      { column: 0, row: 0, columns: 3, rows: 1 },
+      { column: 1, row: 1, columns: 1, rows: 2 },
+      { column: 0, row: 3, columns: 3, rows: 1 },
+    ]);
+  });
+});
 
 describe("the bulbs on a board (stage 18)", () => {
   it("are only the half in front of the board, to the side it is read from", () => {
@@ -64,5 +75,31 @@ describe("the bulbs on a board (stage 18)", () => {
     }
     expect(tierSign(sign, AT, 0.5)).toHaveLength(signBars(sign, AT).length);
     expect(tierSign(sign, AT, 1)).toHaveLength(signBulbs(sign, AT).length);
+  });
+});
+
+describe("DOT_FONT", () => {
+  const TEXTS = ["KORKU EVİ", "SİRK", "BİLET", "KAPMACA"];
+
+  it("has every letter of the Turkish signs, seven rows of five cells", () => {
+    for (const letter of TEXTS.join("").replaceAll(" ", "")) {
+      const glyph = DOT_FONT[letter];
+      expect(glyph, letter).toHaveLength(DOT_GLYPH.rows);
+      for (const row of glyph ?? []) expect(row, letter).toHaveLength(DOT_GLYPH.columns);
+    }
+  });
+
+  it("leaves a blank place for a space", () => {
+    const sign = { text: "A A", dotSpacingM: 1, dotRadiusM: 0.1, color: "#ffffff" };
+    const one = signBulbs({ ...sign, text: "A" }, { x: 0, y: 0, z: 0 });
+    expect(signBulbs(sign, { x: 0, y: 0, z: 0 })).toHaveLength(one.length * 2);
+    expect(signColumns(sign.text)).toBe(17);
+  });
+
+  it("hangs a cedilla of at least two cells under its letter", () => {
+    for (const letter of ["Ç", "Ş"]) {
+      const cedilla = (DOT_FONT[letter] ?? []).slice(-2);
+      expect(cedilla.join("").match(/X/g)?.length, letter).toBeGreaterThanOrEqual(2);
+    }
   });
 });

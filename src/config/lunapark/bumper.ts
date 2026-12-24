@@ -24,6 +24,9 @@ export const BUMPER_CENTER = {
   z: (BUMPER_AREA.minZ + BUMPER_AREA.maxZ) * HALF,
 } as const;
 
+/** The rail round the arena and the threshold: in full sun a white one glowed like a lamp (stage 19C). */
+const RAIL_COLOR = "#aaa18c";
+
 export const BUMPER_ARENA = {
   wall: {
     thicknessM: 0.4,
@@ -31,7 +34,7 @@ export const BUMPER_ARENA = {
     layers: [
       { heightM: 0.3, insetM: 0, color: "#23262a" },
       { heightM: 0.14, insetM: 0.05, color: PALETTE.oxblood },
-      { heightM: 0.06, insetM: 0, color: PALETTE.bone },
+      { heightM: 0.06, insetM: 0, color: RAIL_COLOR },
     ],
     /** The bulbs along the top; the low tier has fewer of them. */
     bulbs: { spacingM: 0.8, lowSpacingM: 2.4, radiusM: 0.07, liftM: 0.07 },
@@ -49,7 +52,7 @@ export const BUMPER_ARENA = {
     post: { sizeM: 0.22, heightM: 1.25, color: PALETTE.oxblood },
     cap: { sizeM: 0.3, heightM: 0.08, color: PALETTE.brass },
     lamp: { radiusM: 0.13, color: PALETTE.amberBulb },
-    step: { heightM: 0.12, color: PALETTE.bone },
+    step: { heightM: 0.12, color: RAIL_COLOR },
   },
   /**
    * The name in bulbs on the north wall, read from the south. Low, so the camera sees over it to who

@@ -683,6 +683,52 @@ function transformPositions(position, world) {
   return out;
 }
 
+/** Positions this close (metres) are one point when a part is thickened. */
+const THICKEN_WELD_M = 1e-4;
+
+/**
+ * Thin parts made thicker: every vertex moves `byM` out along the normal of its point (the mean of
+ * the normals of all corners there, so faces that meet stay joined). No triangle is added.
+ * @param {ArrayLike<number>} positions three numbers per vertex, in metres
+ * @param {ArrayLike<number>} normals the same, unit length
+ * @param {number} byM
+ * @returns {Float64Array} the new positions
+ */
+export function thickenPositions(positions, normals, byM) {
+  const keyOf = (i) =>
+    [0, 1, 2].map((c) => Math.round(positions[i * 3 + c] / THICKEN_WELD_M)).join(",");
+  const sums = new Map();
+  const count = positions.length / 3;
+  for (let i = 0; i < count; i += 1) {
+    const key = keyOf(i);
+    const sum = sums.get(key) ?? [0, 0, 0];
+    for (let c = 0; c < 3; c += 1) sum[c] += normals[i * 3 + c];
+    sums.set(key, sum);
+  }
+  const out = Float64Array.from(positions);
+  for (let i = 0; i < count; i += 1) {
+    const sum = sums.get(keyOf(i));
+    const length = Math.hypot(...sum);
+    if (length === 0) continue;
+    for (let c = 0; c < 3; c += 1) out[i * 3 + c] += (sum[c] / length) * byM;
+  }
+  return out;
+}
+
+/** The normals of a primitive turned by `matrix` (the normal matrix of its place), unit length. */
+function worldNormals(normal, matrix, sign) {
+  const out = new Float64Array(normal.count * 3);
+  for (let i = 0; i < normal.count; i += 1) {
+    const [x, y, z] = [0, 1, 2].map((c) => normal.array[i * 3 + c] ?? 0);
+    const turned = [0, 1, 2].map(
+      (r) => matrix[r * 3] * x + matrix[r * 3 + 1] * y + matrix[r * 3 + 2] * z,
+    );
+    const length = Math.hypot(...turned) || 1;
+    for (let c = 0; c < 3; c += 1) out[i * 3 + c] = (sign * turned[c]) / length;
+  }
+  return out;
+}
+
 /** How far (metres, per axis) the middle of a connected piece may be from the point that names it. */
 export const PIECE_TOLERANCE_M = 0.004;
 /** Vertices this close (metres) are one point when the connected pieces are found. */
@@ -851,6 +897,17 @@ export function bakeGlb(options) {
     position: found.posed?.position ?? readAccessor(doc, found.primitive.attributes.POSITION),
   }));
   for (const entry of prepared) entry.positions = transformPositions(entry.position, entry.world);
+  const thicken = options.thicken;
+  if (thicken) {
+    const chosen = prepared.filter(({ materialName }) => thicken.materials.includes(materialName));
+    if (chosen.length === 0) throw new Error("lowThicken names no material of the model");
+    for (const entry of chosen) {
+      const normal = entry.posed?.normal ?? readAccessor(doc, entry.primitive.attributes.NORMAL);
+      const sign = determinant3(entry.world) < 0 ? -1 : 1;
+      const turned = worldNormals(normal, normalMatrix(entry.world), sign);
+      entry.positions = thickenPositions(entry.positions, turned, thicken.byM);
+    }
+  }
 
   /** The placement shift (centring, grounding, offset) of a set of points. */
   const shiftOf = (min, max) => [

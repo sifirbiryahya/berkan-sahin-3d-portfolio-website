@@ -23,7 +23,7 @@ export const CAROUSEL = {
   /** The rings the horses stand on, by slot in turn: the outer one (white horses), then the inner (black). */
   ringRadiiM: [3.911, 2.408],
   /** The paved apron round the garden (decoration, flat on the ground). */
-  apron: { radiusM: 12.2, segments: 32, color: "#e9d6a6" },
+  apron: { radiusM: 12.2, segments: 32 },
   /** The solid footprint for walkers (the platform and a margin). */
   solidRadiusM: 5.2,
   /** The visitor gets on from this far outside it, in the garden's opening. */

@@ -208,9 +208,17 @@ for (const entry of wanted) {
     assertTriangleCap(parts, entry.maxTriangles);
     let low = null;
     if (entry.lowTriangles !== undefined) {
+      // The low version may thicken thin parts (under a pixel on a phone): it is baked anew then.
+      const lowOptions = {
+        ...bakeOptions,
+        thicken: entry.lowThicken,
+        minDoubledArea: ZERO_AREA,
+      };
       const source = entry.lowDrop
-        ? bakeWithoutFine({ ...bakeOptions, minDoubledArea: ZERO_AREA }, entry.lowDrop)
-        : baked;
+        ? bakeWithoutFine(lowOptions, entry.lowDrop)
+        : entry.lowThicken
+          ? bakeGlb(lowOptions)
+          : baked;
       low = await simplifyBakedParts(source, entry.lowTriangles);
     }
     if (low) assertTriangleCap(low, entry.lowTriangles);

@@ -25,10 +25,20 @@ export interface ManifestEntry {
     boxes?: { min: [number, number, number]; max: [number, number, number] }[];
   };
   lowDrop?: { materials?: string[]; nodes?: string[] };
+  lowThicken?: { materials: string[]; byM: number };
   keepNodes?: string[];
   autoGlass: boolean;
   quantize: boolean;
-  atlas?: { group: string; tile?: number };
+  atlas?: {
+    group: string;
+    tile?: number;
+    covers?: {
+      material: string;
+      rect: [number, number, number, number];
+      color?: string;
+      from?: [number, number];
+    }[];
+  };
   licence: string;
 }
 

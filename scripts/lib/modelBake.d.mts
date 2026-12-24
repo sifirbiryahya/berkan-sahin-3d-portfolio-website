@@ -72,10 +72,18 @@ export interface BakeOptions {
   parts: readonly PartSpec[];
   drop?: DropSpec | undefined;
   keepNodes?: readonly string[] | undefined;
+  /** Thin parts made thicker (`lowThicken` of a row). */
+  thicken?: { materials: readonly string[]; byM: number } | undefined;
   autoGlass?: boolean | undefined;
   stats?: BakeStats | undefined;
   minDoubledArea?: number | undefined;
 }
+
+export function thickenPositions(
+  positions: ArrayLike<number>,
+  normals: ArrayLike<number>,
+  byM: number,
+): Float64Array;
 
 export const BODY_PART: string;
 export const FINE_PART: string;

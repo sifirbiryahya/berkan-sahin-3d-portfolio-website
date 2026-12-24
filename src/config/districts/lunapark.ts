@@ -1,3 +1,5 @@
+import { CAROUSEL } from "../lunapark/carousel";
+import { LUNAPARK_PATH } from "../lunapark/paths";
 import { PROMENADE_BOX } from "./paths";
 import { CONNECTOR_OVERLAP_M, gateConnector } from "./shared";
 import type { District, GroundBox } from "./types";
@@ -44,6 +46,19 @@ export const LUNAPARK_DISTRICT: District = {
   // South of the carousel, so the rides lie ahead of the camera (it looks north).
   arrival: { x: GATE_X, z: ARRIVAL_Z },
   overWater: false,
-  shell: { floor: { color: "#d9c9a3", surface: "paving" }, fence: true },
+  shell: {
+    floor: {
+      color: "#d9c9a3",
+      surface: "paving",
+      // The paths and the paved disc round the carousel's garden: stone like the floor, darker.
+      patches: {
+        color: LUNAPARK_PATH.color,
+        liftM: LUNAPARK_PATH.heightM,
+        boxes: LUNAPARK_PATH.runs.map((run) => run.box),
+        discs: [{ ...CAROUSEL.center, ...CAROUSEL.apron }],
+      },
+    },
+    fence: true,
+  },
   budget: LUNAPARK_BUDGET,
 };

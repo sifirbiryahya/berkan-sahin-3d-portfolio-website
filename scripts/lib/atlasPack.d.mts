@@ -27,3 +27,11 @@ export function recolorPicture(
   edge: number,
   remaps: readonly Remap[],
 ): Promise<Buffer>;
+
+export interface PictureCover {
+  rect: readonly [number, number, number, number];
+  color?: string;
+  from?: readonly [number, number];
+}
+
+export function coverPicture(bytes: Uint8Array, covers: readonly PictureCover[]): Promise<Buffer>;

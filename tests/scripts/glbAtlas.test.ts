@@ -2,7 +2,7 @@ import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
 import { readAtlasGlb, writeAtlasGlb } from "../../scripts/lib/atlasBake.mjs";
-import { composeAtlas, recolorPicture } from "../../scripts/lib/atlasPack.mjs";
+import { composeAtlas, coverPicture, recolorPicture } from "../../scripts/lib/atlasPack.mjs";
 import {
   bakeGlbAtlasModel,
   compactTiled,
@@ -376,5 +376,53 @@ describe("the pixels", () => {
     ]);
     const { data } = await sharp(swapped).removeAlpha().raw().toBuffer({ resolveWithObject: true });
     expect([...data.subarray(0, 6)]).toEqual([0x1f, 0x9e, 0x8f, 20, 160, 40]);
+  });
+});
+
+describe("coverPicture", () => {
+  const RED = [200, 0, 0];
+  const BLUE = [0, 0, 200];
+  /** A 4 x 4 picture of vertical stripes, red and blue, with a white patch top left. */
+  async function striped(): Promise<Buffer> {
+    const pixels: number[] = [];
+    for (let y = 0; y < 4; y += 1) {
+      for (let x = 0; x < 4; x += 1) {
+        const white = x < 2 && y < 2;
+        pixels.push(...(white ? [255, 255, 255] : x % 2 === 0 ? RED : BLUE));
+      }
+    }
+    return sharp(Buffer.from(pixels), { raw: { width: 4, height: 4, channels: 3 } })
+      .png()
+      .toBuffer();
+  }
+  const pixel = async (bytes: Buffer, x: number, y: number) => {
+    const { data, info } = await sharp(bytes).removeAlpha().raw().toBuffer({
+      resolveWithObject: true,
+    });
+    const at = (y * info.width + x) * info.channels;
+    return [...data.subarray(at, at + 3)];
+  };
+
+  it("fills a rectangle, given relative to the picture, with a colour", async () => {
+    const covered = await coverPicture(await striped(), [
+      { rect: [0, 0, 0.5, 0.5], color: "#102030" },
+    ]);
+    expect(await pixel(covered, 1, 1)).toEqual([16, 32, 48]);
+    expect(await pixel(covered, 2, 0)).toEqual(RED);
+    expect(await pixel(covered, 0, 2)).toEqual(RED);
+  });
+
+  it("copies another place of the same picture, so that the stripes go on", async () => {
+    const covered = await coverPicture(await striped(), [
+      { rect: [0, 0, 0.5, 0.5], from: [0, 0.5] },
+    ]);
+    expect(await pixel(covered, 0, 0)).toEqual(RED);
+    expect(await pixel(covered, 1, 1)).toEqual(BLUE);
+  });
+
+  it("refuses a source place that leaves the picture", async () => {
+    await expect(
+      coverPicture(await striped(), [{ rect: [0, 0, 0.5, 0.5], from: [0.75, 0] }]),
+    ).rejects.toThrow(/leaves the picture/);
   });
 });

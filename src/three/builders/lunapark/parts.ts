@@ -146,10 +146,36 @@ export function signBulbs(
   return bulbs;
 }
 
+/** A block of lit cells of a glyph: its first column and row, and how many of each it covers. */
+export interface CellBlock {
+  column: number;
+  row: number;
+  columns: number;
+  rows: number;
+}
+
+/** The lit cells of a glyph as blocks: runs along a row, joined with the same run of the row below. */
+export function glyphBlocks(glyph: readonly string[]): CellBlock[] {
+  const blocks: CellBlock[] = [];
+  glyph.forEach((cells, row) => {
+    for (const run of cells.matchAll(/X+/g)) {
+      const above = blocks.find(
+        (block) =>
+          block.column === run.index &&
+          block.columns === run[0].length &&
+          block.row + block.rows === row,
+      );
+      if (above) above.rows += 1;
+      else blocks.push({ column: run.index, row, columns: run[0].length, rows: 1 });
+    }
+  });
+  return blocks;
+}
+
 /**
- * The same sign for the low tier, whose bulbs would be smaller than a pixel on a phone: every run of
- * lit cells in a row is one flat glowing bar, so the letters are solid and readable from afar (and
- * cost 2 triangles a run instead of 4 a bulb).
+ * The same sign for the low tier, whose bulbs would be smaller than a pixel on a phone: every block
+ * of lit cells is one flat glowing bar, so the letters are solid and readable from afar (and cost
+ * 2 triangles a block instead of 4 a bulb).
  */
 export function signBars(
   sign: BulbSign,
@@ -161,27 +187,24 @@ export function signBars(
   const along = facing === "south" ? 1 : -1;
   const left = center.x - along * (columns - 1) * dotSpacingM * HALF;
   const top = center.y + (DOT_GLYPH.rows - 1) * dotSpacingM * HALF;
-  const bars: BufferGeometry[] = [];
-  [...sign.text].forEach((letter, index) => {
+  return [...sign.text].flatMap((letter, index) => {
     const firstColumn = index * (DOT_GLYPH.columns + DOT_GLYPH.gapColumns);
-    DOT_FONT[letter]?.forEach((row, rowIndex) => {
-      for (const run of row.matchAll(/X+/g)) {
-        const cells = run[0].length;
-        const geometry = prepare(new PlaneGeometry(cells * dotSpacingM, dotSpacingM));
-        const middle = firstColumn + run.index + (cells - 1) * HALF;
-        place(geometry, {
-          position: {
-            x: left + along * middle * dotSpacingM,
-            y: top - rowIndex * dotSpacingM,
-            z: center.z,
-          },
-          rotation: { x: 0, y: facing === "south" ? 0 : Math.PI, z: 0 },
-        });
-        bars.push(paint(geometry, color));
-      }
+    return glyphBlocks(DOT_FONT[letter] ?? []).map((block) => {
+      const geometry = prepare(
+        new PlaneGeometry(block.columns * dotSpacingM, block.rows * dotSpacingM),
+      );
+      const middle = firstColumn + block.column + (block.columns - 1) * HALF;
+      place(geometry, {
+        position: {
+          x: left + along * middle * dotSpacingM,
+          y: top - (block.row + (block.rows - 1) * HALF) * dotSpacingM,
+          z: center.z,
+        },
+        rotation: { x: 0, y: facing === "south" ? 0 : Math.PI, z: 0 },
+      });
+      return paint(geometry, color);
     });
   });
-  return bars;
 }
 
 /** A sign for the tier: bulbs, or solid bars when small parts are left out (`foliageScale` below 1). */

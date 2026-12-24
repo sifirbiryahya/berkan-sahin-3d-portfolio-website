@@ -30,6 +30,15 @@ export interface DistrictGate {
   connector: GroundBox;
 }
 
+/** Parts of a district's floor drawn over it in another colour (its paths), with the same material. */
+export interface FloorPatches {
+  color: string;
+  /** How far above the ground they lie (over the floor, so they never fight it). */
+  liftM: number;
+  boxes: readonly GroundBox[];
+  discs: readonly { x: number; z: number; radiusM: number; segments: number }[];
+}
+
 export interface DistrictShellStyle {
   /**
    * The floor laid over the whole district. `flat`: plain vertex colour (lawn, rubber); `paving`:
@@ -38,7 +47,7 @@ export interface DistrictShellStyle {
    * ground and not its colour; `sand`: plain vertex colour like `flat`, on the sand material (the
    * night tint of the sand reaches it).
    */
-  floor: { color: string; surface: "flat" | "paving" | "land" | "sand" };
+  floor: { color: string; surface: "flat" | "paving" | "land" | "sand"; patches?: FloorPatches };
   /** A fence round the district with gaps at the gates. */
   fence: boolean;
 }

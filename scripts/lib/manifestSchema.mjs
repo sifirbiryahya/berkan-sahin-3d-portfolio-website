@@ -27,6 +27,19 @@ const part = z.object({
   pieces: z.array(vector3).optional(),
 });
 
+const share = z.number().min(0).max(1);
+const cover = z
+  .object({
+    material: z.string().min(1),
+    rect: z.tuple([share, share, share, share]),
+    color: hexColor.optional(),
+    from: z.tuple([share, share]).optional(),
+  })
+  .refine(({ rect }) => rect[0] < rect[2] && rect[1] < rect[3], "a cover has no size")
+  .refine(({ color, from }) => (color === undefined) !== (from === undefined), {
+    message: "a cover needs a color or a place to copy from, not both",
+  });
+
 const entry = z.object({
   id: z.string().regex(MODEL_ID_PATTERN),
   pack: z.string().regex(MODEL_PACK_PATTERN),
@@ -70,6 +83,10 @@ const entry = z.object({
       nodes: z.array(z.string().min(1)).optional(),
     })
     .optional(),
+  // Thin parts the low version makes thicker (by `byM` metres round each), so they stay visible.
+  lowThicken: z
+    .object({ materials: z.array(z.string().min(1)).min(1), byM: z.number().positive() })
+    .optional(),
   keepNodes: z.array(z.string().min(1)).optional(),
   autoGlass: z.boolean().default(false),
   quantize: z.boolean().default(false),
@@ -78,6 +95,7 @@ const entry = z.object({
       group: z.string().regex(MODEL_PACK_PATTERN),
       tile: z.number().int().positive().optional(),
       tiles: z.record(z.string().min(1), z.number().int().positive()).optional(),
+      covers: z.array(cover).optional(),
     })
     .optional(),
   licence: z.string().min(1),

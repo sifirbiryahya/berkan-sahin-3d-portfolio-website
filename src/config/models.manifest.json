@@ -2313,6 +2313,7 @@
       "maxTriangles": 17000,
       "lowTriangles": 3600,
       "lowDrop": { "materials": ["bolhinhas"] },
+      "lowThicken": { "materials": ["estrutura"], "byM": 0.035 },
       "yawDeg": 90,
       "drop": {
         "materials": ["carrinho"]
@@ -2442,7 +2443,11 @@
       "groundY": true,
       "maxTriangles": 6000,
       "lowTriangles": 1400,
-      "lowDrop": { "materials": ["lambert3", "lambert7", "cords"] },
+      "drop": { "materials": ["lambert7"] },
+      "lowDrop": { "materials": ["lambert3", "cords"] },
+      "recolor": {
+        "lambert11": "#8a6a48"
+      },
       "material": "flat",
       "quantize": true,
       "licence": "cc-by-4.0"
@@ -2456,9 +2461,14 @@
       "groundY": true,
       "maxTriangles": 6000,
       "lowTriangles": 1700,
-      "lowDrop": { "nodes": ["FUN HOUSE_tinsel_0"] },
       "drop": {
-        "nodes": ["sky_sky_0", "Plane8126_grass_0", "Plane008_Material #42_0", "Line014_tinsel_0"]
+        "nodes": [
+          "FUN HOUSE_tinsel_0",
+          "sky_sky_0",
+          "Plane8126_grass_0",
+          "Plane008_Material #42_0",
+          "Line014_tinsel_0"
+        ]
       },
       "atlas": {
         "group": "fair",
@@ -2487,7 +2497,32 @@
         "tile": 512,
         "tiles": {
           "bombillas": 128
-        }
+        },
+        "covers": [
+          {
+            "material": "metal_base",
+            "rect": [0.0214, 0.0186, 0.2814, 0.2986],
+            "color": "#24130f"
+          },
+          { "material": "metal_base", "rect": [0.0, 0.3257, 0.1943, 0.5171], "color": "#24130f" },
+          { "material": "metal_base", "rect": [0.7343, 0.3229, 1.0, 0.5771], "color": "#24130f" },
+          { "material": "metal_base", "rect": [0.8014, 0.5686, 1.0, 0.7786], "color": "#24130f" },
+          {
+            "material": "Pintura",
+            "rect": [0.7214, 0.2029, 0.9357, 0.3814],
+            "from": [0.7214, 0.0143]
+          },
+          {
+            "material": "Pintura",
+            "rect": [0.7629, 0.4214, 0.9271, 0.49],
+            "from": [0.7629, 0.4957]
+          },
+          {
+            "material": "Pintura",
+            "rect": [0.5471, 0.5243, 0.7029, 0.5871],
+            "from": [0.5471, 0.6286]
+          }
+        ]
       },
       "quantize": true,
       "licence": "cc-by-4.0",
@@ -2545,11 +2580,21 @@
         "banner.007_red_strip_0",
         "banner.008_red_strip_0"
       ],
+      "remap": [
+        {
+          "from": "#ff0000",
+          "to": "#a3171c",
+          "tolerance": 0.5,
+          "mode": "shade",
+          "material": "red_strip"
+        }
+      ],
       "atlas": {
         "group": "fair",
         "tile": 128,
         "tiles": {
-          "wood": 128
+          "wood": 128,
+          "red_strip": 256
         }
       },
       "quantize": true,
@@ -2725,7 +2770,10 @@
         "tile": 512,
         "tiles": {
           "lambert10": 128
-        }
+        },
+        "covers": [
+          { "material": "solidShader2", "rect": [0.0143, 0.23, 0.4386, 0.3557], "color": "#17304b" }
+        ]
       },
       "quantize": true,
       "licence": "cc-by-4.0"
