@@ -58,6 +58,7 @@ Plan: `docs/plans/stage-18-lunapark.md`. Kararlar: ADR-0024 (lunapark modelleri)
 - Tam e2e, son kod (ekran kartıyla): 753 geçti, 53 atlandı, 0 kaldı (27 dakika). Spor salonunun telefon bütçesi de geçti (116 çağrı).
 - Beş denetçinin hepsi çalıştı. Açık kritik bulgu yok; axe hiçbir ekranda ihlal bulmadı, bellek beş tur oyun ve ev ziyaretinde sızmadı.
 - Denenmeyenler: gerçek ekran okuyucu, gerçek telefon ve iOS Safari.
+- Kullanılmayan ham CC0 dosyaları sahibinin onayıyla silindi: `polyhaven/dartboard/` ve `coaster-kit/` içindeki 10 model.
 
 ## Varsayımlar
 
@@ -87,7 +88,3 @@ Performans:
 9. Yan tutulan telefon hem çağrıda hem üçgende sınırda (120 / 158 bin): yeni eşyadan önce yer açılmalı.
 10. İlk açılışta, sahne hazır olduktan yaklaşık 2 saniye sonra 0,7-1,1 saniyelik takılma var (bu aşamadan önce de vardı; gölgelendirici derlemesi).
 11. Arka plan müziği (3,8 MB) telefonda da kendiliğinden iniyor: ilk dokunuşta inebilir.
-
-Temizlik:
-
-12. Kullanılmayan ham CC0 dosyaları silinebilir, sahibine sorulacak: `assets/models/polyhaven/dartboard/` (3 MB) ve `assets/models/coaster-kit/` içindeki 10 model. O klasördeki `bench.glb` ve `trash.glb` hâlâ kullanılıyor, kalmalı.
