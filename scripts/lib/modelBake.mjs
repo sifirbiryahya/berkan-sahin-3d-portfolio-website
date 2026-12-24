@@ -48,6 +48,8 @@ export const ZERO_AREA = 1e-14;
 
 /** Name of the node that holds everything not listed as a separate part. */
 export const BODY_PART = "body";
+/** Name of the part that holds what the low version leaves out (`lowDrop`), while baking. */
+export const FINE_PART = "low-dropped";
 
 const SRGB_LINEAR_CUTOFF = 0.04045;
 const SRGB_LINEAR_DIVISOR = 12.92;
@@ -1416,4 +1418,19 @@ export function assertTriangleCap(parts, maxTriangles) {
   if (triangles > maxTriangles) {
     throw new Error(`${triangles} triangles exceed the cap of ${maxTriangles}`);
   }
+}
+
+/**
+ * The geometry the low version is simplified from: the whole model placed as usual (so it stands
+ * where the full version stands), then without the parts of `lowDrop` (rows of bulbs, joint balls):
+ * they would take most of the few triangles and the shape itself would fall apart.
+ * @param {Parameters<typeof bakeGlb>[0]} options
+ * @param {{ nodes?: readonly string[], materials?: readonly string[] }} lowDrop
+ * @returns {BakedPart[]}
+ */
+export function bakeWithoutFine(options, lowDrop) {
+  const parts = bakeGlb({ ...options, parts: [...options.parts, { name: FINE_PART, ...lowDrop }] });
+  const coarse = parts.filter((part) => part.name !== FINE_PART);
+  if (coarse.length === parts.length) throw new Error("lowDrop leaves nothing out");
+  return coarse.map(compactPart);
 }

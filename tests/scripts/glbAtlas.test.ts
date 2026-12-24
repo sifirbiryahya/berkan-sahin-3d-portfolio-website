@@ -148,6 +148,22 @@ describe("bakeGlbAtlasModel", () => {
     );
   });
 
+  it("leaves the small parts out of the low version only, without moving it or its tiles", () => {
+    const whole = bake(signGlb(inside), { centerXZ: true });
+    expect(whole.lowPart).toEqual(whole.part);
+    const { part, lowPart, tiles } = bake(signGlb(inside), {
+      centerXZ: true,
+      lowDrop: { materials: ["paint"] },
+    });
+    expect(part).toEqual(whole.part);
+    expect(tiles).toEqual(whole.tiles);
+    expect(lowPart.indices).toHaveLength(3);
+    expect(lowPart.positions).toEqual(part.positions.slice(0, 9));
+    expect(() => bake(signGlb(inside), { lowDrop: { materials: ["nope"] } })).toThrow(
+      /leaves nothing out/,
+    );
+  });
+
   it("centres, grounds and scales like the other bake", () => {
     const { part } = bake(signGlb(inside), {
       scale: 2,

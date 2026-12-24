@@ -38,6 +38,7 @@ export interface AtlasEntry {
   remap?: Remap[] | undefined;
   drop?: DropSpec | undefined;
   keepNodes?: string[] | undefined;
+  lowDrop?: { nodes?: string[]; materials?: string[] } | undefined;
   quantize?: boolean | undefined;
 }
 

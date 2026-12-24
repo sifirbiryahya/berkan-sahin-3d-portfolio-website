@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   assertTriangleCap,
   bakeGlb,
+  bakeWithoutFine,
   BODY_PART,
   collectPrimitives,
   hexToLinear,
@@ -657,6 +658,18 @@ describe("box parts, drop and keepNodes", () => {
     expect(() =>
       bakeGlb(sketchfabOptions(twoNodeGlb(), { drop: { materials: ["nope"] } })),
     ).toThrow(/no material called "nope"/);
+  });
+
+  it("leaves small parts out of the low version, which stands where the full one stands", () => {
+    const options = sketchfabOptions(twoNodeGlb(), { centerXZ: true });
+    const full = bakeGlb(options);
+    for (const lowDrop of [{ materials: ["pad"] }, { nodes: ["right"] }]) {
+      const low = bakeWithoutFine(options, lowDrop);
+      expect(triangleCount(low), JSON.stringify(lowDrop)).toBe(1);
+      // Centred with the dropped triangle still counted: the left one has not moved.
+      expect(low[0]?.positions).toEqual(full[0]?.positions.slice(0, 9));
+    }
+    expect(() => bakeWithoutFine(options, { nodes: ["nope"] })).toThrow();
   });
 
   it("gives a whole connected piece to the part that names its middle, whatever its material", () => {

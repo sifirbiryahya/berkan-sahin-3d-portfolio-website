@@ -118,6 +118,16 @@ const baseEntrySchema = z.object({
       pieces: z.array(vector3).optional(),
     })
     .optional(),
+  /**
+   * Small parts (rows of bulbs, joint balls, raised letters) that only the low version leaves out:
+   * they would take most of its few triangles and the shape itself would fall apart.
+   */
+  lowDrop: z
+    .object({
+      materials: z.array(z.string().min(1)).optional(),
+      nodes: z.array(z.string().min(1)).optional(),
+    })
+    .optional(),
   /** Bake only these source nodes and everything below them (one file holding several models). */
   keepNodes: z.array(z.string().min(1)).min(1).optional(),
   /** Triangles of see-through materials (blended, transmissive) go to the `glass` part. */
@@ -145,6 +155,7 @@ const entrySchema = baseEntrySchema.superRefine((entry, context) => {
   if (entry.lowTriangles !== undefined && entry.lowTriangles > entry.maxTriangles) {
     issue("lowTriangles is above maxTriangles");
   }
+  if (entry.lowDrop && entry.lowTriangles === undefined) issue("lowDrop needs lowTriangles");
   if (!entry.atlas) {
     if (!entry.material) issue("a model without an atlas needs a material");
     return;
@@ -154,6 +165,7 @@ const entrySchema = baseEntrySchema.superRefine((entry, context) => {
   if (!glb && (entry.drop || entry.keepNodes || entry.quantize || entry.atlas.tiles)) {
     issue("a glTF atlas model has no drop, keepNodes, quantize or tiles");
   }
+  if (!glb && entry.lowDrop) issue("a glTF atlas model has no lowDrop");
   if (entry.autoGlass || entry.drop?.pieces) issue("an atlas model has no autoGlass or pieces");
   if (entry.material) issue("an atlas model has no vertex-colour material");
   if (entry.parts.length > 0 || entry.tint !== undefined) {

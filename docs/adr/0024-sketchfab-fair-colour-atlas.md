@@ -24,6 +24,7 @@ Drawing them as they are would cost a draw call per material and per model, far 
 7. **The coaster's way is measured, not drawn by hand.** `scripts/trace-coaster.mjs` reads the middle rail's tube out of the source and writes 240 evenly spaced points and up vectors to `src/config/lunapark/coasterTrack.json`, in the frame of the baked track. The banking comes from the two running rails.
 8. **No brand on a picture.** The tiles are looked at after a bake. The hot dog cart's props carry real drink labels: their picture (`atlas.tiles.props`) is baked at 64 px, where the colours stay and no writing or logo can be read. A row whose licence asks for credit fails the bake when its source file names no author.
 9. `node scripts/bake-models.mjs --pack <pack>` bakes one pack for quick looks. It writes no credits and no sizes; a full run closes the work.
+10. **`lowDrop`: small parts the low version leaves out** (both GLB routes; materials or nodes). The simplifier shares a phone's few triangles by size, so the tent's 175 bulbs and the coaster's joint balls took most of them: the tent lost its stripes, the fun house its door. The parts are left out before the simplification, after the model is placed, so the low version stands exactly where the full one does.
 
 ## Consequences
 

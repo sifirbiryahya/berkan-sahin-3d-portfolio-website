@@ -78,6 +78,7 @@ export interface BakeOptions {
 }
 
 export const BODY_PART: string;
+export const FINE_PART: string;
 export const GLASS_PART: string;
 export const GLASS_MAX_ALPHA: number;
 export const INVISIBLE_ALPHA: number;
@@ -125,6 +126,10 @@ export function applyRemaps(
   remaps: readonly Remap[],
 ): [number, number, number];
 export function bakeGlb(options: BakeOptions): BakedPart[];
+export function bakeWithoutFine(
+  options: BakeOptions,
+  lowDrop: { nodes?: readonly string[]; materials?: readonly string[] },
+): BakedPart[];
 export function triangleCount(parts: readonly BakedPart[]): number;
 export function writeGlb(parts: readonly BakedPart[], options?: { quantize?: boolean }): Buffer;
 export function quantizeVec3(data: readonly number[], signed: boolean): Int8Array | Uint8Array;

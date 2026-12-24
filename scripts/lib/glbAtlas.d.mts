@@ -31,11 +31,14 @@ export interface BakeGlbAtlasOptions {
   ownPictures?: Readonly<Record<string, string>>;
   drop?: DropSpec;
   keepNodes?: readonly string[];
+  lowDrop?: { nodes?: readonly string[]; materials?: readonly string[] };
 }
 
 export const UV_OVERSHOOT: number;
 export function bakeGlbAtlasModel(options: BakeGlbAtlasOptions): {
   part: TiledPart;
+  /** The part without what `lowDrop` names (the same as `part` when it names nothing). */
+  lowPart: TiledPart;
   tiles: TileSource[];
   clampedTriangles: number;
 };

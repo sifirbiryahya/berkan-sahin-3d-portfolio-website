@@ -24,6 +24,7 @@ export interface ManifestEntry {
     nodes?: string[];
     boxes?: { min: [number, number, number]; max: [number, number, number] }[];
   };
+  lowDrop?: { materials?: string[]; nodes?: string[] };
   keepNodes?: string[];
   autoGlass: boolean;
   quantize: boolean;

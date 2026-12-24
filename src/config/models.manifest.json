@@ -2312,6 +2312,7 @@
       "groundY": true,
       "maxTriangles": 17000,
       "lowTriangles": 3600,
+      "lowDrop": { "materials": ["bolhinhas"] },
       "yawDeg": 90,
       "drop": {
         "materials": ["carrinho"]
@@ -2440,7 +2441,8 @@
       "centerXZ": true,
       "groundY": true,
       "maxTriangles": 6000,
-      "lowTriangles": 800,
+      "lowTriangles": 1400,
+      "lowDrop": { "materials": ["lambert3", "lambert7", "cords"] },
       "material": "flat",
       "quantize": true,
       "licence": "cc-by-4.0"
@@ -2453,7 +2455,8 @@
       "centerXZ": true,
       "groundY": true,
       "maxTriangles": 6000,
-      "lowTriangles": 1200,
+      "lowTriangles": 1700,
+      "lowDrop": { "nodes": ["FUN HOUSE_tinsel_0"] },
       "drop": {
         "nodes": ["sky_sky_0", "Plane8126_grass_0", "Plane008_Material #42_0", "Line014_tinsel_0"]
       },

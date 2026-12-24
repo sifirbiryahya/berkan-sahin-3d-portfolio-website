@@ -40,6 +40,7 @@ import { parseModelsManifest } from "./lib/manifestSchema.mjs";
 import {
   assertTriangleCap,
   bakeGlb,
+  bakeWithoutFine,
   boundsOf,
   glbCredits,
   imageSourcesOf,
@@ -205,8 +206,13 @@ for (const entry of wanted) {
     }
     const parts = await simplifyBakedParts(baked, entry.maxTriangles);
     assertTriangleCap(parts, entry.maxTriangles);
-    const low =
-      entry.lowTriangles === undefined ? null : await simplifyBakedParts(baked, entry.lowTriangles);
+    let low = null;
+    if (entry.lowTriangles !== undefined) {
+      const source = entry.lowDrop
+        ? bakeWithoutFine({ ...bakeOptions, minDoubledArea: ZERO_AREA }, entry.lowDrop)
+        : baked;
+      low = await simplifyBakedParts(source, entry.lowTriangles);
+    }
     if (low) assertTriangleCap(low, entry.lowTriangles);
     const triangles = triangleCount(parts);
     credit(`${entry.pack}/${entry.id}.glb`, entry.id, glb, entry.licence);

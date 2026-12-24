@@ -63,6 +63,13 @@ const entry = z.object({
       pieces: z.array(vector3).optional(),
     })
     .optional(),
+  // Small parts only the low version leaves out, so its few triangles go to the shape itself.
+  lowDrop: z
+    .object({
+      materials: z.array(z.string().min(1)).optional(),
+      nodes: z.array(z.string().min(1)).optional(),
+    })
+    .optional(),
   keepNodes: z.array(z.string().min(1)).optional(),
   autoGlass: z.boolean().default(false),
   quantize: z.boolean().default(false),

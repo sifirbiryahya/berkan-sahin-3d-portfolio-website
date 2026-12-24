@@ -126,7 +126,7 @@ async function bakeGltfRow(entry, group, sourceFile) {
  * plain colour. Colour only.
  */
 async function bakeGlbRow(entry, group, glb) {
-  const { part, tiles, clampedTriangles } = bakeGlbAtlasModel({
+  const { part, lowPart, tiles, clampedTriangles } = bakeGlbAtlasModel({
     name: entry.id,
     source: `${entry.pack}/${entry.source}`,
     glb,
@@ -138,6 +138,7 @@ async function bakeGlbRow(entry, group, glb) {
     recolor: entry.recolor,
     drop: entry.drop,
     keepNodes: entry.keepNodes,
+    lowDrop: entry.lowDrop,
     ownPictures: Object.fromEntries(
       entry.remap.flatMap(({ material }) => (material ? [[material, entry.id]] : [])),
     ),
@@ -157,6 +158,7 @@ async function bakeGlbRow(entry, group, glb) {
       }),
     ),
     simplify: (target) => simplifyTiled(part, target),
+    simplifyLow: (target) => simplifyTiled(lowPart, target),
     place: (simplified, rects, reference) => placeTileUvs(simplified, rects, reference),
   };
 }
@@ -231,7 +233,7 @@ export async function bakeAtlasGroups(options) {
         assertTriangleCap([full], entry.maxTriangles);
         let low = null;
         if (entry.lowTriangles !== undefined) {
-          low = await row.simplify(entry.lowTriangles);
+          low = await (row.simplifyLow ?? row.simplify)(entry.lowTriangles);
           assertTriangleCap([low], entry.lowTriangles);
         }
         baked.push({ entry, full, low, ...row });

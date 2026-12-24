@@ -10,6 +10,7 @@
 import {
   boundsOf,
   collectPrimitives,
+  FINE_PART,
   determinant3,
   hexToLinear,
   insideBox,
@@ -98,7 +99,8 @@ const clamp01 = (value) => Math.min(1, Math.max(0, value));
  * @param {Readonly<Record<string, string>>} [options.ownPictures] material -> the row that recolours its picture (not shared with the file's other rows)
  * @param {import("./modelBake.mjs").DropSpec} [options.drop]
  * @param {readonly string[]} [options.keepNodes]
- * @returns {{ part: import("./glbAtlas.mjs").TiledPart, tiles: TileSource[], clampedTriangles: number }}
+ * @param {{ nodes?: readonly string[], materials?: readonly string[] }} [options.lowDrop] left out of `lowPart` only (it stands where `part` does)
+ * @returns {{ part: import("./glbAtlas.mjs").TiledPart, lowPart: import("./glbAtlas.mjs").TiledPart, tiles: TileSource[], clampedTriangles: number }}
  */
 export function bakeGlbAtlasModel(options) {
   const label = `Model "${options.name}"`;
@@ -107,7 +109,8 @@ export function bakeGlbAtlasModel(options) {
   const recolor = options.recolor ?? {};
   const ownPictures = options.ownPictures ?? {};
   const stats = { skippedPrimitives: 0 };
-  const found = collectPrimitives(doc, [], {
+  const fineSpecs = options.lowDrop ? [{ name: FINE_PART, ...options.lowDrop }] : [];
+  const found = collectPrimitives(doc, fineSpecs, {
     keepNodes: options.keepNodes,
     dropNodes: options.drop?.nodes,
     dropMaterials: options.drop?.materials,
@@ -132,7 +135,9 @@ export function bakeGlbAtlasModel(options) {
   const tiles = [];
   const tileAt = new Map();
   let clampedTriangles = 0;
-  for (const { primitive, matrix, node, posed } of found) {
+  /** The vertices of the parts the low version leaves out. */
+  const fine = new Set();
+  for (const { primitive, matrix, node, posed, part: owner } of found) {
     const { attributes } = primitive;
     if (attributes.NORMAL === undefined) throw new Error(`${label}: node "${node}" has no normals`);
     const tile = tileOf(json, primitive, options.source, recolor, ownPictures);
@@ -162,6 +167,7 @@ export function bakeGlbAtlasModel(options) {
       if (known !== undefined) return known;
       const at = part.positions.length / 3;
       copies.set(key, at);
+      if (owner === FINE_PART) fine.add(at);
       const [x, y, z] = [0, 1, 2].map((c) => position.array[i * 3 + c] ?? 0);
       const [nx, ny, nz] = [0, 1, 2].map((c) => normal.array[i * 3 + c] ?? 0);
       const turned = [0, 1, 2].map(
@@ -219,7 +225,16 @@ export function bakeGlbAtlasModel(options) {
     part.indices = kept;
   }
   if (part.indices.length === 0) throw new Error(`${label}: no triangles`);
-  return { part: compactTiled(part), tiles, clampedTriangles };
+  const coarse = part.indices.filter((_, i) => !fine.has(part.indices[i - (i % 3)]));
+  if (options.lowDrop && coarse.length === part.indices.length) {
+    throw new Error(`${label}: lowDrop leaves nothing out`);
+  }
+  return {
+    part: compactTiled(part),
+    lowPart: compactTiled({ ...part, indices: coarse }),
+    tiles,
+    clampedTriangles,
+  };
 }
 
 /** A tiled part without the vertices no triangle uses. */
