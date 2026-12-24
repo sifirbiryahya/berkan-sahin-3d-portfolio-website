@@ -76,6 +76,8 @@ describe("usePostProcessingEnabled", () => {
 
 describe("the media query has one reader", () => {
   const ROOT = path.join(process.cwd(), "src", "three");
+  /** It reads some 500 files: on a busy disk the first read alone takes longer than the default 5 s. */
+  const READ_TIMEOUT_MS = 30_000;
 
   function sourceFiles(dir: string): string[] {
     return readdirSync(dir).flatMap((name) => {
@@ -85,11 +87,15 @@ describe("the media query has one reader", () => {
     });
   }
 
-  it("nothing in src/three reads prefers-reduced-motion on its own", () => {
-    const readers = sourceFiles(ROOT).filter((file) => {
-      const text = readFileSync(file, "utf8");
-      return text.includes("REDUCED_MOTION_QUERY") || text.includes("prefers-reduced-motion:");
-    });
-    expect(readers.map((file) => path.relative(ROOT, file))).toEqual([]);
-  });
+  it(
+    "nothing in src/three reads prefers-reduced-motion on its own",
+    () => {
+      const readers = sourceFiles(ROOT).filter((file) => {
+        const text = readFileSync(file, "utf8");
+        return text.includes("REDUCED_MOTION_QUERY") || text.includes("prefers-reduced-motion:");
+      });
+      expect(readers.map((file) => path.relative(ROOT, file))).toEqual([]);
+    },
+    READ_TIMEOUT_MS,
+  );
 });
