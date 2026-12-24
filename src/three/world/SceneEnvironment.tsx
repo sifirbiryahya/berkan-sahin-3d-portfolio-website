@@ -19,6 +19,7 @@ import {
   type IUniform,
   type Texture,
   type WebGLRenderTarget,
+  type WebGLRenderer,
 } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
@@ -35,6 +36,7 @@ import {
   stepEnvironmentTimer,
   type EnvironmentTimer,
 } from "./environmentTimer";
+import { startEnvironmentWarmup, type EnvironmentWarmup } from "./environmentWarmup";
 import { applySkyDay, createSkyUniforms } from "./Sky";
 import { SKY_FRAGMENT, SKY_VERTEX } from "./skyShader";
 import type { DayState } from "./timeOfDay";
@@ -155,6 +157,12 @@ interface EnvironmentState {
   version: number;
 }
 
+/** The warm-up and the studio room it compiles for (the one the room's light is then made from). */
+interface Warmup {
+  compile: EnvironmentWarmup | null;
+  room: RoomEnvironment;
+}
+
 interface EnvironmentResources {
   generator: PMREMGenerator;
   sky: ReturnType<typeof createSkyScene>;
@@ -162,6 +170,8 @@ interface EnvironmentResources {
   /** Made on the square, once its own is (a room then opens without compiling anything). */
   room: WebGLRenderTarget | null;
   state: EnvironmentState;
+  /** The compile of the shaders the light is made with: under way, or done and not yet used up. */
+  warmup: Warmup | null;
   cubeSize: number;
   /** The renderer can draw half-float targets: without it the scene keeps the stand-in. */
   halfFloat: boolean;
@@ -179,18 +189,42 @@ function forgetTargets(resources: EnvironmentResources, release = true): void {
   resources.state.target = null;
   resources.state.key = Number.NaN;
   resources.room = null;
+  endWarmup(resources);
+}
+
+/** Starts the compile of the light's shaders (once), so making the light does not freeze a frame. */
+function beginWarmup(gl: WebGLRenderer, resources: EnvironmentResources): Warmup {
+  const room = new RoomEnvironment();
+  const compile = startEnvironmentWarmup(gl, [resources.sky.scene, room], resources.cubeSize);
+  return { compile, room };
+}
+
+function endWarmup(resources: EnvironmentResources): void {
+  resources.warmup?.compile?.dispose();
+  resources.warmup?.room.dispose();
+  resources.warmup = null;
+}
+
+/**
+ * May the light be made now? As soon as its shaders are compiled; where the browser cannot compile
+ * them in parallel, once the scene has been up for `deferS` (the stall is then unavoidable, but
+ * not on the way in). A light made before needs no waiting: its shaders are in use.
+ */
+function environmentReady(gl: WebGLRenderer, resources: EnvironmentResources): boolean {
+  if (resources.room !== null) return true;
+  resources.warmup ??= beginWarmup(gl, resources);
+  const { compile } = resources.warmup;
+  return compile === null ? environmentSettled(resources.state.timer) : compile.done;
 }
 
 /** The three.js studio room, filtered at the square's size (the programs stay as they are). */
-function makeRoomEnvironment(resources: EnvironmentResources): WebGLRenderTarget {
-  const room = new RoomEnvironment();
-  try {
-    return resources.generator.fromScene(room, 0, ENVIRONMENT.near, ENVIRONMENT.far, {
-      size: resources.cubeSize,
-    });
-  } finally {
-    room.dispose();
-  }
+function makeRoomEnvironment(
+  resources: EnvironmentResources,
+  room: RoomEnvironment,
+): WebGLRenderTarget {
+  return resources.generator.fromScene(room, 0, ENVIRONMENT.near, ENVIRONMENT.far, {
+    size: resources.cubeSize,
+  });
 }
 
 /** The stand-in on the scene: before the first compile, and while nothing better exists. */
@@ -208,11 +242,12 @@ function applyEnvironment(scene: Scene, resources: EnvironmentResources, mode: "
 }
 
 /**
- * Makes the square's environment once the scene has been up for `deferS` (the filter's shader is
- * heavy to compile: not on the way in), again when the sky has changed (at most every
- * `regenerateS`), the room's right after the first, and hands the scene the one its view needs.
+ * Makes the square's environment once the scene is up and the filter's shaders are compiled
+ * (`environmentReady`), again when the sky has changed (at most every `regenerateS`), the room's
+ * right after the first, and hands the scene the one its view needs.
  */
 function updateEnvironment(
+  gl: WebGLRenderer,
   scene: Scene,
   resources: EnvironmentResources,
   day: DayState,
@@ -222,7 +257,7 @@ function updateEnvironment(
 ): void {
   const { state, sky, generator, cubeSize } = resources;
   stepEnvironmentTimer(state.timer, dt, usable);
-  if (usable && resources.halfFloat && environmentSettled(state.timer)) {
+  if (usable && resources.halfFloat && environmentReady(gl, resources)) {
     const key = dayKey(day);
     const changed = Math.abs(key - state.key) > ENVIRONMENT.changeThreshold;
     if (environmentDue(state.timer, state.target !== null, changed)) {
@@ -235,9 +270,10 @@ function updateEnvironment(
       state.key = key;
       state.timer.sinceMadeS = 0;
       state.version += 1;
-    } else if (resources.room === null) {
+    } else if (resources.warmup !== null) {
       // A frame after the square's own: the room's, so a room opens with it ready.
-      resources.room = makeRoomEnvironment(resources);
+      resources.room = makeRoomEnvironment(resources, resources.warmup.room);
+      endWarmup(resources);
     }
   }
   applyEnvironment(scene, resources, mode);
@@ -261,8 +297,8 @@ export interface SceneEnvironmentProps {
  * dome (without its sun: that is the directional light's) over a warm ground is filtered into a
  * PMREM, and made again (at most every `ENVIRONMENT.regenerateS`) while the time of day changes.
  * The filter's shader is heavy to compile, so the scene loads with a plain stand-in of the same
- * size (on the scene before the precompile) and the real environment is made a moment after it is
- * up. A room gets the three.js studio "room" environment, dimmer, at the same size. The hemisphere
+ * size (on the scene before the precompile); once it is up, the shader is compiled in parallel
+ * (`environmentWarmup.ts`) and the real environment is made when that is done. A room gets the three.js studio "room" environment, dimmer, at the same size. The hemisphere
  * fill is scaled down to make room for it (`Lighting`). After a lost and restored WebGL context
  * everything is made again; a renderer that cannot draw half-float keeps the stand-in.
  */
@@ -277,6 +313,7 @@ export function SceneEnvironment({ day, buildTier, mode }: SceneEnvironmentProps
       sky: createSkyScene(),
       placeholder: createPlaceholder(cubeSize),
       room: null,
+      warmup: null,
       state: { target: null, key: Number.NaN, timer: createEnvironmentTimer(), version: 0 },
       cubeSize,
       halfFloat: canRenderHalfFloat(gl),
@@ -313,9 +350,10 @@ export function SceneEnvironment({ day, buildTier, mode }: SceneEnvironmentProps
     [resources, getState],
   );
 
-  useFrame(({ scene }, delta) => {
+  useFrame(({ gl: renderer, scene }, delta) => {
     const { status, contextLost } = useSceneStore.getState();
     updateEnvironment(
+      renderer,
       scene,
       resources,
       day,

@@ -1,15 +1,22 @@
 import { Group, PerspectiveCamera, Scene, type WebGLRenderTarget } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { SHADER_COMPILE_TIMEOUT_MS } from "@/config/scene";
+
 import {
   PARALLEL_COMPILE_EXTENSION,
   getComposerTarget,
   precompileAsync,
+  precompileInTime,
   setComposerTarget,
   type PrecompileRenderer,
 } from "./precompile";
 
-function fakeGl(has: boolean, compile: () => Promise<unknown>) {
+function fakeGl(
+  has: boolean,
+  compile: () => Promise<unknown>,
+  programs: { isReady: () => boolean }[] = [],
+) {
   const compileAsync = vi.fn(compile);
   let bound: WebGLRenderTarget | null = null;
   const setRenderTarget = vi.fn((target: WebGLRenderTarget | null) => {
@@ -17,6 +24,7 @@ function fakeGl(has: boolean, compile: () => Promise<unknown>) {
   });
   const gl = {
     extensions: { has: (name: string) => has && name === PARALLEL_COMPILE_EXTENSION },
+    info: { programs },
     compileAsync,
     getRenderTarget: () => bound,
     setRenderTarget,
@@ -81,5 +89,44 @@ describe("precompileAsync", () => {
     });
     await precompileAsync(fake.gl, new Group(), new PerspectiveCamera(), new Scene());
     expect(boundDuringCompile).toBeNull();
+  });
+});
+
+describe("precompileAsync with programs that share a material", () => {
+  it("waits for every program, not only the ones three waits for", async () => {
+    vi.useFakeTimers();
+    try {
+      let ready = false;
+      const { gl } = fakeGl(true, () => Promise.resolve(), [
+        { isReady: () => true },
+        { isReady: () => ready },
+      ]);
+      const done = vi.fn();
+      void precompileAsync(gl, new Group(), new PerspectiveCamera(), new Scene()).then(done);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(done).not.toHaveBeenCalled();
+      ready = true;
+      await vi.advanceTimersByTimeAsync(100);
+      expect(done).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("precompileInTime", () => {
+  it("does not wait for good for a compile that never ends", async () => {
+    vi.useFakeTimers();
+    try {
+      const { gl } = fakeGl(true, () => new Promise(() => undefined));
+      const done = vi.fn();
+      void precompileInTime(gl, new Group(), new PerspectiveCamera(), new Scene()).then(done);
+      await vi.advanceTimersByTimeAsync(SHADER_COMPILE_TIMEOUT_MS - 1);
+      expect(done).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(done).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

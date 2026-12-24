@@ -46,8 +46,9 @@ export const ENVIRONMENT = {
   regenerateS: 2,
   /**
    * The filter's shader is heavy to compile (seconds on Windows' D3D): the scene loads with a plain
-   * stand-in of the same size, this colour (linear, about the sky's average), and the real
-   * environment is made this long after the scene is up.
+   * stand-in of the same size, this colour (linear, about the sky's average). The shader is then
+   * compiled in parallel and the real environment made when it is done; a browser that cannot do
+   * that makes it this long after the scene is up.
    */
   deferS: 1.5,
   placeholder: "#8fa2b0",
