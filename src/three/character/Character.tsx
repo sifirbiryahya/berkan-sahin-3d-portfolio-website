@@ -13,6 +13,7 @@ import type { MotionConfig } from "../movement/steering";
 import { CharacterBeacon } from "./CharacterBeacon";
 import { CharacterBody } from "./CharacterBody";
 import { stepTurn, type PlayerSim } from "./playerSim";
+import type { DayState } from "../world/timeOfDay";
 
 export interface CharacterProps {
   sim: PlayerSim;
@@ -29,6 +30,8 @@ export interface CharacterProps {
   current?: boolean;
   /** The far-camera beacon (the square only: a room's camera is always close). */
   beacon?: boolean;
+  /** The time of day, for the beacon at night. */
+  day?: DayState;
 }
 
 /**
@@ -45,6 +48,7 @@ export function Character({
   motion = CHARACTER.motion,
   current = true,
   beacon = true,
+  day,
 }: CharacterProps) {
   const group = useRef<Group>(null);
   const probe = useRef<SceneProbe | null>(null);
@@ -91,7 +95,7 @@ export function Character({
       >
         <CharacterBody sim={sim} materials={materials} scale={scale} />
       </group>
-      {beacon ? <CharacterBeacon sim={sim} /> : null}
+      {beacon ? <CharacterBeacon sim={sim} day={day} /> : null}
     </>
   );
 }

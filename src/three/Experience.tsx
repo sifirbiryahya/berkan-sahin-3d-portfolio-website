@@ -178,7 +178,7 @@ export function Experience({ tier, view }: ExperienceProps) {
           active={squareShown}
         />
         <Birds tier={buildTier} sim={sim} day={day} active={squareShown} />
-        <Character sim={sim} materials={materials} current={squareShown} />
+        <Character sim={sim} materials={materials} current={squareShown} day={day} />
         <TargetMarker sim={sim} />
         <QueuedMarker />
       </group>

@@ -15,6 +15,7 @@ import { getProbe, publishFraming, publishZoom, type SceneProbe } from "../core/
 import type { PlayerSim } from "../character/playerSim";
 import { useReducedMotion } from "../core/useReducedMotion";
 import { DOLLY_GOALS, type TransitionState } from "../transition/state";
+import { canopyRaiseDeg, raisedLookNearerM } from "./canopyView";
 import {
   closeUpCap,
   closeUpLookNearerM,
@@ -77,7 +78,8 @@ const DRIVE_BOUNDS: WalkBounds = {
  * cap is blended in and out, and the districts' visibility limits read the same scale.
  *
  * Driving a vehicle the camera takes its own distance, angle and look (`CAMERA.vehicle`), eased (at
- * once under reduced motion), to show the way ahead; it comes back when the character gets off. In the boat
+ * once under reduced motion), to show the way ahead; it comes back when the character gets off. Where
+ * the carousel's roof would hide the walking character it rises over it (`canopyView.ts`). In the boat
  * (stage 12E) the point it follows may lie anywhere on the sea (`DRIVE_BOUNDS`).
  *
  * It runs after the character's frame callback (`FRAME_PRIORITY`), so it always sees this frame's
@@ -107,6 +109,8 @@ export function CameraRig({
   const lookNearer = useRef(0);
   /** The share of the look to the side that is left (a vehicle seen from above has none). */
   const lookAside = useRef(1);
+  /** How many degrees the camera has risen over the carousel's roof. */
+  const canopy = useRef(0);
   /** How far the camera has gone over to the balloon game's view, 0..1. */
   const gameShare = useRef(0);
   /** The closer camera of a narrow screen: how far it is blended in and the cap it goes to. */
@@ -213,16 +217,23 @@ export function CameraRig({
     setCloseUp(closeUp);
     const screenFit = fitScaleForAspect(aspect.current);
     const fitScale = closeUpScale(screenFit, closeUp);
+    const orbitZoom = zoom.current + extra.current;
+    const orbitM = orbitZoom * fitScale;
+    const elevationDeg = elevationForDistance(orbitZoom, aspect.current) + elevationShift.current;
+    const canopyGoal = canopyRaiseDeg(activity.kind, sim.follower, elevationDeg, orbitM);
+    canopy.current =
+      snap || jumped ? canopyGoal : damp(canopy.current, canopyGoal, CAMERA.canopy.smoothing, dt);
     writeRigPose(
       focus,
-      zoom.current + extra.current,
+      orbitZoom,
       aspect.current,
       pose,
       fitScale,
-      elevationShift.current,
+      elevationShift.current + canopy.current,
     );
     pose.lookAt.x = focus.x + (pose.lookAt.x - focus.x) * lookAside.current;
     pose.lookAt.z += closeUpLookNearerM(screenFit, closeUp) + lookNearer.current;
+    pose.lookAt.z += raisedLookNearerM(focus, pose.lookAt, orbitM, elevationDeg, canopy.current);
     setReferenceEye(focus, pose.position, fitScale);
     // The door transition: swing in towards the door of the house being entered or left.
     if (transition.dolly > 0 && transition.houseId !== null) {

@@ -459,6 +459,11 @@ export const CHARACTER = {
      * size over `fadeS`, and is full again as it moves. Under reduced motion it jumps to the end state.
      */
     idle: { opacity: 0.35, scale: 0.75, fadeS: 0.5 },
+    /**
+     * At night the faint idle beacon all but vanished on the dark ground (contrast 1.3 to 2.6,
+     * stages 17 and 19C): by the share of night it keeps more of its opacity, ring and dark outline.
+     */
+    night: { idleOpacity: 0.8, outlineOpacity: 1 },
   },
 
   /** The ring that appears where the visitor clicked (the snapped target). */

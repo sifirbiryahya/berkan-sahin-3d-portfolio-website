@@ -59,6 +59,13 @@ describe("the idle beacon", () => {
     expect(beaconIdleFactors(1)).toEqual({ opacity: 1, scale: 1 });
   });
 
+  it("stays stronger at night while idle, and is full when moving", () => {
+    const { idleOpacity } = CHARACTER.beacon.night;
+    expect(idleOpacity).toBeGreaterThan(idle.opacity);
+    expect(beaconIdleFactors(0, 1)).toEqual({ opacity: idleOpacity, scale: idle.scale });
+    expect(beaconIdleFactors(1, 1)).toEqual({ opacity: 1, scale: 1 });
+  });
+
   it("eases between the two over fadeS, and never overshoots", () => {
     expect(beaconPresence(1, false, idle.fadeS / 2, false)).toBeCloseTo(0.5);
     expect(beaconPresence(0, true, idle.fadeS / 4, false)).toBeCloseTo(0.25);

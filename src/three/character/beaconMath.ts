@@ -58,9 +58,14 @@ export function beaconPresence(
   return current < target ? Math.min(target, current + step) : Math.max(target, current - step);
 }
 
-/** The beacon's opacity and size factors at a presence (see `beaconPresence`). */
-export function beaconIdleFactors(presence: number): { opacity: number; scale: number } {
-  const { opacity, scale } = CHARACTER.beacon.idle;
+/**
+ * The beacon's opacity and size factors at a presence (see `beaconPresence`). `night` (0 day .. 1
+ * night) keeps the idle beacon stronger in the dark.
+ */
+export function beaconIdleFactors(presence: number, night = 0): { opacity: number; scale: number } {
+  const { scale } = CHARACTER.beacon.idle;
+  const byDay = CHARACTER.beacon.idle.opacity;
+  const opacity = byDay + (CHARACTER.beacon.night.idleOpacity - byDay) * night;
   return {
     opacity: opacity + (1 - opacity) * presence,
     scale: scale + (1 - scale) * presence,

@@ -1,0 +1,63 @@
+import { CAMERA } from "@/config/camera";
+import { degToRad, radToDeg, type Vec3 } from "@/lib/geometry";
+
+import type { PlayerSim } from "../character/playerSim";
+import { clamp } from "./rigMath";
+
+/**
+ * The camera rising over the carousel's roof (stage 19C, `CAMERA.canopy`) when the line from it to
+ * the walking character would pass through the canopy. The camera is due south of the character
+ * (azimuth 0), so only a roof south of the character can be in the way.
+ */
+
+/** The activities with a view of their own, which this leaves alone. */
+const OWN_VIEW: readonly PlayerSim["activity"]["kind"][] = ["driving", "riding", "playing"];
+
+/**
+ * How many degrees higher the camera has to be than `elevationDeg` to see the character standing at
+ * `character` over the roof, from `orbitM` away. 0 where the roof is not in the way.
+ */
+export function canopyRaiseDeg(
+  activity: PlayerSim["activity"]["kind"],
+  character: { x: number; z: number },
+  elevationDeg: number,
+  orbitM: number,
+): number {
+  if (OWN_VIEW.includes(activity)) return 0;
+  const { center, radiusM, clearM, headM, fadeM, maxElevationDeg } = CAMERA.canopy;
+  const aside = Math.abs(character.x - center.x);
+  const sideShare = clamp((radiusM + fadeM - aside) / fadeM, 0, 1);
+  if (sideShare === 0) return 0;
+  // How far south of the character the roof begins; none once they are under it or past it.
+  const halfChordM = Math.sqrt(Math.max(0, radiusM ** 2 - aside ** 2));
+  const gapM = center.z - halfChordM - character.z;
+  if (gapM <= 0) return 0;
+  const reachM = orbitM * Math.cos(degToRad(elevationDeg));
+  const reachShare = clamp((reachM - gapM) / fadeM, 0, 1);
+  const neededDeg = radToDeg(Math.atan2(clearM - headM, gapM));
+  const raise = Math.min(neededDeg, maxElevationDeg) - elevationDeg;
+  return Math.max(0, raise) * sideShare * reachShare;
+}
+
+/**
+ * How much nearer (metres on the ground, south) a camera that has risen by `raiseDeg` must look, so
+ * that `focus` stays where it is on the screen: the view tilts down by as much as the camera has
+ * risen. `lookAt` is the point it looks at without that, `orbitM` and `elevationDeg` its orbit round
+ * `focus` before it rose.
+ */
+export function raisedLookNearerM(
+  focus: Vec3,
+  lookAt: Vec3,
+  orbitM: number,
+  elevationDeg: number,
+  raiseDeg: number,
+): number {
+  if (raiseDeg === 0) return 0;
+  const lookY = lookAt.y - focus.y;
+  const lookZ = lookAt.z - focus.z;
+  const before = degToRad(elevationDeg);
+  const raised = degToRad(elevationDeg + raiseDeg);
+  const pitch = Math.atan2(orbitM * Math.sin(before) - lookY, orbitM * Math.cos(before) - lookZ);
+  const reachM = (orbitM * Math.sin(raised) - lookY) / Math.tan(pitch + degToRad(raiseDeg));
+  return orbitM * Math.cos(raised) - reachM - lookZ;
+}

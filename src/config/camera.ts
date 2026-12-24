@@ -1,3 +1,4 @@
+import { CAROUSEL } from "./lunapark/carousel";
 import type { RideId } from "./lunapark/names";
 import type { VehicleId } from "./vehicleTypes";
 
@@ -144,6 +145,26 @@ export const CAMERA = {
     smoothing: 3,
     /** Below this blend the cap is not in force: the next one applies at once, unseen. */
     settledBlend: 0.001,
+  },
+  /**
+   * The carousel's roof between the camera and a walker (stage 19C): coming from the gate, the
+   * character walks north of it and the camera, south of them, looks through the canopy. The camera
+   * then rises (its distance, and the visitor's zoom, stay as they are) until the line of sight
+   * passes over the roof's rim, and tilts with it, so the character stays at the same height of the
+   * screen (`canopyView.ts`).
+   */
+  canopy: {
+    center: CAROUSEL.center,
+    /** The roof as a disc: how far it reaches, and how high the line of sight must be at its edge. */
+    radiusM: 5.4,
+    clearM: 7,
+    /** What is in sight of the character from this height up (its shins: it walks, so the legs count). */
+    headM: 0.3,
+    /** It comes in evenly over this much to the side of the roof, and as the camera gets beyond it. */
+    fadeM: 2,
+    maxElevationDeg: 56,
+    /** How fast it rises and comes back (per second). */
+    smoothing: 3.5,
   },
   /** Metres of zoom per mouse-wheel notch. */
   wheelZoomStep: 2,

@@ -9,6 +9,7 @@ import { GROUND_Y } from "@/config/world";
 
 import { getProbe, type SceneProbe } from "../core/probe";
 import { useReducedMotion } from "../core/useReducedMotion";
+import type { DayState } from "../world/timeOfDay";
 import {
   beaconIdleFactors,
   beaconPresence,
@@ -36,9 +37,9 @@ const middle = new Vector3();
  * pixel units and scaled by the metres one pixel covers at the character's depth; always facing the
  * camera; drawn through walls (the character may stand behind a house). Static under reduced
  * motion. It only shows below `CHARACTER.beacon.showBelowPx` of character height, so on a laptop
- * it is not there at all.
+ * it is not there at all. At night (`day`) it stays stronger while idle.
  */
-export function CharacterBeacon({ sim }: { sim: PlayerSim }) {
+export function CharacterBeacon({ sim, day }: { sim: PlayerSim; day?: DayState | undefined }) {
   const { beacon, body, scale } = CHARACTER;
   const reducedMotion = useReducedMotion();
   const group = useRef<Group>(null);
@@ -92,10 +93,13 @@ export function CharacterBeacon({ sim }: { sim: PlayerSim }) {
     if (share === 0) return;
 
     presence.current = beaconPresence(presence.current, sim.follower.moving, delta, reducedMotion);
-    const idle = beaconIdleFactors(presence.current);
+    const night = day?.live.night ?? 0;
+    const idle = beaconIdleFactors(presence.current, night);
+    const outlineFull =
+      beacon.outline.opacity + (beacon.night.outlineOpacity - beacon.outline.opacity) * night;
     ring.opacity = beacon.opacity * share * idle.opacity;
     chevron.opacity = ring.opacity;
-    ringOutline.opacity = beacon.outline.opacity * share * idle.opacity;
+    ringOutline.opacity = outlineFull * share * idle.opacity;
     chevronOutline.opacity = ringOutline.opacity;
     node.position.set(sim.follower.x, middleY, sim.follower.z);
     node.quaternion.copy(camera.quaternion);
