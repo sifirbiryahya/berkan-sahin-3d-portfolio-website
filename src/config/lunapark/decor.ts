@@ -175,7 +175,7 @@ export const LIGHT_STRING = {
   bulbSpacingM: 0.55,
   /** The low tier's wire bends at every so many bulbs only (it strays 2 cm from the curve). */
   lowBulbsPerBend: 3,
-  bulbRadiusM: 0.11,
+  bulbRadiusM: 0.08,
   /** Posts: a slim pole with a cap. */
   postSizeM: 0.16,
   postHeightM: 4.7,
@@ -245,7 +245,7 @@ export const LUNAPARK_BENCHES: readonly LunaparkBench[] = [
   { id: "n-west", x: -44.9, z: 65, yawDeg: 90 },
   { id: "n-east", x: -35.1, z: 65, yawDeg: -90 },
   { id: "s-west", x: -45.1, z: 100.2, yawDeg: 90 },
-  { id: "s-east", x: -34.9, z: 114.4, yawDeg: -90 },
+  { id: "s-east", x: -34.9, z: 111.6, yawDeg: -90 },
 ];
 
 /** Litter bins beside the benches and the food. */

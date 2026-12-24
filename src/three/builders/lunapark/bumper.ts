@@ -17,7 +17,7 @@ import type { ModelSet } from "@/three/models/modelSet";
 import { block } from "../parts/style";
 import type { LunaparkBatches } from "./batches";
 import { addFairModel } from "./fairModels";
-import { beam, bulb, signBulbs, turnedBox } from "./parts";
+import { beam, bulb, tierSign, turnedBox } from "./parts";
 
 const HALF = 1 / 2;
 const NO_TURN = { x: 0, y: 0, z: 0 } as const;
@@ -134,7 +134,7 @@ function addGate(batches: LunaparkBatches, wallTop: number): void {
 }
 
 /** The name in bulbs on a board between two posts over the north wall. */
-function addSign(batches: LunaparkBatches): void {
+function addSign(batches: LunaparkBatches, foliageScale: number): void {
   const { sign, signBoard } = BUMPER_ARENA;
   const { center, width, height, thickness, bulbLiftM, trimM, postM, colors } = signBoard;
   batches.flat.add(
@@ -161,14 +161,14 @@ function addSign(batches: LunaparkBatches): void {
     batches.flat.add(beam({ x, y: GROUND_Y, z }, { x, y: top, z }, postM, colors.post));
   }
   const face = { ...center, z: center.z + thickness * HALF + bulbLiftM };
-  for (const part of signBulbs(sign, face)) batches.bulbs.add(part);
+  for (const part of tierSign(sign, face, foliageScale)) batches.bulbs.add(part);
 }
 
 /** The bumper cars' arena, standing (`config/lunapark/bumper.ts`): the floor, the wall, the gate and the sign. */
 export function addBumperArena(batches: LunaparkBatches, foliageScale: number): void {
   addFloor(batches);
   addGate(batches, addWall(batches, foliageScale));
-  addSign(batches);
+  addSign(batches, foliageScale);
 }
 
 /** A bumper car of each colour (in its own frame, the nose to +z): the model, or a car of boxes. */

@@ -21,7 +21,7 @@ import { isBuilt } from "../park/decor";
 import { addBench, addModel } from "../parts/districtModels";
 import { block } from "../parts/style";
 import type { LunaparkBatches } from "./batches";
-import { beam, bulb, signBulbs, wire } from "./parts";
+import { beam, bulb, tierSign, wire } from "./parts";
 
 const HALF = 1 / 2;
 /** A parabola `4 t (1 - t)` is 1 at its middle: the sag of a string is `sagM` there. */
@@ -119,7 +119,7 @@ export function addArch(batches: LunaparkBatches, foliageScale: number): void {
   for (const face of faces) {
     const facing = face > 0 ? "south" : "north";
     const faceZ = z + face * lift;
-    for (const part of signBulbs(sign, { x, y: boardY, z: faceZ }, facing)) {
+    for (const part of tierSign(sign, { x, y: boardY, z: faceZ }, foliageScale, facing)) {
       batches.bulbs.add(part);
     }
     let counter = 0;

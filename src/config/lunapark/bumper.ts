@@ -51,7 +51,10 @@ export const BUMPER_ARENA = {
     lamp: { radiusM: 0.13, color: PALETTE.amberBulb },
     step: { heightM: 0.12, color: PALETTE.bone },
   },
-  /** The name in bulbs over the north wall, read from the south. */
+  /**
+   * The name in bulbs on the north wall, read from the south. Low, so the camera sees over it to who
+   * stands at the wheel behind it.
+   */
   sign: {
     text: "ÇARPIŞAN OTO",
     dotSpacingM: 0.13,
@@ -59,7 +62,7 @@ export const BUMPER_ARENA = {
     color: "#ffd479",
   } satisfies BulbSign,
   signBoard: {
-    center: { x: -61.8, y: 3.5, z: 75.5 },
+    center: { x: -61.8, y: 1.4, z: 75.5 },
     width: 9.9,
     height: 1.7,
     thickness: 0.18,

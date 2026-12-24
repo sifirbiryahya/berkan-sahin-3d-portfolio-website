@@ -54,14 +54,14 @@ export function createLunaparkBuild(
       },
       () => addPlaces(batches, models),
       () => {
-        addCoaster(batches, models);
+        addCoaster(batches, foliageScale, models);
         addCar(batches, models);
       },
       () => {
         addBumperArena(batches, foliageScale);
         addBumperCars(batches, models);
       },
-      () => addBalloonStall(batches, models),
+      () => addBalloonStall(batches, foliageScale, models),
       () => {
         addWheelStanding(batches, models);
         addCabin(batches, models);

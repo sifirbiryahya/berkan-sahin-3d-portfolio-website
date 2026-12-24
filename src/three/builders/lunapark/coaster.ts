@@ -17,7 +17,7 @@ import type { ModelSet } from "@/three/models/modelSet";
 import { block } from "../parts/style";
 import type { LunaparkBatches } from "./batches";
 import { addFairModel } from "./fairModels";
-import { beam, signBulbs, turnedBox } from "./parts";
+import { beam, tierSign, turnedBox } from "./parts";
 import { addPlatform } from "./platform";
 
 const HALF = 1 / 2;
@@ -65,7 +65,7 @@ function addStandInTrack(batches: LunaparkBatches): void {
 }
 
 /** The station west of the train's stop, and its name in bulbs on a board between two posts. */
-function addStation(batches: LunaparkBatches): void {
+function addStation(batches: LunaparkBatches, foliageScale: number): void {
   const { station, sign, signBoard } = COASTER;
   const { middle, yawDeg, deckY } = COASTER_STATION;
   addPlatform(batches, instanceMatrix({ ...middle, y: GROUND_Y }, yawDeg), {
@@ -102,7 +102,7 @@ function addStation(batches: LunaparkBatches): void {
     batches.flat.add(beam({ x, y: GROUND_Y, z }, { x, y: top, z }, postM, colors.post));
   }
   const face = { ...center, z: center.z + thickness * HALF + bulbLiftM };
-  for (const part of signBulbs(sign, face)) batches.bulbs.add(part);
+  for (const part of tierSign(sign, face, foliageScale)) batches.bulbs.add(part);
 }
 
 /** A car of the train (one, in its own frame): the model, or a car of boxes. */
@@ -117,9 +117,13 @@ export function addCar(batches: LunaparkBatches, models?: ModelSet): void {
  * The roller coaster's standing parts (`config/lunapark/coaster.ts`): its track (the model, or rails
  * and posts drawn by code) and its station.
  */
-export function addCoaster(batches: LunaparkBatches, models?: ModelSet): void {
+export function addCoaster(
+  batches: LunaparkBatches,
+  foliageScale: number,
+  models?: ModelSet,
+): void {
   const { x, y, z } = COASTER.center;
   const matrix = new Matrix4().makeTranslation(x, y, z);
   if (!addFairModel(batches, models, FAIR_MODELS.coaster.track, matrix)) addStandInTrack(batches);
-  addStation(batches);
+  addStation(batches, foliageScale);
 }

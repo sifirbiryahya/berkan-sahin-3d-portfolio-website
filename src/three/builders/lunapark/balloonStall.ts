@@ -37,7 +37,7 @@ import { DISTRICT_DETAIL_FLAG } from "../contract";
 import { block } from "../parts/style";
 import type { LunaparkBatches } from "./batches";
 import { addFairModel, type ModelBatches } from "./fairModels";
-import { beam, boardBulb, signBulbs, turnedBox } from "./parts";
+import { beam, boardBulb, tierSign, turnedBox } from "./parts";
 
 const HALF = 1 / 2;
 const NO_TURN = { x: 0, y: 0, z: 0 } as const;
@@ -94,7 +94,7 @@ function shadeBalloon(geometry: BufferGeometry): void {
 }
 
 /** The dark board on the back wall with its brass frame, and the sign on the awning. */
-function addBoards(batches: LunaparkBatches): void {
+function addBoards(batches: LunaparkBatches, foliageScale: number): void {
   const { board } = BALLOON_WALL;
   const { sign, board: signBoard, trim, bulbLiftM } = BALLOON_SIGN;
   for (const [{ center, size, color }, edge] of [
@@ -118,7 +118,7 @@ function addBoards(batches: LunaparkBatches): void {
   }
   addFrameBulbs(batches);
   const face = { ...signBoard.center, z: signBoard.center.z + signBoard.size.z * HALF + bulbLiftM };
-  for (const part of signBulbs(sign, face)) batches.bulbs.add(atStall(part));
+  for (const part of tierSign(sign, face, foliageScale)) batches.bulbs.add(atStall(part));
 }
 
 function addBear(
@@ -138,8 +138,12 @@ function addBear(
  * stands (the board, the sign, the bears on the counter) joins the fun fair's meshes; one balloon
  * and one bear are kept to be drawn as instances.
  */
-export function addBalloonStall(batches: LunaparkBatches, models?: ModelSet): void {
-  addBoards(batches);
+export function addBalloonStall(
+  batches: LunaparkBatches,
+  foliageScale: number,
+  models?: ModelSet,
+): void {
+  addBoards(batches, foliageScale);
   for (const { bear, at, yawDeg, scale } of BALLOON_BEARS.shown) {
     addBear(batches, models, bear, instanceMatrix(at, yawDeg, scale).premultiply(STALL));
   }
@@ -202,9 +206,10 @@ export function addBalloonMeshes(batches: LunaparkBatches, mats: MaterialSet, gr
   }
   group.add(balloons);
 
-  const bear = batches.prize.flat.toMesh(LUNAPARK_NAMES.prizes, mats.flat, {});
+  // Lit like the balloons at night: the prize is the moment of the game.
+  const bear = batches.prize.flat.toMesh(LUNAPARK_NAMES.prizes, mats.lamplit, {});
   const { places, yawDeg, scale: bearScale } = BALLOON_BEARS.won;
-  const bears = instancesOf(LUNAPARK_NAMES.prizes, bear, mats.flat, places.length);
+  const bears = instancesOf(LUNAPARK_NAMES.prizes, bear, mats.lamplit, places.length);
   places.forEach((at, index) =>
     bears.setMatrixAt(index, instanceMatrix(at, yawDeg, bearScale).premultiply(STALL)),
   );

@@ -2,6 +2,7 @@ import {
   CylinderGeometry,
   Matrix4,
   OctahedronGeometry,
+  PlaneGeometry,
   Quaternion,
   Vector3,
   type BufferGeometry,
@@ -143,4 +144,52 @@ export function signBulbs(
     });
   });
   return bulbs;
+}
+
+/**
+ * The same sign for the low tier, whose bulbs would be smaller than a pixel on a phone: every run of
+ * lit cells in a row is one flat glowing bar, so the letters are solid and readable from afar (and
+ * cost 2 triangles a run instead of 4 a bulb).
+ */
+export function signBars(
+  sign: BulbSign,
+  center: Vec3,
+  facing: "south" | "north" = "south",
+): BufferGeometry[] {
+  const { dotSpacingM, color } = sign;
+  const columns = signColumns(sign.text);
+  const along = facing === "south" ? 1 : -1;
+  const left = center.x - along * (columns - 1) * dotSpacingM * HALF;
+  const top = center.y + (DOT_GLYPH.rows - 1) * dotSpacingM * HALF;
+  const bars: BufferGeometry[] = [];
+  [...sign.text].forEach((letter, index) => {
+    const firstColumn = index * (DOT_GLYPH.columns + DOT_GLYPH.gapColumns);
+    DOT_FONT[letter]?.forEach((row, rowIndex) => {
+      for (const run of row.matchAll(/X+/g)) {
+        const cells = run[0].length;
+        const geometry = prepare(new PlaneGeometry(cells * dotSpacingM, dotSpacingM));
+        const middle = firstColumn + run.index + (cells - 1) * HALF;
+        place(geometry, {
+          position: {
+            x: left + along * middle * dotSpacingM,
+            y: top - rowIndex * dotSpacingM,
+            z: center.z,
+          },
+          rotation: { x: 0, y: facing === "south" ? 0 : Math.PI, z: 0 },
+        });
+        bars.push(paint(geometry, color));
+      }
+    });
+  });
+  return bars;
+}
+
+/** A sign for the tier: bulbs, or solid bars when small parts are left out (`foliageScale` below 1). */
+export function tierSign(
+  sign: BulbSign,
+  center: Vec3,
+  foliageScale: number,
+  facing: "south" | "north" = "south",
+): BufferGeometry[] {
+  return foliageScale < 1 ? signBars(sign, center, facing) : signBulbs(sign, center, facing);
 }
