@@ -4,7 +4,7 @@
  * (public/audio/LICENSES.md).
  */
 export const MUSIC = {
-  src: "/audio/sirens.mp3",
+  src: "/audio/song.mp3",
   loop: true,
   /** Volume is kept as a whole percentage (0–100); the default is quiet enough to talk over. */
   defaultVolume: 40,

@@ -88,7 +88,7 @@
 
 ## Karar 5: Arka plan müziği
 
-- **Kaynak:** `MUSIC.src = /audio/sirens.mp3`, döngüde. Çalar (`MusicPlayer`) kök layout'ta durur; sayfa ve meydan geçişlerinde kesilmez.
+- **Kaynak:** `MUSIC.src = /audio/song.mp3`, döngüde. Çalar (`MusicPlayer`) kök layout'ta durur; sayfa ve meydan geçişlerinde kesilmez.
 - **Yükleme:** Ses nesnesi ancak çalması gerektiğinde oluşturulur (`preload="none"`). İlk HTML'e ve LCP'ye yük bindirmez.
 - **Otomatik oynatma:** Tarayıcılar, kullanıcı sayfaya dokunmadan sesli oynatmaya izin vermez. Bu kural aşılmaz:
   1. İlk `play()` reddedilirse çalar ilk `pointerdown`, `keydown` ya da `touchend` olayını bekler.
@@ -110,6 +110,7 @@
   - Dosya bu yüzden git'e eklenmez (`.gitignore`); yalnızca yerelde çalar.
   - Yayından önce lisans alınmalı ya da parça telifsiz bir parçayla değiştirilmelidir (`public/audio/LICENSES.md`).
   - Dosya yoksa site sessizdir.
+  - **Ek (2026-12-25):** Sahip parçayı değiştirdi; "Sirens" kaldırıldı, dosyanın adı `song.mp3`. Yeni parçanın kaynağı ve lisansı doğrulanana kadar aynı kural geçerlidir.
 
 ## Sonuçlar
 
