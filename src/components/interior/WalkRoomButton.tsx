@@ -1,11 +1,12 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { canOfferRoom } from "@/components/scene/sceneView";
 import { Button } from "@/components/ui/Button";
 import { ROOM_TEXT } from "@/config/interiorRooms";
 import type { HouseId } from "@/config/routes";
+import { probeWebgl2WhenIdle, webgl2Known } from "@/lib/webgl";
 import { useRoomStore } from "@/store/room";
 import { useSceneStore } from "@/store/scene";
 import { useSettingsStore } from "@/store/settings";
@@ -27,12 +28,17 @@ function subscribe(onChange: () => void): () => void {
  * failed). On a page that was opened directly the scene has never been loaded: the click is what
  * loads it (the loading screen shows meanwhile), so an interior page still never downloads the
  * scene on its own (docs/adr/0002). Never rendered on the server: the first paint of a page has no
- * such button, and nothing shifts when it appears (it floats over the corner of the page).
+ * such button, and nothing shifts when it appears (it floats over the corner of the page). Whether
+ * the browser can do 3D at all is found out at an idle moment, not while the page is starting
+ * (stage 20); the button appears then.
  */
 export function WalkRoomButton({ house }: { house: HouseId }) {
+  const [known, setKnown] = useState(webgl2Known);
+  useEffect(() => (known ? undefined : probeWebgl2WhenIdle(() => setKnown(true))), [known]);
   const available = useSyncExternalStore(
     subscribe,
-    () => canOfferRoom(house),
+    // A scene that was asked for already has settled the question: nothing left to try.
+    () => (known || useSceneStore.getState().status !== "unloaded") && canOfferRoom(house),
     () => false,
   );
   if (!available) return null;

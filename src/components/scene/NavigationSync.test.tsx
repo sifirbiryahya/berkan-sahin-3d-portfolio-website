@@ -1,6 +1,7 @@
 import { render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { resetWebgl2Cache } from "@/lib/webgl";
 import { useNavigationStore } from "@/store/navigation";
 import { useRoomStore } from "@/store/room";
 import { useSceneStore } from "@/store/scene";
@@ -220,5 +221,18 @@ describe("NavigationSync without WebGL2", () => {
 
     expect(store.getState()).toMatchObject({ phase: "idle", sequence: null });
     vi.doUnmock("@/lib/webgl");
+  });
+});
+
+describe("NavigationSync and the first paint of an interior page", () => {
+  it("does not make a test WebGL context there (it costs about 0.3 s)", () => {
+    const getContext = vi.spyOn(HTMLCanvasElement.prototype, "getContext");
+    resetWebgl2Cache();
+    pathname = "/cv";
+
+    render(<NavigationSync />);
+
+    expect(getContext).not.toHaveBeenCalled();
+    getContext.mockRestore();
   });
 });

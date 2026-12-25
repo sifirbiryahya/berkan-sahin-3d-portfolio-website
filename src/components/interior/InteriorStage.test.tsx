@@ -41,6 +41,9 @@ const FEED: FeedProjection = {
 vi.mock("@/lib/webgl", () => ({
   canCreateWebGL2: () => true,
   webgl2Supported: () => true,
+  // Asked about already, so the button is there at once.
+  webgl2Known: () => true,
+  probeWebgl2WhenIdle: () => () => undefined,
 }));
 
 function resetAll() {

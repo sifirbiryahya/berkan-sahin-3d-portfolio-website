@@ -12,6 +12,13 @@ export const INTERIOR_SIDEBAR_QUERY = "(min-width: 64rem)";
 /** Gap kept between a focused control and the fixed bottom bar, in CSS pixels. */
 export const FOCUS_CLEARANCE_PX = 16;
 
+/**
+ * When an interior page finds out whether 3D can run (the test context costs about 0.3 s): at the
+ * browser's next idle moment, or at the latest after `timeoutMs`; where there is no
+ * `requestIdleCallback` (Safari), after `fallbackMs`.
+ */
+export const WEBGL_PROBE = { timeoutMs: 2000, fallbackMs: 300 } as const;
+
 /** Turkish strings that components add on their own (screen-reader text, markers). */
 export const UI_TEXT = {
   loading: "yükleniyor",

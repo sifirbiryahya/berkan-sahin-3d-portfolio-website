@@ -33,7 +33,8 @@ export function RoomLookOverlay({ active, coarse }: { active: boolean; coarse: b
       {locked ? (
         <span className="absolute top-1/2 left-1/2 size-2 -translate-1/2 rounded-full border border-black/40 bg-white/85" />
       ) : null}
-      <p className="absolute inset-x-0 top-3 flex justify-center px-3">
+      {/* On a narrow window it sits below the sound and settings buttons, not under them. */}
+      <p className="absolute inset-x-0 top-3 flex justify-center px-3 max-sm:top-18">
         <span className="rounded-full bg-black/55 px-3 py-1 text-xs text-white">
           {locked ? ROOM_TEXT.lockedPrompt : ROOM_TEXT.lookPrompt}
         </span>

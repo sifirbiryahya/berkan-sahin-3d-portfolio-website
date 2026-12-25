@@ -150,6 +150,10 @@ export function InteriorStage({
           dialog
             ? "fixed inset-0 z-(--z-modal) [scrollbar-gutter:stable] overflow-y-auto overscroll-contain lg:left-72"
             : "relative z-(--z-raised)",
+          // Room at the end for "Odayı gez", which floats over the corner: scrolled to the bottom,
+          // nothing of the page stays under it. Kept while the button is not (yet) shown, so
+          // nothing shifts when it appears.
+          room !== null && !dialog && "pb-24 lg:pb-24",
           className,
         )}
       >

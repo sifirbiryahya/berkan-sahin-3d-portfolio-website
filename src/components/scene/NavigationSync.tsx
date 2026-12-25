@@ -3,9 +3,11 @@
 import { usePathname } from "next/navigation";
 import { useLayoutEffect } from "react";
 
+import { SCENE_ROUTE } from "@/config/scene";
 import { prefersReducedMotion } from "@/lib/reducedMotion";
 import { houseForPath, housePageOf, useNavigationStore } from "@/store/navigation";
 import { useRoomStore } from "@/store/room";
+import { sceneLife, useSceneStore } from "@/store/scene";
 
 import { currentSceneLife } from "./currentSceneLife";
 import { canShowRoom } from "./sceneView";
@@ -32,7 +34,9 @@ export function NavigationSync() {
     dispatch({
       type: "ROUTE_CHANGED",
       pathname,
-      scene: currentSceneLife(),
+      // Only a return to the square needs to know whether the scene will ever run; asking costs a
+      // test context (about 0.3 s), which an interior page leaves for an idle moment (stage 20).
+      scene: pathname === SCENE_ROUTE ? currentSceneLife() : sceneLife(useSceneStore.getState()),
       atMs: performance.now(),
       reduced: prefersReducedMotion(),
     });

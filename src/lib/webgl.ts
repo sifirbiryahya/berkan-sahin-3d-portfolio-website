@@ -1,3 +1,5 @@
+import { WEBGL_PROBE } from "@/config/ui";
+
 /** Minimal slice of `Document` this module needs (so tests can pass a fake). */
 export interface CanvasFactory {
   createElement: (tag: "canvas") => HTMLCanvasElement;
@@ -31,6 +33,28 @@ let cachedSupport: boolean | null = null;
 export function webgl2Supported(): boolean {
   cachedSupport ??= canCreateWebGL2();
   return cachedSupport;
+}
+
+/** Whether the answer is already in: asking then costs nothing. */
+export function webgl2Known(): boolean {
+  return cachedSupport !== null;
+}
+
+/**
+ * Asks at the browser's next idle moment instead of now, and calls `done` then. A page that needs
+ * the answer sooner simply asks (`webgl2Supported`). Returns the cancel function.
+ */
+export function probeWebgl2WhenIdle(done: () => void): () => void {
+  const probe = () => {
+    webgl2Supported();
+    done();
+  };
+  if (typeof window.requestIdleCallback === "function") {
+    const handle = window.requestIdleCallback(probe, { timeout: WEBGL_PROBE.timeoutMs });
+    return () => window.cancelIdleCallback(handle);
+  }
+  const timer = setTimeout(probe, WEBGL_PROBE.fallbackMs);
+  return () => clearTimeout(timer);
 }
 
 /** For tests. */
