@@ -17,6 +17,7 @@ import { ContextLossGuard } from "./core/ContextLossGuard";
 import { QualityController } from "./core/QualityController";
 import { QualityGuard } from "./core/QualityGuard";
 import { ProgressBridge } from "./core/ProgressBridge";
+import { deferProgramDeletion } from "./core/programDeletion";
 import { ReadySignal } from "./core/ReadySignal";
 import { getProbe } from "./core/probe";
 import { useDocumentVisible } from "./core/useDocumentVisible";
@@ -80,6 +81,7 @@ export function SceneRoot({ view }: SceneRootProps) {
       // Static shadows. (shadows={true} would select a map type that three 0.182 has removed.)
       shadows={settings.shadowMapSize > 0 ? { autoUpdate: false } : false}
       gl={glOptions}
+      onCreated={({ gl }) => deferProgramDeletion(gl.getContext() as WebGL2RenderingContext)}
       camera={{
         position: [START_POSE.position.x, START_POSE.position.y, START_POSE.position.z],
         fov: CAMERA.fovDeg,
