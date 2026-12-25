@@ -102,3 +102,9 @@ Meydandaki ⚙ (44 px, `top-4`/`sm:top-6`, sağ üst) ile çakışmaması için 
 - Karakter oranı hedefi (%12–13) dört ev kadrajda kalırken ulaşılamaz (yukarıda); telefonda karakter küçüktür, işaretçi telafi eder.
 - Portrede `fitScale` 5'e varır (mesafe ~100 m): gökyüzü ve sis yoğunluğu (`fogExp2` 0,0008) bu mesafede hâlâ ihmal edilebilir (≈ %0,6), `CAMERA.far` 900.
 - Tek bir yörünge mesafesi kullanıldığı için ekran şekli değişince kamera hareket eder (yumuşatılır); reduced-motion'da anında.
+
+### Ek: çok dar ve büyük yazılı ekranlar (Aşama 20, 2026-12-25)
+
+- Meydanın alt çubuğu ve yüzen düğmeler, pencere boyunda bir kutuyu ölçen **kapsayıcı sorgularına** bağlıdır (`globals.css`: `bar-*`, `icon-buttons`, `tight`, `low-screen`). Medya sorgusu büyütülmüş yazıyı görmez, kapsayıcı sorgusu `rem` ile görür (WCAG 1.4.4).
+- Yer daralınca sırasıyla etiketler küçülür, yalnız simgeler kalır (adları ekran okuyucuya kalır), balon oyununun paneli tek satıra iner ve oyun sırasında ad kartı gizlenir.
+- **"Hareketi azalt"** süren bir harekete de hemen uygulanır (`finishMotion`, `stepActivity`): yürüyüş hedefinde biter, oturma ve binme yerinde tamamlanır. Kapı geçişinin perde süreleri geçiş başlarken okunur ve o geçiş için değişmez.

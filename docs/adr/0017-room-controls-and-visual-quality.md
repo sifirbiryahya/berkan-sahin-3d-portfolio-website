@@ -163,3 +163,9 @@ CC0 glTF modellerle oda eşyaları (Poly Haven: masa, sandalye, fıçı, fener) 
 - **Yedek yol:** Paralel derlemesi olmayan tarayıcıda ışık eskisi gibi `deferS` sonra yapılır.
 - **Bölgeler de** gölgelendiricileri derlenmeden gösterilmez (`Districts.tsx`, `precompileAsync`; en çok `SHADER_COMPILE_TIMEOUT_MS` beklenir). three'nin `compileAsync`'i her malzemenin yalnız son programını bekler ve beklerken silinen bir malzemede yakalanamayan bir hata atar; bu yüzden derleme `compile` ile başlatılır, programları `programsReady` bekler.
 - **Sonuç:** Hazır olduktan sonraki en uzun kare telefonda 0,83 sn yerine 0,13 sn, masaüstünde 0,89 sn yerine 0,13 sn (bu bilgisayarda, soğuk gölgelendirici önbelleğiyle). three yükseltilince `environmentWarmup.test.ts` süzgecin hâlâ yakalandığını denetler.
+
+## Ek: odaların ışığı, lambası ve penceresi (Aşama 20, 2026-12-25)
+
+- **Pencere manzarası** paketli kayan noktalı biçimde (R11F_G11F_B10F, piksel başına 4 bayt) tutulur. Aynı parlaklık aralığı yarı bellekle saklandığından yüzler büyüdü: masaüstünde 384 yerine 608, telefonda 256 yerine 512 piksel. `EXT_color_buffer_float` olmayan cihaz eski biçim ve boyda kalır (`windowViewTarget.ts`). Yüksek katmanda oda dokuları için ayrılan pay 122 MB, tahmin 120,7 MB: yeni atlas dokusu eklenirken önce buraya bakılır.
+- **Projektör ışığı** köşe renkleriyle kenarlara ve duvara doğru söner (`beamGeometry.ts`); ek doku ya da gölgelendirici yok.
+- **Ayaklı lamba** kodla yapılmış pirinç ve koyu ahşap bir lambadır (`floorLamp.ts`). Poly Haven'da ayaklı lamba modeli yok (2026-12-25'te bakıldı).

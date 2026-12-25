@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { OPEN_DISTRICTS } from "@/config/districts";
+
 import { openSettings, seedSettings, settingsDialog } from "./settingsHelpers";
 
 /**
@@ -20,6 +22,7 @@ const SETTLE_FRAMES = 30;
 const quality = (page: Page) => page.evaluate(() => window.__scene?.quality);
 const postfx = (page: Page) => page.evaluate(() => window.__scene?.postfx);
 const triangles = (page: Page) => page.evaluate(() => window.__scene?.render.triangles ?? 0);
+const districts = (page: Page) => page.evaluate(() => window.__scene?.districtsBuilt ?? 0);
 const frames = (page: Page) => page.evaluate(() => window.__scene?.frames ?? 0);
 
 /** The dialog rests the frame loop while it is open: close it so the scene draws (and counts) again. */
@@ -134,6 +137,41 @@ test.describe("changing the setting while the scene runs", () => {
     const drawn = await frames(page);
     await expect.poll(() => frames(page)).toBeGreaterThan(drawn);
     expect(glErrors).toEqual([]);
+  });
+
+  test("keeps the districts on the screen while the new tier's models download", async ({
+    page,
+  }) => {
+    await seedSettings(page, { quality: "low", hints: false });
+    await openReady(page);
+    const all = OPEN_DISTRICTS.length;
+    await expect.poll(() => districts(page), { timeout: SCENE_TIMEOUT_MS }).toBe(all);
+
+    // The models of the new tier are held back until the test lets them through.
+    let letThrough = () => {};
+    const held = new Promise<void>((resolve) => (letThrough = resolve));
+    let asked = 0;
+    await page.route("**/*.glb", async (route) => {
+      asked += 1;
+      await held;
+      await route.continue();
+    });
+    const dialog = await openSettings(page);
+    await labelOf(dialog, "Yüksek").click();
+    await expect.poll(() => quality(page)).toBe("high");
+    await closeSettings(page);
+    await expect.poll(() => asked).toBeGreaterThan(0);
+    const start = await frames(page);
+    await expect
+      .poll(() => frames(page), { timeout: SCENE_TIMEOUT_MS })
+      .toBeGreaterThan(start + SETTLE_FRAMES);
+    expect(await districts(page)).toBe(all);
+    const before = await triangles(page);
+
+    letThrough();
+    // The world changes over (more of everything is built for "high") and is whole again.
+    await expect.poll(() => triangles(page), { timeout: SCENE_TIMEOUT_MS }).toBeGreaterThan(before);
+    await expect.poll(() => districts(page), { timeout: SCENE_TIMEOUT_MS }).toBe(all);
   });
 
   test("a change in the panel replaces the ?quality= override", async ({ page }) => {

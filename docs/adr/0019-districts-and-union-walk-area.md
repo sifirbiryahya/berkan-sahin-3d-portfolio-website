@@ -691,3 +691,11 @@ Denetim üretim derlemesinde, GPU'lu tarayıcıda ve `?quality=medium` ile yapı
 - **Uzaktan bir piksel kalanlar gizlenir:** meydanın kır çiçekleri (115 m) ve bahçenin küçük modelleri (90 m), yalnız `low`.
 - **Sonuç:** yan tutulan telefonda lunapark 119 çağrı / 158 bin üçgen yerine 94 / 147 bin.
 - **Zemin parçaları (`shell.floor.patches`).** Bir bölge zemininin üstüne aynı malzemeyle başka renkte kutu ve daire koyabilir. Lunaparkın yolları böyle taş dokusu aldı; zemin ağına katıldıkları için ek çağrı yok.
+
+## Ek: aşama 20, eş ağırlıklar ve gölgeli ince ayrıntı (2026-12-25)
+
+- **Eş ağırlıklar tek çağrıdır:** altı dambıl ve iki halter birer `InstancedMesh`'tir; her kopya, egzersizin oynattığı düğümü izler (`followPivots.ts`). Bir düğüm oynamadıkça hiçbir şey yüklenmez. Mesh, düğümlerden sonra eklenmek zorundadır.
+- **Spor salonunun alçak aletleri** orta ve yüksek katmanda ayrı ağdadır ve uzaktan çizilmez (`GYM_FINE_SEEN_WITHIN_M`). Bu ayrıntı gölge düşürür; geri geldiğinde durağan gölge yeniden çizilir. Önceki "ince ayrıntı gölge düşürmez" kuralı böylece gevşedi.
+- **Yolların kenar taşları** bölgenin zemin ağına katıldı (`patches.kerbs`): gece de yollarla aynı ışığı alır.
+- **Kameranın aştığı çatılar** listesine korku evi ve sirk çadırı eklendi (`CAMERA.canopy.roofs`). Balon tezgâhı ile kahve arabası dışarıda: 2 metrelik geçiş payından dar oldukları için kamera inip çıkardı.
+- **Üçgen sayacı** yüksek katmanda tek bir karede 550 bine çıkabilir: işlem sonrası efekt açıkken sayaç, o karede yeniden çizilen gölgeyi de sayar. Ana çizim sınırın içindedir.
