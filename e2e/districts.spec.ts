@@ -21,6 +21,9 @@ import { AXE_TAGS, seedSettings } from "./settingsHelpers";
  * it outdoors, and the districts are built after the square.
  */
 
+/** A window of 1280 by 1024 at 400% zoom (WCAG 1.4.10). */
+const ZOOMED_WINDOW = { width: 320, height: 256 };
+
 const menuButton = (page: Page) => bar(page).getByRole("button", { name: "Bölgeler" });
 
 /** The districts are built after the square is ready: wait for all of them. */
@@ -184,6 +187,22 @@ test.describe("the districts", () => {
       .poll(() => scene(page, (probe) => probe.player.z), { timeout: WALK_TIMEOUT_MS })
       .toBeLessThan(SPAWN_POINT.z - 1);
     await page.keyboard.up("ArrowUp");
+  });
+
+  test("every entry of the list can be seen while it has the focus at 400% zoom", async ({
+    page,
+  }) => {
+    await seedSettings(page, { hints: false, motion: "reduce" });
+    await openSquare(page);
+    await page.setViewportSize(ZOOMED_WINDOW);
+    await menuButton(page).focus();
+    await page.keyboard.press("Enter");
+    for (const { id } of OPEN_DISTRICTS) {
+      const entry = bar(page).locator(`[data-district="${id}"]`);
+      await expect(entry).toBeFocused();
+      await expect(entry).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press("ArrowDown");
+    }
   });
 
   test("the open list passes axe", async ({ page }) => {

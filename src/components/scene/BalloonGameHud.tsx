@@ -186,6 +186,13 @@ export function BalloonGameHud() {
     if (over && inside) again.current?.focus({ preventScroll: true });
   }, [over]);
 
+  // The panel's content changes with the phase; in a low window it scrolls, so what has the focus
+  // could end up out of sight (WCAG 2.4.11).
+  useEffect(() => {
+    const focused = document.activeElement;
+    if (panel.current?.contains(focused)) focused?.scrollIntoView({ block: "nearest" });
+  }, [game.phase]);
+
   const playAgain = () => {
     useBalloonGameStore.getState().restart();
     panel.current

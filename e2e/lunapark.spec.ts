@@ -61,6 +61,8 @@ const BALLOON_SCREENS: readonly Viewport[] = [
 ];
 /** Text at twice its size, the layout as it is (WCAG 1.4.4). */
 const DOUBLE_TEXT = "html { font-size: 200% !important; }";
+/** A low window: the game's panel has to scroll. */
+const LOW_WINDOW: Viewport = { width: 667, height: 375 };
 const PHONE: Viewport = { width: 390, height: 844 };
 
 /**
@@ -469,6 +471,34 @@ test.describe("the balloon game (stage 18)", () => {
     await expect.poll(() => activity(page), { timeout: WALK_TIMEOUT_MS }).toBe("none");
     await expect(panel(page)).toBeHidden();
     await expect(toolsButton(page)).toBeFocused();
+  });
+
+  test("on a low screen the focus stays in sight when the game ends and begins again", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "keyboard only");
+    await seedSettings(page, { hints: false, motion: "reduce" });
+    await openLunapark(page, LOW_WINDOW);
+    await choose(page, "balloon");
+    await expect.poll(() => activity(page), { timeout: WALK_TIMEOUT_MS }).toBe("playing");
+    const first = page.getByRole("button", { name: balloonLabel(0, false) });
+    await first.focus();
+    // The keyboard is in use: the grid shows itself from the first arrow on.
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowLeft");
+    for (let hit = 1; hit <= BALLOON_RULES.toWin; hit += 1) {
+      await page.keyboard.press("Enter");
+      if (hit < BALLOON_RULES.toWin) await page.keyboard.press("ArrowRight");
+    }
+    const again = page.getByRole("button", { name: BALLOON_TEXT.again });
+    await expect(again).toBeFocused();
+    await expect(again).toBeInViewport({ ratio: MOSTLY_SEEN });
+    await page.keyboard.press("Enter");
+    await expect(panel(page)).toHaveAttribute("data-balloon-game", "ready");
+    await expect(page.locator("[data-balloon-grid] button:focus")).toBeInViewport({
+      ratio: MOSTLY_SEEN,
+    });
   });
 
   test("its panel passes axe, at rest and with the grid of balloons open", async ({ page }) => {

@@ -121,7 +121,8 @@ export function DistrictMenu() {
       <GlassPanel
         padding="none"
         hidden={!shown}
-        className="absolute right-0 bottom-full mb-2 min-w-44 p-1.5"
+        // In a low window (400% zoom, large text) it scrolls instead of running off the screen.
+        className="absolute right-0 bottom-full mb-2 max-h-[calc(100svh-7rem)] min-w-44 overflow-y-auto p-1.5"
       >
         <ul ref={list} id={listId} aria-label={DISTRICT_TEXT.listLabel}>
           {OPEN_DISTRICTS.map((district, index) => {
