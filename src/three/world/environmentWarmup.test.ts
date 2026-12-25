@@ -14,7 +14,7 @@ import {
 } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { SHADER_COMPILE_TIMEOUT_MS } from "@/config/scene";
+import { SHADER_COMPILE_TIMEOUT_MS, SHADER_READY_POLL_MS } from "@/config/scene";
 
 import { PARALLEL_COMPILE_EXTENSION } from "../core/precompile";
 import { recordDrawn, startEnvironmentWarmup } from "./environmentWarmup";
@@ -23,7 +23,11 @@ const CUBE_SIZE = 64;
 const TONE_MAPPING = 4;
 
 /** The slice of the renderer that three's generator and the warm-up use. */
-function fakeGl(parallel = true, compile: () => Promise<unknown> = () => Promise.resolve()) {
+function fakeGl(
+  parallel = true,
+  compile: () => void = () => undefined,
+  programs: { isReady: () => boolean }[] = [],
+) {
   let bound: WebGLRenderTarget | null = null;
   const compiled: { object: Object3D; target: WebGLRenderTarget | null }[] = [];
   const render = vi.fn();
@@ -41,9 +45,10 @@ function fakeGl(parallel = true, compile: () => Promise<unknown> = () => Promise
       bound = target;
     },
     render,
-    compileAsync: (object: Object3D) => {
+    info: { programs },
+    compile: (object: Object3D) => {
       compiled.push({ object, target: bound });
-      return compile();
+      compile();
     },
   } as unknown as WebGLRenderer;
   return { gl, render, compiled, bound: () => bound };
@@ -102,19 +107,23 @@ describe("startEnvironmentWarmup", () => {
 
   it("is done after a failed compile, and gives up on one that never ends", async () => {
     const failed = startEnvironmentWarmup(
-      fakeGl(true, () => Promise.reject(new Error("lost"))).gl,
+      fakeGl(true, () => {
+        throw new Error("lost");
+      }).gl,
       [skyScene()],
       CUBE_SIZE,
     );
     const stuck = startEnvironmentWarmup(
-      fakeGl(true, () => new Promise(() => undefined)).gl,
+      fakeGl(true, undefined, [{ isReady: () => false }]).gl,
       [skyScene()],
       CUBE_SIZE,
     );
     await vi.advanceTimersByTimeAsync(0);
     expect(failed?.done).toBe(true);
     expect(stuck?.done).toBe(false);
-    await vi.advanceTimersByTimeAsync(SHADER_COMPILE_TIMEOUT_MS);
+    // Freed half way: nothing is left behind that would throw later.
+    stuck?.dispose();
+    await vi.advanceTimersByTimeAsync(SHADER_COMPILE_TIMEOUT_MS + SHADER_READY_POLL_MS);
     expect(stuck?.done).toBe(true);
   });
 });

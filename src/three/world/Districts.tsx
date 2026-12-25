@@ -10,7 +10,7 @@ import { useActivityStore } from "@/store/activity";
 import { useSceneStore } from "@/store/scene";
 
 import { createDistrictsGroup, districtBuildStages } from "../builders/buildDistricts";
-import { precompileInTime } from "../core/precompile";
+import { precompileAsync } from "../core/precompile";
 import { getProbe } from "../core/probe";
 import { whenIdle } from "../core/whenIdle";
 import { disposeObject3D } from "../geometry/dispose";
@@ -91,7 +91,7 @@ export function Districts({ world, materials, buildTier, state, foliageScale }: 
           // Its shaders (the atlas models, the night light pools) are compiled before it is shown,
           // so the frame that first draws it does not freeze (stage 19).
           if (content) content.visible = false;
-          void precompileInTime(gl, group, camera, scene).then(() => {
+          void precompileAsync(gl, group, camera, scene).then(() => {
             if (controller.signal.aborted) return;
             if (content) content.visible = true;
             recordDistrict(state, district.id, group);
@@ -117,6 +117,8 @@ export function Districts({ world, materials, buildTier, state, foliageScale }: 
       delayMs: DISTRICT_SHELL.buildDelayMs,
       whenIdle: (task) => whenIdle(task, DISTRICT_SHELL.buildIdleTimeoutMs),
       onReady: build,
+      // Nothing is coming: the visitor is not kept waiting for it.
+      onFailed: () => setPendingDistricts([]),
     });
     return () => {
       controller.abort();

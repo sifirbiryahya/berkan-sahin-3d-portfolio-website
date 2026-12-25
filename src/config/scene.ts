@@ -82,6 +82,9 @@ export const FRAME_PRIORITY = {
 /** The shader precompile may take this long; "ready" is announced anyway when it never finishes. */
 export const SHADER_COMPILE_TIMEOUT_MS = 5000;
 
+/** How often the programs that compile in the background are asked whether they are done. */
+export const SHADER_READY_POLL_MS = 10;
+
 /** Frames to render after the content mounted before the scene is announced as ready. */
 export const READY_AFTER_FRAMES = 2;
 

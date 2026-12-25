@@ -11,9 +11,8 @@ import {
 } from "three";
 
 import { ENVIRONMENT } from "@/config/lighting";
-import { SHADER_COMPILE_TIMEOUT_MS } from "@/config/scene";
 
-import { PARALLEL_COMPILE_EXTENSION } from "../core/precompile";
+import { PARALLEL_COMPILE_EXTENSION, compileInto, programsReady } from "../core/precompile";
 
 /**
  * The parallel compile of everything the environment light is made with (`SceneEnvironment`). The
@@ -23,7 +22,7 @@ import { PARALLEL_COMPILE_EXTENSION } from "../core/precompile";
 export interface EnvironmentWarmup {
   /** The programs are there (or were given up on): the light can be made without a stall. */
   done: boolean;
-  /** Frees the stand-ins; the programs live on in the materials that have used them since. */
+  /** Frees the stand-ins (at any time, also while they compile); the programs live on in the materials that have used them since. */
   dispose: () => void;
 }
 
@@ -92,31 +91,23 @@ export function startEnvironmentWarmup(
   // The programs depend on where they draw: a render target takes linear colours, untoned.
   const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
   const camera = new PerspectiveCamera();
-  const previous = gl.getRenderTarget();
-  const compiles: Promise<unknown>[] = [];
-  gl.setRenderTarget(target);
   try {
-    for (const object of withoutRepeats(drawn)) compiles.push(gl.compileAsync(object, camera));
+    for (const object of withoutRepeats(drawn)) compileInto(gl, target, object, camera);
   } catch {
     // A failed warm-up only costs the stall it was meant to avoid.
-  } finally {
-    gl.setRenderTarget(previous);
   }
 
   const warmup: EnvironmentWarmup = {
     done: false,
     dispose: () => {
-      clearTimeout(timer);
       for (const generator of generators) generator.dispose();
       for (const made of targets) made.dispose();
       target.dispose();
     },
   };
   const finish = () => {
-    clearTimeout(timer);
     warmup.done = true;
   };
-  const timer = setTimeout(finish, SHADER_COMPILE_TIMEOUT_MS);
-  void Promise.all(compiles).then(finish, finish);
+  void programsReady(gl).then(finish, finish);
   return warmup;
 }

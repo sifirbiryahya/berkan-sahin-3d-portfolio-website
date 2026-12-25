@@ -1,38 +1,40 @@
 import type { Camera, Object3D, Scene, WebGLRenderer, WebGLRenderTarget } from "three";
 
-import { SHADER_COMPILE_TIMEOUT_MS } from "@/config/scene";
+import { SHADER_COMPILE_TIMEOUT_MS, SHADER_READY_POLL_MS } from "@/config/scene";
 
 /**
- * Without this extension `compileAsync` would only wait a fixed time (and three logs a warning),
- * so the precompile is skipped there and the first frame compiles as it always did.
+ * Without this extension a program cannot be asked whether it is done without waiting for it, so
+ * the precompile is skipped there and the first frame compiles as it always did.
  */
 export const PARALLEL_COMPILE_EXTENSION = "KHR_parallel_shader_compile";
 
 /** The slice of the renderer a precompile uses (a test passes a stand-in). */
 export type PrecompileRenderer = Pick<
   WebGLRenderer,
-  "extensions" | "compileAsync" | "getRenderTarget" | "setRenderTarget" | "info"
+  "extensions" | "compile" | "getRenderTarget" | "setRenderTarget" | "info"
 >;
-
-/** How often the programs under way are looked at (as three's own `compileAsync` does). */
-const READY_POLL_MS = 10;
 
 interface PendingProgram {
   isReady?: () => boolean;
 }
 
 /**
- * Resolves once every program of the renderer is compiled. `compileAsync` only waits for the last
- * program of each material; one that several kinds of mesh share (plain and instanced ones) has
- * more, and the scene drawn meanwhile puts another in its place.
+ * Resolves once every program that is being compiled now is done, or after
+ * `SHADER_COMPILE_TIMEOUT_MS`. three's own `compileAsync` is not used: it only waits for the last
+ * program of each material (one that several kinds of mesh share, plain and instanced ones, has
+ * more), and it throws out of reach of any `catch` when a material is disposed while it waits.
  */
-async function allProgramsReady(gl: PrecompileRenderer): Promise<void> {
+export async function programsReady(gl: Pick<WebGLRenderer, "info">): Promise<void> {
   // `isReady` is three's own, missing from its types.
+  const programs = () => (gl.info.programs ?? []) as readonly PendingProgram[];
+  const compiling = new Set(programs().filter((program) => program.isReady?.() === false));
+  // A program that has left the renderer's list was freed: it is not asked again.
   const underWay = () =>
-    ((gl.info.programs ?? []) as readonly PendingProgram[]).some(
-      (program) => program.isReady?.() === false,
-    );
-  while (underWay()) await new Promise((resolve) => setTimeout(resolve, READY_POLL_MS));
+    programs().some((program) => compiling.has(program) && program.isReady?.() === false);
+  const deadline = performance.now() + SHADER_COMPILE_TIMEOUT_MS;
+  while (underWay() && performance.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, SHADER_READY_POLL_MS));
+  }
 }
 
 /**
@@ -57,20 +59,20 @@ export function getComposerTarget(): WebGLRenderTarget | null {
 
 /**
  * Starts the parallel compile of `content`'s programs as they would be drawn into `target` (null:
- * into the canvas). three decides the programs when `compileAsync` is called, from the render
- * target bound at that moment, so the target is bound only for that call and put back after it.
+ * into the canvas). three decides the programs when `compile` is called, from the render target
+ * bound at that moment, so the target is bound only for that call and put back after it.
  */
-function compileInto(
-  gl: PrecompileRenderer,
+export function compileInto(
+  gl: Pick<WebGLRenderer, "compile" | "getRenderTarget" | "setRenderTarget">,
   target: WebGLRenderTarget | null,
   content: Object3D,
   camera: Camera,
-  lights: Scene,
-): Promise<unknown> {
+  lights?: Scene,
+): void {
   const previous = gl.getRenderTarget();
   gl.setRenderTarget(target);
   try {
-    return Promise.resolve(gl.compileAsync(content, camera, lights));
+    gl.compile(content, camera, lights);
   } finally {
     gl.setRenderTarget(previous);
   }
@@ -81,38 +83,21 @@ function compileInto(
  * first drawn, so the frame that first shows it does not stall on one program after another. The
  * `lights` object (the whole scene) says which lights the programs are made for. The programs are
  * the ones of the composer's target while it renders (`setComposerTarget`), else of the canvas.
- * Never rejects: a failed precompile only costs the stall it was meant to avoid. Resolves at once
- * where the browser has no parallel compile.
+ * Never rejects (a failed precompile only costs the stall it was meant to avoid) and gives up
+ * waiting after `SHADER_COMPILE_TIMEOUT_MS`, so content hidden until then does not stay hidden.
+ * Resolves at once where the browser has no parallel compile.
  */
-export function precompileAsync(
+export async function precompileAsync(
   gl: PrecompileRenderer,
   content: Object3D,
   camera: Camera,
   lights: Scene,
 ): Promise<void> {
-  if (!gl.extensions.has(PARALLEL_COMPILE_EXTENSION)) return Promise.resolve();
-  return new Promise<unknown>((resolve) =>
-    resolve(compileInto(gl, composerTarget, content, camera, lights)),
-  )
-    .then(() => allProgramsReady(gl))
-    .catch(() => undefined);
-}
-
-/**
- * `precompileAsync` for content that is kept hidden until it is done: gives up waiting after
- * `SHADER_COMPILE_TIMEOUT_MS`, so nothing stays hidden for good.
- */
-export function precompileInTime(
-  gl: PrecompileRenderer,
-  content: Object3D,
-  camera: Camera,
-  lights: Scene,
-): Promise<void> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(resolve, SHADER_COMPILE_TIMEOUT_MS);
-    void precompileAsync(gl, content, camera, lights).then(() => {
-      clearTimeout(timer);
-      resolve();
-    });
-  });
+  if (!gl.extensions.has(PARALLEL_COMPILE_EXTENSION)) return;
+  try {
+    compileInto(gl, composerTarget, content, camera, lights);
+    await programsReady(gl);
+  } catch {
+    // The first frame then compiles what is missing, as it always did.
+  }
 }

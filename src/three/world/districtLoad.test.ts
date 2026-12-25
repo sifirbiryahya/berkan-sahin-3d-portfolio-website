@@ -35,6 +35,7 @@ const settle = () => vi.advanceTimersByTimeAsync(2);
 
 function run(load: () => Promise<ModelSet>) {
   const onReady = vi.fn();
+  const onFailed = vi.fn();
   const idle: (() => void)[] = [];
   const cancel = startDistrictLoad({
     load,
@@ -46,9 +47,10 @@ function run(load: () => Promise<ModelSet>) {
       return () => idle.splice(idle.indexOf(task), 1);
     },
     onReady,
+    onFailed,
   });
   const goIdle = () => idle.splice(0).forEach((task) => task());
-  return { cancel, onReady, goIdle };
+  return { cancel, onReady, onFailed, goIdle };
 }
 
 beforeEach(() => {
@@ -66,6 +68,24 @@ describe("startDistrictLoad", () => {
     await startDownloads();
     expect(load).toHaveBeenCalledTimes(1);
     cancel();
+  });
+
+  it("says when the models could not be loaded, unless it was cancelled", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const load = () => Promise.reject(new Error("offline"));
+    const failed = run(load);
+    const cancelled = run(load);
+    await startDownloads();
+    cancelled.cancel();
+    expect(failed.onFailed).toHaveBeenCalledOnce();
+    expect(failed.onReady).not.toHaveBeenCalled();
+    failed.cancel();
+    const late = run(() => new Promise((_, reject) => setTimeout(() => reject(new Error("x")), 5)));
+    await startDownloads();
+    late.cancel();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(late.onFailed).not.toHaveBeenCalled();
+    log.mockRestore();
   });
 
   it("asks for nothing when it is cancelled at once (the effect run twice)", async () => {

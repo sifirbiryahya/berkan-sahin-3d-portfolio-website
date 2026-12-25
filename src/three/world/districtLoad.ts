@@ -18,6 +18,8 @@ export interface DistrictLoadOptions {
   delayMs: number;
   whenIdle: (task: () => void) => () => void;
   onReady: (set: ModelSet) => void;
+  /** The models could not be loaded: nothing will be built. */
+  onFailed?: () => void;
   schedule?: ScheduleFn;
 }
 
@@ -40,6 +42,7 @@ export function startDistrictLoad({
   delayMs,
   whenIdle,
   onReady,
+  onFailed,
   schedule = scheduleTimeout,
 }: DistrictLoadOptions): () => void {
   let cancelled = false;
@@ -74,6 +77,7 @@ export function startDistrictLoad({
       .catch((error: unknown) => {
         // The square stays as it is; say why in the console.
         console.error("[districts] The district models could not be loaded.", error);
+        if (!cancelled) onFailed?.();
       });
   }, 0);
 
