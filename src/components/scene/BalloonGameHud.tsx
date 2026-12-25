@@ -164,8 +164,12 @@ export function BalloonGameHud() {
   useEffect(
     () =>
       useBalloonGameStore.subscribe((state, previous) => {
-        if (state.open !== previous.open) {
+        // What is opened belongs to the moment before the first dart: gone with it, so Escape does
+        // not close something that is no longer there.
+        if (state.open !== previous.open || state.game.phase !== previous.game.phase) {
           setExpanded(false);
+        }
+        if (state.open !== previous.open) {
           // Nothing of the last visit is left to be read.
           setMessage((last) => ({ text: "", id: last.id + 1 }));
           return;

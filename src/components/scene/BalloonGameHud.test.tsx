@@ -165,6 +165,16 @@ describe("the panel where there is no room (stage 20)", () => {
     expect(leave).not.toHaveBeenCalled();
   });
 
+  it("closes with the first dart, so the next Escape leaves the stall", () => {
+    openGame();
+    fireEvent.click(details());
+    shootAll([null]);
+    // False would mean that the key was used up.
+    expect(fireEvent.keyDown(document.body, { key: "Escape" })).toBe(true);
+    act(() => store().restart());
+    expect(details()).toHaveAttribute("aria-expanded", "false");
+  });
+
   it("has no such button once the game is under way: there is nothing more to show", () => {
     openGame();
     shootAll([null]);
