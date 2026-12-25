@@ -5,7 +5,7 @@ import type { Group } from "three";
 import { DISTRICT_SHELL, OPEN_DISTRICTS } from "@/config/districts";
 import { DISTRICT_ATLAS_GROUPS } from "@/config/models";
 import { QUALITY, type QualityTier } from "@/config/quality";
-import { FRAME_PRIORITY } from "@/config/scene";
+import { FRAME_PRIORITY, MAX_FRAME_DT_S } from "@/config/scene";
 import { useActivityStore } from "@/store/activity";
 import { useSceneStore } from "@/store/scene";
 
@@ -27,6 +27,7 @@ import {
   type DistrictDetailView,
 } from "./districtVisibility";
 import { runStagedBuild } from "./stagedBuild";
+import { useDetailFader } from "./useDetailFader";
 import { loadDistrictModels } from "./worldModels";
 
 /** The fine detail is measured from the reference camera: a phone hides what a desktop hides. */
@@ -60,7 +61,7 @@ export interface DistrictsProps {
  * graphics card) and then lets go of the models. A model that did not load is drawn procedurally.
  *
  * Every frame each district is hidden when the camera is far from it (`districtVisible`); three
- * culls what lies outside the view on top of that.
+ * culls what lies outside the view on top of that. Its fine detail fades (`detailFade.ts`).
  */
 export function Districts({ world, materials, buildTier, state, foliageScale }: DistrictsProps) {
   const gl = useThree((three) => three.gl);
@@ -73,6 +74,8 @@ export function Districts({ world, materials, buildTier, state, foliageScale }: 
     () => ({ ...DETAIL_VIEW, reach: QUALITY[buildTier].detailReach }),
     [buildTier],
   );
+
+  const fader = useDetailFader();
 
   useEffect(() => {
     if (!ready) return undefined;
@@ -125,6 +128,8 @@ export function Districts({ world, materials, buildTier, state, foliageScale }: 
     });
     return () => {
       controller.abort();
+      // Its meshes wear their own materials again before they are freed.
+      fader.dispose();
       world.remove(container);
       // The atlas materials of the districts' models belong to the model set (it frees them).
       const atlasMaterials = DISTRICT_ATLAS_GROUPS.flatMap((group) => {
@@ -139,9 +144,9 @@ export function Districts({ world, materials, buildTier, state, foliageScale }: 
       getProbe().districtsBuilt = 0;
       gl.shadowMap.needsUpdate = true;
     };
-  }, [ready, world, materials, buildTier, state, gl, scene, camera, foliageScale]);
+  }, [ready, world, materials, buildTier, state, gl, scene, camera, foliageScale, fader]);
 
-  useFrame(({ camera, gl: renderer, size }) => {
+  useFrame(({ camera, gl: renderer, size }, delta) => {
     // A district that comes back into view was left out of the static shadow map: draw it again.
     const fitScale = fitScaleInUse(size.width / size.height);
     const shown = updateDistrictVisibility(
@@ -150,8 +155,10 @@ export function Districts({ world, materials, buildTier, state, foliageScale }: 
       camera.position.z,
       districtViewFor(fitScale, view, DISTRICT_SHELL.view),
       detail,
+      fader,
     );
-    if (shown) renderer.shadowMap.needsUpdate = true;
+    const fadedIn = fader.step(Math.min(delta, MAX_FRAME_DT_S));
+    if (shown || fadedIn) renderer.shadowMap.needsUpdate = true;
   }, FRAME_PRIORITY.districts);
 
   return null;

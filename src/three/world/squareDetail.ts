@@ -6,6 +6,7 @@ import { PLAZA } from "@/config/world";
 
 import { SQUARE_DETAIL_FLAG, SQUARE_FAR_FLAG } from "@/three/builders/contract";
 
+import { AT_ONCE, type VisibilitySink } from "./detailFade";
 import { detailVisible } from "./detailVisibility";
 
 /** How far a layer of the square's props is drawn (`SQUARE_DETAIL.view` or `SQUARE_DETAIL.far`). */
@@ -80,7 +81,8 @@ function scan(state: SquareDetailState, world: Object3D): void {
  * Shows or hides a layer of the square's props (the world's children flagged with the state's
  * flag: `SQUARE_DETAIL_FLAG` for the small props, `SQUARE_FAR_FLAG` for the large ones) for a viewer at (x, z) (the character): hidden beyond `view.beyondM` from their box, shown
  * again once `view.hysteresisM` closer. No allocation once the props are found. Returns whether a prop
- * was shown again by this call (the static shadow map may have been drawn without it).
+ * was shown again by this call (the static shadow map may have been drawn without it); a `sink` that
+ * fades shows it later and says so itself (`DetailFader.step`).
  */
 export function updateSquareDetail(
   state: SquareDetailState,
@@ -88,6 +90,7 @@ export function updateSquareDetail(
   x: number,
   z: number,
   view: SquareDetailView = SQUARE_DETAIL.view,
+  sink: VisibilitySink = AT_ONCE,
 ): boolean {
   if (state.scannedChildren !== world.children.length) scan(state, world);
   let shown = false;
@@ -95,9 +98,12 @@ export function updateSquareDetail(
     const object = state.objects[i];
     const box = state.boxes[i];
     if (!object || !box) continue;
-    const visible = detailVisible(box, x, z, object.visible, view.beyondM, view.hysteresisM);
-    if (visible && !object.visible) shown = true;
-    object.visible = visible;
+    const wasVisible = object.visible;
+    sink.want(
+      object,
+      detailVisible(box, x, z, sink.wanted(object), view.beyondM, view.hysteresisM),
+    );
+    if (object.visible && !wasVisible) shown = true;
   }
   return shown;
 }

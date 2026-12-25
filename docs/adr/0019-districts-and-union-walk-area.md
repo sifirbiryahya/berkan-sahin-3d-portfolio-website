@@ -699,3 +699,11 @@ Denetim üretim derlemesinde, GPU'lu tarayıcıda ve `?quality=medium` ile yapı
 - **Yolların kenar taşları** bölgenin zemin ağına katıldı (`patches.kerbs`): gece de yollarla aynı ışığı alır.
 - **Kameranın aştığı çatılar** listesine korku evi ve sirk çadırı eklendi (`CAMERA.canopy.roofs`). Balon tezgâhı ile kahve arabası dışarıda: 2 metrelik geçiş payından dar oldukları için kamera inip çıkardı.
 - **Üçgen sayacı** yüksek katmanda tek bir karede 550 bine çıkabilir: işlem sonrası efekt açıkken sayaç, o karede yeniden çizilen gölgeyi de sayar. Ana çizim sınırın içindedir.
+
+## Ek: yürürken hiçbir şey birden kaybolmasın (2026-12-26)
+
+- **Sorun:** Lunaparka yürürken karakter hızlı trenin raylarının ve tabelasının arkasında birkaç saniye görünmüyordu. Uzaktan çizilmeyen eşyalar da tek karede siliniyordu.
+- **Kamera rayların da üstünden bakar.** Rayın gezinti yolu boyunca uzanan yayı `CAMERA.canopy.roofs` listesine disk olarak girdi (`COASTER.northBow`). Diskler geniştir: kamera, karakter rayın arkasına geçmeden yükselir. Dar disklerle, tam yakınlaştırmada rayın içinden geçerek yükseliyordu; bir birim testi bunu sabitler.
+- **Örtülen karakter her boyda işaretlenir.** Telefondaki halka, karakter bir şeyin arkasındayken masaüstünde de çıkar (`occlusion.ts`). Bakılan şeyler `config/occluders.ts` listesindeki kutulardır: evler, tezgâhlar, atlıkarıncanın saçağı, rayların ayakları, HIZLI TREN tabelası. Sahneye ışın gönderilmez: birleşik ağlar her karede bunun için fazla ağırdır.
+- **Eşyalar solarak gider ve gelir** (`detailFade.ts`, `DETAIL_FADE`, 0,7 sn). Dünya malzemelerini paylaşır; solan eşya yalnız o sürede malzemenin saydam bir kopyasını giyer. Kopyanın programı önce arka planda derlenir, o yüzden takılma olmaz; ek çizim çağrısı da yoktur. Paralel derleme bilmeyen tarayıcıda eşya eskisi gibi birden gider.
+- **Birden değişmeye devam edenler:** bir bölgenin bütünü (140 m), meydanın hayvanları ve `low` katmanda evlerin uzak hâli.

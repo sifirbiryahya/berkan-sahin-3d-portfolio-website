@@ -1,4 +1,10 @@
 /**
+ * What is only drawn from near (the square's props, the districts' fine detail) fades in and out over
+ * this long instead of popping, on every tier (`src/three/world/detailFade.ts`).
+ */
+export const DETAIL_FADE = { durationS: 0.7 } as const;
+
+/**
  * What the low quality tier (phones) draws more cheaply when it is far away (stage 19A). The fun
  * fair's view from a phone held sideways stood at the tier's limits, and what cost it was the far
  * background, not the fair. Metres; the other tiers are not touched. Plain data.

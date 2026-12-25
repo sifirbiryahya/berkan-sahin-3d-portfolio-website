@@ -4,6 +4,7 @@ import { DISTRICT_LIST, type DistrictId, type GroundBox } from "@/config/distric
 
 import { DISTRICT_DETAIL_FLAG } from "@/three/builders/contract";
 
+import { AT_ONCE, type VisibilitySink } from "./detailFade";
 import { detailVisible } from "./detailVisibility";
 
 /** How far districts and their fine detail are drawn (`DISTRICT_SHELL.view`). */
@@ -86,7 +87,8 @@ export interface DistrictDetailView {
  * Shows or hides every built district for a camera at (x, z), and its fine detail (flagged with
  * `DISTRICT_DETAIL_FLAG`) from nearer, measured from `detail.eye` (the reference camera). Returns true when a
  * district, or a detail that casts a shadow, came back into view: the static shadow map may have been
- * drawn without it and must be drawn again. No allocation once the detail is found.
+ * drawn without it and must be drawn again. The detail goes through `sink`, which may fade it (and
+ * then says itself when it came back). No allocation once the detail is found.
  */
 export function updateDistrictVisibility(
   groups: ReadonlyMap<DistrictId, Group>,
@@ -94,6 +96,7 @@ export function updateDistrictVisibility(
   z: number,
   view: Omit<DistrictView, "detailBeyondM">,
   detail: DistrictDetailView,
+  sink: VisibilitySink = AT_ONCE,
 ): boolean {
   let shown = false;
   for (const district of DISTRICT_LIST) {
@@ -104,14 +107,15 @@ export function updateDistrictVisibility(
     group.visible = visible;
     for (const { object, beyondM } of detailOf(group)) {
       const wasVisible = object.visible;
-      object.visible = detailVisible(
+      const wanted = detailVisible(
         district.bounds,
         detail.eye.x,
         detail.eye.z,
-        wasVisible,
+        sink.wanted(object),
         detail.eye.wide ? NEVER_M : (beyondM ?? detail.beyondM) * detail.reach,
         detail.hysteresisM * detail.reach,
       );
+      sink.want(object, wanted);
       if (object.visible && !wasVisible && object.castShadow) shown = true;
     }
   }

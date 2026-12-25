@@ -12,6 +12,7 @@ import {
   houseGroupName,
 } from "../builders/contract";
 
+import { AT_ONCE, type VisibilitySink } from "./detailFade";
 import { detailVisible } from "./detailVisibility";
 import { groundBoxOf } from "./squareDetail";
 
@@ -88,19 +89,31 @@ function updateHouses(state: FarDetailState, { camera, fitScale }: FarViewer): v
   for (const mesh of state.far) mesh.visible = !near;
 }
 
-function updateFlowers({ flowers }: FarDetailState, { eye }: FarViewer): void {
+function updateFlowers(
+  { flowers }: FarDetailState,
+  { eye }: FarViewer,
+  sink: VisibilitySink,
+): void {
   if (!flowers) return;
   const { beyondM, hysteresisM } = FAR_FLOWERS;
-  flowers.visible =
-    !eye.wide && detailVisible(PLAZA_MIDDLE, eye.x, eye.z, flowers.visible, beyondM, hysteresisM);
+  const wasWanted = sink.wanted(flowers);
+  sink.want(
+    flowers,
+    !eye.wide && detailVisible(PLAZA_MIDDLE, eye.x, eye.z, wasWanted, beyondM, hysteresisM),
+  );
 }
 
 /**
  * Swaps the houses for their one far version and hides the wild flowers when the viewer is far off
  * (stage 19A). Nothing happens in a world built without them. No allocation once they are found.
  */
-export function updateFarDetail(state: FarDetailState, world: Object3D, viewer: FarViewer): void {
+export function updateFarDetail(
+  state: FarDetailState,
+  world: Object3D,
+  viewer: FarViewer,
+  sink: VisibilitySink = AT_ONCE,
+): void {
   if (state.scannedChildren !== world.children.length) scan(state, world);
   updateHouses(state, viewer);
-  updateFlowers(state, viewer);
+  updateFlowers(state, viewer, sink);
 }
