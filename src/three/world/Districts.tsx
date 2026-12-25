@@ -50,7 +50,8 @@ export interface DistrictsProps {
 /**
  * The districts of the expanding world (docs/adr/0019), built after the square is on the screen.
  * Once the scene is ready their models are downloaded (stage 17A, so the square does not wait for
- * them; `startDistrictLoad`), and they are built at an idle moment in small stages
+ * them; `startDistrictLoad`; on a tier change they are in already, `useResourceTier` waits for them, so the
+ * districts are gone only for their build), and they are built at an idle moment in small stages
  * (`runStagedBuild`), so neither the cold load nor its blocking time grows. A finished district waits
  * out of sight until its shaders are compiled (in parallel, so no frame freezes); then it is
  * shown, recorded in `state` and the static shadow is drawn again. A rebuilt world (a
@@ -114,7 +115,9 @@ export function Districts({ world, materials, buildTier, state, foliageScale }: 
       load: () => loadDistrictModels(buildTier),
       hold: holdModelSet,
       release: releaseModelSet,
-      delayMs: DISTRICT_SHELL.buildDelayMs,
+      // The pause keeps the build out of the first interactions; a rebuild replaces districts the
+      // visitor was looking at, so it starts at once.
+      delayMs: state.builtOnce ? 0 : DISTRICT_SHELL.buildDelayMs,
       whenIdle: (task) => whenIdle(task, DISTRICT_SHELL.buildIdleTimeoutMs),
       onReady: build,
       // Nothing is coming: the visitor is not kept waiting for it.

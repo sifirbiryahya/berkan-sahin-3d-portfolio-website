@@ -57,8 +57,12 @@ import { WorldMotion } from "./world/WorldMotion";
 const DevTools: ComponentType<{ tier: QualityTier }> | null =
   process.env.NODE_ENV !== "production" ? lazy(() => import("./dev/DevTools")) : null;
 
-// Bloom and vignette (high tier only): their own chunk, requested only when they will run.
-const PostFX = lazy(() => import("./world/PostFX"));
+/** In place of the effects when their chunk cannot be had (offline): the scene goes on without. */
+const NoPostFX = (): null => null;
+
+// Bloom and vignette (high tier only): their own chunk, requested only when they will run. A tier
+// changed to while offline must leave the scene standing, so a failed download is not an error.
+const PostFX = lazy(() => import("./world/PostFX").catch(() => ({ default: NoPostFX })));
 
 export interface ExperienceProps {
   tier: QualityTier;
@@ -81,7 +85,8 @@ export interface ExperienceProps {
  */
 export function Experience({ tier, view }: ExperienceProps) {
   // The world is built for `buildTier`: the first tier, or the visitor's locked tier once they chose one
-  // (then a change rebuilds it in the background and swaps it in; docs/adr/0011, addendum).
+  // (then a change downloads that tier's files, rebuilds it in the background and swaps it in;
+  // docs/adr/0011, addendum).
   const { locked } = useQualityPlan();
   const buildTier = useResourceTier(tier, locked);
   const { world, materials, models } = useWorldResources(buildTier, tier);
