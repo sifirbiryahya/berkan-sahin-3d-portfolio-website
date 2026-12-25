@@ -84,6 +84,17 @@ describe("precompileAsync", () => {
     expect(fake.bound()).toBeNull();
   });
 
+  it("builds the canvas's programs for content the composer never draws", async () => {
+    setComposerTarget({} as WebGLRenderTarget);
+    let boundDuringCompile: WebGLRenderTarget | null | undefined;
+    const fake = fakeGl(true);
+    fake.compile.mockImplementation(() => {
+      boundDuringCompile = fake.bound();
+    });
+    await precompileAsync(fake.gl, new Group(), new PerspectiveCamera(), new Scene(), null);
+    expect(boundDuringCompile).toBeNull();
+  });
+
   it("builds the canvas's programs when no composer renders", async () => {
     let boundDuringCompile: WebGLRenderTarget | null | undefined;
     const fake = fakeGl(true);

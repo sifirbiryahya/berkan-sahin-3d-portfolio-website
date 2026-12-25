@@ -105,7 +105,8 @@ export function stageOf(
  * Compiles the shaders of `content` (a freshly built part of the scene) in parallel, before it is
  * first drawn, so the frame that first shows it does not stall on one program after another. The
  * `lights` object (the whole scene) says which lights the programs are made for. The programs are
- * the ones of the composer's target while it renders (`setComposerTarget`), else of the canvas.
+ * the ones of the composer's target while it renders (`setComposerTarget`), else of the canvas;
+ * pass `target` for content the composer never draws.
  * Never rejects (a failed precompile only costs the stall it was meant to avoid) and gives up
  * waiting after `SHADER_COMPILE_TIMEOUT_MS`, so content hidden until then does not stay hidden.
  * Resolves at once where the browser has no parallel compile.
@@ -115,10 +116,11 @@ export async function precompileAsync(
   content: Object3D,
   camera: Camera,
   lights: Scene,
+  target: WebGLRenderTarget | null = composerTarget,
 ): Promise<void> {
   if (!gl.extensions.has(PARALLEL_COMPILE_EXTENSION)) return;
   try {
-    compileInto(gl, composerTarget, content, camera, lights);
+    compileInto(gl, target, content, camera, lights);
     await programsReady(gl);
   } catch {
     // The first frame then compiles what is missing, as it always did.

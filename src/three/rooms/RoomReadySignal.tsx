@@ -1,5 +1,5 @@
 import { useFrame } from "@react-three/fiber";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ROOM_TIMING } from "@/config/interiorRooms";
 import { FRAME_PRIORITY } from "@/config/scene";
@@ -23,6 +23,8 @@ export function RoomReadySignal() {
   const announced = useRef(false);
   const asked = useRef(false);
   const [compiled, setCompiled] = useState(false);
+  const limit = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(limit.current), []);
 
   useFrame(
     ({ gl, scene, camera }) => {
@@ -37,9 +39,13 @@ export function RoomReadySignal() {
           scene.children.filter((child) => child.visible),
           scene,
         );
-        const compile = precompileAsync(gl, stage, camera, stage);
-        const limit = new Promise((resolve) => setTimeout(resolve, ROOM_TIMING.compileHoldMs));
-        void Promise.race([compile, limit]).then(() => setCompiled(true));
+        const show = () => {
+          clearTimeout(limit.current);
+          setCompiled(true);
+        };
+        limit.current = setTimeout(show, ROOM_TIMING.compileHoldMs);
+        // For the canvas: a room has no post-processing, and the square's may still be on its way out.
+        void precompileAsync(gl, stage, camera, stage, null).then(show);
       }
       if (!compiled) return;
       frames.current += 1;

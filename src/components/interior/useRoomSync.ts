@@ -28,7 +28,8 @@ function releaseDoorLight(): void {
  * - the scene cannot run any more (it failed, its context is gone for good, or the visitor switched
  *   simple mode on in the settings);
  * - the room has not been drawn within `ROOM_TIMING.readyTimeoutMs` (the door light is released
- *   too, so the page shows).
+ *   too, so the page shows). The clock rests while nothing is drawn: in a hidden tab, and under a
+ *   modal.
  *
  * It also tells the room machine when the navigation machine starts the exit by another way than
  * the room's own button ("Meydana Dön" in the menu), so the room stops taking commands.
@@ -38,7 +39,8 @@ export function useRoomSync(): void {
   // The clock only runs once the scene itself is up: while it still loads (a room asked for on a
   // page that was opened directly) the scene's own, much longer, load timeout watches over it.
   const sceneUp = useSceneStore((state) => state.status === "ready");
-  const waiting = opening && sceneUp;
+  const paused = useSceneStore((state) => state.paused);
+  const waiting = opening && sceneUp && !paused;
 
   useEffect(() => {
     const check = () => {
@@ -65,10 +67,20 @@ export function useRoomSync(): void {
 
   useEffect(() => {
     if (!waiting) return undefined;
-    const timer = setTimeout(() => {
-      closeRoom();
-      releaseDoorLight();
-    }, ROOM_TIMING.readyTimeoutMs);
-    return () => clearTimeout(timer);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const restart = () => {
+      clearTimeout(timer);
+      if (document.visibilityState === "hidden") return;
+      timer = setTimeout(() => {
+        closeRoom();
+        releaseDoorLight();
+      }, ROOM_TIMING.readyTimeoutMs);
+    };
+    restart();
+    document.addEventListener("visibilitychange", restart);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", restart);
+    };
   }, [waiting]);
 }

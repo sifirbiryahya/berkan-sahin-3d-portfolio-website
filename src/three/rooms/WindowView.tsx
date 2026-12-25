@@ -1,5 +1,5 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, type RefObject } from "react";
+import { useEffect, useMemo, useState, type RefObject } from "react";
 import {
   CubeCamera,
   CubeRefractionMapping,
@@ -75,11 +75,26 @@ type ViewStep = "due" | "compiling" | "compiled" | "drawn";
 
 /** What a capture needs. */
 interface ViewState {
+  target: WebGLCubeRenderTarget;
   camera: CubeCamera;
   fog: FogExp2;
   step: ViewStep;
   /** The square environment the view was last drawn with (`ENVIRONMENT_VERSION_KEY`). */
   version: number;
+}
+
+/** The glass, and the picture it shows now: the last one drawn, while a new one is on its way. */
+interface Glass {
+  material: MeshBasicMaterial;
+  shown: WebGLCubeRenderTarget | null;
+}
+
+/** Puts a drawn picture on the glass and frees the one it replaces. */
+function showOnGlass(glass: Glass, target: WebGLCubeRenderTarget): void {
+  if (glass.shown === target) return;
+  glass.shown?.dispose();
+  glass.shown = target;
+  glass.material.envMap = target.texture;
 }
 
 /** The environment map the square is lit with while the room is shown (the scene's own is the room's). */
@@ -173,7 +188,7 @@ function captureIfDue(
   state: ViewState,
   day: DayState,
   pose: WindowViewPose,
-  material: MeshBasicMaterial,
+  glass: Glass,
 ): void {
   const { status, contextLost } = useSceneStore.getState();
   if (status !== "ready" || contextLost) return;
@@ -196,8 +211,9 @@ function captureIfDue(
   state.camera.updateMatrixWorld(true);
   // three turns the sampled direction by the inverse of this: the room's +z becomes the house's
   // facing in the square.
-  material.envMapRotation.set(0, -pose.yawRad, 0);
+  glass.material.envMapRotation.set(0, -pose.yawRad, 0);
   captureSquare(gl, scene, squareGroup, state, day);
+  showOnGlass(glass, state.target);
 }
 
 export interface WindowViewProps {
@@ -219,27 +235,34 @@ export interface WindowViewProps {
  * the room's frame to the square's, so walking past the window shows more of the outside, as a
  * window does. It is drawn once the scene is ready, again when the square gets a new environment
  * (the time of day) and after a lost context, each time after its shaders have compiled in parallel
- * (`compileSquare`; behind the door's light on the way in). Nothing is drawn per frame.
+ * (`compileSquare`; behind the door's light on the way in). A quality tier with another size of
+ * picture leaves the old one on the glass until the new one is drawn. Nothing is drawn per frame.
  */
 export function WindowView({ group, houseId, square, day, tier }: WindowViewProps) {
   const gl = useThree((state) => state.gl);
   const panes = useMemo(() => panesOf(group), [group]);
 
-  const view = useMemo(() => {
-    const { size, format, type } = windowViewTarget(tier, (name) => gl.extensions.has(name));
+  // Two tiers with the same picture share it: only another size or format draws a new one.
+  const { size, format, type } = windowViewTarget(tier, (name) => gl.extensions.has(name));
+  const view = useMemo((): ViewState => {
     const target = new WebGLCubeRenderTarget(size, { format, type, generateMipmaps: false });
     target.texture.mapping = CubeRefractionMapping;
     const camera = new CubeCamera(ROOM_WINDOW_VIEW.nearM, ROOM_WINDOW_VIEW.farM, target);
-    const material = new MeshBasicMaterial({ envMap: target.texture, refractionRatio: 1 });
-    material.color.setScalar(ROOM_WINDOW_VIEW.gain);
-    const state: ViewState = {
+    return {
+      target,
       camera,
       fog: new FogExp2(LIGHTING.fog.color, LIGHTING.fog.density),
       step: "due",
       version: 0,
     };
-    return { target, material, state };
-  }, [tier, gl]);
+  }, [size, format, type]);
+  // Its shader needs a map of this kind from the start: the first picture's, still empty. The room
+  // is held back until that one is drawn (`RoomReadySignal`).
+  const [glass] = useState((): Glass => {
+    const material = new MeshBasicMaterial({ envMap: view.target.texture, refractionRatio: 1 });
+    material.color.setScalar(ROOM_WINDOW_VIEW.gain);
+    return { material, shown: null };
+  });
 
   // Where the view is taken from: the first window (a room's windows share one wall's outside).
   const pose = useMemo(() => {
@@ -251,24 +274,31 @@ export function WindowView({ group, houseId, square, day, tier }: WindowViewProp
 
   useEffect(() => {
     // A restored context has lost the cube map's picture: draw it again.
-    const { state } = view;
     return useSceneStore.subscribe((now, before) => {
-      if (before.contextLost && !now.contextLost) state.step = "due";
+      if (before.contextLost && !now.contextLost) view.step = "due";
     });
   }, [view]);
 
   useFrame(({ gl: renderer, scene, camera }) => {
     const squareGroup = square.current;
     if (pose === null || squareGroup === null) return;
-    captureIfDue(renderer, scene, camera, squareGroup, view.state, day, pose, view.material);
+    captureIfDue(renderer, scene, camera, squareGroup, view, day, pose, glass);
   });
 
   useEffect(
     () => () => {
-      view.target.dispose();
-      view.material.dispose();
+      // Still on the glass: `showOnGlass` frees it when the next picture is drawn.
+      if (glass.shown !== view.target) view.target.dispose();
     },
-    [view],
+    [view, glass],
+  );
+  useEffect(
+    () => () => {
+      glass.shown?.dispose();
+      glass.shown = null;
+      glass.material.dispose();
+    },
+    [glass],
   );
   useEffect(
     () => () => {
@@ -283,7 +313,7 @@ export function WindowView({ group, houseId, square, day, tier }: WindowViewProp
         <mesh
           key={pane.marker.uuid}
           geometry={pane.geometry}
-          material={view.material}
+          material={glass.material}
           position={pane.marker.position}
           quaternion={pane.marker.quaternion}
           dispose={null}
