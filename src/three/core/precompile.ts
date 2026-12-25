@@ -1,4 +1,10 @@
-import type { Camera, Object3D, Scene, WebGLRenderer, WebGLRenderTarget } from "three";
+import {
+  Scene,
+  type Camera,
+  type Object3D,
+  type WebGLRenderer,
+  type WebGLRenderTarget,
+} from "three";
 
 import { SHADER_COMPILE_TIMEOUT_MS, SHADER_READY_POLL_MS } from "@/config/scene";
 
@@ -76,6 +82,23 @@ export function compileInto(
   } finally {
     gl.setRenderTarget(previous);
   }
+}
+
+/**
+ * A stand-in scene of just `parts`, for a precompile of a part of the scene that brings its own
+ * lights: three would count the lights of a part twice when the scene it is in is given as the
+ * lights, and compile the programs of everything when the scene itself is compiled. The parts keep
+ * their real parent (they are listed here, not added); fog and environment are those of `look`.
+ */
+export function stageOf(
+  parts: readonly Object3D[],
+  look: Pick<Scene, "fog" | "environment">,
+): Scene {
+  const stage = new Scene();
+  stage.children = [...parts];
+  stage.fog = look.fog;
+  stage.environment = look.environment;
+  return stage;
 }
 
 /**

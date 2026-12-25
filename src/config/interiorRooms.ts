@@ -607,6 +607,11 @@ export const ROOM_INTERACTION = {
 export const ROOM_TIMING = {
   /** Frames that must have really rendered before the room is shown. */
   readyFrames: 3,
+  /**
+   * The room is drawn for the first time when its shaders are ready, or after this long: well before
+   * `readyTimeoutMs`, so a slow compile alone never sends the visitor to the 2D page.
+   */
+  compileHoldMs: 3000,
   /** A room that is not ready after this long gives way to the 2D page. */
   readyTimeoutMs: 6000,
 } as const;

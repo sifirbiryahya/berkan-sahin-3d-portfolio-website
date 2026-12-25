@@ -1,4 +1,13 @@
-import { Group, PerspectiveCamera, Scene, type WebGLRenderTarget } from "three";
+import {
+  FogExp2,
+  Group,
+  PerspectiveCamera,
+  PointLight,
+  Scene,
+  Texture,
+  type Object3D,
+  type WebGLRenderTarget,
+} from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SHADER_COMPILE_TIMEOUT_MS, SHADER_READY_POLL_MS } from "@/config/scene";
@@ -8,6 +17,7 @@ import {
   getComposerTarget,
   precompileAsync,
   setComposerTarget,
+  stageOf,
   type PrecompileRenderer,
 } from "./precompile";
 
@@ -82,6 +92,27 @@ describe("precompileAsync", () => {
     });
     await precompileAsync(fake.gl, new Group(), new PerspectiveCamera(), new Scene());
     expect(boundDuringCompile).toBeNull();
+  });
+});
+
+describe("stageOf", () => {
+  it("lists the parts with their lights and the look, and leaves them where they are", () => {
+    const scene = new Scene();
+    const shown = new Group();
+    const light = new PointLight();
+    shown.add(light);
+    const other = new Group();
+    scene.add(shown, other);
+    const look = { fog: new FogExp2(0xffffff, 0.1), environment: new Texture() };
+
+    const stage = stageOf([shown], look);
+    const seen: Object3D[] = [];
+    stage.traverseVisible((object) => seen.push(object));
+    expect(seen).toEqual([stage, shown, light]);
+    expect(stage.fog).toBe(look.fog);
+    expect(stage.environment).toBe(look.environment);
+    expect(shown.parent).toBe(scene);
+    expect(scene.children).toEqual([shown, other]);
   });
 });
 

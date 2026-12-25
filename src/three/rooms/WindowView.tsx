@@ -9,6 +9,7 @@ import {
   Texture,
   Vector3,
   WebGLCubeRenderTarget,
+  type Camera,
   type Group,
   type Object3D,
   type Scene,
@@ -23,6 +24,12 @@ import { useSceneStore } from "@/store/scene";
 
 import { ROOM_ANCHORS, type WindowViewMarker } from "../builders/parts/room/kit";
 import { ENVIRONMENT_VERSION_KEY, SQUARE_ENVIRONMENT_KEY } from "../world/SceneEnvironment";
+import {
+  PARALLEL_COMPILE_EXTENSION,
+  compileInto,
+  programsReady,
+  stageOf,
+} from "../core/precompile";
 import type { DayState } from "../world/timeOfDay";
 import { windowViewPose, type WindowViewPose } from "./windowViewPose";
 import { windowViewTarget } from "./windowViewTarget";
@@ -60,13 +67,54 @@ function panesOf(group: Group): Pane[] {
   return panes;
 }
 
-/** What a capture needs; `pending` is set when the view should be drawn (again). */
+/**
+ * Where the view is: it should be drawn (again), its shaders are compiling, they are ready, or it
+ * is drawn.
+ */
+type ViewStep = "due" | "compiling" | "compiled" | "drawn";
+
+/** What a capture needs. */
 interface ViewState {
   camera: CubeCamera;
   fog: FogExp2;
-  pending: boolean;
+  step: ViewStep;
   /** The square environment the view was last drawn with (`ENVIRONMENT_VERSION_KEY`). */
   version: number;
+}
+
+/** The environment map the square is lit with while the room is shown (the scene's own is the room's). */
+function squareEnvironmentOf(scene: Scene): Texture | null {
+  const environment: unknown = scene.userData[SQUARE_ENVIRONMENT_KEY];
+  return environment instanceof Texture ? environment : null;
+}
+
+/**
+ * Compiles the square's shaders for the cube map in parallel. The square's programs for the canvas
+ * do not serve it (`core/precompile`), and without this the capture waits for some thirty of them,
+ * one after another: a freeze of over three seconds.
+ */
+async function compileSquare(
+  gl: WebGLRenderer,
+  scene: Scene,
+  camera: Camera,
+  squareGroup: Group,
+  state: ViewState,
+): Promise<void> {
+  if (!gl.extensions.has(PARALLEL_COMPILE_EXTENSION)) return;
+  const wasShown = squareGroup.visible;
+  // Its lights count only while it is shown.
+  squareGroup.visible = true;
+  try {
+    const environment = squareEnvironmentOf(scene) ?? scene.environment;
+    const stage = stageOf([squareGroup], { fog: state.fog, environment });
+    compileInto(gl, state.camera.renderTarget, stage, camera);
+  } catch {
+    // The capture then compiles what is missing itself.
+    return;
+  } finally {
+    squareGroup.visible = wasShown;
+  }
+  await programsReady(gl);
 }
 
 /**
@@ -93,8 +141,8 @@ function captureSquare(
   state.fog.color.copy(day.live.fog);
   scene.fog = state.fog;
   scene.background = state.fog.color;
-  const squareEnvironment: unknown = scene.userData[SQUARE_ENVIRONMENT_KEY];
-  if (squareEnvironment instanceof Texture) {
+  const squareEnvironment = squareEnvironmentOf(scene);
+  if (squareEnvironment !== null) {
     scene.environment = squareEnvironment;
     scene.environmentIntensity = ENVIRONMENT.intensity.square;
   }
@@ -114,12 +162,13 @@ function captureSquare(
 }
 
 /**
- * Draws the view when it is due: once the scene is ready, again after a lost context, and whenever
+ * Draws the view when it is due, after its shaders have compiled: once the scene is ready, again after a lost context, and whenever
  * the square has a new environment (the first real one, and each time of day after).
  */
 function captureIfDue(
   gl: WebGLRenderer,
   scene: Scene,
+  camera: Camera,
   squareGroup: Group,
   state: ViewState,
   day: DayState,
@@ -130,8 +179,16 @@ function captureIfDue(
   if (status !== "ready" || contextLost) return;
   const version: unknown = scene.userData[ENVIRONMENT_VERSION_KEY];
   const current = typeof version === "number" ? version : 0;
-  if (!state.pending && current === state.version) return;
-  state.pending = false;
+  if (state.step === "drawn" && current !== state.version) state.step = "due";
+  if (state.step === "due") {
+    state.step = "compiling";
+    void compileSquare(gl, scene, camera, squareGroup, state).then(() => {
+      // A context lost meanwhile has asked for the whole again.
+      if (state.step === "compiling") state.step = "compiled";
+    });
+  }
+  if (state.step !== "compiled") return;
+  state.step = "drawn";
   state.version = current;
   // Set here, not in an effect: the first frame may come before the effects have run.
   const { position } = pose;
@@ -161,7 +218,8 @@ export interface WindowViewProps {
  * along the line of sight (refraction with a ratio of 1 is the view direction itself), turned from
  * the room's frame to the square's, so walking past the window shows more of the outside, as a
  * window does. It is drawn once the scene is ready, again when the square gets a new environment
- * (the time of day) and after a lost context. Nothing is drawn per frame.
+ * (the time of day) and after a lost context, each time after its shaders have compiled in parallel
+ * (`compileSquare`; behind the door's light on the way in). Nothing is drawn per frame.
  */
 export function WindowView({ group, houseId, square, day, tier }: WindowViewProps) {
   const gl = useThree((state) => state.gl);
@@ -177,7 +235,7 @@ export function WindowView({ group, houseId, square, day, tier }: WindowViewProp
     const state: ViewState = {
       camera,
       fog: new FogExp2(LIGHTING.fog.color, LIGHTING.fog.density),
-      pending: true,
+      step: "due",
       version: 0,
     };
     return { target, material, state };
@@ -195,14 +253,14 @@ export function WindowView({ group, houseId, square, day, tier }: WindowViewProp
     // A restored context has lost the cube map's picture: draw it again.
     const { state } = view;
     return useSceneStore.subscribe((now, before) => {
-      if (before.contextLost && !now.contextLost) state.pending = true;
+      if (before.contextLost && !now.contextLost) state.step = "due";
     });
   }, [view]);
 
-  useFrame(({ gl: renderer, scene }) => {
+  useFrame(({ gl: renderer, scene, camera }) => {
     const squareGroup = square.current;
     if (pose === null || squareGroup === null) return;
-    captureIfDue(renderer, scene, squareGroup, view.state, day, pose, view.material);
+    captureIfDue(renderer, scene, camera, squareGroup, view.state, day, pose, view.material);
   });
 
   useEffect(
