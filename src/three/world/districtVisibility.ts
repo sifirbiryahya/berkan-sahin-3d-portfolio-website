@@ -85,8 +85,8 @@ export interface DistrictDetailView {
 /**
  * Shows or hides every built district for a camera at (x, z), and its fine detail (flagged with
  * `DISTRICT_DETAIL_FLAG`) from nearer, measured from `detail.eye` (the reference camera). Returns true when a
- * district came back into view: the static shadow map was drawn without it and must be drawn again
- * (the detail casts no shadow, so it never asks for that). No allocation once the detail is found.
+ * district, or a detail that casts a shadow, came back into view: the static shadow map may have been
+ * drawn without it and must be drawn again. No allocation once the detail is found.
  */
 export function updateDistrictVisibility(
   groups: ReadonlyMap<DistrictId, Group>,
@@ -103,14 +103,16 @@ export function updateDistrictVisibility(
     if (visible && !group.visible) shown = true;
     group.visible = visible;
     for (const { object, beyondM } of detailOf(group)) {
+      const wasVisible = object.visible;
       object.visible = detailVisible(
         district.bounds,
         detail.eye.x,
         detail.eye.z,
-        object.visible,
+        wasVisible,
         detail.eye.wide ? NEVER_M : (beyondM ?? detail.beyondM) * detail.reach,
         detail.hysteresisM * detail.reach,
       );
+      if (object.visible && !wasVisible && object.castShadow) shown = true;
     }
   }
   return shown;

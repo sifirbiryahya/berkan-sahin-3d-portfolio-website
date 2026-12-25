@@ -57,8 +57,9 @@ export const DISTRICTS_GROUP_NAME = "districts";
 /**
  * `userData` key of a district's fine detail (the garden's petals and leaves): a mesh flagged with it
  * (`true`) is hidden from further away than its district (`DISTRICT_SHELL.view.detailBeyondM`); a
- * number is a limit of its own in metres (the gym's bars and levers, the balloons). It must cast
- * no shadow, so hiding it never asks for the static shadow map to be drawn again (docs/adr/0019, 12D).
+ * number is a limit of its own in metres (the gym's bars and levers, the balloons). Most of it casts
+ * no shadow, so hiding it never asks for the static shadow map to be drawn again (docs/adr/0019,
+ * 12D); one that does (the gym's low machines) asks for that when it comes back (stage 20A).
  */
 export const DISTRICT_DETAIL_FLAG = "districtDetail";
 

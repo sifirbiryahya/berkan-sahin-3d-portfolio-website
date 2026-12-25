@@ -154,6 +154,15 @@ export const APPROACH_M = { pullup: 1.8, bench: 2.5, machine: 1, free: 1.8 } as 
  */
 export const GYM_PART_SEEN_WITHIN_M = 35;
 
+/**
+ * The low machines and the small gear (medium and high tiers: merged apart from the rest) are not
+ * drawn from farther than this from the gym's ground, in metres: the fun fair sees little of them
+ * behind its rides, and they were half of what its view cost (stage 20A). The floor, the rail, the
+ * hall, the tall frames, the palms and the sign stay. Far enough that someone standing in the gym, the camera zoomed
+ * all the way out, sees everything.
+ */
+export const GYM_FINE_SEEN_WITHIN_M = 46;
+
 export const GYM_NAMES = {
   group: "gym",
   barbell: "gym:barbell",
@@ -164,6 +173,10 @@ export const GYM_NAMES = {
   raiseDumbbellRight: "gym:raise-dumbbell-right",
   curlDumbbellLeft: "gym:curl-dumbbell-left",
   curlDumbbellRight: "gym:curl-dumbbell-right",
+  /** The equal weights, drawn together (stage 20A): all six dumbbells, both barbells' plates and bars. */
+  dumbbells: "gym:dumbbells",
+  barbells: "gym:barbells",
+  barbellBars: "gym:barbells:metal",
   ezBar: "gym:ez-bar",
   latBar: "gym:lat-bar",
   pecArmLeft: "gym:pec-arm-left",

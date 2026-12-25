@@ -28,6 +28,7 @@ import { isBuilt } from "../park/decor";
 import {
   batchOfMaterial,
   createGymBatches,
+  fineBatches,
   itemSink,
   mergeSteps,
   type GymBatches,
@@ -97,12 +98,15 @@ function addFreeWeights(batches: GymBatches, foliageScale: number): void {
   }
 }
 
-/** The conditioning corner: the heavy bag, the plyo boxes, the battle rope and the tractor tyre. */
-function addConditioning(batches: GymBatches, foliageScale: number): void {
+/**
+ * The conditioning corner: the heavy bag, the plyo boxes, the battle rope (flat on the floor, so
+ * with the `small` things) and the tractor tyre.
+ */
+function addConditioning(batches: GymBatches, small: GymBatches, foliageScale: number): void {
   const detail = gymDetail(foliageScale);
   if (isBuilt(HEAVY_BAG.essential, foliageScale)) addHeavyBag(batches, detail);
   if (isBuilt(PLYO_BOXES.essential, foliageScale)) addPlyoBoxes(batches, detail);
-  if (isBuilt(BATTLE_ROPE.essential, foliageScale)) addBattleRope(batches, detail);
+  if (isBuilt(BATTLE_ROPE.essential, foliageScale)) addBattleRope(small, detail);
   if (isBuilt(TRACTOR_TYRE.essential, foliageScale)) addTractorTyre(batches, detail);
 }
 
@@ -112,8 +116,8 @@ function addConditioning(batches: GymBatches, foliageScale: number): void {
  * baked machines on the platform (the bench press's bench, the racks) and in the machine hall with
  * its floor and awning, the benches, the palms, the stations' moving parts, and the merging into
  * meshes. The machines join the gym's material meshes (no draw call each). Each moving part (the
- * barbells, the free dumbbells, the EZ bar, the lat pulldown's bar) is a mesh of its own on a
- * pivot named as the part (`GYM_NAMES`, stage 16D). `foliageScale` below 1 (the low tier) leaves out the
+ * barbells, the free dumbbells, the EZ bar, the lat pulldown's bar) has a pivot named as the part
+ * (`GYM_NAMES`, stage 16D); the equal weights are drawn together (`stationParts.ts`). `foliageScale` below 1 (the low tier) leaves out the
  * palms, the spare machines and the dressing that are not essential; the stations and the benches are always built
  * whole. Everything is in world coordinates, so the group stays at the origin. A step only adds
  * parts to the gym's batches (or makes a mesh); `finish` returns the group the last steps filled.
@@ -125,6 +129,10 @@ export function createGymBuild(
 ): DistrictContent {
   const batches = createGymBatches();
   const detail = gymDetail(foliageScale);
+  // The desktop tiers draw the low machines and the small gear apart, to leave them out from far off;
+  // the low tier would pay two calls for that, and draws them with the rest.
+  const split = foliageScale >= 1;
+  const small = split ? fineBatches(batches) : batches;
   const group = new Group();
   group.name = GYM_NAMES.group;
   return {
@@ -142,16 +150,16 @@ export function createGymBuild(
         addFloodlights(batches);
       },
       () => addRackZone(batches, foliageScale),
-      () => addFreeWeights(batches, foliageScale),
-      () => addMachines(batches, "platform", foliageScale, models),
+      () => addFreeWeights(small, foliageScale),
+      () => addMachines(batches, "platform", foliageScale, models, split),
       () => addHall(batches, detail),
-      () => addMachines(batches, "hall", foliageScale, models),
-      () => addConditioning(batches, foliageScale),
+      () => addMachines(batches, "hall", foliageScale, models, split),
+      () => addConditioning(batches, small, foliageScale),
       () => addBenches(batches, models),
       () => addPalms(batches, foliageScale, models),
       () => {
         addEzStand(batches);
-        for (const pivot of createStationParts(mats, detail, models)) group.add(pivot);
+        for (const part of createStationParts(mats, detail, models)) group.add(part);
       },
       ...mergeSteps(batches, mats, group),
       () => {

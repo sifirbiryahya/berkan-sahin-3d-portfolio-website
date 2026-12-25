@@ -74,6 +74,11 @@ export interface GymMachine {
   zone: "platform" | "hall";
   /** Built on the low tier too. */
   essential: boolean;
+  /**
+   * Low or small: a few pixels from the fun fair. The medium and high tiers merge it apart from the
+   * tall frames, so it can be left out from far off (`GYM_FINE_SEEN_WITHIN_M`).
+   */
+  lowProfile?: boolean;
   /** A wider navigation footprint across the item (its x), for parts drawn apart (a barbell's plates). */
   solidWidthM?: number;
   /** Parts of the baked model that a station moves (drawn on a pivot of their own, not here). */
@@ -133,6 +138,7 @@ function dumbbellRack(
     anchor: { x: 0, z: GYM_MODEL_BOUNDS["gym-dumbbell-rack"].max[2] / 2 },
     zone,
     essential,
+    lowProfile: true,
   };
 }
 
@@ -140,6 +146,7 @@ export const GYM_MACHINES: readonly GymMachine[] = [
   // The platform: the swapped pieces.
   {
     id: "bench-press",
+    lowProfile: true,
     model: "gym-weight-bench",
     item: BENCH_PRESS.item,
     turnDeg: 90,
@@ -190,6 +197,7 @@ export const GYM_MACHINES: readonly GymMachine[] = [
   },
   {
     id: "seated-row",
+    lowProfile: true,
     model: "gym-seated-row",
     item: { at: { x: column(1), z: HALL_ROWS.cables }, yawDeg: NORTH },
     turnDeg: 180,
@@ -200,6 +208,7 @@ export const GYM_MACHINES: readonly GymMachine[] = [
   },
   {
     id: "treadmill",
+    lowProfile: true,
     model: "gym-treadmill",
     item: { at: { x: column(2), z: HALL_ROWS.cables }, yawDeg: NORTH },
     turnDeg: 90,
@@ -209,6 +218,7 @@ export const GYM_MACHINES: readonly GymMachine[] = [
   },
   {
     id: "air-bike",
+    lowProfile: true,
     model: "gym-air-bike",
     item: { at: { x: column(3), z: HALL_ROWS.cables }, yawDeg: NORTH },
     turnDeg: 0,
@@ -230,6 +240,7 @@ export const GYM_MACHINES: readonly GymMachine[] = [
   },
   {
     id: "leg-extension",
+    lowProfile: true,
     model: "gym-leg-extension",
     item: { at: { x: column(1), z: HALL_ROWS.seated }, yawDeg: SOUTH },
     turnDeg: -90,
@@ -240,6 +251,7 @@ export const GYM_MACHINES: readonly GymMachine[] = [
   },
   {
     id: "leg-curl",
+    lowProfile: true,
     model: "gym-leg-curl",
     item: { at: { x: column(2), z: HALL_ROWS.seated }, yawDeg: SOUTH },
     turnDeg: 0,
@@ -250,6 +262,7 @@ export const GYM_MACHINES: readonly GymMachine[] = [
   },
   {
     id: "adjustable-bench",
+    lowProfile: true,
     model: "gym-adjustable-bench",
     item: { at: { x: column(3), z: HALL_ROWS.seated }, yawDeg: SOUTH },
     turnDeg: 0,
@@ -260,6 +273,7 @@ export const GYM_MACHINES: readonly GymMachine[] = [
   // Back row: the leg press (its sled north of the user) and the incline press.
   {
     id: "leg-press",
+    lowProfile: true,
     model: "gym-leg-press",
     item: { at: { x: 7.5, z: HALL_ROWS.back }, yawDeg: NORTH },
     turnDeg: -90,
@@ -270,6 +284,7 @@ export const GYM_MACHINES: readonly GymMachine[] = [
   },
   {
     id: "incline-press",
+    lowProfile: true,
     model: "gym-incline-press",
     item: { at: { x: 12.5, z: HALL_ROWS.back }, yawDeg: NORTH },
     turnDeg: 0,
@@ -292,6 +307,7 @@ export const GYM_MACHINES: readonly GymMachine[] = [
   })),
   {
     id: "water-cooler",
+    lowProfile: true,
     model: "gym-water-cooler",
     item: { at: { x: 0.75, z: 84.2 }, yawDeg: EAST },
     turnDeg: 0,
@@ -319,6 +335,7 @@ export const GYM_MACHINES: readonly GymMachine[] = [
   },
   {
     id: "roman-chair",
+    lowProfile: true,
     model: "gym-roman-chair",
     item: { at: { x: 1.5, z: 93.8 }, yawDeg: EAST },
     turnDeg: 0,

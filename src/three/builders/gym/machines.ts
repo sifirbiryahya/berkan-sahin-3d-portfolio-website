@@ -19,7 +19,7 @@ import type { MeshBatch } from "@/three/geometry/batch";
 import type { ModelSet } from "@/three/models/modelSet";
 
 import { isBuilt } from "../park/decor";
-import { batchOfMaterial, type GymBatches } from "./batches";
+import { batchOfMaterial, fineBatches, type GymBatches } from "./batches";
 import { dumbbellParts } from "./freeWeights";
 import { paintedBox } from "./kit";
 
@@ -156,17 +156,20 @@ export function addMachine(
 /**
  * The machines of one zone (the platform's swapped pieces, or the hall's machines and decor). The
  * low tier leaves out the decor that is not `essential` (the spares, the incline press, the Roman
- * chair, the water cooler, one of the dumbbell racks); every station is built.
+ * chair, the water cooler, one of the dumbbell racks); every station is built. With `split` (the
+ * medium and high tiers) the low machines go to the fine meshes.
  */
 export function addMachines(
   batches: GymBatches,
   zone: GymMachine["zone"],
   foliageScale: number,
   models?: ModelSet,
+  split = false,
 ): void {
   const detail = gymDetail(foliageScale);
+  const fine = split ? fineBatches(batches) : batches;
   for (const machine of GYM_MACHINES) {
     if (machine.zone !== zone || !isBuilt(machine.essential, foliageScale)) continue;
-    addMachine(batches, machine, detail, models);
+    addMachine(machine.lowProfile ? fine : batches, machine, detail, models);
   }
 }

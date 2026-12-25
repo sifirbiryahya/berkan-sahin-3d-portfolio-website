@@ -58,6 +58,28 @@ describe("updateDistrictVisibility", () => {
     expect(updateDistrictVisibility(groups, minX, minZ, VIEW, detailAt(minX, minZ))).toBe(false);
   });
 
+  it("asks for the shadow map again when a detail that casts a shadow comes back", async () => {
+    const { Group, Mesh } = await import("three");
+    const { DISTRICTS } = await import("@/config/districts");
+    const { DISTRICT_DETAIL_FLAG } = await import("@/three/builders/contract");
+    const { updateDistrictVisibility } = await import("./districtVisibility");
+    const gym = new Group();
+    const benches = new Mesh();
+    benches.castShadow = true;
+    benches.userData[DISTRICT_DETAIL_FLAG] = true;
+    gym.add(benches);
+    const groups = new Map([["gym" as const, gym]]);
+    const { minX, minZ } = DISTRICTS.gym.bounds;
+    const update = (z: number) =>
+      updateDistrictVisibility(groups, minX, z, VIEW, detailAt(minX, z));
+    expect(update(minZ - 70)).toBe(false);
+    expect(benches.visible).toBe(false);
+    // Back: the map may have been drawn without its shadow meanwhile.
+    expect(update(minZ)).toBe(true);
+    expect(benches.visible).toBe(true);
+    expect(update(minZ)).toBe(false);
+  });
+
   it("hides a district's fine detail from nearer than the district, without a shadow redraw", async () => {
     const { Group, Mesh } = await import("three");
     const { DISTRICTS } = await import("@/config/districts");

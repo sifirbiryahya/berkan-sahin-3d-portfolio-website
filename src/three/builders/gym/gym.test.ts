@@ -1,7 +1,15 @@
-import { Box3, Group, Mesh, Vector3 } from "three";
+import { Box3, Group, InstancedMesh, Matrix4, Mesh, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 
-import { DISTRICTS, boxContains, gatePose, mainGate, type GroundBox } from "@/config/districts";
+import { CAMERA } from "@/config/camera";
+import {
+  DISTRICTS,
+  boxContains,
+  distanceToBox,
+  gatePose,
+  mainGate,
+  type GroundBox,
+} from "@/config/districts";
 import { DISTRICT_SHELL } from "@/config/districts/shell";
 import { GYM_BUDGET } from "@/config/districts/gym";
 import {
@@ -9,6 +17,7 @@ import {
   GYM_BOUNDS,
   GYM_CAMERA_LANE,
   GYM_EDGE_MARGIN_M,
+  GYM_FINE_SEEN_WITHIN_M,
   GYM_GATE_SIGN,
   GYM_HALL,
   GYM_LOW_TRIANGLES,
@@ -19,6 +28,7 @@ import {
   GYM_MODEL_SCALE,
   GYM_NAMES,
   GYM_PALMS,
+  GYM_PART_SEEN_WITHIN_M,
   GYM_PATHS,
   GYM_PIER_CORRIDOR,
   GYM_PLATFORM,
@@ -49,7 +59,7 @@ import { runStagedBuild } from "@/three/world/stagedBuild";
 
 import { createSquareLife } from "../../life/squareLife";
 import { districtBuildStages, createDistrictsGroup, buildDistricts } from "../buildDistricts";
-import { districtGroupName } from "../contract";
+import { DISTRICT_DETAIL_FLAG, districtGroupName } from "../contract";
 import { countStats, geometryTriangles } from "../stats";
 import { createGymBatches } from "./batches";
 import { createGym } from "./createGym";
@@ -73,14 +83,20 @@ const SHELL_CALLS = 2;
  * glass (the sign's bulbs and the lifeguard tower's windows).
  */
 const MERGED_MESHES = 6;
-/** A barbell (the bench press's and the squat's) is two meshes: its rubber plates and its chrome bar. */
-const BARBELL_MESHES = 2;
 /**
- * The stations' moving parts (stage 16D), each on a pivot of its own: two barbells (two meshes
- * each), a dumbbell in each hand on the shoulder press, the lateral raise and the curl,
- * the EZ bar and the lat pulldown's bar (one mesh each).
+ * The meshes on the stations' own pivots: the EZ bar, the lat pulldown's bar and its cable (the
+ * equal weights are drawn together, `SHARED_WEIGHTS`).
  */
-const MOVING_MESHES = 13;
+const PIVOT_MESHES = 3;
+/**
+ * The equal weights, each drawn once for all of their pivots (stage 20A): the six dumbbells, and the
+ * two barbells' rubber plates and chrome bars.
+ */
+const SHARED_WEIGHTS = [
+  { name: GYM_NAMES.dumbbells, count: 6, material: mats.flat },
+  { name: GYM_NAMES.barbells, count: 2, material: mats.flat },
+  { name: GYM_NAMES.barbellBars, count: 2, material: mats.metal },
+] as const;
 /** The machines' own moving parts, drawn only when their models loaded (stage 16D). */
 const MACHINE_PART_MESHES = [
   GYM_NAMES.pecArmLeft,
@@ -91,6 +107,11 @@ const MACHINE_PART_MESHES = [
   GYM_NAMES.curlLever,
   GYM_NAMES.bikeCrank,
 ].map((name) => `${name}:mesh`);
+/**
+ * On the medium and high tiers the low machines and the small gear are merged apart (painted and
+ * metal), so they can be left out from far off (stage 20A).
+ */
+const FINE_MESHES = ["gym:flat-fine", "gym:metal-fine"];
 /** The night light pools (stage 15F): one instanced mesh, hidden by day. */
 const POOL_MESHES = 1;
 /** The gym's materials: flat, timber, metal, mirror, foliage, glass and the night pool. */
@@ -99,6 +120,25 @@ const MATERIALS = 7;
 const LOW_TIER_SCALE = 0.5;
 /** The low tier draws well under this share of the full tier's triangles. */
 const LOW_SHARE_MAX = 0.6;
+/** What the fine mesh must hold for the far view to be worth it (stage 20A). */
+const FINE_TRIANGLES_AT_LEAST = 30_000;
+/** How far the reference camera may be from a box it stands south of and still count as near. */
+const GYM_EYE_SLACK_M = 2;
+/** The shared dumbbells' instances, in this order. */
+const DUMBBELL_PIVOTS = [
+  GYM_NAMES.pressDumbbellLeft,
+  GYM_NAMES.pressDumbbellRight,
+  GYM_NAMES.raiseDumbbellLeft,
+  GYM_NAMES.raiseDumbbellRight,
+  GYM_NAMES.curlDumbbellLeft,
+  GYM_NAMES.curlDumbbellRight,
+];
+/** The shared barbells' instances, in this order. */
+const BARBELL_PIVOTS = [GYM_NAMES.barbell, GYM_NAMES.squatBarbell];
+/** How far the test moves a weight. */
+const LIFT_M = 0.4;
+/** Instance matrices are 32-bit floats. */
+const FLOAT32_EPS = 1e-4;
 
 /** Where an obstacle lies, as a box. */
 function boxOf(obstacle: GymObstacle): GroundBox {
@@ -366,21 +406,32 @@ describe("the gym's obstacles and what is drawn (stage 15E')", () => {
     if (object instanceof Mesh) world.push(object);
   });
   const vertex = new Vector3();
+  /** Where each copy of a mesh is drawn: an instanced mesh has one matrix per copy. */
+  function placesOf(mesh: Mesh): Matrix4[] {
+    if (!(mesh instanceof InstancedMesh)) return [mesh.matrixWorld];
+    return Array.from({ length: mesh.count }, (_, index) => {
+      const copy = new Matrix4();
+      mesh.getMatrixAt(index, copy);
+      return copy.premultiply(mesh.matrixWorld);
+    });
+  }
 
   /** The highest vertex of the gym's meshes inside a footprint (the moving parts where they rest). */
   function topInside(box: GroundBox): number {
     let top = 0;
     for (const mesh of world) {
       const position = mesh.geometry.getAttribute("position");
-      for (let i = 0; i < position.count; i += 1) {
-        vertex.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
-        if (
-          vertex.x >= box.minX &&
-          vertex.x <= box.maxX &&
-          vertex.z >= box.minZ &&
-          vertex.z <= box.maxZ
-        ) {
-          top = Math.max(top, vertex.y);
+      for (const place of placesOf(mesh)) {
+        for (let i = 0; i < position.count; i += 1) {
+          vertex.fromBufferAttribute(position, i).applyMatrix4(place);
+          if (
+            vertex.x >= box.minX &&
+            vertex.x <= box.maxX &&
+            vertex.z >= box.minZ &&
+            vertex.z <= box.maxZ
+          ) {
+            top = Math.max(top, vertex.y);
+          }
         }
       }
     }
@@ -467,8 +518,10 @@ describe("the gym's build cost", () => {
     expect(GYM_LOW_TRIANGLES).toBe(GYM_BUDGET.triangles.low);
   });
 
-  it("is six merged meshes (flat, timber, metal, mirror, foliage, glass), the moving parts and the pools", () => {
-    expect(full.meshes).toBe(MERGED_MESHES + MOVING_MESHES + POOL_MESHES);
+  it("is six merged meshes (flat, timber, metal, mirror, foliage, glass), the two fine ones, the moving parts and the pools", () => {
+    expect(full.meshes).toBe(
+      MERGED_MESHES + FINE_MESHES.length + PIVOT_MESHES + SHARED_WEIGHTS.length + POOL_MESHES,
+    );
     expect(full.materials).toBe(MATERIALS);
   });
 
@@ -486,9 +539,47 @@ describe("the gym's build cost", () => {
     },
   );
 
-  it("thins its palms and dressing on the low tier and keeps every call", () => {
+  it("thins its palms and dressing on the low tier and keeps every call (it splits off no fine mesh)", () => {
     expect(low.triangles).toBeLessThan(full.triangles);
-    expect(low.meshes).toBe(full.meshes);
+    expect(low.meshes).toBe(full.meshes - FINE_MESHES.length);
+  });
+
+  it("draws the low machines and small gear apart, left out from far off, on the desktop tiers", () => {
+    const group = createGym(mats);
+    for (const name of FINE_MESHES) {
+      const mesh = group.getObjectByName(name) as Mesh;
+      expect(mesh, name).toBeInstanceOf(Mesh);
+      expect(mesh.userData[DISTRICT_DETAIL_FLAG], name).toBe(GYM_FINE_SEEN_WITHIN_M);
+      // Near at hand it looks as before: it casts and receives shadows.
+      expect(mesh.castShadow, name).toBe(true);
+      expect(mesh.receiveShadow, name).toBe(true);
+    }
+    const low = createGym(mats, LOW_TIER_SCALE);
+    for (const name of FINE_MESHES) expect(low.getObjectByName(name), name).toBeUndefined();
+  });
+
+  it("leaves enough standing in the far view: the big frames, the floor, the hall", () => {
+    // Most of the machines' triangles are in the fine mesh, which the fun fair is too far to see.
+    const group = createGym(mats, 1, models);
+    const triangles = (name: string) =>
+      geometryTriangles((group.getObjectByName(name) as Mesh).geometry);
+    expect(triangles("gym:flat-fine")).toBeGreaterThan(FINE_TRIANGLES_AT_LEAST);
+    expect(triangles("gym:flat")).toBeGreaterThan(triangles("gym:flat-fine") / 2);
+  });
+
+  it("never leaves out the fine mesh of someone standing in the gym, even zoomed all the way out", () => {
+    // The reference camera stands south of the character, at most its orbit's ground share away.
+    const elevation = degToRad(CAMERA.elevationDeg.atMaxDistance);
+    const reach = CAMERA.distance.max * Math.cos(elevation);
+    expect(GYM_FINE_SEEN_WITHIN_M - DISTRICT_SHELL.view.hysteresisM).toBeGreaterThanOrEqual(
+      reach - GYM_EYE_SLACK_M,
+    );
+    // And from the fun fair's arrival, where the camera is south of the visitor, it is left out.
+    const { x, z } = DISTRICTS.lunapark.arrival;
+    const zoom = CAMERA.distance.default;
+    expect(distanceToBox(gym.bounds, x, z + zoom * Math.cos(elevation))).toBeGreaterThan(
+      GYM_FINE_SEEN_WITHIN_M,
+    );
   });
 
   it("carries every moving part of the stations on a named pivot of its own, apart from the merged meshes", () => {
@@ -506,23 +597,102 @@ describe("the gym's build cost", () => {
           partMeshes += 1;
         }
       }
-      expect(partMeshes).toBe(MOVING_MESHES);
-      for (const name of [GYM_NAMES.barbell, GYM_NAMES.squatBarbell]) {
-        expect(group.getObjectByName(name)?.children, name).toHaveLength(BARBELL_MESHES);
-      }
-      // The merged meshes are the group's other children: none of them is the barbell.
-      const merged = group.children.filter((child) => child instanceof Mesh);
-      expect(merged).toHaveLength(MERGED_MESHES + POOL_MESHES);
+      expect(partMeshes).toBe(PIVOT_MESHES);
+      // The group's other meshes are the merged ones, the shared weights and the night pools.
+      const rest = group.children.filter((child) => child instanceof Mesh);
+      const fine = scale < 1 ? 0 : FINE_MESHES.length;
+      expect(rest).toHaveLength(MERGED_MESHES + fine + SHARED_WEIGHTS.length + POOL_MESHES);
     }
   });
 
-  it("draws the barbells' bars in metal and their plates in the flat material", () => {
-    const gymGroup = createGym(mats);
-    for (const name of [GYM_NAMES.barbell, GYM_NAMES.squatBarbell]) {
-      const pivot = gymGroup.getObjectByName(name);
-      const materials = (pivot?.children ?? []).map((mesh) => (mesh as Mesh).material);
-      expect(materials, name).toEqual([mats.flat, mats.metal]);
+  it.each([
+    ["medium and high", 1],
+    ["low", LOW_TIER_SCALE],
+  ])("draws the equal weights together on the %s tier: one mesh each", (_name, scale) => {
+    const group = createGym(mats, scale);
+    for (const shared of SHARED_WEIGHTS) {
+      const mesh = group.getObjectByName(shared.name) as InstancedMesh;
+      expect(mesh, shared.name).toBeInstanceOf(InstancedMesh);
+      expect(mesh.count, shared.name).toBe(shared.count);
+      expect(mesh.material, shared.name).toBe(shared.material);
+      expect(mesh.castShadow, shared.name).toBe(false);
+      expect(mesh.receiveShadow, shared.name).toBe(true);
+      expect(mesh.userData[DISTRICT_DETAIL_FLAG], shared.name).toBe(GYM_PART_SEEN_WITHIN_M);
     }
+  });
+
+  it("keeps every shared weight on its pivot, at rest and when the exercise moves it", () => {
+    const group = createGym(mats);
+    const names = new Map<string, readonly string[]>([
+      [GYM_NAMES.dumbbells, DUMBBELL_PIVOTS],
+      [GYM_NAMES.barbells, BARBELL_PIVOTS],
+      [GYM_NAMES.barbellBars, BARBELL_PIVOTS],
+    ]);
+    const matrix = new Matrix4();
+    const at = new Vector3();
+    const expectOnPivots = () => {
+      group.updateMatrixWorld();
+      for (const [name, pivots] of names) {
+        const mesh = group.getObjectByName(name) as InstancedMesh;
+        pivots.forEach((pivotName, index) => {
+          const pivot = group.getObjectByName(pivotName);
+          if (!pivot) throw new Error(`no pivot ${pivotName}`);
+          mesh.getMatrixAt(index, matrix);
+          at.setFromMatrixPosition(matrix);
+          expect(at.distanceTo(pivot.position), `${name} ${pivotName}`).toBeLessThan(FLOAT32_EPS);
+          // Frustum culling reads this sphere: it has to follow the weights.
+          expect(mesh.boundingSphere?.containsPoint(at), `${name} ${pivotName}`).toBe(true);
+        });
+      }
+    };
+    expectOnPivots();
+    const lifted = group.getObjectByName(GYM_NAMES.pressDumbbellLeft);
+    const bar = group.getObjectByName(GYM_NAMES.squatBarbell);
+    lifted?.position.add(new Vector3(0, LIFT_M, -LIFT_M));
+    bar?.position.add(new Vector3(LIFT_M, LIFT_M, 0));
+    const dumbbells = group.getObjectByName(GYM_NAMES.dumbbells) as InstancedMesh;
+    const version = dumbbells.instanceMatrix.version;
+    expectOnPivots();
+    expect(dumbbells.instanceMatrix.version).toBeGreaterThan(version);
+    // Nothing moved since: nothing is sent to the graphics card again.
+    const settled = dumbbells.instanceMatrix.version;
+    group.updateMatrixWorld();
+    expect(dumbbells.instanceMatrix.version).toBe(settled);
+  });
+
+  it("holds each dumbbell the way its exercise grips it, and each bar across its station", () => {
+    const group = createGym(mats);
+    const size = new Vector3();
+    const matrix = new Matrix4();
+    const box = new Box3();
+    /** Is the instance longer along the world's x than along its z? */
+    const alongX = (name: string, index: number): boolean => {
+      const mesh = group.getObjectByName(name) as InstancedMesh;
+      mesh.geometry.computeBoundingBox();
+      mesh.getMatrixAt(index, matrix);
+      box.copy(mesh.geometry.boundingBox ?? new Box3()).applyMatrix4(matrix);
+      box.getSize(size);
+      return size.x > size.z;
+    };
+    const station = (pivotName: string) => {
+      const found = GYM_STATIONS.find((s) => s.moving.some((part) => part.name === pivotName));
+      if (!found) throw new Error(`no station for ${pivotName}`);
+      return found;
+    };
+    const stationAlongX = (pivotName: string) =>
+      Math.abs(Math.cos(degToRad(station(pivotName).item.yawDeg))) > Math.SQRT1_2;
+    DUMBBELL_PIVOTS.forEach((pivotName, index) => {
+      // The raise holds its dumbbells along the body, the press and the curl across it.
+      const across = !pivotName.includes("raise");
+      expect(alongX(GYM_NAMES.dumbbells, index), pivotName).toBe(
+        across === stationAlongX(pivotName),
+      );
+    });
+    BARBELL_PIVOTS.forEach((pivotName, index) => {
+      for (const name of [GYM_NAMES.barbells, GYM_NAMES.barbellBars]) {
+        expect(alongX(name, index), pivotName).toBe(stationAlongX(pivotName));
+      }
+    });
   });
 
   it("thins its detail on the low tier but builds every piece of equipment", () => {
@@ -534,7 +704,7 @@ describe("the gym's build cost", () => {
       });
       return found.sort();
     };
-    expect(names(LOW_TIER_SCALE)).toEqual(names(1));
+    expect(names(LOW_TIER_SCALE)).toEqual(names(1).filter((name) => !FINE_MESHES.includes(name)));
     expect(low.triangles).toBeLessThan(full.triangles * LOW_SHARE_MAX);
   });
 });
@@ -564,7 +734,7 @@ describe("the gym's staged build (docs/adr/0019)", () => {
     }
     stages[stages.length - 1]?.run(target);
     const names = meshNames(target);
-    for (const name of ["gym:flat", "gym:timber", "gym:foliage", `${GYM_NAMES.barbell}:mesh`]) {
+    for (const name of ["gym:flat", "gym:timber", "gym:foliage", GYM_NAMES.barbells]) {
       expect(names).toContain(name);
     }
   });
@@ -673,7 +843,9 @@ describe("the gym with its baked models (stage 15E, 16C)", () => {
   });
 
   it("puts the machines in the merged meshes on the low tier too, with the same names", () => {
-    expect(meshNames(createGym(mats, LOW_TIER_SCALE, lowModels))).toEqual(meshNames(full));
+    expect(meshNames(createGym(mats, LOW_TIER_SCALE, lowModels))).toEqual(
+      meshNames(full).filter((name) => !FINE_MESHES.includes(name)),
+    );
   });
 
   it("has both palm models, each a trunk and a crown the manifest puts on the foliage mesh", () => {

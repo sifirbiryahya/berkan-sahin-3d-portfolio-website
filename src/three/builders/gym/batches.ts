@@ -3,7 +3,7 @@ import type { Group, Material, Matrix4, BufferGeometry } from "three";
 import { MeshBatch, type ShadowFlags } from "@/three/geometry/batch";
 import type { MaterialSet } from "@/three/materials/createMaterialSet";
 import type { ModelMaterial } from "@/config/models";
-import { GYM_PART_SEEN_WITHIN_M } from "@/config/gym/stations";
+import { GYM_FINE_SEEN_WITHIN_M, GYM_PART_SEEN_WITHIN_M } from "@/config/gym/stations";
 import type { ParkItem } from "@/config/park/equipment";
 import { instanceMatrix } from "@/three/geometry/instantiate";
 
@@ -28,6 +28,9 @@ export interface GymBatches {
   foliage: MeshBatch;
   /** The glowing bulbs of the gate sign and the lifeguard tower's windows (they shine at night). */
   glass: MeshBatch;
+  /** The painted and the metal parts of the low machines and small gear: left out from far off. */
+  flatFine: MeshBatch;
+  metalFine: MeshBatch;
 }
 
 export function createGymBatches(): GymBatches {
@@ -38,7 +41,17 @@ export function createGymBatches(): GymBatches {
     mirror: new MeshBatch(),
     foliage: new MeshBatch(),
     glass: new MeshBatch(),
+    flatFine: new MeshBatch(),
+    metalFine: new MeshBatch(),
   };
+}
+
+/**
+ * The same batches with the painted and metal parts going to the fine meshes: what is added to it is
+ * low or small enough to be left out from far off.
+ */
+export function fineBatches(batches: GymBatches): GymBatches {
+  return { ...batches, flat: batches.flatFine, metal: batches.metalFine };
 }
 
 /**
@@ -71,6 +84,14 @@ function addMirror(batch: MeshBatch, material: Material, group: Group): void {
   group.add(mesh);
 }
 
+/** The fine meshes look like the others near at hand; the visibility of the districts hides them from far. */
+function addFine(batch: MeshBatch, name: string, material: Material, group: Group): void {
+  if (batch.isEmpty) return;
+  const mesh = batch.toMesh(name, material, SOLID);
+  mesh.userData[DISTRICT_DETAIL_FLAG] = GYM_FINE_SEEN_WITHIN_M;
+  group.add(mesh);
+}
+
 /**
  * The merging of the batches into the gym's meshes, in steps. The steps add the meshes to
  * `group`, which the caller adds to the scene once they have all run.
@@ -87,6 +108,10 @@ export function mergeSteps(batches: GymBatches, mats: MaterialSet, group: Group)
       addMirror(batches.mirror, mats.mirror, group);
       merge(batches.foliage, "gym:foliage", mats.foliage);
       merge(batches.glass, "gym:glass", mats.glass);
+    },
+    () => {
+      addFine(batches.flatFine, "gym:flat-fine", mats.flat, group);
+      addFine(batches.metalFine, "gym:metal-fine", mats.metal, group);
     },
   ];
 }
