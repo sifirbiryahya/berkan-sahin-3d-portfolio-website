@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CAMERA } from "@/config/camera";
 import { degToRad } from "@/lib/geometry";
 
-import { canopyRaiseDeg, raisedLookNearerM } from "./canopyView";
+import { canopyRaiseDeg, tiltRaisedLook } from "./canopyView";
 
 const { center, radiusM, clearM, headM, maxElevationDeg } = CAMERA.canopy;
 const BASE_DEG = 20;
@@ -55,22 +55,35 @@ describe("canopyRaiseDeg", () => {
   });
 });
 
-describe("raisedLookNearerM", () => {
+describe("tiltRaisedLook", () => {
   const focus = { x: 0, y: 0, z: 60 };
-  const lookAt = { x: 0, y: 1.5, z: 54 };
+  const { lookAtOffset, distance } = CAMERA;
+  const STEP_DEG = 0.1;
+  /** The nearest and farthest zoom on a phone held sideways, a wide window and 16:9. */
+  const orbits = [distance.min, distance.max].flatMap((far) =>
+    [0.8, 0.86, 1].map((fit) => far * fit),
+  );
 
-  /** The angle between the line of sight and the line from the camera to the focus. */
-  function focusAngle(elevationDeg: number, lookZ: number): number {
-    const y = ORBIT_M * Math.sin(degToRad(elevationDeg));
-    const z = ORBIT_M * Math.cos(degToRad(elevationDeg));
-    return Math.atan2(y, z) - Math.atan2(y - lookAt.y, z - (lookZ - focus.z));
+  /** The view after a raise: how far in front it looks, and the focus's angle on the screen. */
+  function viewAt(orbitM: number, raiseDeg: number) {
+    const lookAt = { x: lookAtOffset.x, y: lookAtOffset.y, z: focus.z + lookAtOffset.z };
+    tiltRaisedLook(focus, lookAt, orbitM, BASE_DEG, raiseDeg);
+    const elevation = degToRad(BASE_DEG + raiseDeg);
+    const y = orbitM * Math.sin(elevation);
+    const z = orbitM * Math.cos(elevation);
+    const aheadM = z - (lookAt.z - focus.z);
+    return { aheadM, focusAngle: Math.atan2(y, z) - Math.atan2(y - lookAt.y, aheadM) };
   }
 
-  it("keeps the character at the same height of the screen however far the camera rises", () => {
-    const flat = focusAngle(BASE_DEG, lookAt.z);
-    for (const raise of [0, 5, 15, 35]) {
-      const nearer = raisedLookNearerM(focus, lookAt, ORBIT_M, BASE_DEG, raise);
-      expect(focusAngle(BASE_DEG + raise, lookAt.z + nearer)).toBeCloseTo(flat);
+  it("keeps the character at the same height of the screen and looks ahead at every zoom", () => {
+    for (const orbitM of orbits) {
+      const flat = viewAt(orbitM, 0);
+      expect(flat.aheadM).toBeGreaterThan(0);
+      for (let raise = 0; raise <= maxElevationDeg - BASE_DEG; raise += STEP_DEG) {
+        const view = viewAt(orbitM, raise);
+        expect(view.aheadM).toBeCloseTo(flat.aheadM);
+        expect(view.focusAngle).toBeCloseTo(flat.focusAngle);
+      }
     }
   });
 });

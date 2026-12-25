@@ -15,7 +15,7 @@ import { getProbe, publishFraming, publishZoom, type SceneProbe } from "../core/
 import type { PlayerSim } from "../character/playerSim";
 import { useReducedMotion } from "../core/useReducedMotion";
 import { DOLLY_GOALS, type TransitionState } from "../transition/state";
-import { canopyRaiseDeg, raisedLookNearerM } from "./canopyView";
+import { canopyRaiseDeg, tiltRaisedLook } from "./canopyView";
 import {
   closeUpCap,
   closeUpLookNearerM,
@@ -233,7 +233,7 @@ export function CameraRig({
     );
     pose.lookAt.x = focus.x + (pose.lookAt.x - focus.x) * lookAside.current;
     pose.lookAt.z += closeUpLookNearerM(screenFit, closeUp) + lookNearer.current;
-    pose.lookAt.z += raisedLookNearerM(focus, pose.lookAt, orbitM, elevationDeg, canopy.current);
+    tiltRaisedLook(focus, pose.lookAt, orbitM, elevationDeg, canopy.current);
     setReferenceEye(focus, pose.position, fitScale);
     // The door transition: swing in towards the door of the house being entered or left.
     if (transition.dolly > 0 && transition.houseId !== null) {

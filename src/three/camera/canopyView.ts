@@ -40,24 +40,23 @@ export function canopyRaiseDeg(
 }
 
 /**
- * How much nearer (metres on the ground, south) a camera that has risen by `raiseDeg` must look, so
- * that `focus` stays where it is on the screen: the view tilts down by as much as the camera has
- * risen. `lookAt` is the point it looks at without that, `orbitM` and `elevationDeg` its orbit round
- * `focus` before it rose.
+ * Tilts the view of a camera that has risen by `raiseDeg` down by as much, so that `focus` stays
+ * where it is on the screen: moves `lookAt` (the point looked at without that) to match. `orbitM`
+ * and `elevationDeg` are the camera's orbit round `focus` before it rose. The point stays as far in
+ * front of the camera on the ground as it was, so the view cannot turn round, whatever the zoom.
  */
-export function raisedLookNearerM(
+export function tiltRaisedLook(
   focus: Vec3,
   lookAt: Vec3,
   orbitM: number,
   elevationDeg: number,
   raiseDeg: number,
-): number {
-  if (raiseDeg === 0) return 0;
-  const lookY = lookAt.y - focus.y;
-  const lookZ = lookAt.z - focus.z;
+): void {
+  if (raiseDeg === 0) return;
   const before = degToRad(elevationDeg);
   const raised = degToRad(elevationDeg + raiseDeg);
-  const pitch = Math.atan2(orbitM * Math.sin(before) - lookY, orbitM * Math.cos(before) - lookZ);
-  const reachM = (orbitM * Math.sin(raised) - lookY) / Math.tan(pitch + degToRad(raiseDeg));
-  return orbitM * Math.cos(raised) - reachM - lookZ;
+  const reachM = orbitM * Math.cos(before) - (lookAt.z - focus.z);
+  const pitch = Math.atan2(orbitM * Math.sin(before) - (lookAt.y - focus.y), reachM);
+  lookAt.y = focus.y + orbitM * Math.sin(raised) - reachM * Math.tan(pitch + degToRad(raiseDeg));
+  lookAt.z = focus.z + orbitM * Math.cos(raised) - reachM;
 }
