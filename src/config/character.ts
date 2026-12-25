@@ -464,6 +464,12 @@ export const CHARACTER = {
      * stages 17 and 19C): by the share of night it keeps more of its opacity, ring and dark outline.
      */
     night: { idleOpacity: 0.8, outlineOpacity: 1 },
+    /**
+     * Behind a thing that hides it (`OCCLUDERS`: the coaster's posts, a stall, a house) the walking
+     * character is marked at any size, coming and going over `fadeS`. `lookAt` are the heights
+     * looked at, as shares of its own: shins, waist and head.
+     */
+    hidden: { fadeS: 0.3, lookAt: [0.2, 0.55, 0.9] },
   },
 
   /** The ring that appears where the visitor clicked (the snapped target). */

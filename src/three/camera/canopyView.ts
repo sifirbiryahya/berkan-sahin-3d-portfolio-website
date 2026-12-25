@@ -6,13 +6,18 @@ import { clamp } from "./rigMath";
 
 /**
  * The camera rising over a roof of the fun fair (`CAMERA.canopy`: the carousel's since stage 19C, the
- * fun house's and the circus tent's since 20D) when the line from it to the walking character would
+ * fun house's and the circus tent's since 20D, then the roller coaster's bow) when the line from it to the walking character would
  * pass through it. The camera is due south of the character
  * (azimuth 0), so only a roof south of the character can be in the way.
  */
 
 /** The activities with a view of their own, which this leaves alone. */
 const OWN_VIEW: readonly PlayerSim["activity"]["kind"][] = ["driving", "riding", "playing"];
+
+/** Does the camera follow the character's walk (not a ride, a vehicle or the balloon game)? */
+export function followsWalk(activity: PlayerSim["activity"]["kind"]): boolean {
+  return !OWN_VIEW.includes(activity);
+}
 
 /**
  * How many degrees higher the camera has to be than `elevationDeg` to see the character standing at
@@ -24,7 +29,7 @@ export function canopyRaiseDeg(
   elevationDeg: number,
   orbitM: number,
 ): number {
-  if (OWN_VIEW.includes(activity)) return 0;
+  if (!followsWalk(activity)) return 0;
   return Math.max(
     ...CAMERA.canopy.roofs.map((roof) => raiseOverDeg(roof, character, elevationDeg, orbitM)),
   );

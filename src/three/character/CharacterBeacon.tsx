@@ -4,9 +4,11 @@ import { Vector3, type Group, type MeshBasicMaterial } from "three";
 
 import { CAMERA } from "@/config/camera";
 import { CHARACTER } from "@/config/character";
+import { OCCLUDERS } from "@/config/occluders";
 import { FRAME_PRIORITY } from "@/config/scene";
 import { GROUND_Y } from "@/config/world";
 
+import { followsWalk } from "../camera/canopyView";
 import { getProbe, type SceneProbe } from "../core/probe";
 import { useReducedMotion } from "../core/useReducedMotion";
 import type { DayState } from "../world/timeOfDay";
@@ -18,6 +20,7 @@ import {
   metresPerPixel,
   screenHeightPx,
 } from "./beaconMath";
+import { hiddenShareStep, isHidden } from "./occlusion";
 import type { PlayerSim } from "./playerSim";
 
 const HALF = 1 / 2;
@@ -30,6 +33,7 @@ const TRIANGLE_INRADIUS_RATIO = HALF;
 const toCharacter = new Vector3();
 const forward = new Vector3();
 const middle = new Vector3();
+const feet = new Vector3();
 
 /**
  * A ring and a chevron of constant size on the screen that mark the character when the camera is
@@ -37,7 +41,8 @@ const middle = new Vector3();
  * pixel units and scaled by the metres one pixel covers at the character's depth; always facing the
  * camera; drawn through walls (the character may stand behind a house). Static under reduced
  * motion. It only shows below `CHARACTER.beacon.showBelowPx` of character height, so on a laptop
- * it is not there at all. At night (`day`) it stays stronger while idle.
+ * it is there only while the walking character is behind something (`OCCLUDERS`). At night (`day`) it
+ * stays stronger while idle.
  */
 export function CharacterBeacon({ sim, day }: { sim: PlayerSim; day?: DayState | undefined }) {
   const { beacon, body, scale } = CHARACTER;
@@ -46,6 +51,8 @@ export function CharacterBeacon({ sim, day }: { sim: PlayerSim; day?: DayState |
   const probe = useRef<SceneProbe | null>(null);
   // How moving the character is, eased (see `beaconPresence`): an idle beacon is faint and small.
   const presence = useRef(0);
+  /** How far the mark of a character behind something has come in, 0..1. */
+  const hidden = useRef(0);
   const characterHeightM = body.heightM * scale;
 
   // The ring and the chevron each have a material (R3F owns and disposes them); both are faded here.
@@ -80,7 +87,12 @@ export function CharacterBeacon({ sim, day }: { sim: PlayerSim; day?: DayState |
       depth > camera.near
         ? screenHeightPx(characterHeightM, depth, size.height, CAMERA.fovDeg)
         : Infinity;
-    const share = sim.hidden ? 0 : beaconVisibility(heightPx);
+    feet.set(sim.follower.x, baseY, sim.follower.z);
+    const behind =
+      followsWalk(sim.activity.kind) &&
+      isHidden(feet, characterHeightM, camera.position, OCCLUDERS);
+    hidden.current = hiddenShareStep(hidden.current, behind, delta);
+    const share = sim.hidden ? 0 : Math.max(beaconVisibility(heightPx), hidden.current);
     node.visible = share > 0;
     if (probe.current) {
       const screen = probe.current.characterScreen;
