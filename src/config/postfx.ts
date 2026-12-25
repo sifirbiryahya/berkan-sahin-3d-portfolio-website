@@ -35,6 +35,12 @@ export const POSTFX = {
   /** Brightness multiplier of the window / lantern glass while the composer runs. */
   glassGain: 2.6,
 
+  /**
+   * When the frame rate raises the tier while the visitor is on the square, the glow and the dark
+   * corners come in evenly over this long, so the windows do not flare up in one frame.
+   */
+  easeInS: 1.2,
+
   /** Memory model (see `estimatePostFxMegabytes`): bytes per pixel of the half-float targets. */
   memory: {
     colorBytes: 8,

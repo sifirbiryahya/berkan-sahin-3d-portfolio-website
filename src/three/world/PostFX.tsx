@@ -1,11 +1,17 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { Bloom, EffectComposer, ToneMapping, Vignette } from "@react-three/postprocessing";
-import { ToneMappingMode, type EffectComposer as ComposerImpl } from "postprocessing";
-import { useEffect, useState } from "react";
+import {
+  ToneMappingMode,
+  type BloomEffect,
+  type EffectComposer as ComposerImpl,
+  type VignetteEffect,
+} from "postprocessing";
+import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { LIGHTING } from "@/config/lighting";
 import { POSTFX } from "@/config/postfx";
-import { FRAME_PRIORITY, SHADER_COMPILE_TIMEOUT_MS } from "@/config/scene";
+import { FRAME_PRIORITY, MAX_FRAME_DT_S, SHADER_COMPILE_TIMEOUT_MS } from "@/config/scene";
+import { rampShare } from "@/lib/ramp";
 import { useSceneStore } from "@/store/scene";
 
 import { canRenderHalfFloat } from "../core/halfFloat";
@@ -22,9 +28,8 @@ const TONE_MAPPING_MODE = {
  * Things that must hold exactly as long as the composer renders, and be undone when it goes:
  * - the renderer's counters are no longer reset by every pass (the composer renders several times
  *   per frame): they reset once per frame, so the probe still reports the whole frame;
- * - the glowing glass is brighter than the bloom threshold, so only it (and the sun) blooms.
  */
-function ComposerSession({ materials }: { materials: MaterialSet }) {
+function ComposerSession() {
   const getState = useThree((state) => state.get);
 
   useEffect(() => {
@@ -39,13 +44,45 @@ function ComposerSession({ materials }: { materials: MaterialSet }) {
     };
   }, [getState]);
 
-  useEffect(() => {
-    // The time of day writes the glass colour every frame and multiplies this gain in.
-    setGlassBloomGain(materials, POSTFX.glassGain);
-    return () => setGlassBloomGain(materials, 1);
-  }, [materials]);
-
   useFrame(({ gl }) => gl.info.reset(), FRAME_PRIORITY.postFxReset);
+
+  return null;
+}
+
+/** The look of the effects at `share` (0..1) of its strength. */
+function applyGlow(
+  materials: MaterialSet,
+  bloom: BloomEffect | null,
+  vignette: VignetteEffect | null,
+  share: number,
+): void {
+  // The time of day writes the glass colour every frame and multiplies this gain in.
+  setGlassBloomGain(materials, 1 + (POSTFX.glassGain - 1) * share);
+  if (bloom) bloom.intensity = POSTFX.bloom.intensity * share;
+  if (vignette) vignette.darkness = POSTFX.vignette.darkness * share;
+}
+
+interface GlowProps {
+  materials: MaterialSet;
+  bloom: RefObject<BloomEffect | null>;
+  vignette: RefObject<VignetteEffect | null>;
+  /** Come in over `POSTFX.easeInS` (the tier rose before the visitor's eyes), or be there at once. */
+  eased: boolean;
+}
+
+/**
+ * The look of the effects from the moment the composer draws: the glowing glass is brighter than the
+ * bloom threshold, so only it (and the sun) blooms, and the corners are darker. Put back when it goes.
+ */
+function Glow({ materials, bloom, vignette, eased }: GlowProps) {
+  const share = useRef(eased ? 0 : 1);
+
+  useEffect(() => () => setGlassBloomGain(materials, 1), [materials]);
+
+  useFrame((_, delta) => {
+    share.current = rampShare(share.current, true, Math.min(delta, MAX_FRAME_DT_S), POSTFX.easeInS);
+    applyGlow(materials, bloom.current, vignette.current, share.current);
+  }, FRAME_PRIORITY.timeOfDay);
 
   return null;
 }
@@ -92,6 +129,8 @@ function useComposerPrecompile(composer: ComposerImpl | null): boolean {
 
 export interface PostFXProps {
   materials: MaterialSet;
+  /** The tier rose while the square was on the screen: the effects come in slowly. */
+  eased: boolean;
 }
 
 /**
@@ -109,12 +148,14 @@ export interface PostFXProps {
  * The renderer's own tone mapping is switched off by the composer (it cannot apply to render
  * targets), so a ToneMapping effect closes the chain with the same operator and exposure.
  */
-export default function PostFX({ materials }: PostFXProps) {
+export default function PostFX({ materials, eased }: PostFXProps) {
   const ready = useSceneStore((state) => state.status === "ready");
   const gl = useThree((state) => state.gl);
   // The composer hands itself over once it is built (before that the ref value is not an object).
   const [composer, setComposer] = useState<ComposerImpl | null>(null);
   const compiled = useComposerPrecompile(composer);
+  const bloomEffect = useRef<BloomEffect>(null);
+  const vignetteEffect = useRef<VignetteEffect>(null);
 
   if (!ready || !canRenderHalfFloat(gl)) return null;
 
@@ -128,6 +169,7 @@ export default function PostFX({ materials }: PostFXProps) {
         multisampling={POSTFX.multisampling}
       >
         <Bloom
+          ref={bloomEffect}
           mipmapBlur
           intensity={bloom.intensity}
           luminanceThreshold={bloom.luminanceThreshold}
@@ -135,10 +177,13 @@ export default function PostFX({ materials }: PostFXProps) {
           radius={bloom.radius}
           levels={bloom.levels}
         />
-        <Vignette offset={vignette.offset} darkness={vignette.darkness} />
+        <Vignette ref={vignetteEffect} offset={vignette.offset} darkness={vignette.darkness} />
         <ToneMapping mode={TONE_MAPPING_MODE[LIGHTING.toneMapping]} />
       </EffectComposer>
-      {composer ? <ComposerSession materials={materials} /> : null}
+      {composer ? <ComposerSession /> : null}
+      {composer && compiled ? (
+        <Glow materials={materials} bloom={bloomEffect} vignette={vignetteEffect} eased={eased} />
+      ) : null}
     </>
   );
 }

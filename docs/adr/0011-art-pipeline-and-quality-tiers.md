@@ -72,3 +72,7 @@ Ayarlar paneli artık "Kalite" (Otomatik / Düşük / Orta / Yüksek) ve "Hareke
 - **Karar:** Yeni katmanın dokuları ve modelleri (bölgelerinkiler de) önce iner (`useResourceTier`, `tierDownload.ts`); eski dünya bu sürede bütünüyle ekranda kalır. Sonra dünya eskisi gibi değişir ve bölgeler ilk açılıştaki bekleme olmadan kurulur.
 - **Neden iki dünya birden değil:** Bölgeleri de eski dünyanın arkasında kurmak iki tam dünyayı bellekte tutardı; bu telefonlar için fazla. Bölgeler yalnız kurulum süresince yoktur.
 - **Bağlantı yoksa** eski dünya çalışmayı sürdürür ve uyarı konsola yazılır. Model kümesi eksik dosyada hata vermez, eksik gelir; bu yüzden içeriği denetlenir ve tek eksik model de başarısızlık sayılır. İndirme, ayar yeniden değişene kadar denenmez. İndirme sırasında yapılan ikinci seçim geçerli olur. İnmeyen efekt parçası (`PostFX`) sahneyi düşürmez.
+
+## Ek: parlama yavaş gelir (2026-12-26)
+
+- Kare hızı kaliteyi `high`'a yükseltince pencere ve lambalar tek karede parlıyordu. Artık parlama ve köşe karartması 1,2 saniyede gelir (`POSTFX.easeInS`). Yalnız ziyaretçi meydandayken olan yükselişte: odadan dönüşte ve `high` ile açılışta efektler baştan tamdır.

@@ -119,6 +119,9 @@ export function Experience({ tier, view }: ExperienceProps) {
     createDayState(hourForSetting(currentSettings().timeOfDay, new Date())),
   );
   const postFx = usePostProcessingEnabled(tier) && view === "square";
+  // The tier this view was opened with: effects that a later rise brings come in slowly.
+  const [opened, setOpened] = useState({ view, tier });
+  if (opened.view !== view) setOpened({ view, tier });
 
   return (
     <>
@@ -204,7 +207,7 @@ export function Experience({ tier, view }: ExperienceProps) {
       <RoomPrefetcher materials={materials} modelTier={buildTier} />
       {postFx ? (
         <Suspense fallback={null}>
-          <PostFX materials={materials} />
+          <PostFX materials={materials} eased={opened.tier !== tier} />
         </Suspense>
       ) : null}
       {DevTools ? (
