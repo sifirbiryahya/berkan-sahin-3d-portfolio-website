@@ -25,6 +25,8 @@ Drawing them as they are would cost a draw call per material and per model, far 
 8. **No brand on a picture.** The tiles are looked at after a bake. The hot dog cart's props carry real drink labels: their picture (`atlas.tiles.props`) is baked at 64 px, where the colours stay and no writing or logo can be read. A row whose licence asks for credit fails the bake when its source file names no author.
 9. `node scripts/bake-models.mjs --pack <pack>` bakes one pack for quick looks. It writes no credits and no sizes; a full run closes the work.
 10. **`lowDrop`: small parts the low version leaves out** (both GLB routes; materials or nodes). The simplifier shares a phone's few triangles by size, so the tent's 175 bulbs and the coaster's joint balls took most of them: the tent lost its stripes, the fun house its door. The parts are left out before the simplification, after the model is placed, so the low version stands exactly where the full one does.
+11. **`atlas.covers`: writing painted into a picture** (stage 19). A row names rectangles of a source picture (0..1) and what covers them: a plain colour or another place of the same picture, so stripes go on. "TICKETS", "THE CLAW" and the ticket booth's logos went this way; the fair's signs are Turkish and written with our own bulbs (`config/lunapark/signs.ts`), so they need no picture and light up at night.
+12. **`lowThicken`: posts too thin for a phone** (stage 19). A phone draws without antialiasing, so a post under a pixel wide looks dashed. The low version's named parts are pushed out along their normals; no triangle is added.
 
 ## Consequences
 

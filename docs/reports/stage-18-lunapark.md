@@ -69,11 +69,13 @@ Plan: `docs/plans/stage-18-lunapark.md`. Kararlar: ADR-0024 (lunapark modelleri)
 
 ## Açık kalanlar (sonraki plana)
 
+Bu maddeler Aşama 19'da ele alındı (`docs/reports/stage-19-fair-polish.md`).
+
 Tasarım, sahibin tercihine bağlı:
 
 1. İngilizce tabelalar: "FUN HOUSE", "CIRCUS", "TICKETS", "THE CLAW", "BASKETBALL". Türkçesi yazılabilir ya da yazılar silinebilir.
 2. Yollar taş değil düz krem rengi görünüyor: taş dokusu ve daha koyu ton.
-3. Basket makinesi parlak kırmızı-pembe, sitenin renklerine uymuyor.
+3. Basket makinesi parlak kırmızı-pembe, sitenin renklerine uymuyor. **Sahibin kararı (2026-12-24): olduğu gibi kalır.**
 
 Görsel ve kullanım:
 

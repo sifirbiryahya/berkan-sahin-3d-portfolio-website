@@ -155,3 +155,11 @@ CC0 glTF modellerle oda eşyaları (Poly Haven: masa, sandalye, fıçı, fener) 
 
 - **Neden:** Mobilyayı modele çevirmek odanın yerleşimini, gezinme engellerini ve çevrimdışı sayfa görsellerini etkiler. Modeller indirme boyutu da ekler (model başına 1k dokuyla yaklaşık 0,5 MB, küçültülerek yaklaşık 0,15 MB).
 - **Yol hazır:** Yeni bağımlılık gerekmez. Dokular projedeki `sharp` ile küçültülür, yükleme three'nin GLTFLoader'ıyla yapılır.
+
+## Ek: gökyüzü ışığı takılmadan yapılır (Aşama 19, 2026-12-25)
+
+- **Sorun:** Sahne açıldıktan 1,5 saniye sonra ekran 0,8 saniye donuyordu. Profil, sürenin tek bir gölgelendiricide geçtiğini gösterdi: three'nin ışığı süzen programı (`PMREMGGXConvolution`) ana iş parçacığında derleniyordu.
+- **Karar:** Sahne hazır olunca aynı programlar tarayıcının paralel derlemesiyle önceden derlenir (`environmentWarmup.ts`), ışık ancak bitince hesaplanır. three bu malzemeleri dışarı vermez; bu yüzden çizmeyen, yalnızca neyin çizileceğini not eden bir vekil renderer kullanılır (`recordDrawn`). Yalnız herkese açık renderer çağrılarına dayanır, three'nin iç alan adlarına dokunmaz.
+- **Yedek yol:** Paralel derlemesi olmayan tarayıcıda ışık eskisi gibi `deferS` sonra yapılır.
+- **Bölgeler de** gölgelendiricileri derlenmeden gösterilmez (`Districts.tsx`, `precompileAsync`; en çok `SHADER_COMPILE_TIMEOUT_MS` beklenir). three'nin `compileAsync`'i her malzemenin yalnız son programını bekler ve beklerken silinen bir malzemede yakalanamayan bir hata atar; bu yüzden derleme `compile` ile başlatılır, programları `programsReady` bekler.
+- **Sonuç:** Hazır olduktan sonraki en uzun kare telefonda 0,83 sn yerine 0,13 sn, masaüstünde 0,89 sn yerine 0,13 sn (bu bilgisayarda, soğuk gölgelendirici önbelleğiyle). three yükseltilince `environmentWarmup.test.ts` süzgecin hâlâ yakalandığını denetler.

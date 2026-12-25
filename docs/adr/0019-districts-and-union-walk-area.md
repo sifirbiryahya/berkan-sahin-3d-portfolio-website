@@ -684,3 +684,10 @@ Denetim üretim derlemesinde, GPU'lu tarayıcıda ve `?quality=medium` ile yapı
   - işaret bir sayı da olabilir: o ağın kendi sınırı, metre (spor aletlerinin hareketli parçaları ve tezgâhın balonları 35 m);
   - her sınır kalite katmanının payıyla çarpılır (`QUALITY[tier].detailReach`: `low` 0,6, ötekiler 1). Meydanın küçük süsleri de bu payı kullanır.
 - **Çok uzak kamera** (`CAMERA.wideView`: takip edilen noktadan 125 m'den uzak) hiçbir küçük ayrıntıyı çizmez: o mesafede bir iki pikseldirler. Yalnız dar ekranda, uzaklaştırınca olur.
+
+## Ek: aşama 19, telefonda uzak görünüm ve zemin parçaları (2026-12-25)
+
+- **Uzak evler tek parça.** `low` katmanda dört ev 100 m'den öteden iki ağla çizilir (`createFarHouses`, `world/farDetail.ts`): biri düz renkli, biri cam. Evlerin kendi ağları gizlenir; kapı, etiket ve tıklama etkilenmez. Dik tutulan telefonda eşik kamerayla büyür, orada hiç değişmez.
+- **Uzaktan bir piksel kalanlar gizlenir:** meydanın kır çiçekleri (115 m) ve bahçenin küçük modelleri (90 m), yalnız `low`.
+- **Sonuç:** yan tutulan telefonda lunapark 119 çağrı / 158 bin üçgen yerine 94 / 147 bin.
+- **Zemin parçaları (`shell.floor.patches`).** Bir bölge zemininin üstüne aynı malzemeyle başka renkte kutu ve daire koyabilir. Lunaparkın yolları böyle taş dokusu aldı; zemin ağına katıldıkları için ek çağrı yok.
