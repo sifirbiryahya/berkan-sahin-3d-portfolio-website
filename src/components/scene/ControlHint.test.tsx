@@ -2,6 +2,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { INTERACTION } from "@/config/interaction";
+import { useBarMenuStore } from "@/store/barMenu";
 import { useInteractionStore } from "@/store/interaction";
 import { useSceneStore } from "@/store/scene";
 import { resetSettingsStoreForTests, useSettingsStore } from "@/store/settings";
@@ -108,5 +109,18 @@ describe("ControlHint", () => {
     expect(screen.getByTestId("control-hint").parentElement?.className).toContain(
       "bottom-[calc(var(--square-bar-offset)+0.5rem)]",
     );
+  });
+});
+
+describe("ControlHint and the districts list", () => {
+  it("goes while the list is open, which would lie over it", () => {
+    useSceneStore.getState().setStatus("ready");
+    render(<ControlHint />);
+
+    act(() => useBarMenuStore.getState().setDistrictListOpen(true));
+    expect(screen.getByTestId("control-hint")).toHaveAttribute("data-visible", "false");
+
+    act(() => useBarMenuStore.getState().reset());
+    expect(screen.getByTestId("control-hint")).toHaveAttribute("data-visible", "true");
   });
 });

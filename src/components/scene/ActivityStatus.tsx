@@ -131,62 +131,69 @@ export function ActivityStatus() {
           Below the `lg` width the bar reaches the group's corner: while the "Bölgeler" list is open
           the group is invisible (not drawn, not focusable) instead of showing through the glass. It
           stays mounted, so nothing is handed the focus as if it had gone. */}
-      <div
-        data-activity-group
-        className={[
-          // With large text the buttons go one above the other instead of off the screen (WCAG 1.4.4).
-          "pointer-events-none fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(7rem,calc(var(--safe-bottom)+6.5rem))] z-(--z-raised) flex max-w-[calc(100vw-1.5rem)] flex-wrap items-end justify-end gap-2 *:pointer-events-auto has-data-activity-name:[--activity-name-height:1.5rem] sm:right-[max(1rem,var(--safe-right))]",
-          districtListOpen ? "max-lg:invisible" : "",
-        ].join(" ")}
-      >
-        {/* Over the buttons, one above the other: a notice and the panel of the balloon game. They
+      {/* A box the size of the window: the container the variants of globals.css measure. */}
+      <div className="pointer-events-none fixed inset-0 z-(--z-raised) [container:screen/size]">
+        <div
+          data-activity-group
+          className={[
+            // With large text the buttons go one above the other instead of off the screen (WCAG 1.4.4).
+            "pointer-events-none absolute right-[max(0.75rem,var(--safe-right))] bottom-[max(7rem,calc(var(--safe-bottom)+6.5rem))] flex max-w-[calc(100vw-1.5rem)] flex-wrap items-end justify-end gap-2 *:pointer-events-auto has-data-activity-name:[--activity-name-height:1.5rem] sm:right-[max(1rem,var(--safe-right))] bar-icons:bottom-[max(5rem,calc(var(--safe-bottom)+4.5rem))]",
+            districtListOpen ? "max-lg:invisible" : "",
+          ].join(" ")}
+        >
+          {/* Over the buttons, one above the other: a notice and the panel of the balloon game. They
             end below the sound and settings buttons however tall the buttons under them are (large text,
-            WCAG 1.4.4): the panel then scrolls. */}
-        <div className="pointer-events-none! absolute right-0 bottom-full mb-2 flex max-h-[max(3.25rem,calc(100svh-100%-max(7rem,calc(var(--safe-bottom)+6.5rem))-4.5rem))] flex-col items-end gap-2 *:pointer-events-auto">
-          {notice !== null ? (
-            // The live region says it, this is for the eye.
+            WCAG 1.4.4): the panel then scrolls. On a low screen a notice stands beside
+            the buttons and the panel takes the top left corner. */}
+          <div className="pointer-events-none! absolute right-0 bottom-full mb-2 flex max-h-[max(3.25rem,calc(100svh-100%-max(7rem,calc(var(--safe-bottom)+6.5rem))-4.5rem))] flex-col items-end gap-2 *:pointer-events-auto low-screen:static low-screen:mb-0 low-screen:max-h-none">
+            {notice !== null ? (
+              // The live region says it, this is for the eye.
+              <GlassPanel
+                aria-hidden
+                data-activity-notice
+                padding="none"
+                className="w-max max-w-[min(20rem,calc(100vw-1.5rem))] px-3 py-2 text-sm text-foreground"
+              >
+                {notice}
+              </GlassPanel>
+            ) : null}
+            <BalloonGameHud />
+          </div>
+          <DistrictLoading />
+          <ActivityMenu />
+          {shown ? (
             <GlassPanel
-              aria-hidden
-              data-activity-notice
+              {...{ [STAND_UP_ATTRIBUTE]: "" }}
               padding="none"
-              className="w-max max-w-[min(20rem,calc(100vw-1.5rem))] px-3 py-2 text-sm text-foreground"
+              // Wide enough for the longest name, so "Aletler" does not move from one thing to the
+              // next; a share of the screen at most, so enlarged text does not widen it further.
+              className="flex min-w-[min(8.5rem,35vw)] flex-col p-1 icon-buttons:min-w-0 low-screen:p-0.5"
+              ref={standUpPanel}
             >
-              {notice}
+              {/* A long name is cut off instead of widening the group off a narrow screen. */}
+              <p
+                data-activity-name
+                lang={active?.labelLang}
+                className="max-w-40 self-center truncate px-2 pt-0.5 pb-1 text-xs font-semibold text-foreground-muted icon-buttons:max-w-28 lowest-screen:sr-only"
+              >
+                {active?.label}
+              </p>
+              <Button
+                ref={standUpButton}
+                variant="secondary"
+                size="md"
+                aria-label={active?.leave?.label ?? ACTIVITY_TEXT.standUpLabel}
+                leadingIcon={<PersonStanding aria-hidden className="size-4" />}
+                className="icon-buttons:px-3 low-screen:min-h-8"
+                onClick={standUp}
+              >
+                <span className="icon-buttons:sr-only">
+                  {active?.leave?.text ?? ACTIVITY_TEXT.standUp}
+                </span>
+              </Button>
             </GlassPanel>
           ) : null}
-          <BalloonGameHud />
         </div>
-        <DistrictLoading />
-        <ActivityMenu />
-        {shown ? (
-          <GlassPanel
-            {...{ [STAND_UP_ATTRIBUTE]: "" }}
-            padding="none"
-            // Wide enough for the longest name, so "Aletler" does not move from one thing to the
-            // next; a share of the screen at most, so enlarged text does not widen it further.
-            className="flex min-w-[min(8.5rem,35vw)] flex-col p-1"
-            ref={standUpPanel}
-          >
-            {/* A long name is cut off instead of widening the group off a narrow screen. */}
-            <p
-              data-activity-name
-              lang={active?.labelLang}
-              className="max-w-40 self-center truncate px-2 pt-0.5 pb-1 text-xs font-semibold text-foreground-muted"
-            >
-              {active?.label}
-            </p>
-            <Button
-              ref={standUpButton}
-              variant="secondary"
-              size="md"
-              aria-label={active?.leave?.label ?? ACTIVITY_TEXT.standUpLabel}
-              leadingIcon={<PersonStanding aria-hidden className="size-4" />}
-              onClick={standUp}
-            >
-              {active?.leave?.text ?? ACTIVITY_TEXT.standUp}
-            </Button>
-          </GlassPanel>
-        ) : null}
       </div>
     </>
   );

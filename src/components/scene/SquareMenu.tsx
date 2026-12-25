@@ -45,7 +45,7 @@ function BarItem({ target, href, label, walkLabel, Icon, current = false }: BarI
         {...handlers}
       >
         <Icon aria-hidden className="size-5 shrink-0 text-secondary" />
-        <span>{label}</span>
+        <span className="bar-icons:sr-only">{label}</span>
       </Link>
     </li>
   );
@@ -63,39 +63,42 @@ const ICON_BY_HOUSE: Record<HouseId, LucideIcon> = HOUSE_ICONS;
 export function SquareMenu() {
   const pathname = usePathname();
   return (
-    <nav
-      id={SQUARE_MENU_ID}
-      // The second skip link ("3D meydanı atla") lands here; focus moves to the bar, not to a link.
-      tabIndex={-1}
-      aria-label={INTERACTION_TEXT.navLabel}
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-(--z-sticky) flex justify-center px-[max(0.75rem,var(--safe-left))] pt-3 pb-[max(0.75rem,var(--safe-bottom))] outline-none sm:px-[max(1rem,var(--safe-left))] sm:pt-4 sm:pb-[max(1rem,var(--safe-bottom))]"
-    >
-      <GlassPanel
-        padding="none"
-        className="pointer-events-auto w-full max-w-3xl p-1.5 min-[360px]:p-2"
+    // A box the size of the window: the container the bar's `bar-*` variants measure (globals.css).
+    <div className="pointer-events-none fixed inset-0 z-(--z-sticky) [container:screen/size]">
+      <nav
+        id={SQUARE_MENU_ID}
+        // The second skip link ("3D meydanı atla") lands here; focus moves to the bar, not to a link.
+        tabIndex={-1}
+        aria-label={INTERACTION_TEXT.navLabel}
+        className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center px-[max(0.75rem,var(--safe-left))] pt-3 pb-[max(0.75rem,var(--safe-bottom))] outline-none sm:px-[max(1rem,var(--safe-left))] sm:pt-4 sm:pb-[max(1rem,var(--safe-bottom))]"
       >
-        <ul className="flex gap-1">
-          <BarItem
-            target="home"
-            href={ROUTES.square}
-            label={INTERACTION_TEXT.homeLabel}
-            walkLabel={HOME_LINK_LABEL}
-            Icon={HomeIcon}
-            current={pathname === SCENE_ROUTE}
-          />
-          {HOUSES.map((house) => (
+        <GlassPanel
+          padding="none"
+          className="pointer-events-auto w-full max-w-3xl p-1.5 min-[360px]:p-2"
+        >
+          <ul className="flex gap-1">
             <BarItem
-              key={house.id}
-              target={house.id}
-              href={house.href}
-              label={house.label}
-              walkLabel={houseLinkLabel(house.label)}
-              Icon={ICON_BY_HOUSE[house.id]}
+              target="home"
+              href={ROUTES.square}
+              label={INTERACTION_TEXT.homeLabel}
+              walkLabel={HOME_LINK_LABEL}
+              Icon={HomeIcon}
+              current={pathname === SCENE_ROUTE}
             />
-          ))}
-          <DistrictMenu />
-        </ul>
-      </GlassPanel>
-    </nav>
+            {HOUSES.map((house) => (
+              <BarItem
+                key={house.id}
+                target={house.id}
+                href={house.href}
+                label={house.label}
+                walkLabel={houseLinkLabel(house.label)}
+                Icon={ICON_BY_HOUSE[house.id]}
+              />
+            ))}
+            <DistrictMenu />
+          </ul>
+        </GlassPanel>
+      </nav>
+    </div>
   );
 }

@@ -61,6 +61,8 @@ export const BALLOON_TEXT = {
   /** How to throw; left out on a low window, where the panel would cover the balloons. */
   hintControls: "Balonlara tıkla, dokun ya da yön tuşları ve Enter ile seç.",
   hintGoal: `${BALLOON_RULES.seconds} saniyede ${BALLOON_RULES.darts} okla ${BALLOON_RULES.toWin} balon vurursan ayıcık senin.`,
+  /** Opens what a tight screen leaves out of the panel: how to play and the clock switch. */
+  details: "Nasıl oynanır ve süre ayarı",
   untimed: "Süresiz oyna",
   won: "Tebrikler! Peluş ayıcık kazandın.",
   lostDarts: "Oklar bitti. Yeniden dene!",

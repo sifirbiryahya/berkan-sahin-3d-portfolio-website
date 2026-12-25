@@ -101,10 +101,10 @@ export function DistrictMenu() {
   if (!walks || OPEN_DISTRICTS.length === 0) return null;
 
   return (
-    // Below 400 px the bar has six entries in little room: this one shows its icon only.
+    // In a narrow bar (six entries in little room) this one shows its icon only.
     <li
       ref={item}
-      className="relative flex w-12 flex-none min-[400px]:w-auto min-[400px]:min-w-0 min-[400px]:flex-1"
+      className="relative flex min-w-0 flex-1 bar-small:w-12 bar-small:flex-none bar-icons:w-auto bar-icons:flex-1"
     >
       <button
         ref={toggle}
@@ -116,7 +116,7 @@ export function DistrictMenu() {
         onClick={() => setOpen((value) => !value)}
       >
         <Signpost aria-hidden className="size-5 shrink-0 text-secondary" />
-        <span className="max-[399px]:sr-only">{DISTRICT_TEXT.menuLabel}</span>
+        <span className="bar-small:sr-only bar-icons:sr-only">{DISTRICT_TEXT.menuLabel}</span>
       </button>
       <GlassPanel
         padding="none"

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { INTERACTION, INTERACTION_TEXT } from "@/config/interaction";
 import { cx } from "@/lib/cx";
+import { useBarMenuStore } from "@/store/barMenu";
 import { useInteractionStore } from "@/store/interaction";
 import { useSceneStore } from "@/store/scene";
 import { useSettingsStore } from "@/store/settings";
@@ -22,6 +23,8 @@ export function ControlHint() {
   // "Kontrol ipuçları" in the settings: switched off, the hint never shows.
   const hintsOn = useSettingsStore((state) => state.hints);
   const coarse = useCoarsePointer();
+  // The "Bölgeler" list opens over the hint: the hint goes while the list is up.
+  const listOpen = useBarMenuStore((state) => state.districtListOpen);
   const [expired, setExpired] = useState(false);
 
   useEffect(() => {
@@ -31,7 +34,7 @@ export function ControlHint() {
   }, [ready]);
 
   if (!ready || !hintsOn) return null;
-  const visible = !dismissed && !expired;
+  const visible = !dismissed && !expired && !listOpen;
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--square-bar-offset)+0.5rem)] z-(--z-raised) flex justify-center px-4">
       <GlassPanel

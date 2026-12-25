@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   BALLOON_COUNT,
@@ -141,5 +141,33 @@ describe("the balloon game's panel", () => {
       for (let s = 0; s < BALLOON_RULES.seconds; s += 1) store().passSecond();
     });
     expect(status()).toBe(BALLOON_TEXT.lostTime);
+  });
+});
+
+describe("the panel where there is no room (stage 20)", () => {
+  const details = () => screen.getByRole("button", { name: BALLOON_TEXT.details });
+
+  it("opens the rest behind a button, and Escape closes it without leaving the stall", () => {
+    openGame();
+    const leave = vi.fn();
+    document.addEventListener("keydown", (event) => !event.defaultPrevented && leave(), {
+      once: true,
+    });
+    expect(details()).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(details());
+    expect(details()).toHaveAttribute("aria-expanded", "true");
+    expect(document.getElementById(details().getAttribute("aria-controls") ?? "")).not.toBeNull();
+
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(details()).toHaveAttribute("aria-expanded", "false");
+    expect(details()).toHaveFocus();
+    expect(leave).not.toHaveBeenCalled();
+  });
+
+  it("has no such button once the game is under way: there is nothing more to show", () => {
+    openGame();
+    shootAll([null]);
+    expect(screen.queryByRole("button", { name: BALLOON_TEXT.details })).not.toBeInTheDocument();
   });
 });

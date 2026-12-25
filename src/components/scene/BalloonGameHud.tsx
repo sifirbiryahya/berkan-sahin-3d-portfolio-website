@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 
 import { Button } from "@/components/ui/Button";
 import { GlassPanel } from "@/components/ui/GlassPanel";
-import { RotateCcw } from "@/components/ui/icons";
+import { ChevronDown, RotateCcw } from "@/components/ui/icons";
 import {
   BALLOON_COUNT,
   BALLOON_RULES,
@@ -116,7 +116,7 @@ function BalloonGrid({ game }: { game: BalloonGame }) {
                 onKeyDown={onKeyDown}
                 onClick={() => useBalloonGameStore.getState().shoot(index)}
                 // Narrower where the panel is, or with large text; never under 24 px (WCAG 2.5.8).
-                className="flex h-11 w-11 min-w-[24px] items-center justify-center rounded-lg border border-border text-sm font-semibold text-foreground"
+                className="flex h-11 w-11 min-w-[24px] items-center justify-center rounded-lg border border-border text-sm font-semibold text-foreground low-screen:h-[max(24px,1.5rem)] low-screen:w-[max(24px,1.75rem)]"
               >
                 <span
                   aria-hidden
@@ -142,14 +142,18 @@ function BalloonGrid({ game }: { game: BalloonGame }) {
  * once it is over, and the balloons as buttons for the keyboard. It stands over the "Aletler" and
  * "Çık" buttons while the character is at the stall. What happens is said by a polite live region
  * (the panel's own numbers are not live). The clock can be turned off before the first dart
- * (WCAG 2.2.1).
+ * (WCAG 2.2.1). Where there is no room (large text, a small or very low screen) it falls to the
+ * one line of numbers, and how to play and the clock switch open behind a button (stage 20).
  */
 export function BalloonGameHud() {
   const ready = useSceneStore((state) => state.status === "ready");
   const open = useBalloonGameStore((state) => state.open);
   const game = useBalloonGameStore((state) => state.game);
   const [message, setMessage] = useState({ text: "", id: 0 });
+  const [expanded, setExpanded] = useState(false);
   const untimedId = useId();
+  const detailsId = useId();
+  const disclosure = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const again = useRef<HTMLButtonElement>(null);
   const shown = ready && open;
@@ -161,6 +165,7 @@ export function BalloonGameHud() {
     () =>
       useBalloonGameStore.subscribe((state, previous) => {
         if (state.open !== previous.open) {
+          setExpanded(false);
           // Nothing of the last visit is left to be read.
           setMessage((last) => ({ text: "", id: last.id + 1 }));
           return;
@@ -171,6 +176,19 @@ export function BalloonGameHud() {
       }),
     [],
   );
+
+  // Escape closes the opened part first; in the capture phase, so it does not also leave the stall.
+  useEffect(() => {
+    if (!expanded || !shown) return undefined;
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      setExpanded(false);
+      disclosure.current?.focus();
+    };
+    document.addEventListener("keydown", onKeyDown, { capture: true });
+    return () => document.removeEventListener("keydown", onKeyDown, { capture: true });
+  }, [expanded, shown]);
 
   // Chosen from the "Aletler" menu with the keyboard: the focus goes on to the balloons.
   useEffect(() => {
@@ -217,18 +235,40 @@ export function BalloonGameHud() {
           // Under a low window's top (200% to 400% zoom) it scrolls instead of running off the
           // screen: the floor is what is left above the buttons in a window 256 px high (WCAG 1.4.10).
           // On a wide, low screen it is narrower and tighter, so the balloons stand beside it
-          // (`BALLOON_CAMERA.side`), and ends under the sound and settings buttons.
-          className="flex max-h-[max(3.25rem,calc(100svh-13rem))] min-h-0 w-[min(20rem,calc(100vw-1.5rem))] flex-col items-center gap-2 overflow-y-auto px-3 py-2.5 text-sm low-side:max-h-[max(3.25rem,calc(100svh-17rem))] low-side:w-64 low-side:gap-1 low-side:py-1.5 low-side:text-xs [@media(max-height:20rem)]:py-0.5"
+          // (`BALLOON_CAMERA.side`), and ends under the sound and settings buttons. On a screen too
+          // low for that with its text size, it takes the top left corner (the name card is away
+          // during the game), over the balloons.
+          className={cx(
+            "flex max-h-[max(3.25rem,calc(100svh-13rem))] min-h-0 w-[min(20rem,calc(100vw-1.5rem))] flex-col items-center gap-2 overflow-y-auto px-3 py-2.5 text-sm low-side:max-h-[max(3.25rem,calc(100svh-17rem))] low-side:w-64 low-side:gap-1 low-side:py-1.5 low-side:text-xs [@media(max-height:20rem)]:py-0.5",
+            "tight:gap-1 tight:py-1.5 tight:text-xs",
+            "low-screen:fixed low-screen:top-3 low-screen:left-[max(0.75rem,var(--safe-left))] low-screen:max-h-[calc(100cqh-5.5rem)] low-screen:w-auto low-screen:max-w-[calc(100cqw-12rem)]",
+            expanded && "low-screen:w-[min(20rem,calc(100cqw-12rem))]",
+          )}
         >
-          <dl className="flex w-full flex-wrap justify-between gap-x-3">
-            <Stat label={BALLOON_TEXT.time}>
-              {game.timed ? clock(game.secondsLeft) : BALLOON_TEXT.untimedValue}
-            </Stat>
-            <Stat label={BALLOON_TEXT.darts}>{game.dartsLeft}</Stat>
-            <Stat label={BALLOON_TEXT.hits}>
-              {hitsOf(game)}/{toWin}
-            </Stat>
-          </dl>
+          <div className="flex w-full items-center gap-2">
+            <dl className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-3">
+              <Stat label={BALLOON_TEXT.time}>
+                {game.timed ? clock(game.secondsLeft) : BALLOON_TEXT.untimedValue}
+              </Stat>
+              <Stat label={BALLOON_TEXT.darts}>{game.dartsLeft}</Stat>
+              <Stat label={BALLOON_TEXT.hits}>
+                {hitsOf(game)}/{toWin}
+              </Stat>
+            </dl>
+            {game.phase === "ready" ? (
+              <button
+                ref={disclosure}
+                type="button"
+                aria-label={BALLOON_TEXT.details}
+                aria-expanded={expanded}
+                aria-controls={detailsId}
+                onClick={() => setExpanded((value) => !value)}
+                className="hidden size-8 shrink-0 place-items-center rounded-lg border border-border text-secondary tight:inline-grid"
+              >
+                <ChevronDown aria-hidden className={cx("size-4", expanded && "rotate-180")} />
+              </button>
+            ) : null}
+          </div>
           {result !== null ? (
             <>
               <p className="text-center font-semibold text-foreground">{result}</p>
@@ -244,7 +284,7 @@ export function BalloonGameHud() {
             </>
           ) : null}
           {game.phase === "ready" ? (
-            <>
+            <div id={detailsId} className={cx("contents", !expanded && "tight:hidden")}>
               <p className="text-foreground-muted">
                 <span className="[@media(max-height:26rem)]:hidden">
                   {BALLOON_TEXT.hintControls}{" "}
@@ -267,7 +307,7 @@ export function BalloonGameHud() {
                 />
                 <span id={`${untimedId}-label`}>{BALLOON_TEXT.untimed}</span>
               </label>
-            </>
+            </div>
           ) : null}
           <BalloonGrid game={game} />
         </GlassPanel>

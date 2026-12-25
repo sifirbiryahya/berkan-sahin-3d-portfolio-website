@@ -173,7 +173,7 @@ export function ActivityMenu() {
   return (
     // Not positioned itself: the list is placed against the whole floating group (with "Kalk").
     <div ref={item}>
-      <GlassPanel padding="none" className="p-1">
+      <GlassPanel padding="none" className="p-1 low-screen:p-0.5">
         <Button
           ref={toggle}
           variant="secondary"
@@ -182,9 +182,10 @@ export function ActivityMenu() {
           aria-controls={listId}
           {...{ [ACTIVITY_MENU_ATTRIBUTE]: "" }}
           leadingIcon={<Gamepad2 aria-hidden className="size-4" />}
+          className="icon-buttons:px-3 low-screen:min-h-8"
           onClick={() => setOpen((value) => !value)}
         >
-          {ACTIVITY_TEXT.menuLabel}
+          <span className="icon-buttons:sr-only">{ACTIVITY_TEXT.menuLabel}</span>
         </Button>
       </GlassPanel>
       <GlassPanel ref={panel} padding="none" hidden={!shown} className={LIST_PANEL_CLASS}>
