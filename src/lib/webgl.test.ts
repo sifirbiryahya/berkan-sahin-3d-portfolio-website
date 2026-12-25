@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { WEBGL_PROBE } from "@/config/ui";
+
 import { canCreateWebGL2, type CanvasFactory } from "./webgl";
 
 function factoryWith(getContext: (kind: string) => unknown): CanvasFactory {
@@ -62,5 +64,34 @@ describe("webgl2Supported", () => {
     resetWebgl2Cache();
     expect(webgl2Supported()).toBe(false);
     expect(createElement).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("probeWebgl2WhenIdle", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("asks at an idle moment, no later than the limit, and can be cancelled", async () => {
+    const createElement = vi.fn(() => ({ getContext: () => null }));
+    vi.stubGlobal("document", { createElement });
+    const request = vi.fn<(task: () => void, options: { timeout: number }) => number>(() => 7);
+    const cancelIdle = vi.fn();
+    vi.stubGlobal("window", { requestIdleCallback: request, cancelIdleCallback: cancelIdle });
+    const { probeWebgl2WhenIdle, resetWebgl2Cache, webgl2Known } = await import("./webgl");
+    resetWebgl2Cache();
+    const done = vi.fn();
+
+    const cancel = probeWebgl2WhenIdle(done);
+    expect(createElement).not.toHaveBeenCalled();
+    expect(request.mock.calls[0]?.[1]).toEqual({ timeout: WEBGL_PROBE.timeoutMs });
+
+    request.mock.calls[0]?.[0]();
+    expect(webgl2Known()).toBe(true);
+    expect(done).toHaveBeenCalledOnce();
+
+    cancel();
+    expect(cancelIdle).toHaveBeenCalledWith(7);
+    resetWebgl2Cache();
   });
 });
