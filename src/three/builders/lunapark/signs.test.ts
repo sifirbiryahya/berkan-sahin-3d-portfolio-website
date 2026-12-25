@@ -54,8 +54,8 @@ describe("addFairSigns", () => {
     expect(texts(LOW_SCALE)).toEqual(["MISIR"]);
   });
 
-  it("writes the tent's and the ticket booth's names larger on the low tier", () => {
-    for (const id of ["tent", "ticket-booth"]) {
+  it("writes the small names of the models larger on the low tier", () => {
+    for (const id of ["tent", "ticket-booth", "claw"]) {
       const face = FAIR_SIGNS.find(({ place }) => place === id)?.faces[0];
       if (!face) throw new Error(`no sign on ${id}`);
       const full = faceFor(face, 1).sign.dotSpacingM;

@@ -109,7 +109,7 @@ export const FAIR_SIGNS: readonly FairSign[] = [
       },
     ],
   },
-  // On the banner over the claw machine's glass.
+  // On the banner over the claw machine's glass; a phone has it on a board over the roof.
   {
     place: "claw",
     faces: [
@@ -118,6 +118,13 @@ export const FAIR_SIGNS: readonly FairSign[] = [
         yawDeg: 0,
         sign: { text: "KAPMACA", dotSpacingM: 0.023, dotRadiusM: 0.012, color: LIGHT },
         solid: true,
+        low: {
+          scale: 3.4,
+          at: { x: 0, y: 3, z: 0.2 },
+          yawDeg: 35,
+          board: { width: 3.5, height: 0.8, thickness: 0.08 },
+          postsM: 0.45,
+        },
       },
     ],
   },
