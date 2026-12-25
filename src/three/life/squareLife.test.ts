@@ -331,6 +331,17 @@ describe("using an apparatus (docs/adr/0019, 12C)", () => {
     expect(life.completed?.count).toBe(1);
   });
 
+  it("ends at the exit at once when reduced motion is asked for half way", () => {
+    const { sim, life } = startSlide();
+    for (let t = 0; t < 1; t += DT) stepActivity(sim, life, DT, false);
+    expect(sim.activity.kind).toBe("using");
+    stepActivity(sim, life, DT, true);
+    expect(sim.activity.kind).toBe("none");
+    expect(sim.mount).toBeNull();
+    expect(sim.follower.x).toBeCloseTo(life.apparatus.get("slide")?.exit.x ?? NaN, 6);
+    expect(life.completed?.count).toBe(1);
+  });
+
   it("a walk started elsewhere breaks it off and the body stays on that walk", () => {
     const { sim, life } = startSlide();
     for (let t = 0; t < 2; t += DT) stepActivity(sim, life, DT, false);
@@ -538,6 +549,23 @@ describe("driving the boat (stage 12E)", () => {
   it("is seated at once under reduced motion", () => {
     const { sim } = boarded(true);
     expect(drivingOf(sim).phase).toBe("driving");
+  });
+
+  it("takes its seat at once when reduced motion is asked for while it boards", () => {
+    const { sim, life } = boarded(false);
+    stepActivity(sim, life, DT, true);
+    expect(drivingOf(sim).phase).toBe("driving");
+  });
+
+  it("gets off at once when reduced motion is asked for on the way back", () => {
+    const { sim, life } = boarded(true);
+    sailTo(life, FAR);
+    standUp(sim, life, false);
+    expect(drivingOf(sim).phase).toBe("returning");
+    stepActivity(sim, life, DT, true);
+    expect(sim.activity.kind).toBe("none");
+    expect(isDocked(life.boat)).toBe(true);
+    atBoardingPoint(sim);
   });
 
   it("tells the boat's driver how to run it by the phase", () => {

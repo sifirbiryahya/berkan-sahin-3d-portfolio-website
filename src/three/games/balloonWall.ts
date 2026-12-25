@@ -77,9 +77,10 @@ export function balloonSize(index: number, wall: BalloonWall): number {
 
 const middle: Vec3 = { x: 0, y: 0, z: 0 };
 
-function land(wall: BalloonWall): void {
+/** The dart gets there: its balloon bursts (`atOnce`: is simply gone, under reduced motion). */
+function land(wall: BalloonWall, atOnce = false): void {
   const { dart } = wall;
-  if (dart.balloon !== null) wall.popS[dart.balloon] = 0;
+  if (dart.balloon !== null) wall.popS[dart.balloon] = atOnce ? pop.seconds : 0;
   dart.flownS = -1;
 }
 
@@ -108,7 +109,8 @@ export function stepWall(
   }
   if (dart.flownS >= 0) {
     dart.flownS += dt;
-    if (dart.flownS >= DART.flightS) land(wall);
+    // Under reduced motion no dart is seen in the air, also one thrown before it was asked for.
+    if (reducedMotion || dart.flownS >= DART.flightS) land(wall, reducedMotion);
   }
   if (shot.count < wall.seenShot) resetWall(wall);
   if (shot.count > wall.seenShot) {
@@ -121,10 +123,7 @@ export function stepWall(
     dart.to.x = to.x;
     dart.to.y = to.y;
     dart.to.z = to.z;
-    if (reducedMotion) {
-      land(wall);
-      if (shot.balloon !== null) wall.popS[shot.balloon] = pop.seconds;
-    }
+    if (reducedMotion) land(wall, true);
   }
   const goal = sliding && !reducedMotion ? 1 : 0;
   const step = dt / slide.periodS;

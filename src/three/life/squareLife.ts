@@ -1126,6 +1126,10 @@ export function stepActivity(
     return;
   }
   activity.elapsedS += dt;
+  // Reduced motion asked for while the body slides onto a seat: it is on it at once (stage 20D).
+  const sits =
+    activity.kind === "seated" || activity.kind === "driving" || activity.kind === "riding";
+  if (reducedMotion && sits) activity.elapsedS = Math.max(activity.elapsedS, SEATING.sitDownS);
   if (activity.kind === "petting") {
     if (activity.elapsedS >= PETTING.seconds) endActivity(sim, life, reducedMotion);
     return;
@@ -1134,6 +1138,11 @@ export function stepActivity(
     const runtime = life.apparatus.get(activity.apparatusId);
     if (!runtime) {
       endActivity(sim, life, reducedMotion);
+      return;
+    }
+    // Asked for less motion half way: off at once, as if it had been taken that way.
+    if (reducedMotion) {
+      finishUsing(sim, life, runtime);
       return;
     }
     const sample = placeOnRoute(sim, runtime, activity.elapsedS);
@@ -1146,7 +1155,9 @@ export function stepActivity(
     return;
   }
   if (activity.kind === "driving") {
-    if (stepDriving(sim, life, activity, dt)) endActivity(sim, life, reducedMotion);
+    // The way back is the vehicle's own movement: with less motion it is not watched ("İn").
+    const skipReturn = reducedMotion && activity.phase === "returning";
+    if (skipReturn || stepDriving(sim, life, activity, dt)) endActivity(sim, life, reducedMotion);
     return;
   }
   if (activity.kind === "riding") {

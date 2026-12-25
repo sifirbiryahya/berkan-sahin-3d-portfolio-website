@@ -287,6 +287,37 @@ export function stopPlayer(sim: PlayerSim): void {
   sim.target.z = sim.follower.z;
 }
 
+/** No way left to go (shared: `startPath` only reads it). */
+const NO_WAY: readonly GroundPoint[] = [];
+
+/**
+ * Less motion asked for in the middle of one (stage 20D): a walk under way ends where it was going,
+ * facing the way it would have come in, and a turn on the spot is done at once. It is the same walk,
+ * arrived (no counter changes), so what waits at its end still happens. A walk asked for from now
+ * on is placed by `moveOrPlace`; a walk by the keys is the visitor's own and goes on.
+ */
+export function finishMotion(sim: PlayerSim): void {
+  const { follower } = sim;
+  if (follower.moving) {
+    const { waypoints, next } = follower;
+    const end = waypoints[waypoints.length - 1];
+    if (end) {
+      // The last stretch starts at the waypoint before the end, or where the walker is, if on it.
+      const from = (waypoints.length - 2 >= next && waypoints[waypoints.length - 2]) || follower;
+      if (end.x !== from.x || end.z !== from.z) {
+        follower.yaw = Math.atan2(end.x - from.x, end.z - from.z);
+      }
+      follower.x = end.x;
+      follower.z = end.z;
+    }
+    startPath(follower, NO_WAY);
+  }
+  if (sim.turnTo !== null) {
+    follower.yaw = sim.turnTo;
+    sim.turnTo = null;
+  }
+}
+
 /**
  * Walks in a straight line to a point, ignoring the navigation grid: through a door, which the
  * grid treats as a wall. The target marker is not restarted (this is not a click).

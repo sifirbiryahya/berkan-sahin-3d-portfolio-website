@@ -7,12 +7,13 @@ import { FRAME_PRIORITY, MAX_FRAME_DT_S } from "@/config/scene";
 import { GROUND_Y } from "@/config/world";
 
 import { getProbe, publishPlayer, type SceneProbe } from "../core/probe";
+import { useReducedMotion } from "../core/useReducedMotion";
 import type { MaterialSet } from "../materials/createMaterialSet";
 import { stepFollower } from "../movement/follower";
 import type { MotionConfig } from "../movement/steering";
 import { CharacterBeacon } from "./CharacterBeacon";
 import { CharacterBody } from "./CharacterBody";
-import { stepTurn, type PlayerSim } from "./playerSim";
+import { finishMotion, stepTurn, type PlayerSim } from "./playerSim";
 import type { DayState } from "../world/timeOfDay";
 
 export interface CharacterProps {
@@ -37,7 +38,8 @@ export interface CharacterProps {
 /**
  * The player's character. Its frame callback runs before everything else that reads the position
  * (lower priority number first): it advances the walk in place (or the turn on the spot, towards a
- * door), then moves the group. Nothing is
+ * door), then moves the group; under reduced motion a walk or a turn still under way is finished at
+ * once. Nothing is
  * allocated per frame and no React state changes; the probe (read by end-to-end tests) is updated
  * by writing numbers into an existing object.
  */
@@ -51,6 +53,7 @@ export function Character({
   day,
 }: CharacterProps) {
   const group = useRef<Group>(null);
+  const reducedMotion = useReducedMotion();
   const probe = useRef<SceneProbe | null>(null);
 
   useEffect(() => {
@@ -66,7 +69,8 @@ export function Character({
     // Only a route walk is stepped here: a key walk outdoors (SquareKeyboardInput, docs/adr/0019)
     // has already moved the character and set its speed, which the body's gait reads. Every way a
     // route walk ends (arriving, a stop, a jump) zeroes the speed itself.
-    if (follower.moving) stepFollower(follower, dt, motion);
+    if (reducedMotion) finishMotion(sim);
+    else if (follower.moving) stepFollower(follower, dt, motion);
     stepTurn(sim, dt);
 
     const node = group.current;

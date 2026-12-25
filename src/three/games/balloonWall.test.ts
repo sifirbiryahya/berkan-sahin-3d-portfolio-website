@@ -109,6 +109,17 @@ describe("the wall of balloons", () => {
   });
 });
 
+describe("reduced motion asked for while a dart flies", () => {
+  it("lands the dart at once and the balloon is gone", () => {
+    const wall = createBalloonWall();
+    stepWall(wall, { balloon: 4, count: 1 }, true, DT, false);
+    expect(dartPose(wall, zero(), zero())).toBe(true);
+    stepWall(wall, { balloon: 4, count: 1 }, true, DT, true);
+    expect(dartPose(wall, zero(), zero())).toBe(false);
+    expect(balloonSize(4, wall)).toBe(0);
+  });
+});
+
 describe("a click on the wall", () => {
   it("means the balloon it goes through, also while the rows slide", () => {
     const wall = createBalloonWall();

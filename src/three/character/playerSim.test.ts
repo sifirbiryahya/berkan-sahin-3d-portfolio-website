@@ -9,6 +9,7 @@ import { angleDifference } from "../movement/steering";
 import { startGesture } from "./gesture";
 import {
   createPlayerSim,
+  finishMotion,
   leaveApparatus,
   moveOrPlace,
   placePlayer,
@@ -60,6 +61,41 @@ describe("placePlayer", () => {
     const sim = createPlayerSim({ x: 0.5, y: 0, z: 0.5 }, 0);
     placePlayer(sim, { x: 3.5, z: 3.5 }, 0);
     expect(sim.moveVersion).toBe(0);
+  });
+});
+
+describe("finishMotion (less motion asked for in the middle of one)", () => {
+  it("ends a walk where it was going, facing the way it came in, without a jump of the camera", () => {
+    const sim = createPlayerSim({ x: 0.5, y: 0, z: 0.5 }, 0);
+    requestMove(sim, grid, { x: 11.5, z: 5.5 });
+    for (let i = 0; i < 20; i += 1) stepFollower(sim.follower, 1 / 60);
+    const { moveVersion, placeVersion } = sim;
+    const end = sim.follower.waypoints.at(-1)!;
+    const before = sim.follower.waypoints.at(-2) ?? { x: sim.follower.x, z: sim.follower.z };
+
+    finishMotion(sim);
+
+    expect(sim.follower).toMatchObject({ x: end.x, z: end.z, speed: 0, moving: false });
+    expect(sim.follower.yaw).toBeCloseTo(Math.atan2(end.x - before.x, end.z - before.z));
+    expect(sim.target).toEqual({ x: end.x, z: end.z });
+    // The same walk, arrived: what waits for it (a seat, a door) is not called off.
+    expect(sim).toMatchObject({ moveVersion, placeVersion });
+  });
+
+  it("finishes a turn on the spot at once", () => {
+    const sim = createPlayerSim({ x: 0.5, y: 0, z: 0.5 }, 0);
+    turnPlayerTo(sim, 90);
+    finishMotion(sim);
+    expect(sim.follower.yaw).toBeCloseTo(Math.PI / 2);
+    expect(sim.turnTo).toBeNull();
+  });
+
+  it("changes nothing for a character that stands, or that the keys walk", () => {
+    const sim = createPlayerSim({ x: 0.5, y: 0, z: 0.5 }, 45);
+    sim.follower.speed = 2;
+    finishMotion(sim);
+    expect(sim.follower).toMatchObject({ x: 0.5, z: 0.5, speed: 2, moving: false });
+    expect(sim.follower.yaw).toBeCloseTo(Math.PI / 4);
   });
 });
 
