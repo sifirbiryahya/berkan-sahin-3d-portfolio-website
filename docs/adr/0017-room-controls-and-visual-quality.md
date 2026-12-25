@@ -169,3 +169,11 @@ CC0 glTF modellerle oda eşyaları (Poly Haven: masa, sandalye, fıçı, fener) 
 - **Pencere manzarası** paketli kayan noktalı biçimde (R11F_G11F_B10F, piksel başına 4 bayt) tutulur. Aynı parlaklık aralığı yarı bellekle saklandığından yüzler büyüdü: masaüstünde 384 yerine 608, telefonda 256 yerine 512 piksel. `EXT_color_buffer_float` olmayan cihaz eski biçim ve boyda kalır (`windowViewTarget.ts`). Yüksek katmanda oda dokuları için ayrılan pay 122 MB, tahmin 120,7 MB: yeni atlas dokusu eklenirken önce buraya bakılır.
 - **Projektör ışığı** köşe renkleriyle kenarlara ve duvara doğru söner (`beamGeometry.ts`); ek doku ya da gölgelendirici yok.
 - **Ayaklı lamba** kodla yapılmış pirinç ve koyu ahşap bir lambadır (`floorLamp.ts`). Poly Haven'da ayaklı lamba modeli yok (2026-12-25'te bakıldı).
+
+## Ek: odaya girişte donma yok (Aşama 20, 2026-12-25)
+
+- **Sorun:** Meydandan ilk odaya girişte ekran 3,8 saniye donuyordu. Pencere manzarası meydanı bir küp dokuya çizer; three küp doku için ayrı programlar ister ve yaklaşık 30 tanesi sırayla, beklenerek derleniyordu. Odanın kendi programları da ilk karede derleniyordu.
+- **Karar:** Manzaranın programları önce paralel derlenir (`compileSquare`), çekim ancak bitince yapılır. `RoomReadySignal` da odanın programları bitene kadar çizimi bekletir; bu sırada ekranı kapının ışığı kaplar. Bekleme en çok `ROOM_TIMING.compileHoldMs` sürer. Işıklar iki kez sayılmasın diye derleme, yalnız ilgili parçaları listeleyen geçici bir sahneyle yapılır (`stageOf`).
+- **Sonuç:** En uzun kare 0,27 sn (masaüstü, soğuk gölgelendirici önbelleği).
+- **Katman değişince** eski manzara, yenisi çizilene kadar camda kalır (`showOnGlass`).
+- **Program silme:** Derlenmesi süren bir programı silmek Chrome'da konsola GL hatası yazdırabilir. Canvas'ın `deleteProgram` çağrısı bu yüzden derleme bitene kadar bekletilir (`core/programDeletion.ts`).
