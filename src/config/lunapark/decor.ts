@@ -13,7 +13,8 @@ export const BULB_COLORS = [PALETTE.warmWhite, PALETTE.amberBulb, "#ffd479", "#f
 
 /**
  * A 5 x 7 dot font, only the letters the signs need (L U N A P R K B İ I E T G Y M D O H Z C Ç Ş S V). Each glyph is seven
- * rows of five cells, `X` a bulb and `.` a gap; the rows run from the top down.
+ * rows of five cells, `X` a bulb and `.` a gap; the rows run from the top down. A glyph with more
+ * rows (İ: its dot) stands that much higher than the others, on the same line.
  */
 export const DOT_FONT: Readonly<Record<string, readonly string[]>> = {
   L: ["X....", "X....", "X....", "X....", "X....", "X....", "XXXXX"],
@@ -24,8 +25,8 @@ export const DOT_FONT: Readonly<Record<string, readonly string[]>> = {
   R: ["XXXX.", "X...X", "X...X", "XXXX.", "X.X..", "X..X.", "X...X"],
   K: ["X...X", "X..X.", "X.X..", "XX...", "X.X..", "X..X.", "X...X"],
   B: ["XXXX.", "X...X", "X...X", "XXXX.", "X...X", "X...X", "XXXX."],
-  // The dot takes the top row; the wide feet and head say it is a capital, not a small i.
-  İ: ["..X..", ".....", "XXXXX", "..X..", "..X..", "..X..", "XXXXX"],
+  // A capital as tall as the others, the dot over it: with the dot inside its height it read as "i".
+  İ: ["..X..", ".....", "XXXXX", "..X..", "..X..", "..X..", "..X..", "..X..", "XXXXX"],
   I: [".XXX.", "..X..", "..X..", "..X..", "..X..", "..X..", ".XXX."],
   H: ["X...X", "X...X", "X...X", "XXXXX", "X...X", "X...X", "X...X"],
   Z: ["XXXXX", "....X", "...X.", "..X..", ".X...", "X....", "XXXXX"],
@@ -46,6 +47,12 @@ export const DOT_FONT: Readonly<Record<string, readonly string[]>> = {
 
 /** Columns and rows of a glyph, and the blank columns between two letters. */
 export const DOT_GLYPH = { columns: 5, rows: 7, gapColumns: 1 } as const;
+
+/**
+ * The low tier writes solid bars, this many cells wide and high for one cell of a glyph: a phone
+ * draws them about a pixel thick, and thinner strokes broke up into noise (stage 20B).
+ */
+export const LOW_SIGN_WEIGHT = 1.35;
 
 /** A sign written with bulbs: the text, the spacing of the dots and the bulbs' size. */
 export interface BulbSign {
@@ -223,10 +230,11 @@ export const LANTERN = {
   cageHeightM: 0.4,
   capM: 0.38,
   capHeightM: 0.1,
-  /** The four rods of the cage. */
+  /** The rods of the cage: one at each corner, one down each face and a band round the middle. */
   rodM: 0.03,
-  bulbRadiusM: 0.13,
-  bulbColor: PALETTE.amberBulb,
+  /** Small and a shade dimmer than the signs' bulbs: at night a lamp in a cage, not a yellow ball. */
+  bulbRadiusM: 0.1,
+  bulbColor: "#d9973f",
   colors: {
     foot: PALETTE.brass,
     post: PALETTE.warmChrome,

@@ -37,6 +37,8 @@ export interface FloorPatches {
   liftM: number;
   boxes: readonly GroundBox[];
   discs: readonly { x: number; z: number; radiusM: number; segments: number }[];
+  /** Low raised stones along the paths, of the floor's material too, so they are lit like it. */
+  kerbs?: { color: string; heightM: number; boxes: readonly GroundBox[] };
 }
 
 export interface DistrictShellStyle {

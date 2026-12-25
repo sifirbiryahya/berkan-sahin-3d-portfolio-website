@@ -90,6 +90,8 @@ export const COASTER = {
     dotRadiusM: 0.048,
     color: "#ffd479",
   } satisfies BulbSign,
+  /** The low tier (phones) writes the name and its board this many times as large. */
+  signLowScale: 1.35,
   signBoard: {
     center: { x: -30.4, y: 5.3, z: 58.4 },
     width: 6.9,

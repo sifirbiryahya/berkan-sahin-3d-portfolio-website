@@ -201,6 +201,22 @@ function patchGeometries(district: District): BufferGeometry[] {
   ];
 }
 
+/** The kerbs along the floor's paths: low blocks of the floor's own surface, without a bottom. */
+function kerbGeometries(district: District): BufferGeometry[] {
+  const { patches, surface } = district.shell.floor;
+  if (!patches?.kerbs) return [];
+  const { color, heightM, boxes } = patches.kerbs;
+  return boxes.map(({ minX, maxX, minZ, maxZ }) =>
+    block({
+      size: { x: maxX - minX, y: heightM, z: maxZ - minZ },
+      at: { x: (minX + maxX) * HALF, y: GROUND_Y + heightM * HALF, z: (minZ + maxZ) * HALF },
+      surface: surface === "paving" ? "paving" : null,
+      color,
+      omit: ["ny"],
+    }),
+  );
+}
+
 /** The shared material a district's floor is drawn with. */
 function floorMaterialOf(surface: District["shell"]["floor"]["surface"], mats: MaterialSet) {
   if (surface === "paving") return mats.paving;
@@ -222,6 +238,7 @@ export function createDistrictShell(district: District, mats: MaterialSet): Grou
     const floorMaterial = floorMaterialOf(district.shell.floor.surface, mats);
     const floor = new MeshBatch().add(floorGeometry(district));
     for (const patch of patchGeometries(district)) floor.add(patch);
+    for (const kerb of kerbGeometries(district)) floor.add(kerb);
     group.add(floor.toMesh("floor", floorMaterial, { receive: true }));
   }
   const timber = new MeshBatch();

@@ -64,6 +64,8 @@ export const BUMPER_ARENA = {
     dotRadiusM: 0.056,
     color: "#ffd479",
   } satisfies BulbSign,
+  /** The low tier (phones) writes the name and its board this many times as large. */
+  signLowScale: 1.2,
   signBoard: {
     center: { x: -61.8, y: 1.4, z: 75.5 },
     width: 9.9,

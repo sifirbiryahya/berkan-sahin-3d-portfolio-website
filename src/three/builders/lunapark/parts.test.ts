@@ -1,4 +1,4 @@
-import { DOT_FONT, DOT_GLYPH } from "@/config/lunapark/decor";
+import { DOT_FONT, DOT_GLYPH, LOW_SIGN_WEIGHT } from "@/config/lunapark/decor";
 import { describe, expect, it } from "vitest";
 
 import { boardBulb, bulb, glyphBlocks, signBars, signBulbs, signColumns, tierSign } from "./parts";
@@ -66,8 +66,8 @@ describe("the bulbs on a board (stage 18)", () => {
       const bars = signBars(sign, AT, facing);
       const bulbs = signBulbs(sign, AT, facing);
       expect(total(bars)).toBeLessThan(total(bulbs) / 2);
-      // A bar reaches half a cell past the middle of its last bulb, a bulb its own radius.
-      const reach = sign.dotSpacingM / 2 - sign.dotRadiusM;
+      // A bar reaches half a heavy cell past the middle of its last bulb, a bulb its own radius.
+      const reach = (sign.dotSpacingM * LOW_SIGN_WEIGHT) / 2 - sign.dotRadiusM;
       const [left = NaN, right = NaN] = spanX(bulbs);
       expect(spanX(bars)[0]).toBeCloseTo(left - reach, 5);
       expect(spanX(bars)[1]).toBeCloseTo(right + reach, 5);
@@ -79,14 +79,57 @@ describe("the bulbs on a board (stage 18)", () => {
 });
 
 describe("DOT_FONT", () => {
-  const TEXTS = ["KORKU EVİ", "SİRK", "BİLET", "KAPMACA"];
+  const TEXTS = [
+    "LUNAPARK",
+    "KORKU EVİ",
+    "SİRK",
+    "BİLET",
+    "KAPMACA",
+    "PATLAMIŞ",
+    "MISIR",
+    "KAHVE",
+    "SOSİSLİ",
+    "HIZLI TREN",
+    "BALON",
+    "ÇARPIŞAN OTO",
+  ];
+  /** The capital İ alone stands higher than the others: its dot and a blank row over the letter. */
+  const RISE_ROWS = 2;
 
-  it("has every letter of the Turkish signs, seven rows of five cells", () => {
+  it("has every letter of the Turkish signs, seven rows of five cells (the dot of İ over them)", () => {
     for (const letter of TEXTS.join("").replaceAll(" ", "")) {
       const glyph = DOT_FONT[letter];
-      expect(glyph, letter).toHaveLength(DOT_GLYPH.rows);
+      expect(glyph, letter).toHaveLength(DOT_GLYPH.rows + (letter === "İ" ? RISE_ROWS : 0));
       for (const row of glyph ?? []) expect(row, letter).toHaveLength(DOT_GLYPH.columns);
     }
+  });
+
+  it("writes İ as tall as the other capitals, with the dot clear above it", () => {
+    const [dot, gap, ...body] = DOT_FONT["İ"] ?? [];
+    expect(dot).toBe("..X..");
+    expect(gap).toBe(".....");
+    expect(body).toHaveLength(DOT_GLYPH.rows);
+    for (const row of body) expect(row).toContain("X");
+  });
+
+  it("stands every letter on one line, the whole text with the dot centred on its place", () => {
+    const sign = { text: "İN", dotSpacingM: 1, dotRadiusM: 0.1, color: "#ffffff" };
+    const lows = (text: string) => {
+      const ys = signBulbs({ ...sign, text }, { x: 0, y: 0, z: 0 }).map((part) => {
+        part.computeBoundingBox();
+        return [part.boundingBox?.min.y ?? NaN, part.boundingBox?.max.y ?? NaN];
+      });
+      return [
+        Math.min(...ys.map(([low]) => low ?? NaN)),
+        Math.max(...ys.map(([, up]) => up ?? NaN)),
+      ];
+    };
+    const [low = NaN, high = NaN] = lows("İN");
+    expect(low).toBeCloseTo(-high, 5);
+    expect(high - low).toBeCloseTo(DOT_GLYPH.rows + RISE_ROWS - 1 + sign.dotRadiusM * 2, 5);
+    // A text without the dot keeps its old place.
+    const [plainLow = NaN] = lows("N");
+    expect(plainLow).toBeCloseTo(-(DOT_GLYPH.rows - 1) / 2 - sign.dotRadiusM, 5);
   });
 
   it("leaves a blank place for a space", () => {

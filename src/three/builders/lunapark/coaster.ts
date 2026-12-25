@@ -17,7 +17,7 @@ import type { ModelSet } from "@/three/models/modelSet";
 import { block } from "../parts/style";
 import type { LunaparkBatches } from "./batches";
 import { addFairModel } from "./fairModels";
-import { beam, tierSign, turnedBox } from "./parts";
+import { beam, lowScaled, scaledSign, tierSign, turnedBox } from "./parts";
 import { addPlatform } from "./platform";
 
 const HALF = 1 / 2;
@@ -77,7 +77,10 @@ function addStation(batches: LunaparkBatches, foliageScale: number): void {
     // The end at the train stays open.
     endRail: false,
   });
-  const { center, width, height, thickness, postM, trimM, colors, bulbLiftM } = signBoard;
+  const { center, thickness, postM, trimM, colors, bulbLiftM } = signBoard;
+  const scale = lowScaled(foliageScale, COASTER.signLowScale);
+  const width = signBoard.width * scale;
+  const height = signBoard.height * scale;
   batches.flat.add(
     block({
       size: { x: width, y: height, z: thickness },
@@ -102,7 +105,9 @@ function addStation(batches: LunaparkBatches, foliageScale: number): void {
     batches.flat.add(beam({ x, y: GROUND_Y, z }, { x, y: top, z }, postM, colors.post));
   }
   const face = { ...center, z: center.z + thickness * HALF + bulbLiftM };
-  for (const part of tierSign(sign, face, foliageScale)) batches.bulbs.add(part);
+  for (const part of tierSign(scaledSign(sign, scale), face, foliageScale)) {
+    batches.bulbs.add(part);
+  }
 }
 
 /** A car of the train (one, in its own frame): the model, or a car of boxes. */

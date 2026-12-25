@@ -17,7 +17,7 @@ import type { ModelSet } from "@/three/models/modelSet";
 import { block } from "../parts/style";
 import type { LunaparkBatches } from "./batches";
 import { addFairModel } from "./fairModels";
-import { beam, bulb, tierSign, turnedBox } from "./parts";
+import { beam, bulb, lowScaled, scaledSign, tierSign, turnedBox } from "./parts";
 
 const HALF = 1 / 2;
 const NO_TURN = { x: 0, y: 0, z: 0 } as const;
@@ -136,7 +136,10 @@ function addGate(batches: LunaparkBatches, wallTop: number): void {
 /** The name in bulbs on a board between two posts over the north wall. */
 function addSign(batches: LunaparkBatches, foliageScale: number): void {
   const { sign, signBoard } = BUMPER_ARENA;
-  const { center, width, height, thickness, bulbLiftM, trimM, postM, colors } = signBoard;
+  const { center, thickness, bulbLiftM, trimM, postM, colors } = signBoard;
+  const scale = lowScaled(foliageScale, BUMPER_ARENA.signLowScale);
+  const width = signBoard.width * scale;
+  const height = signBoard.height * scale;
   batches.flat.add(
     block({
       size: { x: width, y: height, z: thickness },
@@ -161,7 +164,9 @@ function addSign(batches: LunaparkBatches, foliageScale: number): void {
     batches.flat.add(beam({ x, y: GROUND_Y, z }, { x, y: top, z }, postM, colors.post));
   }
   const face = { ...center, z: center.z + thickness * HALF + bulbLiftM };
-  for (const part of tierSign(sign, face, foliageScale)) batches.bulbs.add(part);
+  for (const part of tierSign(scaledSign(sign, scale), face, foliageScale)) {
+    batches.bulbs.add(part);
+  }
 }
 
 /** The bumper cars' arena, standing (`config/lunapark/bumper.ts`): the floor, the wall, the gate and the sign. */

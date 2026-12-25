@@ -1,5 +1,5 @@
 import { CAROUSEL } from "../lunapark/carousel";
-import { LUNAPARK_PATH } from "../lunapark/paths";
+import { LUNAPARK_PATH, lunaparkKerbBoxes } from "../lunapark/paths";
 import { PROMENADE_BOX } from "./paths";
 import { CONNECTOR_OVERLAP_M, gateConnector } from "./shared";
 import type { District, GroundBox } from "./types";
@@ -56,6 +56,11 @@ export const LUNAPARK_DISTRICT: District = {
         liftM: LUNAPARK_PATH.heightM,
         boxes: LUNAPARK_PATH.runs.map((run) => run.box),
         discs: [{ ...CAROUSEL.center, ...CAROUSEL.apron }],
+        kerbs: {
+          color: LUNAPARK_PATH.kerb.color,
+          heightM: LUNAPARK_PATH.kerb.heightM,
+          boxes: lunaparkKerbBoxes(),
+        },
       },
     },
     fence: true,

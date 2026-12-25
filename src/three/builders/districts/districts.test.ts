@@ -254,14 +254,31 @@ describe("the floor's patches (stage 19B)", () => {
     const heights = new Set<number>();
     for (let i = 0; i < positions.count; i += 1) heights.add(Number(positions.getY(i).toFixed(3)));
     expect([...heights].sort((a, b) => a - b)).toEqual([
+      GROUND_Y,
       GROUND_Y + DISTRICT_SHELL.floorLift,
       GROUND_Y + (patches?.liftM ?? 0),
+      GROUND_Y + (patches?.kerbs?.heightM ?? 0),
     ]);
   });
 
-  it("face up, and lie inside the district", () => {
+  it("carry the paths' kerbs in the same mesh, so night lights them like the paths", () => {
+    const kerbs = patches?.kerbs;
+    // Two sides of every path.
+    expect(kerbs?.boxes).toHaveLength(2 * (patches?.boxes.length ?? 0));
+    const positions = floor.geometry.getAttribute("position");
     const normals = floor.geometry.getAttribute("normal");
-    for (let i = 0; i < normals.count; i += 1) expect(normals.getY(i)).toBeCloseTo(1, 5);
+    const top = GROUND_Y + (kerbs?.heightM ?? 0);
+    let onTop = 0;
+    for (let i = 0; i < positions.count; i += 1) {
+      if (Math.abs(positions.getY(i) - top) < 1e-3 && normals.getY(i) > 0.5) onTop += 1;
+    }
+    // Two triangles on each kerb's top.
+    expect(onTop).toBe((kerbs?.boxes.length ?? 0) * 6);
+  });
+
+  it("never face down, and lie inside the district", () => {
+    const normals = floor.geometry.getAttribute("normal");
+    for (let i = 0; i < normals.count; i += 1) expect(normals.getY(i)).toBeGreaterThanOrEqual(0);
     for (const box of patches?.boxes ?? []) {
       expect(box.minX).toBeGreaterThanOrEqual(DISTRICTS.lunapark.bounds.minX);
       expect(box.maxZ).toBeLessThanOrEqual(DISTRICTS.lunapark.bounds.maxZ);

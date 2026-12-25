@@ -8,7 +8,7 @@ import {
   type BufferGeometry,
 } from "three";
 
-import { DOT_FONT, DOT_GLYPH, type BulbSign } from "@/config/lunapark/decor";
+import { DOT_FONT, DOT_GLYPH, LOW_SIGN_WEIGHT, type BulbSign } from "@/config/lunapark/decor";
 import type { Vec3 } from "@/lib/geometry";
 
 import { paint, prepare } from "@/three/geometry/attributes";
@@ -104,6 +104,27 @@ export function signColumns(text: string): number {
   return letters * DOT_GLYPH.columns + Math.max(0, letters - 1) * DOT_GLYPH.gapColumns;
 }
 
+/** How many rows higher than the others a glyph stands (the dot of İ). */
+function rise(letter: string): number {
+  return Math.max(0, (DOT_FONT[letter]?.length ?? DOT_GLYPH.rows) - DOT_GLYPH.rows);
+}
+
+/** How many rows a text takes in the dot font: the letters' seven and the highest dot over them. */
+export function signRows(text: string): number {
+  return DOT_GLYPH.rows + Math.max(0, ...[...text].map(rise));
+}
+
+/** The factor a sign is written larger by on the tier: `lowScale` on the low tier, else 1. */
+export function lowScaled(foliageScale: number, lowScale: number): number {
+  return foliageScale < 1 ? lowScale : 1;
+}
+
+/** A sign written `scale` times as large. */
+export function scaledSign(sign: BulbSign, scale: number): BulbSign {
+  if (scale === 1) return sign;
+  return { ...sign, dotSpacingM: sign.dotSpacingM * scale, dotRadiusM: sign.dotRadiusM * scale };
+}
+
 /**
  * A sign written with bulbs in the x-y plane, read from the south (+z) or from the north: `center`
  * is the middle of the block of text, a bulb stands at every `X` cell of the glyphs. A letter the
@@ -119,12 +140,14 @@ export function signBulbs(
   // The first column stands at the reader's left: west seen from the south, east from the north.
   const along = facing === "south" ? 1 : -1;
   const left = center.x - (along * ((columns - 1) * dotSpacingM)) / 2;
-  const top = center.y + ((DOT_GLYPH.rows - 1) * dotSpacingM) / 2;
+  const rows = signRows(sign.text);
+  const top = center.y + ((rows - 1) * dotSpacingM) / 2;
   const bulbs: BufferGeometry[] = [];
   [...sign.text].forEach((letter, index) => {
     const glyph = DOT_FONT[letter];
     if (!glyph) return;
     const firstColumn = index * (DOT_GLYPH.columns + DOT_GLYPH.gapColumns);
+    const firstRow = rows - DOT_GLYPH.rows - rise(letter);
     glyph.forEach((row, rowIndex) => {
       [...row].forEach((cell, columnIndex) => {
         if (cell !== "X") return;
@@ -132,7 +155,7 @@ export function signBulbs(
           boardBulb(
             {
               x: left + along * (firstColumn + columnIndex) * dotSpacingM,
-              y: top - rowIndex * dotSpacingM,
+              y: top - (firstRow + rowIndex) * dotSpacingM,
               z: center.z,
             },
             dotRadiusM,
@@ -174,8 +197,8 @@ export function glyphBlocks(glyph: readonly string[]): CellBlock[] {
 
 /**
  * The same sign for the low tier, whose bulbs would be smaller than a pixel on a phone: every block
- * of lit cells is one flat glowing bar, so the letters are solid and readable from afar (and cost
- * 2 triangles a block instead of 4 a bulb).
+ * of lit cells is one flat glowing bar, heavier than its cells (`LOW_SIGN_WEIGHT`), so the letters are
+ * solid and readable from afar (and cost 2 triangles a block instead of 4 a bulb).
  */
 export function signBars(
   sign: BulbSign,
@@ -186,18 +209,24 @@ export function signBars(
   const columns = signColumns(sign.text);
   const along = facing === "south" ? 1 : -1;
   const left = center.x - along * (columns - 1) * dotSpacingM * HALF;
-  const top = center.y + (DOT_GLYPH.rows - 1) * dotSpacingM * HALF;
+  const rows = signRows(sign.text);
+  const top = center.y + (rows - 1) * dotSpacingM * HALF;
+  const heavier = (LOW_SIGN_WEIGHT - 1) * dotSpacingM;
   return [...sign.text].flatMap((letter, index) => {
     const firstColumn = index * (DOT_GLYPH.columns + DOT_GLYPH.gapColumns);
+    const firstRow = rows - DOT_GLYPH.rows - rise(letter);
     return glyphBlocks(DOT_FONT[letter] ?? []).map((block) => {
       const geometry = prepare(
-        new PlaneGeometry(block.columns * dotSpacingM, block.rows * dotSpacingM),
+        new PlaneGeometry(
+          block.columns * dotSpacingM + heavier,
+          block.rows * dotSpacingM + heavier,
+        ),
       );
       const middle = firstColumn + block.column + (block.columns - 1) * HALF;
       place(geometry, {
         position: {
           x: left + along * middle * dotSpacingM,
-          y: top - (block.row + (block.rows - 1) * HALF) * dotSpacingM,
+          y: top - (firstRow + block.row + (block.rows - 1) * HALF) * dotSpacingM,
           z: center.z,
         },
         rotation: { x: 0, y: facing === "south" ? 0 : Math.PI, z: 0 },

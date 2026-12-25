@@ -10,7 +10,7 @@ import { createLightPools } from "../parts/lightPools";
 import { addBalloonMeshes, addBalloonStall } from "./balloonStall";
 import { createLunaparkBatches, mergeSteps } from "./batches";
 import { addBumperArena, addBumperCars } from "./bumper";
-import { addCarousel, addGarden, addHorses, addKerbs, addKioskQueue } from "./carousel";
+import { addCarousel, addGarden, addHorses, addKioskQueue } from "./carousel";
 import { addCar, addCoaster } from "./coaster";
 import { addArch, addBenches, addBins, addLanterns, addLightStrings } from "./entrance";
 import { addPlaces } from "./places";
@@ -20,7 +20,7 @@ import { addCabin, addWheel, addWheelStanding } from "./wheel";
 
 /**
  * The fun fair's build in small steps (docs/adr/0019, 12F; its models are of stage 18, docs/adr/0024):
- * the kerbs of the paths and the arch, the light strings, lanterns, benches and bins, the placed models, the
+ * the arch, the light strings, lanterns, benches and bins, the placed models, the
  * roller coaster, the bumper cars' arena, each ride's standing parts and its moving parts, and the merging into meshes: what
  * stands is `lunapark:flat` (the timber parts too, with the timber's colours), `metal`, `atlas` (the
  * models with a picture) and `bulbs`; each ride has up to four of its own on a named pivot the ride
@@ -44,7 +44,6 @@ export function createLunaparkBuild(
   return {
     steps: [
       () => {
-        addKerbs(batches);
         addArch(batches, foliageScale);
       },
       () => addLightStrings(batches, foliageScale),

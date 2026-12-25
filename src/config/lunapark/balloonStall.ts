@@ -117,6 +117,10 @@ export const BALLOON_SIGN = {
   board: { center: vec(0, 3.42, 1.02), size: vec(2.7, 0.78, 0.1), color: PALETTE.charcoal },
   trim: { sizeM: 0.06, color: PALETTE.brass },
   bulbLiftM: 0.04,
+  /** The low tier (phones) writes the name and its board this many times as large. */
+  lowScale: 1.7,
+  /** And this much higher there, so the awning does not cut the letters' feet off. */
+  lowLiftM: 0.65,
 } as const;
 
 /** The bears: the ones that show what can be won, and the places of the ones that were. */

@@ -2,7 +2,6 @@ import { Color, type BufferGeometry, type Vector3 } from "three";
 
 import { CAROUSEL, HORSE_BOXES, carouselBulbCounts, horseRingM } from "@/config/lunapark/carousel";
 import { BULB_COLORS } from "@/config/lunapark/decor";
-import { LUNAPARK_PATH } from "@/config/lunapark/paths";
 import { FAIR_MODELS } from "@/config/models";
 import { GROUND_Y } from "@/config/world";
 import { FULL_TURN, degToRad } from "@/lib/geometry";
@@ -12,7 +11,6 @@ import { instanceMatrix } from "@/three/geometry/instantiate";
 import { coneGeometry, cylinderGeometry, place } from "@/three/geometry/shapes";
 import type { ModelSet } from "@/three/models/modelSet";
 
-import { block } from "../parts/style";
 import { isBuilt } from "../park/decor";
 import type { LunaparkBatches } from "./batches";
 import { createModelBatches, addFairModel, fairModelReady } from "./fairModels";
@@ -21,34 +19,6 @@ import { beam, bulb, turnedBox } from "./parts";
 const HALF = 1 / 2;
 const NO_TURN = { x: 0, y: 0, z: 0 } as const;
 const AT_PIVOT = instanceMatrix({ x: 0, y: 0, z: 0 });
-
-/** The kerbs along the paths (the paths themselves are patches of the district's floor). */
-export function addKerbs(batches: LunaparkBatches): void {
-  const { widthM, heightM, color } = LUNAPARK_PATH.kerb;
-  for (const run of LUNAPARK_PATH.runs) {
-    const { minX, maxX, minZ, maxZ } = run.box;
-    const alongX = run.along === "x";
-    for (const side of [-1, 1]) {
-      batches.flat.add(
-        block({
-          size: {
-            x: alongX ? maxX - minX : widthM,
-            y: heightM,
-            z: alongX ? widthM : maxZ - minZ,
-          },
-          at: {
-            x: (minX + maxX) * HALF + (alongX ? 0 : side * (maxX - minX) * HALF),
-            y: GROUND_Y + heightM * HALF,
-            z: (minZ + maxZ) * HALF + (alongX ? side * (maxZ - minZ) * HALF : 0),
-          },
-          surface: null,
-          color,
-          omit: ["ny"],
-        }),
-      );
-    }
-  }
-}
 
 /**
  * The carousel's garden, standing (world coordinates): the model, or a low green ring with the same

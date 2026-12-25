@@ -9,8 +9,11 @@ export const LUNAPARK_PATH = {
   color: "#a89478",
   /** The path lies this far over the ground (a hair over the floor, so it never fights it). */
   heightM: 0.03,
-  /** The kerb along a path's two long sides (none where paths meet): stones a little higher than it. */
-  kerb: { widthM: 0.24, heightM: 0.09, color: "#8f8574" },
+  /**
+   * The kerb along a path's two long sides (none where paths meet): stones a little higher and
+   * paler than it, of the floor's own cobbles (so the night lights both alike).
+   */
+  kerb: { widthM: 0.24, heightM: 0.09, color: "#f4ead0" },
   /**
    * From the gate to the carousel's garden and from the garden to the arrival and beyond; west to
    * the wheel and the ship; east in front of the fun house and the tent. `along`: x or z, the way
@@ -25,3 +28,13 @@ export const LUNAPARK_PATH = {
     { id: "east", along: "x", box: { minX: -37.6, maxX: -10, minZ: 113.6, maxZ: 117 } },
   ] satisfies readonly { id: string; along: "x" | "z"; box: GroundBox }[],
 } as const;
+
+/** The kerbs' footprints: a strip over each long side of every path. */
+export function lunaparkKerbBoxes(): GroundBox[] {
+  const half = LUNAPARK_PATH.kerb.widthM / 2;
+  return LUNAPARK_PATH.runs.flatMap(({ along, box }) =>
+    along === "x"
+      ? [box.minZ, box.maxZ].map((z) => ({ ...box, minZ: z - half, maxZ: z + half }))
+      : [box.minX, box.maxX].map((x) => ({ ...box, minX: x - half, maxX: x + half })),
+  );
+}

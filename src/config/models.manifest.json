@@ -2313,7 +2313,7 @@
       "maxTriangles": 17000,
       "lowTriangles": 3600,
       "lowDrop": { "materials": ["bolhinhas"] },
-      "lowThicken": { "materials": ["estrutura"], "byM": 0.035 },
+      "lowThicken": { "materials": ["estrutura"], "byM": 0.065 },
       "yawDeg": 90,
       "drop": {
         "materials": ["carrinho"]
@@ -2698,7 +2698,25 @@
         "tile": 512,
         "tiles": {
           "props": 64
-        }
+        },
+        "covers": [
+          { "material": "hot-dog", "rect": [0.0264, 0.0361, 0.0771, 0.085], "color": "#b62d24" },
+          { "material": "hot-dog", "rect": [0.2207, 0.0332, 0.2725, 0.084], "color": "#c4332a" },
+          { "material": "hot-dog", "rect": [0.0273, 0.2266, 0.0791, 0.2773], "color": "#d4382d" },
+          { "material": "hot-dog", "rect": [0.2197, 0.2275, 0.2715, 0.2783], "color": "#d4382d" },
+          { "material": "hot-dog", "rect": [0.4229, 0.0107, 0.4619, 0.0264], "color": "#ca3429" },
+          { "material": "hot-dog", "rect": [0.3008, 0.1348, 0.3164, 0.1758], "color": "#d4382d" },
+          { "material": "hot-dog", "rect": [0.5703, 0.1348, 0.585, 0.1729], "color": "#d4382d" },
+          { "material": "hot-dog", "rect": [0.4238, 0.2832, 0.4639, 0.2979], "color": "#d4382d" },
+          { "material": "hot-dog", "rect": [0.3555, 0.0684, 0.3965, 0.1084], "color": "#fecc00" },
+          { "material": "hot-dog", "rect": [0.4883, 0.0703, 0.5293, 0.1104], "color": "#fecc00" },
+          { "material": "hot-dog", "rect": [0.3555, 0.1992, 0.3965, 0.2402], "color": "#fecc00" },
+          { "material": "hot-dog", "rect": [0.4883, 0.2002, 0.5293, 0.2412], "color": "#fecc00" },
+          { "material": "hot-dog", "rect": [0.0176, 0.8262, 0.0566, 0.8818], "color": "#d5a600" },
+          { "material": "hot-dog", "rect": [0.0137, 0.4375, 0.0312, 0.6064], "color": "#ed1208" },
+          { "material": "hot-dog", "rect": [0.6367, 0.7578, 0.7461, 0.8115], "color": "#f9eee8" },
+          { "material": "props", "rect": [0.0, 0.5078, 0.3193, 0.7031], "color": "#1f6f63" }
+        ]
       },
       "quantize": true,
       "licence": "cc-by-4.0"
@@ -2720,7 +2738,25 @@
           "coffee-machine": 128,
           "grinding": 128,
           "chair": 128
-        }
+        },
+        "covers": [
+          {
+            "material": "coffee-stand",
+            "rect": [0.7197, 0.3848, 0.7998, 0.5146],
+            "from": [0.5498, 0.3848]
+          },
+          { "material": "vehicle", "rect": [0.3604, 0.3662, 0.4121, 0.4463], "color": "#1d1d24" },
+          {
+            "material": "coffee-machine",
+            "rect": [0.9336, 0.4307, 0.9629, 0.5273],
+            "color": "#c4c7c7"
+          },
+          {
+            "material": "coffee-machine",
+            "rect": [0.8984, 0.2979, 0.918, 0.3467],
+            "color": "#c4c7c7"
+          }
+        ]
       },
       "quantize": true,
       "licence": "cc-by-4.0"
@@ -2748,7 +2784,15 @@
         "tile": 512,
         "tiles": {
           "DETAILS": 256
-        }
+        },
+        "covers": [
+          {
+            "material": "Wagen",
+            "rect": [0.166, 0.2441, 0.3223, 0.3496],
+            "from": [0.0117, 0.2441]
+          },
+          { "material": "Wagen", "rect": [0.0098, 0.9639, 0.5977, 0.9795], "color": "#721b15" }
+        ]
       },
       "quantize": true,
       "licence": "cc-by-4.0"

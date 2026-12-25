@@ -37,7 +37,7 @@ import { DISTRICT_DETAIL_FLAG } from "../contract";
 import { block } from "../parts/style";
 import type { LunaparkBatches } from "./batches";
 import { addFairModel, type ModelBatches } from "./fairModels";
-import { beam, boardBulb, tierSign, turnedBox } from "./parts";
+import { beam, boardBulb, lowScaled, scaledSign, tierSign, turnedBox } from "./parts";
 
 const HALF = 1 / 2;
 const NO_TURN = { x: 0, y: 0, z: 0 } as const;
@@ -96,10 +96,20 @@ function shadeBalloon(geometry: BufferGeometry): void {
 /** The dark board on the back wall with its brass frame, and the sign on the awning. */
 function addBoards(batches: LunaparkBatches, foliageScale: number): void {
   const { board } = BALLOON_WALL;
-  const { sign, board: signBoard, trim, bulbLiftM } = BALLOON_SIGN;
+  const { sign, board: signBoard, trim, bulbLiftM, lowScale, lowLiftM } = BALLOON_SIGN;
+  const scale = lowScaled(foliageScale, lowScale);
+  const center = {
+    ...signBoard.center,
+    y: signBoard.center.y + (foliageScale < 1 ? lowLiftM : 0),
+  };
+  const named = {
+    ...signBoard,
+    center,
+    size: { ...signBoard.size, x: signBoard.size.x * scale, y: signBoard.size.y * scale },
+  };
   for (const [{ center, size, color }, edge] of [
     [board, board.frame],
-    [signBoard, trim],
+    [named, trim],
   ] as const) {
     batches.flat.add(plainBox(size, center, color));
     const { x, y, z } = center;
@@ -117,8 +127,10 @@ function addBoards(batches: LunaparkBatches, foliageScale: number): void {
     });
   }
   addFrameBulbs(batches);
-  const face = { ...signBoard.center, z: signBoard.center.z + signBoard.size.z * HALF + bulbLiftM };
-  for (const part of tierSign(sign, face, foliageScale)) batches.bulbs.add(atStall(part));
+  const face = { ...center, z: center.z + signBoard.size.z * HALF + bulbLiftM };
+  for (const part of tierSign(scaledSign(sign, scale), face, foliageScale)) {
+    batches.bulbs.add(atStall(part));
+  }
 }
 
 function addBear(

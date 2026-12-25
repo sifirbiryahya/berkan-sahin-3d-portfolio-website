@@ -1,3 +1,5 @@
+import type { BufferGeometry } from "three";
+
 import {
   BULB_COLORS,
   LANTERN,
@@ -236,13 +238,39 @@ export function addBenches(batches: LunaparkBatches, models?: ModelSet): void {
   }
 }
 
+/** The lantern's cage: corner rods, a rod down the middle of each face and a band round them (wires: their ends are hidden in the cap and the post's top). */
+function cage(x: number, fromY: number, z: number): BufferGeometry[] {
+  const { cageM, cageHeightM, rodM, colors } = LANTERN;
+  const reach = cageM * HALF;
+  const rod = (dx: number, dz: number) =>
+    wire(
+      { x: x + dx * reach, y: fromY, z: z + dz * reach },
+      { x: x + dx * reach, y: fromY + cageHeightM, z: z + dz * reach },
+      rodM,
+      colors.cage,
+    );
+  const middle = fromY + cageHeightM * HALF;
+  const corners = [
+    { x: x - reach, y: middle, z: z - reach },
+    { x: x + reach, y: middle, z: z - reach },
+    { x: x + reach, y: middle, z: z + reach },
+    { x: x - reach, y: middle, z: z + reach },
+  ];
+  const band = corners.map((corner, index) =>
+    wire(corner, corners[(index + 1) % corners.length] ?? corner, rodM, colors.cage),
+  );
+  const posts = [-1, 0, 1].flatMap((dx) =>
+    [-1, 0, 1].filter((dz) => dx !== 0 || dz !== 0).map((dz) => rod(dx, dz)),
+  );
+  return [...posts, ...band];
+}
+
 /**
- * The standing lanterns: a brass foot, a chrome post, a cage of four brass rods under a brass cap
- * and an amber bulb inside (it glows at night with the other bulbs).
+ * The standing lanterns: a brass foot, a chrome post, a brass cage under a brass cap and a small
+ * amber bulb inside (it glows at night with the other bulbs).
  */
 export function addLanterns(batches: LunaparkBatches): void {
-  const { footM, footHeightM, postM, postHeightM, cageM, cageHeightM, capM, capHeightM, colors } =
-    LANTERN;
+  const { footM, footHeightM, postM, postHeightM, cageHeightM, capM, capHeightM, colors } = LANTERN;
   for (const { x, z } of LUNAPARK_LANTERNS) {
     const postTop = GROUND_Y + footHeightM + postHeightM;
     batches.metal.add(
@@ -257,20 +285,7 @@ export function addLanterns(batches: LunaparkBatches): void {
     batches.metal.add(
       beam({ x, y: GROUND_Y + footHeightM, z }, { x, y: postTop, z }, postM, colors.post),
     );
-    for (const dx of [-1, 1]) {
-      for (const dz of [-1, 1]) {
-        const rodX = x + dx * cageM * HALF;
-        const rodZ = z + dz * cageM * HALF;
-        batches.metal.add(
-          beam(
-            { x: rodX, y: postTop, z: rodZ },
-            { x: rodX, y: postTop + cageHeightM, z: rodZ },
-            LANTERN.rodM,
-            colors.cage,
-          ),
-        );
-      }
-    }
+    for (const part of cage(x, postTop, z)) batches.metal.add(part);
     batches.metal.add(
       block({
         size: { x: capM, y: capHeightM, z: capM },

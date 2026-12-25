@@ -148,9 +148,10 @@ export const FAIR_PLACES: readonly FairPlace[] = [
   {
     id: "claw",
     model: FAIR_MODELS.claw,
-    x: -33.4,
-    z: 108.6,
-    yawDeg: -45,
+    // Clear of the basketball game: the whole of its name is seen from the way (stage 20B).
+    x: -35.2,
+    z: 107.9,
+    yawDeg: -35,
     scale: 1.05,
     footprint: { width: 1.2, depth: 1.4 },
     heightM: 2.4,
