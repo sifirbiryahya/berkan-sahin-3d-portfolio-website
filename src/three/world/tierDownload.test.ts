@@ -14,7 +14,9 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-const set = (name: string) => ({ name }) as unknown as ModelSet;
+/** A set that holds the given models. */
+const set = (...ids: string[]) =>
+  ({ has: (id: string) => ids.includes(id) }) as unknown as ModelSet;
 
 /** Lets the promises and the deferred releases run. */
 const settle = () => vi.advanceTimersByTimeAsync(10);
@@ -31,7 +33,10 @@ function start() {
   const onReady = vi.fn();
   const onFailed = vi.fn();
   const cancel = startTierDownload({
-    models: () => [square.promise, districts.promise],
+    models: () => [
+      { ids: ["square"], set: square.promise },
+      { ids: ["districts"], set: districts.promise },
+    ],
     files: () => files.promise,
     hold,
     release,
@@ -76,6 +81,18 @@ describe("startTierDownload", () => {
     await settle();
     expect(run.onReady).not.toHaveBeenCalled();
     expect(run.release).toHaveBeenCalledTimes(run.hold.mock.calls.length);
+  });
+
+  it("keeps the old world when a set arrives without one of its models, and lets it go", async () => {
+    const run = start();
+    run.square.resolve(set("square"));
+    run.files.resolve();
+    // How a model file that could not be had looks: the set arrives, the model is not in it.
+    run.districts.resolve(set());
+    await settle();
+    expect(run.onReady).not.toHaveBeenCalled();
+    expect(run.onFailed).toHaveBeenCalledOnce();
+    expect(run.release).toHaveBeenCalledTimes(2);
   });
 
   it("keeps the old world when a file cannot be had, and lets every set go", async () => {

@@ -8,9 +8,19 @@ import type { ScheduleFn } from "./districtLoad";
  * browser.
  */
 
+/** One model set on its way and the models it should hold. */
+export interface ModelDownload {
+  ids: readonly string[];
+  set: Promise<ModelSet>;
+}
+
 export interface TierDownloadOptions {
-  /** The model sets of the new world and its districts: held from their arrival until the cancel. */
-  models: () => readonly Promise<ModelSet>[];
+  /**
+   * The model sets of the new world and its districts: held from their arrival until the cancel. A
+   * set does not reject when a file cannot be had, it arrives without that model: so its content is
+   * checked, and one missing model counts as a failure.
+   */
+  models: () => readonly ModelDownload[];
   /** The other files it is made of; rejects when one cannot be had. */
   files: () => Promise<unknown>;
   hold: (set: ModelSet) => void;
@@ -51,12 +61,17 @@ export function startTierDownload({
     cancelled = true;
     for (const set of held.splice(0)) releaseLater(set);
   };
-  const loads = models().map((load) =>
-    load.then((set) => {
+  const loads = models().map((download) =>
+    download.set.then((set) => {
       hold(set);
-      // Too late: nobody waits for it any more.
-      if (cancelled) releaseLater(set);
-      else held.push(set);
+      if (cancelled) {
+        // Too late: nobody waits for it any more.
+        releaseLater(set);
+        return;
+      }
+      held.push(set);
+      const missing = download.ids.filter((id) => !set.has(id));
+      if (missing.length > 0) throw new Error(`Models missing: ${missing.join(", ")}`);
     }),
   );
   Promise.all([files(), ...loads])

@@ -1,5 +1,6 @@
 import { useDeferredValue, useEffect, useRef, useState } from "react";
 
+import { DISTRICT_MODEL_IDS, WORLD_MODEL_IDS } from "@/config/models";
 import { QUALITY, type QualityTier } from "@/config/quality";
 
 import { listTextureFiles } from "../materials/textures";
@@ -51,7 +52,10 @@ export function useResourceTier(live: QualityTier, locked: boolean): QualityTier
     if (wanted !== first.current) changed.current = true;
     if (!changed.current) return undefined;
     return startTierDownload({
-      models: () => [loadWorldModels(wanted), loadDistrictModels(wanted)],
+      models: () => [
+        { ids: WORLD_MODEL_IDS, set: loadWorldModels(wanted) },
+        { ids: DISTRICT_MODEL_IDS, set: loadDistrictModels(wanted) },
+      ],
       files: () => fetchTextureFiles(wanted),
       hold: holdModelSet,
       release: releaseModelSet,
