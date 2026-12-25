@@ -153,6 +153,9 @@ if (!existsSync(threeReportPath)) {
 const threeReport = JSON.parse(readFileSync(threeReportPath, "utf8"));
 const postfxFiles = new Set((threeReport.postfxChunks ?? []).map((chunk) => chunk.file));
 
+/** Where the background music lives (`MUSIC.src`, src/config/audio.ts). */
+const MUSIC_PATH = "/audio/";
+
 const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
 const kb = (bytes) => `${(bytes / KB).toFixed(0)} KB`;
 const ms = (value) => `${Math.round(value)} ms`;
@@ -192,7 +195,11 @@ async function coldLoad(browser, shared) {
 
   const requests = new Map();
   session.on("Network.requestWillBeSent", (event) => {
-    requests.set(event.requestId, { url: event.request.url, bytes: 0 });
+    requests.set(event.requestId, { url: event.request.url, bytes: 0, received: 0 });
+  });
+  session.on("Network.dataReceived", (event) => {
+    const entry = requests.get(event.requestId);
+    if (entry) entry.received += event.encodedDataLength;
   });
   session.on("Network.loadingFinished", (event) => {
     const entry = requests.get(event.requestId);
@@ -262,7 +269,15 @@ async function coldLoad(browser, shared) {
   let postfxBytes = 0;
   let textureBytes = 0;
   let otherBytes = 0;
-  for (const { url, bytes } of requests.values()) {
+  // The background music (docs/adr/0018): the script's own reads of the page count as a visitor's
+  // gesture, so it is asked for during a run. It is not part of what the page needs to load.
+  let musicBytes = 0;
+  for (const [, { url, bytes, received }] of requests) {
+    if (new URL(url).pathname.startsWith(MUSIC_PATH)) {
+      // A media request is often still open: what has arrived so far counts.
+      musicBytes += Math.max(bytes, received);
+      continue;
+    }
     const { pathname } = new URL(url);
     if (isAsset(url)) textureBytes += bytes;
     else if (!pathname.endsWith(".js") || shared.has(pathname.split("/").pop() ?? ""))
@@ -283,6 +298,7 @@ async function coldLoad(browser, shared) {
     textureBytes,
     assetBytesAtReady,
     otherBytes,
+    musicBytes,
     ...probe,
   };
 }
@@ -385,6 +401,7 @@ const out = [
   line(["textures and models before ready (transferred)", kb(pick("assetBytesAtReady"))]),
   line(["textures and models, ready + 5 s (transferred)", kb(pick("textureBytes"))]),
   line(["page shell: HTML, CSS, shared JS (transferred)", kb(pick("otherBytes"))]),
+  line(["background music (on the first gesture, transferred)", kb(pick("musicBytes"))]),
   line(["tier / post-processing at the end", `${first?.quality ?? "?"} / ${first?.postfx ?? "?"}`]),
   line([
     "3D payload, ready + 5 s",
