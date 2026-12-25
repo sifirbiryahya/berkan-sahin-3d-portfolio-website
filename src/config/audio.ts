@@ -19,6 +19,13 @@ export const MUSIC = {
   fadeStepMs: 50,
 } as const;
 
+/**
+ * The build had no music file (next.config.ts looks for it: the file is not in git while its
+ * licence is not on record). The site is then silent from the start: no request that must fail, no
+ * switch for music that is not there.
+ */
+export const MUSIC_MISSING = process.env.NEXT_PUBLIC_MUSIC_MISSING === "true";
+
 /** The attribute of the quick music switch: a press on it does not start the music. */
 export const MUSIC_SWITCH_ATTRIBUTE = "data-music-toggle";
 

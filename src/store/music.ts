@@ -1,5 +1,7 @@
 import { create } from "zustand";
 
+import { MUSIC_MISSING } from "@/config/audio";
+
 /**
  * The background music's state outside the settings (docs/adr/0018): what silences it for a while
  * without changing the visitor's setting (a post's video playing; each holder names itself, the
@@ -18,7 +20,7 @@ export interface MusicState {
 
 export const useMusicStore = create<MusicState>()((set, get) => ({
   duckedBy: [],
-  unavailable: false,
+  unavailable: MUSIC_MISSING,
   fixedVolume: false,
   setStatus: ({ unavailable, fixedVolume }) => set({ unavailable, fixedVolume }),
   duck: (holder) => {

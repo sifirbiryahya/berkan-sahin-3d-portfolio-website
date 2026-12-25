@@ -110,7 +110,7 @@
   - Dosya bu yüzden git'e eklenmez (`.gitignore`); yalnızca yerelde çalar.
   - Yayından önce lisans alınmalı ya da parça telifsiz bir parçayla değiştirilmelidir (`public/audio/LICENSES.md`).
   - Dosya yoksa site sessizdir.
-  - **Ek (2026-12-25):** Sahip parçayı değiştirdi; "Sirens" kaldırıldı, dosyanın adı `song.mp3`. Yeni parçanın kaynağı ve lisansı doğrulanana kadar aynı kural geçerlidir.
+  - **Ek (2026-12-25):** Sahip parçayı değiştirdi; "Sirens" kaldırıldı, dosyanın adı `song.mp3`. Yeni parçanın kaynağı ve lisansı doğrulanana kadar aynı kural geçerlidir. Derleme sırasında dosya yoksa (`next.config.ts`, `MUSIC_MISSING`) müzik düğmesi ve ayarları hiç gösterilmez, dosya da istenmez; dosya eklenip site yeniden derlenince geri gelirler.
 
 ## Sonuçlar
 

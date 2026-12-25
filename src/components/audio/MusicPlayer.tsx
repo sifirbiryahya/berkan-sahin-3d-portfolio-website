@@ -8,7 +8,7 @@ import {
   subscribePageInert,
 } from "@/components/scene/pageInert";
 
-import { MUSIC, MUSIC_SWITCH_ATTRIBUTE } from "@/config/audio";
+import { MUSIC, MUSIC_MISSING, MUSIC_SWITCH_ATTRIBUTE } from "@/config/audio";
 import { musicDucked, useMusicStore } from "@/store/music";
 import { useSettingsStore } from "@/store/settings";
 
@@ -45,7 +45,7 @@ function usePageBlocked(): boolean {
  * settings panel. It waits for the saved settings (a visitor who turned it off never hears it
  * start), waits for the page to be free (`usePageBlocked`) and for the visitor's first gesture
  * (nothing is downloaded before it), then plays at the chosen volume, and
- * rests while a post's video plays or the tab is hidden.
+ * rests while a post's video plays or the tab is hidden. A site built without the file never tries.
  */
 export function MusicPlayer() {
   const hydrated = useSettingsStore((state) => state.hydrated);
@@ -58,6 +58,7 @@ export function MusicPlayer() {
 
   // Declared first, so it exists before the wish below is first applied.
   useEffect(() => {
+    if (MUSIC_MISSING) return undefined;
     const created = createMusicController({
       createAudio: () => new Audio(),
       gestures: document,

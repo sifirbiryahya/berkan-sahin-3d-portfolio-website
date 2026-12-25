@@ -1,4 +1,9 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
+
 import type { NextConfig } from "next";
+
+import { MUSIC } from "./src/config/audio";
 
 const isProduction = process.env.NODE_ENV === "production";
 
@@ -47,7 +52,11 @@ const SECURITY_HEADERS = [
     : []),
 ];
 
+/** The music file is not always there (public/audio/LICENSES.md): the page has to know. */
+const musicMissing = !existsSync(path.join(process.cwd(), "public", MUSIC.src));
+
 const nextConfig: NextConfig = {
+  env: { NEXT_PUBLIC_MUSIC_MISSING: String(musicMissing) },
   reactStrictMode: true,
   poweredByHeader: false,
   typedRoutes: true,
