@@ -231,7 +231,8 @@ test.describe("the control hint", () => {
       await page.mouse.click(ground.x, ground.y, { button: "right" });
     }
     await expect(hint).toHaveAttribute("data-visible", "false");
-    expect(await scene(page, (probe) => probe.player.moves)).toBe(1);
+    // The hint goes with the tap; the count is published by the next frame.
+    await expect.poll(() => scene(page, (probe) => probe.player.moves)).toBe(1);
   });
 
   test("fades by itself after ten seconds", async ({ page }) => {
