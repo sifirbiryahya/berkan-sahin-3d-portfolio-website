@@ -1,6 +1,5 @@
 import { LUNAPARK_DISTRICT } from "../districts/lunapark";
 import type { GroundBox } from "../districts/types";
-import { CAROUSEL } from "./carousel";
 import { LUNAPARK_PATH } from "./paths";
 
 export { LUNAPARK_PATH };
@@ -17,12 +16,3 @@ export const LUNAPARK_BOUNDS: GroundBox = LUNAPARK_DISTRICT.bounds;
 
 /** The gate's middle, on the north fence. */
 export const LUNAPARK_GATE_X = -40;
-
-/** The paved disc round the carousel's garden. */
-export const LUNAPARK_APRON = {
-  x: CAROUSEL.center.x,
-  z: CAROUSEL.center.z,
-  radiusM: CAROUSEL.apron.radiusM,
-  segments: CAROUSEL.apron.segments,
-  color: LUNAPARK_PATH.color,
-} as const;

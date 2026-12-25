@@ -58,6 +58,10 @@ export function atlasFileList(
   name: string,
   group: AtlasGroupJson,
 ): { file: string; map: "color" | "normal" | "orm"; size: number }[];
+export function assertCoversUsed(
+  covers: readonly { material: string }[],
+  tiles: readonly { image: number | null; material: string }[],
+): void;
 export function bakeAtlasGroups(options: {
   entries: readonly AtlasEntry[];
   config: AtlasConfigJson;

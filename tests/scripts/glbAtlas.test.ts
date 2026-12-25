@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { readAtlasGlb, writeAtlasGlb } from "../../scripts/lib/atlasBake.mjs";
 import { composeAtlas, coverPicture, recolorPicture } from "../../scripts/lib/atlasPack.mjs";
+import { assertCoversUsed } from "../../scripts/lib/atlasRun.mjs";
 import {
   bakeGlbAtlasModel,
   compactTiled,
@@ -376,6 +377,23 @@ describe("the pixels", () => {
     ]);
     const { data } = await sharp(swapped).removeAlpha().raw().toBuffer({ resolveWithObject: true });
     expect([...data.subarray(0, 6)]).toEqual([0x1f, 0x9e, 0x8f, 20, 160, 40]);
+  });
+});
+
+describe("assertCoversUsed", () => {
+  const tiles = [
+    { image: 0, material: "sign" },
+    { image: null, material: "paint" },
+  ];
+
+  it("takes a cover of a picture of the row", () => {
+    expect(() => assertCoversUsed([{ material: "sign" }], tiles)).not.toThrow();
+  });
+
+  it("refuses a cover whose material is missing or has no picture", () => {
+    for (const material of ["sing", "paint"]) {
+      expect(() => assertCoversUsed([{ material }], tiles)).toThrow(material);
+    }
   });
 });
 

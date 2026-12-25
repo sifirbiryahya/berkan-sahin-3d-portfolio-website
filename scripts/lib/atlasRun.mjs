@@ -121,6 +121,20 @@ async function bakeGltfRow(entry, group, sourceFile) {
 }
 
 /**
+ * A cover that names no picture of the row would leave the writing it was meant to hide.
+ * @param {readonly { material: string }[]} covers
+ * @param {readonly { image: number | null, material: string }[]} tiles
+ */
+export function assertCoversUsed(covers, tiles) {
+  const pictures = new Set(tiles.filter((tile) => tile.image !== null).map((t) => t.material));
+  for (const { material } of covers) {
+    if (!pictures.has(material)) {
+      throw new Error(`covers: no material with a picture called "${material}"`);
+    }
+  }
+}
+
+/**
  * Bake one row from a GLB of several materials with embedded pictures (Sketchfab, docs/adr/0024):
  * one tile per colour picture (`atlas.tiles` sets its size by material, `atlas.covers` paints over
  * rectangles of it) and a one-cell swatch per
@@ -148,6 +162,7 @@ async function bakeGlbRow(entry, group, glb) {
       ),
     ),
   });
+  assertCoversUsed(covers, tiles);
   const pictures = new Map(imageSourcesOf(glb).map((source) => [source.index, source.bytes]));
   return {
     clampedTriangles,
