@@ -135,6 +135,7 @@ export function InteriorStage({
           className="fixed inset-0 z-(--z-modal) bg-background/75"
         />
       ) : null}
+      {room !== null && !inRoom ? <WalkRoomButton house={house} /> : null}
       <div
         ref={column}
         hidden={showRoom && !dialog}
@@ -150,10 +151,10 @@ export function InteriorStage({
           dialog
             ? "fixed inset-0 z-(--z-modal) [scrollbar-gutter:stable] overflow-y-auto overscroll-contain lg:left-72"
             : "relative z-(--z-raised)",
-          // Room at the end for "Odayı gez", which floats over the corner: scrolled to the bottom,
+          // Room at the end for "Odayı gez" where it floats over the corner: scrolled to the bottom,
           // nothing of the page stays under it. Kept while the button is not (yet) shown, so
           // nothing shifts when it appears.
-          room !== null && !dialog && "pb-24 lg:pb-24",
+          room !== null && !dialog && "pb-24 min-[16rem]:max-lg:pb-8 lg:pb-24",
           className,
         )}
       >
@@ -171,7 +172,6 @@ export function InteriorStage({
         ) : null}
         {children}
       </div>
-      {room !== null && !inRoom ? <WalkRoomButton house={house} /> : null}
       <RoomAnnouncer room={room} />
     </>
   );

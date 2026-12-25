@@ -6,6 +6,7 @@ import { canOfferRoom } from "@/components/scene/sceneView";
 import { Button } from "@/components/ui/Button";
 import { ROOM_TEXT } from "@/config/interiorRooms";
 import type { HouseId } from "@/config/routes";
+import { cx } from "@/lib/cx";
 import { probeWebgl2WhenIdle, webgl2Known } from "@/lib/webgl";
 import { useRoomStore } from "@/store/room";
 import { useSceneStore } from "@/store/scene";
@@ -28,7 +29,10 @@ function subscribe(onChange: () => void): () => void {
  * failed). On a page that was opened directly the scene has never been loaded: the click is what
  * loads it (the loading screen shows meanwhile), so an interior page still never downloads the
  * scene on its own (docs/adr/0002). Never rendered on the server: the first paint of a page has no
- * such button, and nothing shifts when it appears (it floats over the corner of the page). Whether
+ * such button, and nothing shifts when it appears: on a phone it stands in the free row over the
+ * page, beside the sound and settings buttons, and scrolls away with it, so it never covers a line;
+ * on a wide screen (and where the text is too large for that row) it floats over the bottom corner,
+ * and the page keeps room for it at its end (`InteriorStage`). Whether
  * the browser can do 3D at all is found out at an idle moment, not while the page is starting
  * (stage 20); the button appears then.
  */
@@ -44,7 +48,13 @@ export function WalkRoomButton({ house }: { house: HouseId }) {
   if (!available) return null;
 
   return (
-    <div className="pointer-events-none fixed right-[max(1rem,var(--safe-right))] bottom-[calc(var(--interior-bar-offset)+1rem)] z-(--z-sticky) lg:bottom-6">
+    <div
+      className={cx(
+        "pointer-events-none fixed right-[max(1rem,var(--safe-right))] bottom-[calc(var(--interior-bar-offset)+1rem)] z-(--z-sticky)",
+        "min-[16rem]:max-lg:absolute min-[16rem]:max-lg:top-[calc(var(--safe-top)+0.625rem)] min-[16rem]:max-lg:right-auto min-[16rem]:max-lg:bottom-auto min-[16rem]:max-lg:left-[max(1rem,var(--safe-left))] sm:max-lg:left-8",
+        "lg:bottom-6",
+      )}
+    >
       <Button
         variant="primary"
         size="md"
