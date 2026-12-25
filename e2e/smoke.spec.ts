@@ -3,6 +3,8 @@ import { expect, test } from "@playwright/test";
 
 import { PAGE_CONTENT_ID } from "../src/config/site";
 
+import { seedSettings } from "./settingsHelpers";
+
 const MAIN_CONTENT_ID = "icerik";
 /** A visually hidden (sr-only) element is 1px wide; a revealed skip link is much wider. */
 const MIN_REVEALED_WIDTH_PX = 20;
@@ -45,6 +47,8 @@ for (const { path, heading } of PAGES) {
     });
 
     test("breaks no rule of the enforced Content-Security-Policy", async ({ page }) => {
+      // The music streams on for minutes: with it the network never comes to rest.
+      await seedSettings(page, { music: false });
       await page.addInitScript(() => {
         const seen: string[] = [];
         Object.assign(window, { __cspViolations: seen });

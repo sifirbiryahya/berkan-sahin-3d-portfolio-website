@@ -28,6 +28,7 @@ import {
   veilDuring,
   veilOpacity,
 } from "./helpers";
+import { seedSettings } from "./settingsHelpers";
 
 /**
  * The door transition between the square and the interior pages (docs/adr/0010), against the
@@ -215,6 +216,8 @@ test.describe("a direct URL and a refresh", () => {
   test("a direct visit loads no 3D; 'Meydana Dön' loads it behind a loading screen, then plays the exit", async ({
     page,
   }) => {
+    // The music streams on for minutes: with it the network never comes to rest.
+    await seedSettings(page, { music: false });
     const files = threeFiles();
     const problems = collectProblems(page);
     const requested = new Set<string>();

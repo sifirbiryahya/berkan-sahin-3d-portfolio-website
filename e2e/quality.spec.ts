@@ -4,6 +4,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 import { isIgnorableGlLog } from "./glLog";
+import { seedSettings } from "./settingsHelpers";
 
 /**
  * Quality tiers and the post-processing of the high tier (docs/adr/0011): the `?quality=` and
@@ -126,6 +127,8 @@ test.describe("quality tiers and post-processing", () => {
   test("?quality=high&fx=off renders without post-processing and never requests its chunk", async ({
     page,
   }) => {
+    // The music streams on for minutes: with it the network never comes to rest.
+    await seedSettings(page, { music: false });
     const seen = watch(page);
     await openReady(page, "?quality=high&fx=off");
     await page.waitForLoadState("networkidle");
@@ -138,6 +141,8 @@ test.describe("quality tiers and post-processing", () => {
   });
 
   test("?quality=medium does not request the post-processing chunk", async ({ page }) => {
+    // The music streams on for minutes: with it the network never comes to rest.
+    await seedSettings(page, { music: false });
     const seen = watch(page);
     await openReady(page, "?quality=medium");
     await page.waitForLoadState("networkidle");
@@ -150,6 +155,8 @@ test.describe("quality tiers and post-processing", () => {
   });
 
   test("?quality=low renders and does not request the post-processing chunk", async ({ page }) => {
+    // The music streams on for minutes: with it the network never comes to rest.
+    await seedSettings(page, { music: false });
     const seen = watch(page);
     await openReady(page, "?quality=low");
     await page.waitForLoadState("networkidle");
@@ -181,6 +188,8 @@ test.describe("quality tiers and post-processing", () => {
   test("an invalid ?quality= and ?fx= are ignored: the device default applies", async ({
     page,
   }) => {
+    // The music streams on for minutes: with it the network never comes to rest.
+    await seedSettings(page, { music: false });
     const seen = watch(page);
     await openReady(page, "?quality=ultra&fx=maybe");
     await page.waitForLoadState("networkidle");
@@ -192,6 +201,8 @@ test.describe("quality tiers and post-processing", () => {
   });
 
   test("prefers-reduced-motion keeps the composer out even on the high tier", async ({ page }) => {
+    // The music streams on for minutes: with it the network never comes to rest.
+    await seedSettings(page, { music: false });
     const seen = watch(page);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openReady(page, "?quality=high");

@@ -4,6 +4,8 @@ import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
+import { seedSettings } from "./settingsHelpers";
+
 /**
  * Stage 0C proof (docs/PLAN.md section 3.4, docs/adr/0002): the 3D scene is a separate chunk that
  * is requested only on "/", never by an interior page (not even through link prefetching), and the
@@ -105,8 +107,10 @@ async function pageWithoutWebGL(browser: Browser) {
 
 /** Chunk names that only exist because the scene loaded. */
 async function sceneClosure(browser: Browser, baseURL: string): Promise<Set<string>> {
+  // The music streams on for minutes: with it the network never comes to rest.
   const withoutWebGL = await pageWithoutWebGL(browser);
   const without = recordRequests(withoutWebGL.page);
+  await seedSettings(withoutWebGL.page, { music: false });
   await withoutWebGL.page.goto(`${baseURL}/`);
   await expect(
     withoutWebGL.page.getByRole("region", { name: "3D meydan bu tarayıcıda açılamadı" }),
@@ -117,6 +121,7 @@ async function sceneClosure(browser: Browser, baseURL: string): Promise<Set<stri
   const context = await browser.newContext();
   const page = await context.newPage();
   const withScene = recordRequests(page);
+  await seedSettings(page, { music: false });
   await page.goto(`${baseURL}/`);
   await waitForScene(page);
   await page.waitForLoadState("networkidle");
@@ -146,6 +151,8 @@ test.describe("the 3D scene stays out of the interior pages", () => {
       page,
       request,
     }) => {
+      // The music streams on for minutes: with it the network never comes to rest.
+      await seedSettings(page, { music: false });
       const seen = recordRequests(page);
 
       await page.goto(route);
@@ -164,6 +171,8 @@ test.describe("the 3D scene stays out of the interior pages", () => {
     test(`${route}: showing, hovering and scrolling the menu and links never prefetches the scene`, async ({
       page,
     }, testInfo) => {
+      // The music streams on for minutes: with it the network never comes to rest.
+      await seedSettings(page, { music: false });
       await page.setViewportSize({ width: 1440, height: 900 });
       const seen = recordRequests(page);
       await page.goto(route);
@@ -247,6 +256,8 @@ test.describe("the persistent canvas on '/'", () => {
   });
 
   test("from an interior page to the square: the chunk loads only then", async ({ page }) => {
+    // The music streams on for minutes: with it the network never comes to rest.
+    await seedSettings(page, { music: false });
     const seen = recordRequests(page);
     const problems: string[] = [];
     page.on("console", (message) => {
@@ -366,6 +377,8 @@ test.describe("the persistent canvas on '/'", () => {
     baseURL,
   }) => {
     const { context, page } = await pageWithoutWebGL(browser);
+    // The music streams on for minutes: with it the network never comes to rest.
+    await seedSettings(page, { music: false });
     const seen = recordRequests(page);
 
     await page.goto(`${baseURL}/`);

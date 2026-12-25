@@ -3,6 +3,9 @@ import sharp from "sharp";
 
 import { MUSIC_TEXT } from "@/config/audio";
 
+import { isIgnorableGlLog } from "./glLog";
+import { seedSettings } from "./settingsHelpers";
+
 const SCENE_TIMEOUT_MS = 120_000;
 const WALK_TIMEOUT_MS = 90_000;
 const FRAME_SAMPLE_MS = 600;
@@ -54,7 +57,7 @@ test.describe("the town square scene", () => {
       }
       expect(colours.size).toBeGreaterThan(MIN_DISTINCT_COLOURS);
 
-      expect(problems.filter((problem) => !/GL Driver Message/i.test(problem))).toEqual([]);
+      expect(problems.filter((problem) => !isIgnorableGlLog(problem))).toEqual([]);
     });
   }
 
@@ -139,6 +142,8 @@ test.describe("the town square scene", () => {
   test("each texture is downloaded once (the preload and the loader share one request)", async ({
     page,
   }) => {
+    // The music streams on for minutes: with it the network never comes to rest.
+    await seedSettings(page, { music: false });
     const requested: string[] = [];
     page.on("request", (request) => {
       const { pathname } = new URL(request.url());

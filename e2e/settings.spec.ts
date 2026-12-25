@@ -258,7 +258,8 @@ test.describe("simple mode", () => {
   test("a saved simple mode shows the card list and never loads the 3D chunk or a canvas", async ({
     page,
   }) => {
-    await seedSettings(page, { mode: "simple" });
+    // The music streams on for minutes: with it the network never comes to rest.
+    await seedSettings(page, { mode: "simple", music: false });
     const scripts = recordScripts(page);
     const textures: string[] = [];
     page.on("request", (request) => {
@@ -303,6 +304,8 @@ test.describe("simple mode", () => {
   test("turning 'Basit mod' on in an interior page, then going to the square, never downloads three", async ({
     page,
   }) => {
+    // The music streams on for minutes: with it the network never comes to rest.
+    await seedSettings(page, { music: false });
     const scripts = recordScripts(page);
     await page.goto("/cv");
     const dialog = await openSettings(page);

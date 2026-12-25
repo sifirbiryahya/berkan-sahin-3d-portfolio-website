@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { seedSettings } from "./settingsHelpers";
+
 const DESKTOP = { width: 1440, height: 900 } as const;
 const PHONE = { width: 390, height: 844 } as const;
 
@@ -133,6 +135,8 @@ test.describe("/paylasimlar/[slug]", () => {
   });
 
   test("the list page fetches no video before anything is played", async ({ page }) => {
+    // The music streams on for minutes: with it the network never comes to rest.
+    await seedSettings(page, { music: false });
     const videoRequests: string[] = [];
     page.on("request", (request) => {
       // Only post videos: the background music is media too and may start on its own.
