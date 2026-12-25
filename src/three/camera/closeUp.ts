@@ -20,17 +20,28 @@ const CLOSE_UP_ACTIVITIES: readonly PlayerSim["activity"]["kind"][] = ["driving"
 const CLOSE_UP_DISTRICTS: readonly DistrictId[] = ["pier"];
 
 /**
- * The cap the character's situation asks for, or null for none. `districtId` is where it stands. A
- * station counts from the moment it is taken until the character has got off (the way off is part of
- * the exercise); a ride only once it is boarded (not while it waits on the platform).
+ * Is the station's view in use? While the character works out, and then while it walks from that
+ * station straight to another one (`held`: it was in use the frame before), so the camera stays close
+ * instead of going out and in again on the way. A walk to a station from anywhere else, and a walk
+ * from a station to anywhere else, has the ordinary view.
+ */
+export function stationView(activity: PlayerSim["activity"], held: boolean): boolean {
+  if (activity.kind === "exercising") return true;
+  return held && activity.kind === "heading" && activity.target.kind === "station";
+}
+
+/**
+ * The cap the character's situation asks for, or null for none. `districtId` is where it stands,
+ * `atStation` what `stationView` says. A station counts from the moment it is taken until the
+ * character has got off (the way off is part of the exercise); a ride only once it is boarded (not
+ * while it waits on the platform).
  */
 export function closeUpCap(
   activity: PlayerSim["activity"],
   districtId: DistrictId | null,
+  atStation = stationView(activity, false),
 ): number | null {
-  if (activity.kind === "exercising") {
-    return CAMERA.closeUp.stationMaxFitScale;
-  }
+  if (atStation) return CAMERA.closeUp.stationMaxFitScale;
   const waiting = activity.kind === "riding" && activity.phase === "waiting";
   if (!waiting && CLOSE_UP_ACTIVITIES.includes(activity.kind)) return CAMERA.closeUp.maxFitScale;
   return districtId !== null && CLOSE_UP_DISTRICTS.includes(districtId)

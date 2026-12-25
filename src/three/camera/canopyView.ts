@@ -5,8 +5,9 @@ import type { PlayerSim } from "../character/playerSim";
 import { clamp } from "./rigMath";
 
 /**
- * The camera rising over the carousel's roof (stage 19C, `CAMERA.canopy`) when the line from it to
- * the walking character would pass through the canopy. The camera is due south of the character
+ * The camera rising over a roof of the fun fair (`CAMERA.canopy`: the carousel's since stage 19C, the
+ * fun house's and the circus tent's since 20D) when the line from it to the walking character would
+ * pass through it. The camera is due south of the character
  * (azimuth 0), so only a roof south of the character can be in the way.
  */
 

@@ -22,6 +22,7 @@ import {
   closeUpScale,
   createCloseUp,
   setCloseUp,
+  stationView,
   stepCloseUp,
   stepLookNearer,
 } from "./closeUp";
@@ -73,13 +74,13 @@ const DRIVE_BOUNDS: WalkBounds = {
  * The orbit distance is the zoom times the fit scale of the screen (`framing.ts`): a tall phone
  * screen sees little sideways, so the camera backs off until all four houses are in the picture.
  * The aspect is smoothed too, so turning a phone between portrait and landscape glides. While the
- * character drives, is on the pier or works out at a station that scale is capped
+ * character drives, is on the pier or works out at a station (or walks from one station to the next) that scale is capped
  * (`CAMERA.closeUp`, `closeUp.ts`), so neither the boat nor an exercise is a speck on a phone; the
  * cap is blended in and out, and the districts' visibility limits read the same scale.
  *
  * Driving a vehicle the camera takes its own distance, angle and look (`CAMERA.vehicle`), eased (at
  * once under reduced motion), to show the way ahead; it comes back when the character gets off. Where
- * the carousel's roof would hide the walking character it rises over it (`canopyView.ts`). In the boat
+ * a roof of the fun fair would hide the walking character it rises over it (`canopyView.ts`). In the boat
  * (stage 12E) the point it follows may lie anywhere on the sea (`DRIVE_BOUNDS`).
  *
  * It runs after the character's frame callback (`FRAME_PRIORITY`), so it always sees this frame's
@@ -109,12 +110,14 @@ export function CameraRig({
   const lookNearer = useRef(0);
   /** The share of the look to the side that is left (a vehicle seen from above has none). */
   const lookAside = useRef(1);
-  /** How many degrees the camera has risen over the carousel's roof. */
+  /** How many degrees the camera has risen over a roof of the fun fair. */
   const canopy = useRef(0);
   /** How far the camera has gone over to the balloon game's view, 0..1. */
   const gameShare = useRef(0);
   /** The closer camera of a narrow screen: how far it is blended in and the cap it goes to. */
   const [closeUp] = useState(createCloseUp);
+  /** The station's view is in use (also on the walk from one station to the next, `stationView`). */
+  const atStation = useRef(false);
   const aspect = useRef(CAMERA.referenceAspect);
   const followX = useRef(sim.follower.x);
   const followZ = useRef(sim.follower.z);
@@ -211,9 +214,10 @@ export function CameraRig({
     focus.x = followX.current;
     focus.y = lift.current;
     focus.z = followZ.current;
-    const cap = closeUpCap(activity, districtAt(sim.follower)?.id ?? null);
+    atStation.current = stationView(activity, atStation.current);
+    const cap = closeUpCap(activity, districtAt(sim.follower)?.id ?? null, atStation.current);
     stepCloseUp(closeUp, cap, dt, snap);
-    stepLookNearer(closeUp, activity.kind === "exercising", dt, snap);
+    stepLookNearer(closeUp, atStation.current, dt, snap);
     setCloseUp(closeUp);
     const screenFit = fitScaleForAspect(aspect.current);
     const fitScale = closeUpScale(screenFit, closeUp);

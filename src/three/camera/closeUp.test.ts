@@ -14,6 +14,7 @@ import {
   createCloseUp,
   fitScaleInUse,
   setCloseUp,
+  stationView,
   stepCloseUp,
   stepLookNearer,
   type CloseUp,
@@ -70,6 +71,32 @@ describe("closeUpCap", () => {
     expect(closeUpCap(exercising("taking"), "gym")).toBe(STATION_CAP);
     expect(closeUpCap(exercising("repeating"), "gym")).toBe(STATION_CAP);
     expect(closeUpCap(exercising("leaving"), "gym")).toBe(STATION_CAP);
+  });
+});
+
+describe("stationView", () => {
+  const toStation = activity("heading", { target: { kind: "station", stationId: "squat" } });
+  const toSeat = activity("heading", { target: { kind: "seat", seatId: "bench" } });
+
+  it("holds the close view over the whole walk from one station to the next", () => {
+    const visit = [exercising("repeating"), exercising("leaving"), toStation, toStation];
+    let held = false;
+    for (const step of [...visit, exercising("taking"), exercising("repeating")]) {
+      held = stationView(step, held);
+      expect(held).toBe(true);
+      expect(closeUpCap(step, "gym", held)).toBe(STATION_CAP);
+    }
+  });
+
+  it("goes out on a walk to anywhere else, and does not come in on the way from elsewhere", () => {
+    for (const away of [toSeat, activity("heading", { target: { kind: "ride" } })]) {
+      expect(stationView(away, true)).toBe(false);
+      expect(closeUpCap(away, "gym", stationView(away, true))).toBeNull();
+    }
+    expect(stationView(activity("none"), true)).toBe(false);
+    expect(stationView(toStation, false)).toBe(false);
+    // Once dropped it stays dropped: a new walk to a station starts from the ordinary view.
+    expect(stationView(toStation, stationView(activity("none"), true))).toBe(false);
   });
 });
 

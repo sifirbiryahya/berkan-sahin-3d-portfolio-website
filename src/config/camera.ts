@@ -1,5 +1,6 @@
 import { CAROUSEL } from "./lunapark/carousel";
 import type { RideId } from "./lunapark/names";
+import { FAIR_PLACES } from "./lunapark/places";
 import type { VehicleId } from "./vehicleTypes";
 
 /** How the camera follows one ride (`CAMERA.ride`). */
@@ -52,6 +53,18 @@ const VEHICLE_CAMERA: Record<VehicleId, VehicleCameraSpec> = {
     lookAsideShare: 0,
   },
 };
+
+/**
+ * A disc over a building of the fun fair for `CAMERA.canopy.roofs`: the middle of the place
+ * (`FAIR_PLACES`), as far round it as given and as high as the line of sight must pass. The radius
+ * plus `canopy.fadeM` stays within half the building's width plus the walker's radius, so the camera
+ * is level again for whoever walks past its side.
+ */
+function overFairPlace(id: string, radiusM: number, clearM: number) {
+  const place = FAIR_PLACES.find((candidate) => candidate.id === id);
+  if (!place) throw new Error(`The fun fair has no place "${id}".`);
+  return { x: place.x, z: place.z, radiusM, clearM };
+}
 
 /**
  * The follow camera of the town square (docs/design/01: the character seen from behind and above,
@@ -147,11 +160,12 @@ export const CAMERA = {
     settledBlend: 0.001,
   },
   /**
-   * The carousel's roof between the camera and a walker (stage 19C): coming from the gate, the
+   * A roof between the camera and a walker (stage 19C, the carousel's): coming from the gate, the
    * character walks north of it and the camera, south of them, looks through the canopy. The camera
    * then rises (its distance, and the visitor's zoom, stay as they are) until the line of sight
    * passes over the roof's rim, and tilts with it, so the character stays at the same height of the
-   * screen (`canopyView.ts`).
+   * screen (`canopyView.ts`). The fun house and the circus tent (stage 20D) are roofs too: close up,
+   * the camera behind a walker north of them was inside them.
    */
   canopy: {
     /**
@@ -168,6 +182,10 @@ export const CAMERA = {
         radiusM: CAROUSEL.garden.kiosk.roofRadiusM,
         clearM: CAROUSEL.garden.kiosk.roofM,
       },
+      // The fun house (its walls and roof; the crown of spikes rises over its south half) and the
+      // circus tent (the upper part of its cone).
+      overFairPlace("funhouse", 3.5, 7.5),
+      overFairPlace("tent", 2.7, 5),
     ],
     /** What is in sight of the character from this height up (its shins: it walks, so the legs count). */
     headM: 0.3,
