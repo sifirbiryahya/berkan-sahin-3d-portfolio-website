@@ -24,7 +24,21 @@ export function canopyRaiseDeg(
   orbitM: number,
 ): number {
   if (OWN_VIEW.includes(activity)) return 0;
-  const { center, radiusM, clearM, headM, fadeM, maxElevationDeg } = CAMERA.canopy;
+  return Math.max(
+    ...CAMERA.canopy.roofs.map((roof) => raiseOverDeg(roof, character, elevationDeg, orbitM)),
+  );
+}
+
+type Roof = (typeof CAMERA.canopy.roofs)[number];
+
+/** The same for one of the roofs. */
+function raiseOverDeg(
+  { radiusM, clearM, ...center }: Roof,
+  character: { x: number; z: number },
+  elevationDeg: number,
+  orbitM: number,
+): number {
+  const { headM, fadeM, maxElevationDeg } = CAMERA.canopy;
   const aside = Math.abs(character.x - center.x);
   const sideShare = clamp((radiusM + fadeM - aside) / fadeM, 0, 1);
   if (sideShare === 0) return 0;

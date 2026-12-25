@@ -10,7 +10,7 @@ import { createLightPools } from "../parts/lightPools";
 import { addBalloonMeshes, addBalloonStall } from "./balloonStall";
 import { createLunaparkBatches, mergeSteps } from "./batches";
 import { addBumperArena, addBumperCars } from "./bumper";
-import { addCarousel, addGarden, addHorses, addKerbs } from "./carousel";
+import { addCarousel, addGarden, addHorses, addKerbs, addKioskQueue } from "./carousel";
 import { addCar, addCoaster } from "./coaster";
 import { addArch, addBenches, addBins, addLanterns, addLightStrings } from "./entrance";
 import { addPlaces } from "./places";
@@ -72,6 +72,7 @@ export function createLunaparkBuild(
       },
       () => addWheel(batches, foliageScale, models),
       () => addGarden(batches, models),
+      () => addKioskQueue(batches),
       () => {
         addCarousel(batches, foliageScale, models);
         addHorses(batches, models);

@@ -39,6 +39,22 @@ export const CAROUSEL = {
     openingDeg: 19,
     solidM: 1.35,
     count: 40,
+    /**
+     * The kiosk under a parasol that closes the ring in the north (part of the model), from the
+     * middle of the carousel. A rope on brass posts keeps the ground in front of it free (`queue`,
+     * `width` wide, between two distances north of the middle): the parasol would hide whoever
+     * stands closer from the camera.
+     */
+    kiosk: { x: -0.3, z: -8.6, roofRadiusM: 1.5, roofM: 2.9 },
+    queue: {
+      width: 3,
+      fromM: 9.95,
+      toM: 11.8,
+      postM: 0.08,
+      postHeightM: 0.95,
+      rope: { y: 0.85, sagM: 0.18, thicknessM: 0.05 },
+      colors: { post: PALETTE.brass, rope: PALETTE.oxblood },
+    },
     /** Drawn when the garden's model did not load: a low hedge of blocks round the same ring. */
     standIn: { blocks: 24, heightM: 0.7, color: "#5f7a4a" },
   },

@@ -154,10 +154,21 @@ export const CAMERA = {
    * screen (`canopyView.ts`).
    */
   canopy: {
-    center: CAROUSEL.center,
-    /** The roof as a disc: how far it reaches, and how high the line of sight must be at its edge. */
-    radiusM: 5.4,
-    clearM: 7,
+    /**
+     * What stands in the way, as flat discs: where they are, how far they reach, and how high the
+     * line of sight must be at their edge. The canopy's rim, its peak with the ball and the spire,
+     * and the parasol of the kiosk in the garden's north.
+     */
+    roofs: [
+      { ...CAROUSEL.center, radiusM: 5.4, clearM: 7 },
+      { ...CAROUSEL.center, radiusM: 0.7, clearM: 11.6 },
+      {
+        x: CAROUSEL.center.x + CAROUSEL.garden.kiosk.x,
+        z: CAROUSEL.center.z + CAROUSEL.garden.kiosk.z,
+        radiusM: CAROUSEL.garden.kiosk.roofRadiusM,
+        clearM: CAROUSEL.garden.kiosk.roofM,
+      },
+    ],
     /** What is in sight of the character from this height up (its shins: it walks, so the legs count). */
     headM: 0.3,
     /** It comes in evenly over this much to the side of the roof, and as the camera gets beyond it. */

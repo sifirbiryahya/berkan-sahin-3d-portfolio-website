@@ -78,6 +78,38 @@ export function addGarden(batches: LunaparkBatches, models?: ModelSet): void {
   }
 }
 
+/** The rope on brass posts in front of the kiosk in the garden's north. */
+export function addKioskQueue(batches: LunaparkBatches): void {
+  const { center, garden } = CAROUSEL;
+  const { width, fromM, toM, postM, postHeightM, rope, colors } = garden.queue;
+  const middleX = center.x + garden.kiosk.x;
+  const [west, east] = [middleX - width * HALF, middleX + width * HALF];
+  const [back, front] = [center.z - fromM, center.z - toM];
+  // From the garden's edge round the front and back to it.
+  const posts = [
+    { x: west, z: back },
+    { x: west, z: front },
+    { x: middleX, z: front },
+    { x: east, z: front },
+    { x: east, z: back },
+  ];
+  posts.forEach((post, index) => {
+    const foot = { ...post, y: GROUND_Y };
+    batches.flat.add(beam(foot, { ...post, y: GROUND_Y + postHeightM }, postM, colors.post));
+    const next = posts[index + 1];
+    if (!next) return;
+    const lowest = {
+      x: (post.x + next.x) * HALF,
+      y: GROUND_Y + rope.y - rope.sagM,
+      z: (post.z + next.z) * HALF,
+    };
+    for (const end of [post, next]) {
+      const top = { ...end, y: GROUND_Y + rope.y };
+      batches.flat.add(beam(top, lowest, rope.thicknessM, colors.rope));
+    }
+  });
+}
+
 /** The canopy's colours: stripes of cream and red, by the segment of the cone. */
 function stripeCanopy(geometry: BufferGeometry): BufferGeometry {
   const { colors, segments } = CAROUSEL.canopy;

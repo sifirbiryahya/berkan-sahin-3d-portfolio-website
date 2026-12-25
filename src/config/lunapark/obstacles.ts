@@ -108,7 +108,17 @@ function carouselObstacles(): LunaparkObstacle[] {
       ),
     );
   }
-  return [circle("lunapark:carousel", center.x, center.z, solidRadiusM), ...ring];
+  const { queue, kiosk } = garden;
+  return [
+    circle("lunapark:carousel", center.x, center.z, solidRadiusM),
+    ...ring,
+    rect(
+      "lunapark:queue",
+      { x: center.x + kiosk.x, z: center.z - (queue.fromM + queue.toM) * HALF },
+      queue.width,
+      queue.toM - queue.fromM,
+    ),
+  ];
 }
 
 function shipObstacles(): LunaparkObstacle[] {
