@@ -7,7 +7,7 @@ import { degToRad, type Vec3 } from "@/lib/geometry";
 
 import { between, type Random } from "@/three/geometry/rng";
 
-import { addCap, addHangingLantern, addLamp, addPostLantern } from "../../createLantern";
+import { addCap, addHangingLantern, addLamp } from "../../createLantern";
 
 import { ROOM_ANCHORS, type RoomKit } from "./kit";
 
@@ -43,7 +43,7 @@ const TINY = {
   mugSegments: 8,
 } as const;
 
-const { desktop, letter, tableLantern, wallLantern, floorLantern } = ROOM_PROPS;
+const { desktop, letter, tableLantern, wallLantern } = ROOM_PROPS;
 
 function lanternBatches(kit: RoomKit) {
   return { stone: kit.batches.stone, timber: kit.batches.timber, glass: kit.batches.glass };
@@ -92,14 +92,6 @@ export function addWallLantern(kit: RoomKit, y: number): void {
     },
     wallLantern.light,
   );
-}
-
-/** A standing lantern (the post lantern of the square, smaller) on the floor at the item's centre. */
-export function addFloorLantern(kit: RoomKit): void {
-  const scale = floorLantern.scale;
-  addPostLantern(lanternBatches(kit), lanternMatrix(kit, { x: 0, y: 0, z: 0 }, scale));
-  const lampCentre = LANTERN.base.height + LANTERN.post.height + LANTERN.lamp.height / HALF;
-  kit.anchor(ROOM_ANCHORS.lamp, { x: 0, y: lampCentre * scale, z: 0 });
 }
 
 /** One sealed letter lying on `y`, turned by `yawDeg`, at (x, z). */

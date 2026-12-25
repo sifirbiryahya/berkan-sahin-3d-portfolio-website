@@ -142,8 +142,13 @@ export function estimateRoomTextureMegabytes(
   );
   let bytes = width * height * BYTES_PER_PIXEL * MIP_CHAIN_FACTOR;
   if (QUALITY[tier].shadowMapSize > 0) bytes += ROOM_LIGHT.shadow.mapSize ** 2 * BYTES_PER_PIXEL;
-  // The real view out of the window (docs/adr/0017): a half-float cube map without mip maps.
-  bytes += ROOM_WINDOW_VIEW.size[tier] ** 2 * CUBE_FACES * HALF_FLOAT_RGBA_BYTES;
+  // The real view out of the window (docs/adr/0017): a float cube map without mip maps, packed
+  // where the device can, else smaller half-float faces; the larger of the two is counted.
+  bytes +=
+    Math.max(
+      ROOM_WINDOW_VIEW.size[tier] ** 2 * BYTES_PER_PIXEL,
+      ROOM_WINDOW_VIEW.fallbackSize[tier] ** 2 * HALF_FLOAT_RGBA_BYTES,
+    ) * CUBE_FACES;
   return (
     estimateTextureMegabytes(tier) +
     estimateAtlasMegabytes(tier, DISTRICT_ATLAS_GROUPS) +

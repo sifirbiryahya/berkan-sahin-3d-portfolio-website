@@ -434,7 +434,36 @@ export const ROOM_PROPS = {
     roofOverhang: 0.04,
   },
   wallLantern: { depth: 0.55, light: 0.3 },
-  floorLantern: { depth: 0.4, scale: 0.55 },
+  /**
+   * The standing lamp of a room, brass and dark wood, bottom to top: how round its turned pieces
+   * are (`segments`), the steps of its foot (radius at their underside and top, height, material),
+   * the post, the wood grip (its foot at `y`) and the brass collars (at their heights), the socket,
+   * the rims below and above the head, the neck and the glowing bulb (drawn out upwards by
+   * `stretch`), the bars of the cage round it, the pointed cap and the knob on it.
+   */
+  floorLantern: {
+    depth: 0.4,
+    segments: 12,
+    brass: "#c0924a",
+    wood: "#4a2d1c",
+    metal: "#3b2b1c",
+    foot: [
+      { radius: 0.19, top: 0.18, height: 0.035, of: "wood" },
+      { radius: 0.155, top: 0.135, height: 0.03, of: "brass" },
+      { radius: 0.09, top: 0.04, height: 0.055, of: "brass" },
+      { radius: 0.04, top: 0.022, height: 0.05, of: "brass" },
+    ],
+    post: { radius: 0.017, height: 1.3 },
+    grip: { y: 0.78, radius: 0.03, height: 0.22 },
+    collar: { radius: 0.032, height: 0.022, at: [0.3, 0.758, 1, 1.38] },
+    socket: { radius: 0.042, height: 0.06 },
+    rim: { radius: 0.125, height: 0.022 },
+    neck: { radius: 0.028, height: 0.03 },
+    bulb: { radius: 0.062, stretch: 1.3, detail: 1 },
+    cage: { bars: 6, barWidth: 0.012, radius: 0.11, height: 0.23 },
+    cap: { radius: 0.17, height: 0.095 },
+    knob: { radius: 0.024 },
+  },
   tableLantern: { scale: 0.42, base: "#e3b04b", footHeight: 0.03, footScale: 1.3 },
   /** Plants: foliage and blossoms are darkened by these shares so the bloom does not pick them up. */
   plant: { depth: 0.6, potScale: 1, foliageGain: 0.42, blossomGain: 0.8, windowMargin: 0.28 },

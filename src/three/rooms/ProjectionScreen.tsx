@@ -1,13 +1,6 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import {
-  AdditiveBlending,
-  BufferGeometry,
-  DoubleSide,
-  Float32BufferAttribute,
-  type MeshBasicMaterial,
-  type Texture,
-} from "three";
+import { AdditiveBlending, DoubleSide, type MeshBasicMaterial, type Texture } from "three";
 
 import type { ProjectionScreen as ScreenSpec } from "@/config/interiorRooms";
 import type { QualityTier } from "@/config/quality";
@@ -18,10 +11,10 @@ import type { DocumentProjection } from "@/lib/projection";
 
 import { wallFrame, wallPoint, wallU, wallYawDeg } from "../builders/roomLayout";
 import { useReducedMotion } from "../core/useReducedMotion";
+import { beamGeometry } from "./beamGeometry";
 import { documentAspect } from "./screenLayout";
 import { useScreenTexture } from "./useScreenTexture";
 
-const VERTEX_SIZE = 3;
 const PICTURE_ORDER = 1;
 const BEAM_ORDER = 2;
 
@@ -43,18 +36,6 @@ export function screenCorners(screen: ScreenSpec, out: number): Vec3[] {
   return [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
 }
 
-/** The four sides of the cone of light from the lens to the picture's corners. */
-function beamGeometry(lens: Vec3, corners: readonly Vec3[]): BufferGeometry {
-  const positions: number[] = [];
-  corners.forEach((corner, index) => {
-    const next = corners[(index + 1) % corners.length] ?? corner;
-    positions.push(lens.x, lens.y, lens.z, corner.x, corner.y, corner.z, next.x, next.y, next.z);
-  });
-  const geometry = new BufferGeometry();
-  geometry.setAttribute("position", new Float32BufferAttribute(positions, VERTEX_SIZE));
-  return geometry;
-}
-
 export interface ProjectedPictureProps {
   screen: ScreenSpec;
   /** What is projected: drawn by its owner, shown here. */
@@ -68,7 +49,8 @@ export interface ProjectedPictureProps {
  * The picture is an unlit plane just in front of the bare plaster: it shows its texture at full
  * brightness whatever the room's light, like a projected image, and its edges fade into the wall.
  * It breathes a little; under reduced motion it is still. The beam is a faint cone, drawn
- * additively and without depth writes, so it never hides anything.
+ * additively and without depth writes, so it never hides anything; it fades towards the picture and
+ * at its sides (`beamGeometry`).
  */
 export function ProjectedPicture({ screen, texture, lens }: ProjectedPictureProps) {
   const reducedMotion = useReducedMotion();
@@ -126,6 +108,7 @@ export function ProjectedPicture({ screen, texture, lens }: ProjectedPictureProp
             color={ROOM_SCREEN.beam.color}
             transparent
             opacity={ROOM_SCREEN.beam.opacity}
+            vertexColors
             blending={AdditiveBlending}
             depthWrite={false}
             side={DoubleSide}

@@ -580,12 +580,14 @@ export const ROOM_LIGHT = {
  * The real view out of a walkable room's window (docs/adr/0017): the square is drawn once into a
  * cube map from just outside the house's wall behind the window, at the window's height, when the
  * room opens (and again when the square gets a new environment); the glass shows it along the line
- * of sight. Cube edge per tier (half-float, no mip maps), how far outside the wall and how much
- * higher than the window the camera stands, its near and far planes, and how bright the view is (the room's exposure differs
- * from the square's).
+ * of sight. Cube edge per tier (packed float, four bytes a pixel, no mip maps) and, on a device that
+ * cannot draw into that format, the smaller edge of the half-float or byte faces; how far outside
+ * the wall and how much higher than the window the camera stands, its near and far planes, and how
+ * bright the view is (the room's exposure differs from the square's).
  */
 export const ROOM_WINDOW_VIEW = {
-  size: { low: 256, medium: 384, high: 384 },
+  size: { low: 512, medium: 608, high: 608 },
+  fallbackSize: { low: 256, medium: 384, high: 384 },
   outsideM: 1.8,
   liftM: 0,
   nearM: 0.2,

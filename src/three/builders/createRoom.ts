@@ -29,15 +29,11 @@ import {
   buildShipWheel,
 } from "./parts/room/cvProps";
 import { buildGlobe, buildRug } from "./parts/room/decor";
+import { addFloorLantern } from "./parts/room/floorLamp";
 import { buildChair, buildChest, buildDesk, desktopThings } from "./parts/room/furniture";
 import { ROOM_ANCHORS, RoomKit } from "./parts/room/kit";
 import { buildShell, type ShellOptions } from "./parts/room/shell";
-import {
-  addCoatStand,
-  addFloorLantern,
-  addLetterBasket,
-  addWallLantern,
-} from "./parts/room/smallProps";
+import { addCoatStand, addLetterBasket, addWallLantern } from "./parts/room/smallProps";
 import {
   buildBanner,
   buildFrame,

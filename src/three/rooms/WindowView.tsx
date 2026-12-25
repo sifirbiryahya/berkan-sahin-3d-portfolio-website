@@ -4,7 +4,6 @@ import {
   CubeCamera,
   CubeRefractionMapping,
   FogExp2,
-  HalfFloatType,
   MeshBasicMaterial,
   PlaneGeometry,
   Texture,
@@ -12,7 +11,6 @@ import {
   WebGLCubeRenderTarget,
   type Group,
   type Object3D,
-  UnsignedByteType,
   type Scene,
   type WebGLRenderer,
 } from "three";
@@ -24,10 +22,10 @@ import type { HouseId } from "@/config/routes";
 import { useSceneStore } from "@/store/scene";
 
 import { ROOM_ANCHORS, type WindowViewMarker } from "../builders/parts/room/kit";
-import { canRenderHalfFloat } from "../core/halfFloat";
 import { ENVIRONMENT_VERSION_KEY, SQUARE_ENVIRONMENT_KEY } from "../world/SceneEnvironment";
 import type { DayState } from "../world/timeOfDay";
 import { windowViewPose, type WindowViewPose } from "./windowViewPose";
+import { windowViewTarget } from "./windowViewTarget";
 
 /** The glass of one window: where it is (room frame) and its size. */
 interface Pane {
@@ -167,14 +165,11 @@ export interface WindowViewProps {
  */
 export function WindowView({ group, houseId, square, day, tier }: WindowViewProps) {
   const gl = useThree((state) => state.gl);
-  const size = ROOM_WINDOW_VIEW.size[tier];
   const panes = useMemo(() => panesOf(group), [group]);
 
   const view = useMemo(() => {
-    const target = new WebGLCubeRenderTarget(size, {
-      type: canRenderHalfFloat(gl) ? HalfFloatType : UnsignedByteType,
-      generateMipmaps: false,
-    });
+    const { size, format, type } = windowViewTarget(tier, (name) => gl.extensions.has(name));
+    const target = new WebGLCubeRenderTarget(size, { format, type, generateMipmaps: false });
     target.texture.mapping = CubeRefractionMapping;
     const camera = new CubeCamera(ROOM_WINDOW_VIEW.nearM, ROOM_WINDOW_VIEW.farM, target);
     const material = new MeshBasicMaterial({ envMap: target.texture, refractionRatio: 1 });
@@ -186,7 +181,7 @@ export function WindowView({ group, houseId, square, day, tier }: WindowViewProp
       version: 0,
     };
     return { target, material, state };
-  }, [size, gl]);
+  }, [tier, gl]);
 
   // Where the view is taken from: the first window (a room's windows share one wall's outside).
   const pose = useMemo(() => {

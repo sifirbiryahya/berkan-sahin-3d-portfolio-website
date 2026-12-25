@@ -99,8 +99,19 @@ export const ROOM_SCREEN = {
   /** The picture breathes a little (not under reduced motion): brightness between `low` and 1. */
   pulse: { low: 0.95, periodS: 5 },
 
-  /** The cone of light from the projector's lens to the picture. */
-  beam: { color: "#cfe4ff", opacity: 0.045 },
+  /**
+   * The cone of light from the projector's lens to the picture: its colour and strength at the lens,
+   * the share of that left where it meets the picture, how much of each side's width the soft edge
+   * takes from either edge (0.5: the light falls off all the way from the middle), and into how many
+   * pieces a side is cut, from the lens to the picture and from edge to edge, to carry the fade.
+   */
+  beam: {
+    color: "#cfe4ff",
+    opacity: 0.085,
+    endShare: 0.12,
+    softEdgeShare: 0.45,
+    segments: { along: 8, across: 10 },
+  },
 } as const;
 
 /** Turkish headings of the projections' sections (the CV page's own, and the other walls'). */
