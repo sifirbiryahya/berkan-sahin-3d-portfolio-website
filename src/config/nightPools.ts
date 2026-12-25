@@ -1,12 +1,15 @@
-import { pointAhead } from "@/lib/geometry";
+import { degToRad, pointAhead } from "@/lib/geometry";
 
+import { CAMERA } from "./camera";
 import { GYM_DISTRICT } from "./districts/gym";
 import { LUNAPARK_DISTRICT } from "./districts/lunapark";
 import { PARK_DISTRICT } from "./districts/park";
 import type { GroundBox } from "./districts/types";
 import { GARDEN_DISTRICT } from "./districts/garden";
+import { BED_STYLE, GARDEN_FLOWER_BEDS } from "./garden/beds";
 import { FIRE_PIT, GARDEN_DECK } from "./garden/camp";
 import { GARDEN_LAMPS } from "./garden/lamps";
+import { ROSE_BEDS, roseBedCenters } from "./garden/roses";
 import { GYM_GATE_SIGN } from "./gym/decor";
 import { gymFloodlightSpots, hallFloodlightSpots, type GymFloodlightSpot } from "./gym/floodlights";
 import { GYM_HALL, awningBulbs } from "./gym/hall";
@@ -125,6 +128,11 @@ export const NIGHT_POOLS = {
     clip: GARDEN_DECK.box satisfies GroundBox,
     /** Under each lamp post, over the gravel and the grass. */
     lamp: { lift: 0.08, radius: 4.6, strength: 0.42, clip: GARDEN_DISTRICT.bounds },
+    /**
+     * The raised beds hide the pool on the ground: each lamp's pool is laid again over the beds it
+     * reaches, this far above their tops (the mound, or the rose beds' soil).
+     */
+    bedLift: 0.02,
   },
 
   gym: {
@@ -140,9 +148,14 @@ export const NIGHT_POOLS = {
     /** The floodlights' pools are clipped to the platform's rubber. */
     clip: GYM_PLATFORM.box,
     /** Under each bulb of the machine hall's awning (stage 16C), clipped to the hall's rubber. */
-    hall: { radius: 4, strength: 0.4, clip: GYM_HALL.box },
+    hall: { radius: 4, strength: 0.25, clip: GYM_HALL.box },
     /** The hall's floodlights: thrown further, over the open rows of machines (stage 16G). */
-    hallFlood: { radius: 7.5, strength: 0.42, throwM: 7, clip: GYM_HALL.box },
+    hallFlood: { radius: 7.5, strength: 0.1, throwM: 7, clip: GYM_HALL.box },
+    /**
+     * The hall's even wash: wide soft pools in two columns (`atX`, world x) of `rows` each along
+     * the hall, so the machines' floor is lit all over and not in patches between the lamps.
+     */
+    hallWash: { atX: [7.5, 15.5], rows: 3, radius: 9, strength: 0.25 },
   },
 } as const;
 
@@ -260,12 +273,12 @@ function floodPools(
 
 /**
  * The gym's pools: one for each floodlight of the platform (clipped to the rubber), one in front of
- * the gate sign's board, one under each bulb of the machine hall's awning and one for each
- * floodlight of the hall (clipped to the hall's rubber); last, the middle of the platform, where the
+ * the gate sign's board, one under each bulb of the machine hall's awning, one for each
+ * floodlight of the hall and the hall's even wash (all clipped to the hall's rubber); last, the middle of the platform, where the
  * four beams meet, and its south opening.
  */
 export function gymPoolSpots(): PoolSpot[] {
-  const { lift, flood, platformMiddle, platformSouth, gate, clip, hall, hallFlood } =
+  const { lift, flood, platformMiddle, platformSouth, gate, clip, hall, hallFlood, hallWash } =
     NIGHT_POOLS.gym;
   const y = GROUND_Y + lift;
   const spots = floodPools(gymFloodlightSpots(), y, { ...flood, clip });
@@ -282,6 +295,13 @@ export function gymPoolSpots(): PoolSpot[] {
     spots.push(round(bulb, y, hall.radius, hall.strength, hall.clip));
   }
   spots.push(...floodPools(hallFloodlightSpots(), y, hallFlood));
+  const { minZ, maxZ } = GYM_HALL.box;
+  for (const x of hallWash.atX) {
+    for (let row = 0; row < hallWash.rows; row += 1) {
+      const z = minZ + ((maxZ - minZ) * (row + 1 / 2)) / hallWash.rows;
+      spots.push(round({ x, z }, y, hallWash.radius, hallWash.strength, GYM_HALL.box));
+    }
+  }
   const middle = { x: (clip.minX + clip.maxX) / 2, z: (clip.minZ + clip.maxZ) / 2 };
   spots.push(round(middle, y, platformMiddle.radius, platformMiddle.strength, clip));
   const { south } = GYM_PLATFORM.openings;
@@ -298,7 +318,68 @@ export function parkPoolSpots(foliageScale = 1): PoolSpot[] {
   );
 }
 
-/** The fire pit's pool on its deck, then one under each lamp post. */
+/** The garden's raised beds: where each lies and how high its planted top is. */
+function raisedBeds(): { box: GroundBox; rim: number; top: number }[] {
+  const boxOf = (center: { x: number; z: number }, width: number, depth: number) => ({
+    minX: center.x - width / 2,
+    maxX: center.x + width / 2,
+    minZ: center.z - depth / 2,
+    maxZ: center.z + depth / 2,
+  });
+  const flowerTop = BED_STYLE.kerb.height + BED_STYLE.soil.thickness + BED_STYLE.mound.height.max;
+  const roseTop = ROSE_BEDS.kerbHeight + ROSE_BEDS.soil.thickness;
+  return [
+    ...GARDEN_FLOWER_BEDS.map((bed) => ({
+      box: boxOf(bed.center, bed.width, bed.depth),
+      rim: BED_STYLE.kerb.height,
+      top: flowerTop,
+    })),
+    ...roseBedCenters().map((center) => ({
+      box: boxOf(center, ROSE_BEDS.width, ROSE_BEDS.depth),
+      rim: ROSE_BEDS.kerbHeight,
+      top: roseTop,
+    })),
+  ];
+}
+
+/**
+ * The follow camera looks north and down (`config/camera.ts`), so a thing this much higher is seen
+ * this many times as far north: a pool laid above a bed is moved back south by that.
+ */
+const VIEW_SHIFT_PER_M =
+  1 /
+  Math.tan(degToRad((CAMERA.elevationDeg.atMinDistance + CAMERA.elevationDeg.atMaxDistance) / 2));
+
+/**
+ * A lamp's pool over the raised beds it reaches: the one on the ground again, at the bed's top, cut
+ * to the bed (the cut's fade centred on its edge), and moved south so that on the screen it lies on
+ * the bed's kerb.
+ */
+function bedPools(post: (typeof GARDEN_LAMPS)[number]): PoolSpot[] {
+  const { lamp, bedLift } = NIGHT_POOLS.garden;
+  const margin = NIGHT_POOLS.clipFeatherM / 2;
+  const limit = { ...lamp.clip, ...post.clip };
+  return raisedBeds().flatMap(({ box, rim, top }) => {
+    const reach = Math.hypot(
+      Math.max(box.minX - post.x, 0, post.x - box.maxX),
+      Math.max(box.minZ - post.z, 0, post.z - box.maxZ),
+    );
+    if (reach >= lamp.radius) return [];
+    const y = top + bedLift;
+    const south = (y - rim) * VIEW_SHIFT_PER_M;
+    const clip = {
+      minX: Math.max(box.minX - margin, limit.minX),
+      maxX: Math.min(box.maxX + margin, limit.maxX),
+      minZ: Math.max(box.minZ - margin + south, limit.minZ),
+      maxZ: Math.min(box.maxZ + margin + south, limit.maxZ),
+    };
+    if (clip.minX >= clip.maxX || clip.minZ >= clip.maxZ) return [];
+    const at = { x: post.x, z: post.z + south };
+    return [round(at, GROUND_Y + y, lamp.radius, lamp.strength, clip)];
+  });
+}
+
+/** The fire pit's pool on its deck, then one under each lamp post, then theirs on the raised beds. */
 export function gardenPoolSpots(): PoolSpot[] {
   const { lift, firePit, clip, lamp } = NIGHT_POOLS.garden;
   return [
@@ -309,6 +390,7 @@ export function gardenPoolSpots(): PoolSpot[] {
         ...post.clip,
       }),
     ),
+    ...GARDEN_LAMPS.flatMap(bedPools),
   ];
 }
 

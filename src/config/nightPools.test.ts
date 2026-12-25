@@ -2,14 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import { DISTRICTS, boxContains, type GroundBox } from "./districts";
 import { GYM_FLOODLIGHTS, gymFloodlightSpots, hallFloodlightSpots } from "./gym/floodlights";
-import { GYM_HALL, awningBulbs } from "./gym/hall";
+import { GYM_AWNING, GYM_HALL, awningBulbs } from "./gym/hall";
 import { GYM_PLATFORM } from "./gym/layout";
 import { CAROUSEL } from "./lunapark/carousel";
 import { LIGHT_POSTS, LIGHT_STRINGS, LUNAPARK_LANTERNS } from "./lunapark/decor";
 import { LUNAPARK_PATH } from "./lunapark/paths";
 import { FAIR_PLACES } from "./lunapark/places";
+import { BED_STYLE, GARDEN_FLOWER_BEDS } from "./garden/beds";
 import { FIRE_PIT, GARDEN_DECK } from "./garden/camp";
 import { GARDEN_LAMPS } from "./garden/lamps";
+import { ROSE_BEDS, roseBedCenters } from "./garden/roses";
 import { GARDEN_BENCH, GARDEN_BENCHES } from "./garden/structures";
 import { GARDEN_POND } from "./garden/water";
 import {
@@ -19,6 +21,7 @@ import {
   lunaparkPoolSpots,
   parkPoolSpots,
   pierPoolSpots,
+  type PoolSpot,
 } from "./nightPools";
 import { PARK_LAMPS } from "./park/decor";
 import { PIER_DECK, PIER_HEAD, PIER_LAMPS, PIER_TOP_Y } from "./pier";
@@ -31,6 +34,20 @@ const EDGE_TOLERANCE_M = 1e-6;
 const BASE_POOLS = 5;
 /** No pool may be this bright at its middle: the light path would blow out. */
 const MAX_PEAK = 0.6;
+/** The least light a point of the machine hall's open floor gets (the pools' own scale). */
+const MIN_HALL_LIGHT = 0.05;
+/** The farthest a pool laid on a raised bed is moved south, to lie on the bed on the screen. */
+const MAX_VIEW_SHIFT_M = 1;
+
+/** The pools' light added up on one point of the ground, by the shader's falloff (no clip feather). */
+function lightAt(spots: readonly PoolSpot[], x: number, z: number): number {
+  return spots.reduce((sum, spot) => {
+    if (!middleInside({ x, z }, spot.clip)) return sum;
+    const d = Math.min(1, Math.hypot((x - spot.x) / spot.radiusX, (z - spot.z) / spot.radiusZ));
+    const fade = 1 - d * d * (3 - 2 * d);
+    return sum + spot.strength * fade ** NIGHT_POOLS.falloffPower;
+  }, 0);
+}
 
 function middleInside(spot: { x: number; z: number }, box: GroundBox): boolean {
   return (
@@ -146,10 +163,13 @@ describe("the gym's light pools", () => {
     expect(GYM_FLOODLIGHTS.essential).toBe(true);
   });
 
-  it("throws one pool from each mast onto the rubber, one in front of the gate sign, one under each awning bulb, one from each mast of the hall, one in the middle of the platform and one at its south opening", () => {
+  it("throws one pool from each mast onto the rubber, one in front of the gate sign, one under each awning bulb, one from each mast of the hall, the hall's wash, one in the middle of the platform and one at its south opening", () => {
     const floods = gymFloodlightSpots().length;
     const bulbs = awningBulbs();
-    expect(spots).toHaveLength(floods + 1 + bulbs.length + hallFloodlightSpots().length + 2);
+    const { atX, rows } = NIGHT_POOLS.gym.hallWash;
+    expect(spots).toHaveLength(
+      floods + 1 + bulbs.length + hallFloodlightSpots().length + atX.length * rows + 2,
+    );
     for (const spot of spots.slice(0, floods)) {
       expect(middleInside(spot, GYM_PLATFORM.box)).toBe(true);
       expect(spot.clip).toEqual(GYM_PLATFORM.box);
@@ -164,6 +184,19 @@ describe("the gym's light pools", () => {
     expect(spots.at(-2)?.clip).toEqual(GYM_PLATFORM.box);
     const { south } = GYM_PLATFORM.openings;
     expect(spots.at(-1)).toMatchObject({ x: (south.from + south.to) / 2, z: maxZ });
+  });
+
+  it("lights the machine hall evenly: no black patches between the pools, none blown out", () => {
+    const { minX, maxX, minZ, maxZ } = GYM_HALL.box;
+    // East of the awning: what the camera sees of the hall's floor.
+    for (let x = GYM_AWNING.eastX + 1; x <= maxX - 1; x += 1) {
+      for (let z = minZ + 1; z <= maxZ - 1; z += 1) {
+        const light = lightAt(spots, x, z);
+        expect(light, `at ${x}, ${z}`).toBeGreaterThan(MIN_HALL_LIGHT);
+        expect(light, `at ${x}, ${z}`).toBeLessThan(MAX_PEAK);
+      }
+    }
+    expect(minX).toBeLessThan(GYM_AWNING.eastX);
   });
 });
 
@@ -197,7 +230,7 @@ describe("the garden's fire pit pool (stage 15 QA)", () => {
   const spots = gardenPoolSpots();
 
   it("lies on the deck under the fire pit, clipped to the deck's boards", () => {
-    expect(spots).toHaveLength(1 + GARDEN_LAMPS.length);
+    expect(spots.length).toBeGreaterThan(1 + GARDEN_LAMPS.length);
     expect(spots[0]).toMatchObject({ x: FIRE_PIT.at.x, z: FIRE_PIT.at.z });
     expect(spots[0]?.y).toBeGreaterThan(GARDEN_DECK.height);
     expect(spots[0]?.clip).toEqual(GARDEN_DECK.box);
@@ -221,6 +254,54 @@ describe("the garden's lamp pools", () => {
       expect(spot?.clip, lamp.id).toEqual({ ...DISTRICTS.garden.bounds, ...lamp.clip });
       expect(spot?.strength ?? 1, lamp.id).toBeLessThan(MAX_PEAK);
     });
+  });
+});
+
+describe("the garden's raised beds beside a lamp", () => {
+  const onBeds = gardenPoolSpots().slice(1 + GARDEN_LAMPS.length);
+  const flowerTop = BED_STYLE.kerb.height + BED_STYLE.soil.thickness + BED_STYLE.mound.height.max;
+  const roseTop = ROSE_BEDS.kerbHeight + ROSE_BEDS.soil.thickness;
+  const beds = [
+    ...GARDEN_FLOWER_BEDS.map((bed) => ({ ...bed, top: flowerTop })),
+    ...roseBedCenters().map((center, index) => ({
+      id: `rose-${index}`,
+      center,
+      width: ROSE_BEDS.width,
+      depth: ROSE_BEDS.depth,
+      top: roseTop,
+    })),
+  ];
+
+  it("get each lamp's pool again on their tops, which the pool on the ground cannot reach", () => {
+    for (const bed of beds) {
+      for (const lamp of GARDEN_LAMPS) {
+        const nearest = Math.hypot(
+          Math.max(0, Math.abs(lamp.x - bed.center.x) - bed.width / 2),
+          Math.max(0, Math.abs(lamp.z - bed.center.z) - bed.depth / 2),
+        );
+        const spot = onBeds.find(
+          (entry) =>
+            entry.x === lamp.x &&
+            entry.z >= lamp.z &&
+            entry.z < lamp.z + MAX_VIEW_SHIFT_M &&
+            middleInside(bed.center, entry.clip),
+        );
+        if (nearest >= NIGHT_POOLS.garden.lamp.radius) continue;
+        expect(spot, `${bed.id} by ${lamp.id}`).toBeDefined();
+        expect(spot?.y ?? 0, bed.id).toBeGreaterThan(GROUND_Y + bed.top);
+      }
+    }
+    expect(onBeds.length).toBeGreaterThan(0);
+  });
+
+  it("are clipped to the bed and no wider than the fade at its edge", () => {
+    const margin = NIGHT_POOLS.clipFeatherM / 2 + EDGE_TOLERANCE_M;
+    for (const spot of onBeds) {
+      const bed = beds.find((entry) => middleInside(entry.center, spot.clip));
+      expect(bed).toBeDefined();
+      expect(spot.clip.maxX - spot.clip.minX).toBeLessThanOrEqual((bed?.width ?? 0) + 2 * margin);
+      expect(spot.clip.maxZ - spot.clip.minZ).toBeLessThanOrEqual((bed?.depth ?? 0) + 2 * margin);
+    }
   });
 });
 
