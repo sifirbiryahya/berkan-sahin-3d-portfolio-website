@@ -24,8 +24,8 @@ export const DOT_FONT: Readonly<Record<string, readonly string[]>> = {
   R: ["XXXX.", "X...X", "X...X", "XXXX.", "X.X..", "X..X.", "X...X"],
   K: ["X...X", "X..X.", "X.X..", "XX...", "X.X..", "X..X.", "X...X"],
   B: ["XXXX.", "X...X", "X...X", "XXXX.", "X...X", "X...X", "XXXX."],
-  // A capital I with the dot above it: the dot takes the top row, the letter the rest.
-  İ: ["..X..", ".....", ".XXX.", "..X..", "..X..", "..X..", ".XXX."],
+  // The dot takes the top row; the wide feet and head say it is a capital, not a small i.
+  İ: ["..X..", ".....", "XXXXX", "..X..", "..X..", "..X..", "XXXXX"],
   I: [".XXX.", "..X..", "..X..", "..X..", "..X..", "..X..", ".XXX."],
   H: ["X...X", "X...X", "X...X", "XXXXX", "X...X", "X...X", "X...X"],
   Z: ["XXXXX", "....X", "...X.", "..X..", ".X...", "X....", "XXXXX"],
@@ -116,7 +116,8 @@ export interface LightString {
 /**
  * The posts the strings hang from: along both sides of the main path north and south of the
  * carousel, round the bumper cars and south of the ship in the west, and in front of the fun
- * house and the tent in the east.
+ * house and the tent in the east (their caps throw a shadow about 5 m north and 3 m east: `e1m`
+ * stands where it falls between the two, not on the tent's white cloth).
  */
 export const LIGHT_POSTS: readonly LightPost[] = [
   { id: "n1w", x: -43.4, z: 56 },
@@ -138,7 +139,7 @@ export const LIGHT_POSTS: readonly LightPost[] = [
   { id: "w3e", x: -49.6, z: 110.6 },
   { id: "w3w", x: -68.5, z: 110.6 },
   { id: "e1w", x: -30.6, z: 112.4 },
-  { id: "e1m", x: -19.6, z: 113.4 },
+  { id: "e1m", x: -21.9, z: 113.4 },
   { id: "e1e", x: -10.2, z: 112.4 },
 ];
 

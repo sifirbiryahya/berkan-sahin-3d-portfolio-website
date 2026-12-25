@@ -58,14 +58,14 @@ export const FAIR_SIGNS: readonly FairSign[] = [
     place: "ticket-booth",
     faces: [
       {
-        at: { x: 0.01, y: 2.73, z: 0.63 },
+        at: { x: 0.01, y: 2.87, z: 0.63 },
         yawDeg: 0,
         sign: { text: "BİLET", dotSpacingM: 0.045, dotRadiusM: 0.021, color: LIGHT },
       },
       {
-        at: { x: 0.92, y: 2.73, z: 0 },
+        at: { x: 0.92, y: 2.87, z: -0.02 },
         yawDeg: 90,
-        sign: { text: "BİLET", dotSpacingM: 0.033, dotRadiusM: 0.016, color: LIGHT },
+        sign: { text: "BİLET", dotSpacingM: 0.03, dotRadiusM: 0.015, color: LIGHT },
       },
     ],
   },

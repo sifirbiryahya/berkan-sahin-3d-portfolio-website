@@ -2504,7 +2504,7 @@
             "rect": [0.0214, 0.0186, 0.2814, 0.2986],
             "color": "#24130f"
           },
-          { "material": "metal_base", "rect": [0.0, 0.3257, 0.1943, 0.5171], "color": "#24130f" },
+          { "material": "metal_base", "rect": [0.0, 0.3257, 0.1943, 0.5329], "color": "#24130f" },
           { "material": "metal_base", "rect": [0.7343, 0.3229, 1.0, 0.5771], "color": "#24130f" },
           { "material": "metal_base", "rect": [0.8014, 0.5686, 1.0, 0.7786], "color": "#24130f" },
           {
