@@ -1,4 +1,5 @@
 import { CAROUSEL } from "./lunapark/carousel";
+import { COASTER, COASTER_LINE } from "./lunapark/coaster";
 import type { RideId } from "./lunapark/names";
 import { FAIR_PLACES } from "./lunapark/places";
 import type { VehicleId } from "./vehicleTypes";
@@ -64,6 +65,14 @@ function overFairPlace(id: string, radiusM: number, clearM: number) {
   const place = FAIR_PLACES.find((candidate) => candidate.id === id);
   if (!place) throw new Error(`The fun fair has no place "${id}".`);
   return { x: place.x, z: place.z, radiusM, clearM };
+}
+
+/** The bow of the roller coaster's track along the promenade as discs (`COASTER.northBow`). */
+function overCoasterBow() {
+  const { toZ, fromM, everyPoints, radiusM, clearanceM } = COASTER.northBow;
+  return COASTER_LINE.points
+    .filter((point, index) => index % everyPoints === 0 && point.z < toZ && point.y > fromM)
+    .map(({ x, y, z }) => ({ x, z, radiusM, clearM: y + clearanceM }));
 }
 
 /**
@@ -186,6 +195,8 @@ export const CAMERA = {
       // circus tent (the upper part of its cone).
       overFairPlace("funhouse", 3.5, 7.5),
       overFairPlace("tent", 2.7, 5),
+      // The coaster's rails along the promenade: the walk from the square to the gate runs behind them.
+      ...overCoasterBow(),
     ],
     /** What is in sight of the character from this height up (its shins: it walks, so the legs count). */
     headM: 0.3,

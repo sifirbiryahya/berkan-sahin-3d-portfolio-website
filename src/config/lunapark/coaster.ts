@@ -30,6 +30,15 @@ export const COASTER = {
   },
   /** "İn" waits this long at most for the train to come round to the station (a whole round is about half a minute). */
   stopTimeoutS: 50,
+  /**
+   * The bow of the track along the promenade, between the camera and whoever walks to the gate north
+   * of it: the camera rises over it (`CAMERA.canopy.roofs`), to look `clearanceM` over the rails.
+   * It is the part of the line north of `toZ` and higher than `fromM`, as discs of `radiusM` on
+   * every `everyPoints`-th point.
+   * The discs are wide, so the camera is up before the walker is behind the rails: zoomed in it would
+   * otherwise rise through them.
+   */
+  northBow: { toZ: 60, fromM: 3.4, everyPoints: 4, radiusM: 4, clearanceM: 1.1 },
   /** Half the distance between the two rails. */
   halfGaugeM: 0.555,
   /**

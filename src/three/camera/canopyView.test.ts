@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { CAMERA } from "@/config/camera";
 import { CAROUSEL } from "@/config/lunapark/carousel";
+import { COASTER, COASTER_LINE } from "@/config/lunapark/coaster";
 import { FAIR_PLACES } from "@/config/lunapark/places";
 import { degToRad } from "@/lib/geometry";
 
@@ -116,6 +117,62 @@ describe.each(["funhouse", "tent"])("the roof over the %s", (id) => {
         last = next;
       }
     }
+  });
+});
+
+describe("the roller coaster's bow along the promenade", () => {
+  const { northBow } = COASTER;
+  /** Where one walks from the square to the gate: north of the fence round the fair. */
+  const WALK_Z = 45;
+  const WALK_M = { from: -32, to: -4 };
+  /** The rails cross the view of a walker at `x` where the line runs this near to that x. */
+  const ACROSS_M = 0.6;
+  const elevationAt = (x: number) =>
+    BASE_DEG + canopyRaiseDeg("none", { x, z: WALK_Z }, BASE_DEG, ORBIT_M);
+
+  it("lifts the line of sight over the rails for whoever walks to the gate", () => {
+    const bow = COASTER_LINE.points.filter(
+      ({ y, z }) => z < northBow.toZ && y > northBow.fromM + 1,
+    );
+    expect(bow.length).toBeGreaterThan(0);
+    for (const rail of bow) {
+      for (const aside of [-ACROSS_M, 0, ACROSS_M]) {
+        const x = rail.x + aside;
+        const lineY = headM + (rail.z - WALK_Z) * Math.tan(degToRad(elevationAt(x)));
+        expect(lineY, `rail at ${rail.x.toFixed(1)}`).toBeGreaterThan(rail.y);
+      }
+    }
+  });
+
+  it("is up before the rails are in the way, so a close camera does not rise through them", () => {
+    const NEAR_M = CAMERA.distance.min;
+    const RAILS_M = 1;
+    /** The camera eases (`canopy.smoothing`): it is where the walker was this far back. */
+    const LAG_M = 2;
+    for (let x = WALK_M.from; x <= WALK_M.to; x += 0.25) {
+      const raise = canopyRaiseDeg("none", { x: x + LAG_M, z: WALK_Z }, BASE_DEG, NEAR_M);
+      const elevation = degToRad(BASE_DEG + raise);
+      const eye = { y: NEAR_M * Math.sin(elevation), z: WALK_Z + NEAR_M * Math.cos(elevation) };
+      const nearest = Math.min(
+        ...COASTER_LINE.points.map((rail) =>
+          Math.hypot(rail.x - x, rail.y - eye.y, rail.z - eye.z),
+        ),
+      );
+      expect(nearest, `at ${x}`).toBeGreaterThan(RAILS_M);
+    }
+  });
+
+  it("comes and goes without a jump along the promenade", () => {
+    const step = 0.1;
+    const MAX_STEP_DEG = 2;
+    let last = elevationAt(WALK_M.to);
+    expect(last).toBe(BASE_DEG);
+    for (let x = WALK_M.to; x >= WALK_M.from; x -= step) {
+      const next = elevationAt(x);
+      expect(Math.abs(next - last), `at ${x.toFixed(1)}`).toBeLessThan(MAX_STEP_DEG);
+      last = next;
+    }
+    expect(last).toBe(BASE_DEG);
   });
 });
 
