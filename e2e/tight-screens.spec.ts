@@ -5,8 +5,11 @@ import { BALLOON_TEXT } from "@/config/lunapark/balloonRules";
 import { OPEN_DISTRICTS } from "@/config/districts";
 import { SETTINGS_TEXT } from "@/config/settings";
 
+import { ROOM_TEXT } from "@/config/interiorRooms";
+import { ROUTES } from "@/config/routes";
+
 import { SCENE_TIMEOUT_MS, WALK_TIMEOUT_MS, bar, openSquare, scene } from "./helpers";
-import { seedSettings } from "./settingsHelpers";
+import { INTERIOR_PATHS, seedSettings } from "./settingsHelpers";
 
 /**
  * Tight screens (stage 20): text at twice its size on a phone, and a window 320 px wide. Nothing
@@ -159,4 +162,75 @@ test.describe("tight screens", () => {
     await expect.poll(() => coveredBalloons(page), { timeout: WALK_TIMEOUT_MS }).toEqual([]);
     await expectOnScreenAndApart(gameControls(page));
   });
+});
+
+test.describe("tight screens, the interior pages", () => {
+  const menuLinks = (page: Page) =>
+    page.getByRole("navigation", { name: "Sayfalar" }).getByRole("link");
+  /** The menu's five links: four pages and the way back. */
+  const MENU_LINKS = 5;
+
+  for (const viewport of [UPRIGHT, NARROW, SIDEWAYS_LARGE]) {
+    const size = `${viewport.width}x${viewport.height}`;
+    test(`at 200% text on ${size} the whole menu is on the screen`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto(ROUTES.credits);
+      await page.addStyleTag({ content: DOUBLE_TEXT });
+      await expect(menuLinks(page)).toHaveCount(MENU_LINKS);
+      const links = await menuLinks(page).all();
+      await expectOnScreenAndApart(links);
+      for (const link of links) await expect(link).toHaveAccessibleName(/\S/);
+    });
+  }
+
+  test("at the usual text size the menu keeps its words, down to 320 px", async ({ page }) => {
+    await page.setViewportSize(NARROW);
+    await page.goto(ROUTES.credits);
+    await expectOnScreenAndApart(await menuLinks(page).all());
+    await expect(menuLinks(page).first().locator("span")).toBeInViewport({ ratio: 1 });
+    await expect(menuLinks(page).last().getByText("Meydan", { exact: true })).toBeVisible();
+  });
+
+  for (const path of [...INTERIOR_PATHS, ROUTES.credits]) {
+    test(`at 200% text ${path} does not run off the side of a phone`, async ({ page }) => {
+      await page.setViewportSize(UPRIGHT);
+      await page.goto(path);
+      await page.addStyleTag({ content: DOUBLE_TEXT });
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const root = document.documentElement;
+            return root.scrollWidth - root.clientWidth;
+          }),
+        )
+        .toBeLessThanOrEqual(TOUCHING_PX);
+    });
+  }
+
+  for (const viewport of [UPRIGHT, SIDEWAYS_LARGE]) {
+    const size = `${viewport.width}x${viewport.height}`;
+    test(`at 200% text on ${size} the room's toolbar stays below the sound and settings`, async ({
+      page,
+    }) => {
+      test.setTimeout(SCENE_TIMEOUT_MS + WALK_TIMEOUT_MS);
+      await seedSettings(page, { hints: false, motion: "reduce" });
+      await page.setViewportSize(viewport);
+      await page.goto(ROUTES.cv);
+      await page.getByRole("button", { name: ROOM_TEXT.walkRoom }).click();
+      const toolbar = page.getByTestId("room-toolbar");
+      await expect(toolbar).toHaveAttribute("data-room-mode", "exploring", {
+        timeout: SCENE_TIMEOUT_MS,
+      });
+      await page.addStyleTag({ content: DOUBLE_TEXT });
+      await expectOnScreenAndApart([
+        toolbar,
+        page.getByRole("button", { name: MUSIC_TEXT.mute }),
+        page.getByRole("button", { name: SETTINGS_TEXT.openLabel }),
+      ]);
+      // What does not fit is reached by scrolling the toolbar.
+      const last = toolbar.getByRole("button", { name: ROOM_TEXT.pageView });
+      await last.focus();
+      await expect(last).toBeInViewport({ ratio: 1 });
+    });
+  }
 });

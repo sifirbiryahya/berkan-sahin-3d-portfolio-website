@@ -29,8 +29,8 @@ export default function AboutPage() {
             id="about-heading"
             className="flex items-center gap-3 font-serif text-3xl font-semibold text-foreground"
           >
-            <User aria-hidden className="size-7 text-secondary" />
-            {about.heading}
+            <User aria-hidden className="size-7 shrink-0 text-secondary" />
+            <span className="min-w-0">{about.heading}</span>
           </h1>
           <p className="mt-5 font-semibold text-foreground">{about.greeting}</p>
           <p className="mt-2 text-foreground">{about.intro}</p>

@@ -36,7 +36,7 @@ export function PostCard({ post, priority = false }: PostCardProps) {
       date={formatLongDate(post.date)}
       dateTime={post.date}
       excerpt={post.excerpt}
-      className="h-full"
+      className="h-full min-w-0"
       media={
         <div className="relative size-full">
           {post.cover !== undefined ? (

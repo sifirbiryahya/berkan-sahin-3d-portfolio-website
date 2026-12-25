@@ -21,7 +21,7 @@ export function AboutFacts({ facts }: AboutFactsProps) {
         return (
           <li key={fact.id} className="flex items-center gap-3 text-sm text-foreground">
             <Icon aria-hidden className="size-4 shrink-0 text-secondary" />
-            <span>{fact.label}</span>
+            <span className="min-w-0">{fact.label}</span>
           </li>
         );
       })}

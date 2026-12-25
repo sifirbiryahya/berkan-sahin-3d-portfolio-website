@@ -127,7 +127,7 @@ export function RoomHud({ room }: { room: WalkableRoom }) {
     <div
       // Out of reach (inert) behind the room's dialog, like the menu (docs/adr/0015).
       data-modal-inert
-      className="pointer-events-none fixed inset-x-0 top-0 bottom-(--interior-bar-offset) z-(--z-raised) flex flex-col lg:bottom-0 lg:left-72"
+      className="pointer-events-none fixed inset-x-0 top-0 bottom-(--interior-bar-offset) z-(--z-raised) flex flex-col [container:room-hud/size] lg:bottom-0 lg:left-72"
     >
       {/* The page's h1 is hidden with the page: the room has its own (and gives it back to the
           page's content while that is open over the room as a dialog). */}
@@ -140,7 +140,9 @@ export function RoomHud({ room }: { room: WalkableRoom }) {
       <div ref={stage} data-room-stage className="relative min-h-0 flex-1">
         <RoomLookOverlay active={active && !panelOpen && !paused} coarse={coarse} />
       </div>
-      <div className="flex justify-center px-3 pb-3 sm:pb-4">
+      {/* Never up to the sound and settings buttons: with large text on a small screen the panel
+          scrolls instead (WCAG 1.4.4). On a phone on its side it stands beside them. */}
+      <div className="flex max-h-[calc(100%-var(--safe-top)-4.25rem)] min-h-0 justify-center px-3 pb-3 sm:pb-4 lg:max-h-full room-low:max-h-full room-low:justify-start room-low:pt-3 room-low:pr-30">
         <GlassPanel
           padding="none"
           role="group"
@@ -149,7 +151,7 @@ export function RoomHud({ room }: { room: WalkableRoom }) {
           data-room-mode={mode ?? ""}
           data-room-zone={zone ?? ""}
           data-feed-slug={feedSlug ?? ""}
-          className="pointer-events-auto flex max-w-full flex-col items-center gap-2 p-2"
+          className="pointer-events-auto flex max-w-full flex-col items-center gap-2 overflow-y-auto overscroll-contain p-2"
         >
           <p className="px-2 text-center text-xs text-foreground" data-testid="room-prompt">
             {prompt}

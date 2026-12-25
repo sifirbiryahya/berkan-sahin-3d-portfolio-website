@@ -20,6 +20,11 @@
 @custom-variant low-screen (@container screen ((max-height: 20rem) and (min-width: 20.5rem)));
 /* So low that even the name over "Çık" has to go (it stays for screen readers). */
 @custom-variant lowest-screen (@container screen (max-height: 14rem));
+/* A room's part of the window is too low to stack its toolbar under the floating buttons, and wide
+   enough to put it beside them. */
+@custom-variant room-low (@container room-hud ((max-height: 12rem) and (min-width: 20rem)));
+/* The interior pages' tab bar: no room for five words beside each other. */
+@custom-variant nav-icons (@container interior-nav (max-width: 18.5rem));
 
 @layer base {
   html {
@@ -30,6 +35,8 @@
 
   body {
     font-family: var(--font-sans);
+    /* A word wider than its line breaks instead of leaving the screen (large text on a phone). */
+    overflow-wrap: break-word;
   }
 
   /*

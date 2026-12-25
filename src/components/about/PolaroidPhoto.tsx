@@ -13,7 +13,7 @@ export function PolaroidPhoto({ alt, className }: PolaroidPhotoProps) {
   return (
     <figure
       className={cx(
-        "w-48 rotate-3 rounded-sm bg-foreground p-3 pb-10 shadow-raised sm:w-56 lg:w-72",
+        "w-48 max-w-[85%] rotate-3 rounded-sm bg-foreground p-3 pb-10 shadow-raised sm:w-56 lg:w-72",
         className,
       )}
     >

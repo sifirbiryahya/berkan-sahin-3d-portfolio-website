@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { groupCredits, modelCreditsPage, type ModelCredit } from "@/content/modelCredits";
 
 const LINK_CLASS =
-  "inline-block py-1 font-medium text-link underline underline-offset-4 hover:text-foreground focus-visible:rounded-sm";
+  "inline-block py-1 font-medium wrap-anywhere text-link underline underline-offset-4 hover:text-foreground focus-visible:rounded-sm";
 
 /** An outside link: a new tab, no opener and no referrer, announced for screen readers. */
 export function ExternalLink({ href, children }: { href: string; children: ReactNode }) {
