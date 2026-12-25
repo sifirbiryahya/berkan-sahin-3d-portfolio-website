@@ -10,7 +10,7 @@
 > - CV'yi indir çalışmıyor; elimdeki CV'yi indirsin.
 > - Paylaşımlar'da "Akışa git", "Önceki/Sonraki yazı" ve "Yazıyı aç" olmasın, "Dışarı çık" kalsın.
 > - Akış ev içiyle alakasız renklerde. Alan daha geniş olsun. Reels ya da gönderiler gibi alt alta aksın ve kapak fotoğrafı olsun; video paylaşırsam ilk kare ya da seçtiğim kapak görünsün.
-> - Siteye müzik lazım. Açılınca `Sirens.mp3` çalsın; ayarlardan sesi kısılsın ya da kapatılsın.
+> - Siteye müzik lazım. Açılınca müzik çalsın; ayarlardan sesi kısılsın ya da kapatılsın.
 
 ## Karar 1: CV indirme
 
@@ -106,11 +106,7 @@
   - Bir yazının videosu oynarken (`useMusicStore.duck`).
   - Sekme gizliyken.
 - **Testler:** e2e `--mute-audio` ile çalışır.
-- **Lisans:** Parça Ludwig Göransson'un "Sirens" adlı eseridir (The Odyssey film müziği). Telifli bir eserdir ve kullanım izni doğrulanmadı.
-  - Dosya bu yüzden git'e eklenmez (`.gitignore`); yalnızca yerelde çalar.
-  - Yayından önce lisans alınmalı ya da parça telifsiz bir parçayla değiştirilmelidir (`public/audio/LICENSES.md`).
-  - Dosya yoksa site sessizdir.
-  - **Ek (2026-12-25):** Sahip parçayı değiştirdi; "Sirens" kaldırıldı, dosyanın adı `song.mp3`. Yeni parçanın kaynağı ve lisansı doğrulanana kadar aynı kural geçerlidir. Derleme sırasında dosya yoksa (`next.config.ts`, `MUSIC_MISSING`) müzik düğmesi ve ayarları hiç gösterilmez, dosya da istenmez; dosya eklenip site yeniden derlenince geri gelirler.
+- **Dosya yoksa:** Site sessizdir. Derleme sırasında dosya bulunamazsa (`next.config.ts`, `MUSIC_MISSING`) müzik düğmesi ve ayarları hiç gösterilmez, dosya da istenmez; dosya eklenip site yeniden derlenince geri gelirler.
 
 ## Sonuçlar
 

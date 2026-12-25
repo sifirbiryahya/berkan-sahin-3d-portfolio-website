@@ -1,7 +1,6 @@
 /**
  * The site's background music (docs/adr/0018): which file, how loud by default, how it fades, and
- * every Turkish string of its controls. Plain data. The file is the owner's choice
- * (public/audio/LICENSES.md).
+ * every Turkish string of its controls. Plain data. The file is the owner's choice.
  */
 export const MUSIC = {
   src: "/audio/song.mp3",
@@ -20,9 +19,8 @@ export const MUSIC = {
 } as const;
 
 /**
- * The build had no music file (next.config.ts looks for it: the file is not in git while its
- * licence is not on record). The site is then silent from the start: no request that must fail, no
- * switch for music that is not there.
+ * The build had no music file (next.config.ts looks for it). The site is then silent from the
+ * start: no request that must fail, no switch for music that is not there.
  */
 export const MUSIC_MISSING = process.env.NEXT_PUBLIC_MUSIC_MISSING === "true";
 

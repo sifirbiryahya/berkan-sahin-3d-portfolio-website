@@ -52,7 +52,7 @@ const SECURITY_HEADERS = [
     : []),
 ];
 
-/** The music file is not always there (public/audio/LICENSES.md): the page has to know. */
+/** The music file is not always there: the page has to know. */
 const musicMissing = !existsSync(path.join(process.cwd(), "public", MUSIC.src));
 
 const nextConfig: NextConfig = {

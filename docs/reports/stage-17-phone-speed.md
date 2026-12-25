@@ -106,7 +106,7 @@ Dört denetçi de kritik bulgu bildirmedi. Düzeltilenler:
 7. **Otomatik kalite değişirken kısa takılma:** gölge ve yüzey dokusu ayarı değişince gölgelendiriciler yeniden derlenir.
 8. **"Hareketi azalt" bir hareketin ortasında açılırsa** o hareket sonuna kadar sürer.
 9. **İletişim formu:** tek bir IP günlük posta kotasını bitirebilir. Yayından önce IP başına günlük sınır konmalı.
-10. **Yayından önce sahibin bakması gerekenler:** formdaki KVKK metni ve `public/audio/LICENSES.md` dosyasının sitede herkese açık olması.
+10. **Yayından önce sahibin bakması gerekenler:** formdaki KVKK metni.
 11. **Telefonda karakterin halkası** gece soluk (kontrast 1,3–2,6). Çözüm: ince koyu kenar ya da gece daha yüksek opaklık (`config/character.ts`).
 12. **Otomatik kalite** bir ziyarette dördüncü yön değişiminden sonra ölçmeyi bırakır; sonradan yavaşlayan cihaz `low`'a inmez. Çözüm: yalnız düşüşü dinlemeye devam etmek.
 13. **Gece makine salonunun ışığı** leke leke duruyor, yükseltilmiş çiçek yatakları da lambanın yanında karanlık kalıyor.
