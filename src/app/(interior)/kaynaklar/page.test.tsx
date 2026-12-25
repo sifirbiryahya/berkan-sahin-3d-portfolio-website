@@ -34,7 +34,18 @@ describe("the 3D model credits page", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(MODEL_CREDITS.length);
   });
 
-  it("links title and author of each model and names its licence, in a new tab without opener or referrer", () => {
+  it("says the licence and the change once per heading, for all the models under it", () => {
+    render(<ModelCreditsPage />);
+
+    for (const { group } of groupCredits(MODEL_CREDITS)) {
+      const list = screen.getByRole("list", { name: group.heading });
+      expect(list).toHaveAccessibleDescription(modelCreditsPage.groupNote);
+    }
+    expect(screen.getAllByText(modelCreditsPage.groupNote)).toHaveLength(CREDIT_GROUPS.length);
+    expect(modelCreditsPage.groupNote).toContain(modelCreditsPage.licence.label);
+  });
+
+  it("links title and author of each model, in a new tab without opener or referrer", () => {
     render(<ModelCreditsPage />);
 
     const items = screen.getAllByRole("listitem");
@@ -42,12 +53,10 @@ describe("the 3D model credits page", () => {
     ordered.forEach((credit, index) => {
       const item = items[index];
       if (!item) throw new Error("an item per credit");
-      expect(item).toHaveTextContent(modelCreditsPage.modifiedNote);
       const hrefs = within(item)
         .getAllByRole("link")
         .map((link) => link.getAttribute("href"));
       expect(hrefs).toContain(credit.source);
-      expect(item).toHaveTextContent(modelCreditsPage.licence.label);
       if (credit.authorUrl) expect(hrefs).toContain(credit.authorUrl);
       for (const link of within(item).getAllByRole("link")) {
         expect(link).toHaveAttribute("rel", "noopener noreferrer");

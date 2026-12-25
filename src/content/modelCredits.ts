@@ -70,7 +70,8 @@ export const modelCreditsPage = {
   licenceIntro: "Listedeki bütün modellerin lisansı:",
   byLabel: "Yazar",
   licence: { label: "CC BY 4.0", url: "https://creativecommons.org/licenses/by/4.0/" },
-  modifiedNote: "değiştirildi",
+  /** Said once per heading, for every work listed under it (they share the one licence). */
+  groupNote: "Bu başlıktaki bütün modeller CC BY 4.0 lisanslıdır ve değiştirilmiştir.",
   newTab: "(yeni sekmede açılır)",
   otherModels:
     "Diğer 3D modeller Kenney ve Poly Haven'dan gelir ve kamu malıdır (CC0 1.0); atıf gerekmez.",

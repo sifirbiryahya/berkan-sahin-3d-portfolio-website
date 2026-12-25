@@ -17,19 +17,28 @@ export function ExternalLink({ href, children }: { href: string; children: React
 
 /**
  * The credits of the CC BY models (docs/adr/0023), under a heading per part of the site: for each
- * source its title (linked to its page), its author (linked to the profile), the licence by name and
- * the note that it was changed. The link to the licence text stands once, above the lists: the same
- * link in every row would be one more Tab stop per model.
+ * source its title (linked to its page) and its author (linked to the profile). The licence and the
+ * note that the models were changed hold for every work under a heading, so they are said once there
+ * (and describe the list); the link to the licence text stands once, above the lists: the same link
+ * in every row would be one more Tab stop per model.
  */
 export function ModelCreditList({ credits }: { credits: readonly ModelCredit[] }) {
   return groupCredits(credits).map(({ group, credits: entries }) => {
     const headingId = `credits-${group.id}`;
+    const noteId = `${headingId}-licence`;
     return (
       <section key={group.id} className="mt-6 first:mt-0">
         <h2 id={headingId} className="font-serif text-2xl font-semibold text-foreground">
           {group.heading}
         </h2>
-        <ul aria-labelledby={headingId} className="divide-y divide-border">
+        <p id={noteId} className="mt-1 text-sm text-foreground-muted">
+          {modelCreditsPage.groupNote}
+        </p>
+        <ul
+          aria-labelledby={headingId}
+          aria-describedby={noteId}
+          className="divide-y divide-border"
+        >
           {entries.map((credit) => (
             <CreditItem key={credit.source} credit={credit} />
           ))}
@@ -55,9 +64,6 @@ function CreditItem({ credit }: { credit: ModelCredit }) {
       ) : (
         credit.author
       )}
-      <span className="text-foreground-muted"> · </span>
-      <span className="whitespace-nowrap">{modelCreditsPage.licence.label}</span>
-      <span className="text-foreground-muted"> · {modelCreditsPage.modifiedNote}</span>
     </li>
   );
 }
