@@ -74,3 +74,7 @@ Mesajların production'da sessizce kaybolması engellenir; DEV modu her zaman a�
 - **IP kaynağı:** `getClientIp` önce `x-vercel-forwarded-for` başlığına bakar; bunu Vercel kendisi yazar ve istemci sahteleyemez. Sonra `x-real-ip`, en sonda `x-forwarded-for`'un ilk değeri gelir.
 - **Resend ve alıcı adresi:** alan adı doğrulanmadıkça Resend yalnızca **hesabı açan kişinin kendi e-posta adresine** teslim eder. Bu yüzden `CONTACT_TO_EMAIL` o adres olmalıdır. Gönderici `onboarding@resend.dev` kalır (`config/contact.ts` `DEFAULT_FROM_EMAIL`); kendi alan adı doğrulanırsa `CONTACT_FROM_EMAIL` ile değiştirilir ve başka alıcılara da gönderilebilir.
 - Kodda değişiklik gerekmedi; yukarıdaki davranış incelendi ve gerçek bir hata bulunmadı.
+
+## Ek (2026-12-25): genel sınır günlük oldu
+
+Tüm ziyaretçiler için sınır saatte 60 yerine **24 saatte 20** e-postadır (`CONTACT_GLOBAL_RATE_LIMIT`). Eski değer tek örnekte bile Resend'in günlük 100 e-postalık kotasını iki saatte bitirebilirdi. Sayaç hâlâ örnek başınadır; bütün örnekler için geçerli sınır Vercel Firewall kuralıdır (`docs/DEPLOY.md`, bölüm 7).

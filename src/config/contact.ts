@@ -4,6 +4,8 @@ export const CONTACT_API_PATH = "/api/contact";
 
 const MS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60;
+const MINUTES_PER_HOUR = 60;
+const HOURS_PER_DAY = 24;
 
 /** Subject choices, in the order of the select. `id` is what the API accepts. */
 export const CONTACT_SUBJECTS = [
@@ -48,12 +50,14 @@ export const CONTACT_RATE_LIMIT = {
 
 /**
  * Backstop on e-mails actually sent, counted across all visitors. The per-IP limit above can be
- * dodged where the proxy does not overwrite x-forwarded-for; this one cannot, so spam can never
- * burn more than `max` sends per window (and the Resend quota with it).
+ * dodged where the proxy does not overwrite x-forwarded-for; this one cannot. It is counted per
+ * server instance (docs/adr/0007, addendum), so it is a fifth of Resend's 100 e-mails a day: a few
+ * instances together still leave some of the quota. The firewall rule in docs/DEPLOY.md is the
+ * limit that holds across all of them.
  */
 export const CONTACT_GLOBAL_RATE_LIMIT = {
-  max: 60,
-  windowMs: 60 * SECONDS_PER_MINUTE * MS_PER_SECOND,
+  max: 20,
+  windowMs: HOURS_PER_DAY * MINUTES_PER_HOUR * SECONDS_PER_MINUTE * MS_PER_SECOND,
   maxKeys: 1,
 } as const;
 
