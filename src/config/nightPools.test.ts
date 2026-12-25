@@ -6,6 +6,7 @@ import { GYM_HALL, awningBulbs } from "./gym/hall";
 import { GYM_PLATFORM } from "./gym/layout";
 import { CAROUSEL } from "./lunapark/carousel";
 import { LIGHT_POSTS, LIGHT_STRINGS, LUNAPARK_LANTERNS } from "./lunapark/decor";
+import { LUNAPARK_PATH } from "./lunapark/paths";
 import { FAIR_PLACES } from "./lunapark/places";
 import { FIRE_PIT, GARDEN_DECK } from "./garden/camp";
 import { GARDEN_LAMPS } from "./garden/lamps";
@@ -21,6 +22,7 @@ import {
 } from "./nightPools";
 import { PARK_LAMPS } from "./park/decor";
 import { PIER_DECK, PIER_HEAD, PIER_LAMPS, PIER_TOP_Y } from "./pier";
+import { GROUND_Y } from "./world";
 
 const LOW_TIER_SCALE = 0.5;
 /** A pool's middle may sit on the edge of its clip box, no farther out. */
@@ -122,6 +124,11 @@ describe("the fun fair's light pools", () => {
 
   it("keep every pool dim enough not to blow out the light path", () => {
     for (const spot of spots) expect(spot.strength).toBeLessThan(MAX_PEAK);
+  });
+
+  it("lie over the paths' kerbs, which are lit like the path beside them", () => {
+    const kerbTop = GROUND_Y + LUNAPARK_PATH.kerb.heightM;
+    for (const spot of spots) expect(spot.y).toBeGreaterThan(kerbTop);
   });
 });
 

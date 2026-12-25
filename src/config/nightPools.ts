@@ -85,7 +85,8 @@ export const NIGHT_POOLS = {
   },
 
   lunapark: {
-    lift: 0.05,
+    /** Over the paths' kerbs: a pool under their tops left them black beside a lit path. */
+    lift: 0.1,
     /** Under each string of bulbs: one pool for every `spacingM` of its length. */
     strings: { spacingM: 3.5, radius: 3.4, strength: 0.25 },
     /** Under each standing lantern. */

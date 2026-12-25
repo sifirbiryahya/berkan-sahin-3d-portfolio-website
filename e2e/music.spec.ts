@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { MUSIC } from "@/config/audio";
+import { MUSIC, MUSIC_TEXT } from "@/config/audio";
 import { OPEN_DISTRICTS } from "@/config/districts";
 
 import { SCENE_TIMEOUT_MS } from "./helpers";
@@ -56,6 +56,19 @@ test.describe("the music's download", () => {
     await seedSettings(page, { hints: false, music: false });
     const requests = await openUntouched(page);
     await page.keyboard.press("Tab");
+    // A round trip after the gesture: a request made by it would be known by now.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(null))));
+    expect(requests).toEqual([]);
+  });
+
+  test("is not asked for when the first gesture turns the music off", async ({ page }) => {
+    await seedSettings(page, { hints: false });
+    // Found before the gesture, without touching the page: a locator's box is read by the protocol.
+    const requests = await openUntouched(page);
+    const box = await page.getByRole("button", { name: MUSIC_TEXT.mute }).boundingBox();
+    if (!box) throw new Error("the music switch has no box on the screen");
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page.getByRole("button", { name: MUSIC_TEXT.unmute })).toBeVisible();
     // A round trip after the gesture: a request made by it would be known by now.
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(null))));
     expect(requests).toEqual([]);

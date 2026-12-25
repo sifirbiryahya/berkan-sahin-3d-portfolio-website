@@ -19,6 +19,9 @@ export const MUSIC = {
   fadeStepMs: 50,
 } as const;
 
+/** The attribute of the quick music switch: a press on it does not start the music. */
+export const MUSIC_SWITCH_ATTRIBUTE = "data-music-toggle";
+
 /** The events after which a browser lets a page play sound (its autoplay rule). */
 export const MUSIC_UNLOCK_EVENTS = [
   "pointerdown",

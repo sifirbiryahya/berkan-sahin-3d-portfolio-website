@@ -51,7 +51,7 @@ class FakeAudio implements MusicElement {
 
 /** The document's gestures: the test fires them. */
 function fakeGestures() {
-  const listeners = new Map<string, Set<() => void>>();
+  const listeners = new Map<string, Set<(event?: Event) => void>>();
   const target: GestureTarget = {
     addEventListener: (type, listener) => {
       const set = listeners.get(type) ?? new Set();
@@ -60,8 +60,8 @@ function fakeGestures() {
     },
     removeEventListener: (type, listener) => listeners.get(type)?.delete(listener),
   };
-  const fire = (type: string) => {
-    for (const listener of [...(listeners.get(type) ?? [])]) listener();
+  const fire = (type: string, event?: Event) => {
+    for (const listener of [...(listeners.get(type) ?? [])]) listener(event);
   };
   const count = () => [...listeners.values()].reduce((sum, set) => sum + set.size, 0);
   return { target, fire, count };
@@ -82,8 +82,9 @@ let statuses: MusicStatus[];
 /** What the browser says of the visitor's activation (undefined: it cannot say). */
 let active: boolean | undefined;
 
-function controller() {
+function controller(ignoreGesture?: (event: Event | undefined) => boolean) {
   return createMusicController({
+    ...(ignoreGesture === undefined ? {} : { ignoreGesture }),
     createAudio: () => {
       created += 1;
       return audio;
@@ -108,6 +109,36 @@ afterEach(() => {
 });
 
 describe("createMusicController", () => {
+  it("does not start on the gesture that turns the music off (nothing is downloaded)", async () => {
+    active = false;
+    const onSwitch = new Event("pointerdown");
+    const music = controller((event) => event === onSwitch);
+    music.update(ON);
+
+    active = true;
+    gestures.fire("pointerdown", onSwitch);
+    await settle();
+    expect(created).toBe(0);
+    music.update(OFF);
+
+    expect(created).toBe(0);
+    expect(gestures.count()).toBe(0);
+  });
+
+  it("still counts that gesture: turning the music on again starts it", async () => {
+    active = undefined;
+    const onSwitch = new Event("click");
+    const music = controller((event) => event === onSwitch);
+    music.update(ON);
+    gestures.fire("click", onSwitch);
+    music.update(OFF);
+
+    music.update(ON);
+    await settle();
+
+    expect(created).toBe(1);
+  });
+
   it("makes no audio (downloads nothing) until the music has to play", () => {
     const music = controller();
     music.update(OFF);

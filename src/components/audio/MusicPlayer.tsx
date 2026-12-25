@@ -8,7 +8,7 @@ import {
   subscribePageInert,
 } from "@/components/scene/pageInert";
 
-import { MUSIC } from "@/config/audio";
+import { MUSIC, MUSIC_SWITCH_ATTRIBUTE } from "@/config/audio";
 import { musicDucked, useMusicStore } from "@/store/music";
 import { useSettingsStore } from "@/store/settings";
 
@@ -61,6 +61,9 @@ export function MusicPlayer() {
     const created = createMusicController({
       createAudio: () => new Audio(),
       gestures: document,
+      ignoreGesture: (event) =>
+        event?.target instanceof Element &&
+        event.target.closest(`[${MUSIC_SWITCH_ATTRIBUTE}]`) !== null,
       // Not in every browser (the DOM types say otherwise).
       hasBeenActive: () =>
         "userActivation" in navigator ? navigator.userActivation?.hasBeenActive : undefined,

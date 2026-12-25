@@ -26,8 +26,12 @@ export interface MusicStatus {
 
 /** Where the controller listens for the visitor's first gesture (the document). */
 export interface GestureTarget {
-  addEventListener: (type: string, listener: () => void, options?: AddEventListenerOptions) => void;
-  removeEventListener: (type: string, listener: () => void) => void;
+  addEventListener: (
+    type: string,
+    listener: (event?: Event) => void,
+    options?: AddEventListenerOptions,
+  ) => void;
+  removeEventListener: (type: string, listener: (event?: Event) => void) => void;
 }
 
 export interface MusicWish {
@@ -45,6 +49,11 @@ export interface MusicControllerOptions {
    * Undefined where the browser cannot say: then only a gesture heard here counts.
    */
   hasBeenActive: () => boolean | undefined;
+  /**
+   * Is this a gesture that must not start the music: the press on its own off switch? Starting on
+   * it would fetch the whole file for a visitor who is turning the music off.
+   */
+  ignoreGesture?: (event: Event | undefined) => boolean;
   /** Told when the status changes (the controls hide or rest). */
   onStatus?: (status: MusicStatus) => void;
 }
@@ -71,6 +80,7 @@ export function createMusicController({
   createAudio,
   gestures,
   hasBeenActive,
+  ignoreGesture,
   onStatus,
 }: MusicControllerOptions): MusicController {
   const { fadeStepMs } = MUSIC;
@@ -113,8 +123,10 @@ export function createMusicController({
   };
 
   const activated = () => hasBeenActive() ?? gestured;
-  const onGesture = () => {
+  const onGesture = (event?: Event) => {
+    // Still a gesture: it counts for a later start, such as the switch turned on again.
     gestured = true;
+    if (ignoreGesture?.(event)) return;
     // Not every gesture activates the page (a finger going down, Escape): wait for one that does.
     if (!activated()) return;
     stopWaiting();

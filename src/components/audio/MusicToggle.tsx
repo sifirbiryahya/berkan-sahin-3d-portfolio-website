@@ -2,7 +2,7 @@
 
 import { IconButton } from "@/components/ui/IconButton";
 import { Volume2, VolumeX } from "@/components/ui/icons";
-import { MUSIC_TEXT } from "@/config/audio";
+import { MUSIC_SWITCH_ATTRIBUTE, MUSIC_TEXT } from "@/config/audio";
 import { useMusicStore } from "@/store/music";
 import { useSettingsStore } from "@/store/settings";
 
@@ -20,7 +20,7 @@ export function MusicToggle() {
     <IconButton
       icon={music ? Volume2 : VolumeX}
       label={music ? MUSIC_TEXT.mute : MUSIC_TEXT.unmute}
-      data-music-toggle
+      {...{ [MUSIC_SWITCH_ATTRIBUTE]: "" }}
       onClick={() => useSettingsStore.getState().setMusic(!music)}
     />
   );
